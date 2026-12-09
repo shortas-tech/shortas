@@ -37,7 +37,7 @@ import {
   BlockedRouteSummaryDto,
   DomainSummaryDto,
 } from '../services/api';
-import { getCountryDisplayName } from '../utils/countries';
+import { clicksByBrowser, clicksByCountry } from '../utils/clickStats';
 import { useWorkspace } from '../contexts/WorkspaceContext';
 import LoadingSpinner from './LoadingSpinner';
 import RefreshButton from './RefreshButton';
@@ -457,14 +457,8 @@ const Dashboard: React.FC = () => {
           device: `${stat.device_family} (${stat.os_family})`,
           clicks: stat.total_clicks,
         })),
-        clicks_by_country: geographicStats.slice(0, 10).map(stat => ({
-          country: getCountryDisplayName(stat.country) || stat.country,
-          clicks: stat.total_clicks,
-        })),
-        clicks_by_browser: browserStats.slice(0, 8).map(stat => ({
-          browser: stat.user_agent_family,
-          clicks: stat.total_clicks,
-        })),
+        clicks_by_country: clicksByCountry(geographicStats, 10).map(({ name, clicks }) => ({ country: name, clicks })),
+        clicks_by_browser: clicksByBrowser(browserStats, 8).map(({ name, clicks }) => ({ browser: name, clicks })),
       };
 
       setAnalytics(analyticsData);

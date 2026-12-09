@@ -20,7 +20,6 @@ import { useRoutesPage } from './useRoutesPage';
 import {
   ClicksPeriod,
   DEFAULT_ROUTES_QUERY,
-  ROUTES_PAGE_SIZE,
   RoutesQuery,
   isRouteBlocked,
   shortUrl,
@@ -46,8 +45,35 @@ export const parseRoutesPath = (
   return null;
 };
 
-export const routePath = (id: string, sub?: 'edit' | 'qr') =>
-  `/routes/${encodeURIComponent(id)}${sub ? `/${sub}` : ''}`;
+/** The query parameter listing the routes being compared, comma-separated. */
+export const COMPARE_PARAM = 'compare';
+
+// The ids of the routes being compared, in order and without duplicates, or
+// null when the URL compares fewer than two routes.
+export const parseCompare = (search: string): string[] | null => {
+  const raw = search
+    .replace(/^\?/, '')
+    .split('&')
+    .find((pair) => pair.startsWith(`${COMPARE_PARAM}=`));
+  if (!raw) return null;
+  const ids: string[] = [];
+  for (const part of raw.slice(COMPARE_PARAM.length + 1).split(',')) {
+    let id: string;
+    try {
+      id = decodeURIComponent(part).trim();
+    } catch {
+      continue;
+    }
+    if (id && !ids.includes(id)) ids.push(id);
+  }
+  return ids.length >= 2 ? ids : null;
+};
+
+export const routePath = (id: string, sub?: 'edit' | 'qr', compareIds?: string[] | null) =>
+  `/routes/${encodeURIComponent(id)}${sub ? `/${sub}` : ''}` +
+  (compareIds && compareIds.length >= 2
+    ? `?${COMPARE_PARAM}=${compareIds.map(encodeURIComponent).join(',')}`
+    : '');
 
 export const LAYOUT_STORAGE_KEY = 'shortas.routesLayout';
 
@@ -61,6 +87,8 @@ const readLayout = (): RoutesLayout => {
 };
 
 const routeHref = (route: RouteDto) => (route.id ? routePath(route.id) : '/routes');
+
+const NO_IDS: string[] = [];
 
 const RoutesPage: React.FC = () => {
   const { workspaces, currentWorkspaceId, refreshEntitlements } = useWorkspace();
@@ -81,6 +109,11 @@ const RoutesPage: React.FC = () => {
   const routeId = parsedPath?.routeId ?? null;
   const isEditing = view === 'new' || view === 'edit';
   const hasDetail = view !== 'list';
+  // A comparison is addressed by ?compare= on a route's analytics, edit or QR view.
+  const compareIds = useMemo(() => parseCompare(location.search), [location.search]);
+  const inCompare = compareIds !== null && routeId !== null;
+  /** The compared ids to keep in links from the current view. */
+  const keepCompare = inCompare ? compareIds : null;
 
   // What the table lists; the rail lists the same. Kept while moving between
   // views, reset when the workspace changes.
@@ -102,35 +135,55 @@ const RoutesPage: React.FC = () => {
     setQuery((q) => ({ ...q, ...change, page: change.page ?? 1 }));
   }, []);
 
-  // The rail starts with the table's page and can load the pages after it.
-  const [railExtra, setRailExtra] = useState<RouteDto[]>([]);
-  const [railLoadingMore, setRailLoadingMore] = useState(false);
-  useEffect(() => {
-    setRailExtra([]);
-  }, [data.routes]);
-  const railRoutes = useMemo(() => [...data.routes, ...railExtra], [data.routes, railExtra]);
-  const railShownThrough = (query.page - 1) * ROUTES_PAGE_SIZE + railRoutes.length;
-  const railHasMore = railShownThrough < data.totalCount;
-  const loadMoreIntoRail = async () => {
-    setRailLoadingMore(true);
-    try {
-      const nextPage = query.page + Math.ceil(railRoutes.length / ROUTES_PAGE_SIZE);
-      const more = await data.loadPage(nextPage);
-      setRailExtra((extra) => [...extra, ...more]);
-    } catch (err) {
-      console.error('Failed to load more routes:', err);
-      showToast('Failed to load more routes.', 'error');
-    } finally {
-      setRailLoadingMore(false);
-    }
+  // Routes selected on the cards, in the order they were ticked. Kept while
+  // moving between views and pages, cleared when the workspace changes.
+  const [selection, setSelection] = useState<RouteDto[]>([]);
+  const selectedIds = useMemo(
+    () => new Set(selection.map((r) => r.id).filter((id): id is string => !!id)),
+    [selection]
+  );
+  const toggleSelect = useCallback((route: RouteDto) => {
+    if (!route.id) return;
+    setSelection((sel) =>
+      sel.some((r) => r.id === route.id) ? sel.filter((r) => r.id !== route.id) : [...sel, route]
+    );
+  }, []);
+  const clearSelection = useCallback(() => setSelection([]), []);
+  const compareSelection = () => {
+    const ids = selection.map((r) => r.id).filter((id): id is string => !!id);
+    if (ids.length >= 2) navigate(routePath(ids[0], undefined, ids));
   };
 
-  // Full route fetched by id when the URL points at a route that isn't
-  // loaded (deep link, or on another page of the results).
-  const [fetchedRoute, setFetchedRoute] = useState<RouteDto | null>(null);
-  const activeRoute: RouteDto | null = routeId
-    ? railRoutes.find((r) => r.id === routeId) ?? (fetchedRoute?.id === routeId ? fetchedRoute : null)
-    : null;
+  // Full routes fetched by id when the URL points at routes that aren't on
+  // the loaded page (deep link, comparison, or another page of the results).
+  // Ids that could not be fetched are remembered so they aren't retried.
+  const [fetchedRoutes, setFetchedRoutes] = useState<Record<string, RouteDto>>({});
+  const [failedIds, setFailedIds] = useState<ReadonlySet<string>>(() => new Set());
+  const fetchingRef = useRef(new Set<string>());
+  const fetchGenerationRef = useRef(0);
+  const forgetFetched = (id: string) =>
+    setFetchedRoutes((fetched) => {
+      if (!(id in fetched)) return fetched;
+      const { [id]: _dropped, ...rest } = fetched;
+      return rest;
+    });
+  const markFailed = (id: string) => setFailedIds((failed) => new Set(failed).add(id));
+
+  // The freshest copy of a route: the loaded page, then a fetched copy, then
+  // the copy kept with the selection while a fresh one is fetched.
+  const findRoute = (id: string): RouteDto | null =>
+    data.routes.find((r) => r.id === id) ??
+    fetchedRoutes[id] ??
+    selection.find((r) => r.id === id) ??
+    null;
+
+  const activeRoute: RouteDto | null = routeId ? findRoute(routeId) : null;
+  const compareRoutes: RouteDto[] = inCompare
+    ? (compareIds ?? NO_IDS)
+        .filter((id) => !failedIds.has(id))
+        .map(findRoute)
+        .filter((r): r is RouteDto => r !== null)
+    : [];
   const selectedRoute = view === 'detail' ? activeRoute : null;
   const editingRoute = view === 'edit' ? activeRoute : null;
   const qrDesignerRoute = view === 'qr' ? activeRoute : null;
@@ -178,7 +231,11 @@ const RoutesPage: React.FC = () => {
       // The route on screen may not be in the new workspace: return to the
       // list rather than leave a route that's gone on screen.
       setQuery(DEFAULT_ROUTES_QUERY);
-      setFetchedRoute(null);
+      setSelection([]);
+      fetchGenerationRef.current += 1;
+      fetchingRef.current.clear();
+      setFetchedRoutes({});
+      setFailedIds(new Set());
       navigate('/routes');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -189,31 +246,52 @@ const RoutesPage: React.FC = () => {
     if (!parsedPath) navigate('/routes', { replace: true });
   }, [parsedPath, navigate]);
 
-  // Resolve a route id that isn't loaded by fetching it.
+  // Fetch the shown and compared routes that aren't on the loaded page.
+  const wantedKey = [routeId, ...(inCompare ? compareIds ?? NO_IDS : NO_IDS)].filter(Boolean).join(',');
   useEffect(() => {
-    if (!routeId || data.loading) return;
-    if (railRoutes.some((r) => r.id === routeId)) return;
-    if (fetchedRoute?.id === routeId) return;
-    let cancelled = false;
-    apiService.routes
-      .get(routeId)
-      .then((route: RouteDto) => {
-        if (cancelled) return;
-        if (route?.id) setFetchedRoute(route);
-        else navigate('/routes', { replace: true });
-      })
-      .catch(() => {
-        if (!cancelled) navigate('/routes', { replace: true });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [routeId, railRoutes, data.loading, fetchedRoute, navigate]);
+    if (!wantedKey || data.loading) return;
+    const generation = fetchGenerationRef.current;
+    const missing = Array.from(new Set(wantedKey.split(','))).filter(
+      (id) =>
+        !data.routes.some((r) => r.id === id) &&
+        !(id in fetchedRoutes) &&
+        !failedIds.has(id) &&
+        !fetchingRef.current.has(id)
+    );
+    missing.forEach((id) => {
+      fetchingRef.current.add(id);
+      apiService.routes
+        .get(id)
+        .then((route: RouteDto) => {
+          if (generation !== fetchGenerationRef.current) return;
+          if (route?.id) setFetchedRoutes((fetched) => ({ ...fetched, [id]: route }));
+          else markFailed(id);
+        })
+        .catch(() => {
+          if (generation === fetchGenerationRef.current) markFailed(id);
+        })
+        .finally(() => {
+          if (generation === fetchGenerationRef.current) fetchingRef.current.delete(id);
+        });
+    });
+  }, [wantedKey, data.routes, data.loading, fetchedRoutes, failedIds]);
+
+  // The shown route could not be found: back to the list, and let a later
+  // visit to the same id try again.
+  useEffect(() => {
+    if (!routeId || !failedIds.has(routeId)) return;
+    setFailedIds((failed) => {
+      const next = new Set(failed);
+      next.delete(routeId);
+      return next;
+    });
+    navigate('/routes', { replace: true });
+  }, [routeId, failedIds, navigate]);
 
   // Parent of the current view: edit/qr return to the route's analytics,
   // new/detail return to the list.
   const parentPath =
-    (view === 'edit' || view === 'qr') && routeId ? routePath(routeId) : '/routes';
+    (view === 'edit' || view === 'qr') && routeId ? routePath(routeId, undefined, keepCompare) : '/routes';
 
   useEffect(() => {
     if (view !== 'qr' && !isEditing) return;
@@ -250,11 +328,11 @@ const RoutesPage: React.FC = () => {
   }, [isEditing, view, navigate]);
 
   const handleEditRoute = (route: RouteDto) => {
-    if (route.id) navigate(routePath(route.id, 'edit'));
+    if (route.id) navigate(routePath(route.id, 'edit', keepCompare));
   };
 
   const handleOpenQr = (route: RouteDto) => {
-    if (route.id) navigate(routePath(route.id, 'qr'));
+    if (route.id) navigate(routePath(route.id, 'qr', keepCompare));
   };
 
   const handleCopyRouteUrl = async (route: RouteDto) => {
@@ -279,12 +357,17 @@ const RoutesPage: React.FC = () => {
       return;
     }
     try {
-      await apiService.routes.delete(route.id);
-      await data.reload();
-      if (routeId === route.id) {
-        setFetchedRoute(null);
+      const deletedId = route.id;
+      await apiService.routes.delete(deletedId);
+      setSelection((sel) => sel.filter((r) => r.id !== deletedId));
+      forgetFetched(deletedId);
+      if (routeId === deletedId) {
         navigate('/routes');
+      } else {
+        // A deleted route drops out of the comparison.
+        markFailed(deletedId);
       }
+      await data.reload();
     } catch (err) {
       console.error('Failed to delete route:', err);
       showToast('Failed to delete route. Please try again.', 'error');
@@ -313,7 +396,7 @@ const RoutesPage: React.FC = () => {
   };
 
   // Routes the plan keeps active, among those loaded: what a suspended one can swap with.
-  const activeRoutes = railRoutes.filter((r) => r.id && !r.suspendedByPlan);
+  const activeRoutes = data.routes.filter((r) => r.id && !r.suspendedByPlan);
 
   const handleSwapRoute = async (route: RouteDto, withId: string) => {
     if (!route.id) return;
@@ -405,6 +488,10 @@ const RoutesPage: React.FC = () => {
           notice={notice && <div className="rp-notice">{notice}</div>}
           layout={layout}
           onLayoutChange={changeLayout}
+          selectedIds={selectedIds}
+          onToggleSelect={toggleSelect}
+          onClearSelection={clearSelection}
+          onCompare={compareSelection}
         />
       </div>
     );
@@ -413,113 +500,112 @@ const RoutesPage: React.FC = () => {
   const inert = isEditing || view === 'qr';
 
   return (
-    <div className={`routes-page has-detail${inert ? ' editing' : ''}`}>
-      <RoutesRail
-        routes={railRoutes}
-        currentId={routeId}
-        search={query.search}
-        onSearch={(search) => changeQuery({ search })}
-        loading={data.loading}
-        hasMore={railHasMore}
-        loadingMore={railLoadingMore}
-        onLoadMore={loadMoreIntoRail}
-        routeHref={routeHref}
-        onBack={() => navigate('/routes')}
-        inert={inert}
-        iconRefreshKey={iconRefreshKey}
-      />
+    <div className={`routes-page has-detail${inCompare ? ' with-rail' : ''}${inert ? ' editing' : ''}`}>
+      <div className="rp-panes">
+        {inCompare && (
+          <RoutesRail
+            routes={compareRoutes}
+            currentId={routeId}
+            routeHref={(route) => (route.id ? routePath(route.id, undefined, compareIds) : '/routes')}
+            onBack={() => navigate('/routes')}
+            inert={inert}
+            iconRefreshKey={iconRefreshKey}
+          />
+        )}
 
-      <div className="rp-detail">
-        <div className="rs-mobile-back">
-          <button
-            type="button"
-            className="btn btn-outline btn-sm"
-            onClick={() => navigate('/routes')}
-          >
-            <ChevronLeft size={16} />
-            Routes
-          </button>
-        </div>
-        {readOnly && <div className="rp-detail-notice"><SuspendedWorkspaceHint /></div>}
-        {routeId && !activeRoute ? (
-          <div className="welcome-content">
-            <LoadingSpinner />
+        <div className="rp-detail">
+          <div className="rs-mobile-back">
+            <button
+              type="button"
+              className="btn btn-outline btn-sm"
+              onClick={() => navigate('/routes')}
+            >
+              <ChevronLeft size={16} />
+              Routes
+            </button>
           </div>
-        ) : qrDesignerRoute ? (() => {
-          const domain = qrDesignerRoute.domain?.name ?? '';
-          const link = (qrDesignerRoute.link ?? '').replace(/^\//, '');
-          const qrUrl = domain ? `http://${domain}/${link}` : '';
-          return (
+          {readOnly && <div className="rp-detail-notice"><SuspendedWorkspaceHint /></div>}
+          {routeId && !activeRoute ? (
+            <div className="welcome-content">
+              <LoadingSpinner />
+            </div>
+          ) : qrDesignerRoute ? (() => {
+            const domain = qrDesignerRoute.domain?.name ?? '';
+            const link = (qrDesignerRoute.link ?? '').replace(/^\//, '');
+            const qrUrl = domain ? `http://${domain}/${link}` : '';
+            return (
+              <div className="route-qr-content" style={{ padding: '1.5rem' }}>
+                <div className="route-qr-header" style={{ marginBottom: '1rem' }}>
+                  <h2 style={{ margin: '0 0 0.25rem 0', fontSize: '1.25rem' }}>QR Code</h2>
+                  {qrUrl && <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--text-muted)' }}>{qrUrl}</p>}
+                </div>
+                {qrUrl ? (
+                  <QRCodeDesigner
+                    url={qrUrl}
+                    routeId={qrDesignerRoute.id}
+                    ownerId={qrDesignerRoute.properties?.ownerId}
+                  />
+                ) : (
+                  <div className="db-empty" style={{ padding: '3rem 2rem' }}>
+                    <p>This route has no domain. Assign a domain to generate a QR code URL.</p>
+                  </div>
+                )}
+                <div style={{ marginTop: '1.5rem', display: 'flex', justifyContent: 'flex-end' }}>
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    onClick={() => navigate(parentPath)}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            );
+          })() : isEditing ? (
             <div className="route-qr-content" style={{ padding: '1.5rem' }}>
               <div className="route-qr-header" style={{ marginBottom: '1rem' }}>
-                <h2 style={{ margin: '0 0 0.25rem 0', fontSize: '1.25rem' }}>QR Code</h2>
-                {qrUrl && <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--text-muted)' }}>{qrUrl}</p>}
+                <h2 style={{ margin: '0 0 0.25rem 0', fontSize: '1.25rem' }}>
+                  {editingRoute ? 'Edit Route' : 'Create New Route'}
+                </h2>
+                <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--text-muted)' }}>
+                  {editingRoute ? 'Update destination and options' : 'Set up a new shortened link'}
+                </p>
               </div>
-              {qrUrl ? (
-                <QRCodeDesigner
-                  url={qrUrl}
-                  routeId={qrDesignerRoute.id}
-                  ownerId={qrDesignerRoute.properties?.ownerId}
-                />
-              ) : (
-                <div className="db-empty" style={{ padding: '3rem 2rem' }}>
-                  <p>This route has no domain. Assign a domain to generate a QR code URL.</p>
-                </div>
-              )}
-              <div style={{ marginTop: '1.5rem', display: 'flex', justifyContent: 'flex-end' }}>
-                <button
-                  type="button"
-                  className="btn btn-outline"
-                  onClick={() => navigate(parentPath)}
-                >
-                  Cancel
-                </button>
-              </div>
+              <RouteForm
+                route={editingRoute}
+                domains={domains}
+                workspaces={workspaces}
+                showWorkspace
+                onSave={async (formData) => {
+                  let savedId: string | undefined;
+                  if (editingRoute?.id) {
+                    await apiService.routes.update(editingRoute.id, formData);
+                    savedId = editingRoute.id;
+                  } else {
+                    const created = await apiService.routes.create(formData);
+                    savedId = created?.id;
+                  }
+                  // Fetch the saved route again unless the reloaded page has it.
+                  if (savedId) forgetFetched(savedId);
+                  await data.reload();
+                  navigate(savedId ? routePath(savedId, undefined, keepCompare) : '/routes');
+                  scheduleIconRefresh();
+                }}
+                onCancel={() => navigate(parentPath)}
+              />
             </div>
-          );
-        })() : isEditing ? (
-          <div className="route-qr-content" style={{ padding: '1.5rem' }}>
-            <div className="route-qr-header" style={{ marginBottom: '1rem' }}>
-              <h2 style={{ margin: '0 0 0.25rem 0', fontSize: '1.25rem' }}>
-                {editingRoute ? 'Edit Route' : 'Create New Route'}
-              </h2>
-              <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--text-muted)' }}>
-                {editingRoute ? 'Update destination and options' : 'Set up a new shortened link'}
-              </p>
-            </div>
-            <RouteForm
-              route={editingRoute}
-              domains={domains}
+          ) : selectedRoute ? (
+            <RouteDetail
+              route={selectedRoute}
+              readOnly={readOnly}
+              workspaceId={currentWorkspaceId}
               workspaces={workspaces}
-              showWorkspace
-              onSave={async (formData) => {
-                let savedId: string | undefined;
-                if (editingRoute?.id) {
-                  await apiService.routes.update(editingRoute.id, formData);
-                  savedId = editingRoute.id;
-                } else {
-                  const created = await apiService.routes.create(formData);
-                  savedId = created?.id;
-                }
-                setFetchedRoute(null);
-                await data.reload();
-                navigate(savedId ? routePath(savedId) : '/routes');
-                scheduleIconRefresh();
-              }}
-              onCancel={() => navigate(parentPath)}
+              analyticsPaused={analyticsPaused}
+              onEdit={handleEditRoute}
+              onQr={handleOpenQr}
             />
-          </div>
-        ) : selectedRoute ? (
-          <RouteDetail
-            route={selectedRoute}
-            readOnly={readOnly}
-            workspaceId={currentWorkspaceId}
-            workspaces={workspaces}
-            analyticsPaused={analyticsPaused}
-            onEdit={handleEditRoute}
-            onQr={handleOpenQr}
-          />
-        ) : null}
+          ) : null}
+        </div>
       </div>
     </div>
   );

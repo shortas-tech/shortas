@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Edit,
   Search,
@@ -26,7 +26,7 @@ import {
   CartesianGrid
 } from 'recharts';
 import { apiService, RouteDto, WorkspaceDto } from '../../services/api';
-import { getCountryDisplayName } from '../../utils/countries';
+import { clicksByBrowser, clicksByCountry } from '../../utils/clickStats';
 import LoadingSpinner from '../LoadingSpinner';
 import { displayDest, shortUrl } from './routeHelpers';
 import RefreshButton from '../RefreshButton';
@@ -140,8 +140,12 @@ const RouteDetail: React.FC<RouteDetailProps> = ({
   const [analytics, setAnalytics] = useState<any>(null);
   const [analyticsLoading, setAnalyticsLoading] = useState(false);
   const [timeRange, setTimeRange] = useState('7d');
+  // Only the latest request may update the view: switching routes quickly
+  // must not let a slower answer for an earlier route overwrite it.
+  const requestRef = useRef(0);
 
   const fetchAnalytics = useCallback(async (route: Pick<RouteDto, 'id'>) => {
+    const request = ++requestRef.current;
     try {
       setAnalyticsLoading(true);
 
@@ -183,20 +187,12 @@ const RouteDetail: React.FC<RouteDetailProps> = ({
         uniqueVisitors: totals.uniqueClicks,
         humanClicks: totals.humanClicks,
         botClicks: totals.botClicks,
-        topCountries: geographicStats.slice(0, 10).map(stat => {
-          const percentage = totals.totalClicks > 0
-            ? (stat.total_clicks / totals.totalClicks) * 100
-            : 0;
-          return {
-            name: getCountryDisplayName(stat.country) || stat.country,
-            clicks: stat.total_clicks,
-            percentage: Math.round(percentage)
-          };
-        }),
-        topBrowsers: browserStats.slice(0, 8).map(stat => ({
-          name: stat.user_agent_family,
-          clicks: stat.total_clicks,
+        topCountries: clicksByCountry(geographicStats, 10).map(({ name, clicks }) => ({
+          name,
+          clicks,
+          percentage: totals.totalClicks > 0 ? Math.round((clicks / totals.totalClicks) * 100) : 0,
         })),
+        topBrowsers: clicksByBrowser(browserStats, 8),
         topDevices: deviceStats.slice(0, 8).map(stat => ({
           device: `${stat.device_family} (${stat.os_family})`,
           clicks: stat.total_clicks,
@@ -211,20 +207,21 @@ const RouteDetail: React.FC<RouteDetailProps> = ({
         })),
       };
 
-      setAnalytics(analyticsData);
+      if (request === requestRef.current) setAnalytics(analyticsData);
     } catch (err: any) {
       console.error('Failed to fetch analytics:', err);
+      // Don't leave another route's figures on screen.
+      if (request === requestRef.current) setAnalytics(null);
     } finally {
-      setAnalyticsLoading(false);
+      if (request === requestRef.current) setAnalyticsLoading(false);
     }
   }, [timeRange]);
 
   // Refetch analytics when the route id or time range changes. Keyed on the
-  // id (not the object) so list refreshes don't refetch.
+  // id (not the object) so list refreshes don't refetch. The previous
+  // figures stay, dimmed, until the new ones arrive, so moving between
+  // compared routes keeps the page's height and scroll position.
   const routeId = selectedRoute.id ?? null;
-  useEffect(() => {
-    setAnalytics(null);
-  }, [routeId]);
   useEffect(() => {
     if (routeId) fetchAnalytics({ id: routeId });
   }, [routeId, fetchAnalytics]);
@@ -335,7 +332,11 @@ const RouteDetail: React.FC<RouteDetailProps> = ({
       ) : analyticsLoading && !analytics ? (
         <LoadingSpinner message="Loading analytics..." />
       ) : analytics ? (
-        <div className={`route-analytics-body${analyticsLoading ? ' content-refreshing' : ''}`} aria-busy={analyticsLoading}>
+        <div
+          className={`route-analytics-body${analyticsLoading ? ' content-refreshing' : ''}`}
+          aria-busy={analyticsLoading}
+          data-testid="route-analytics-body"
+        >
 
           {/* Stats Cards - same style as dashboard */}
           <div className="stats-grid">
@@ -344,7 +345,7 @@ const RouteDetail: React.FC<RouteDetailProps> = ({
                 <MousePointer size={22} />
               </div>
               <div className="stats-content">
-                <div className="stats-value">
+                <div className="stats-value" data-testid="route-total-clicks">
                   {typeof analytics.totalClicks === 'number' ? analytics.totalClicks.toLocaleString() : analytics.totalClicks || '0'}
                 </div>
                 <div className="stats-label">Total Clicks</div>
@@ -474,9 +475,9 @@ const RouteDetail: React.FC<RouteDetailProps> = ({
               </div>
               <div className="chart-body">
                 {analytics.topCountries.length > 0 ? (
-                  <div className="rs-country-list">
+                  <div className="rs-country-list" role="list" aria-label="Top countries">
                     {analytics.topCountries.map((country: any, index: number) => (
-                      <div key={country.name} className="rs-country-row">
+                      <div key={country.name} className="rs-country-row" role="listitem">
                         <span className="rs-country-rank">{index + 1}</span>
                         <span className="rs-country-name">{country.name}</span>
                         <div className="rs-country-bar-wrap">

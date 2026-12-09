@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronLeft, RefreshCw, Search } from 'lucide-react';
+import { ChevronLeft } from 'lucide-react';
 import { RouteDto } from '../../services/api';
 import RouteIcon from './RouteIcon';
 import { statusBadgeClass, statusLabel } from './routeHelpers';
@@ -8,12 +8,6 @@ import { statusBadgeClass, statusLabel } from './routeHelpers';
 interface RoutesRailProps {
   routes: RouteDto[];
   currentId: string | null;
-  search: string;
-  onSearch: (search: string) => void;
-  loading: boolean;
-  hasMore: boolean;
-  loadingMore: boolean;
-  onLoadMore: () => void;
   routeHref: (route: RouteDto) => string;
   onBack: () => void;
   /** Dimmed and unresponsive while a form or the QR designer is shown. */
@@ -21,25 +15,20 @@ interface RoutesRailProps {
   iconRefreshKey: number;
 }
 
-/** The narrow list of routes beside a route's detail views: the list's cards
- * without the destination or clicks. */
+/** The narrow list of the compared routes beside their detail views: the
+ * list's cards without the destination or clicks. Below 900px it is a strip
+ * above the detail. */
 const RoutesRail: React.FC<RoutesRailProps> = ({
   routes,
   currentId,
-  search,
-  onSearch,
-  loading,
-  hasMore,
-  loadingMore,
-  onLoadMore,
   routeHref,
   onBack,
   inert,
   iconRefreshKey,
 }) => (
   <aside
-    className={`rp-rail${inert ? ' inert' : ''}`}
-    aria-label="Routes"
+    className={`rp-rail compare${inert ? ' inert' : ''}`}
+    aria-label="Compared routes"
     aria-disabled={inert || undefined}
     data-testid="routes-rail"
   >
@@ -48,17 +37,7 @@ const RoutesRail: React.FC<RoutesRailProps> = ({
         <ChevronLeft size={14} />
         All routes
       </button>
-      <div className="search-box rp-rail-search">
-        {loading && search.trim() ? <RefreshCw size={14} className="icon-spin" /> : <Search size={14} />}
-        <input
-          type="text"
-          placeholder="Search routes..."
-          aria-label="Search routes in the rail"
-          value={search}
-          tabIndex={inert ? -1 : undefined}
-          onChange={(e) => onSearch(e.target.value)}
-        />
-      </div>
+      <span className="rp-rail-title">Comparing {routes.length}</span>
     </div>
     <nav className="rp-rail-list">
       {routes.map((route) => {
@@ -88,18 +67,6 @@ const RoutesRail: React.FC<RoutesRailProps> = ({
           </Link>
         );
       })}
-      {!loading && routes.length === 0 && <p className="rp-rail-empty">No routes found</p>}
-      {hasMore && (
-        <button
-          type="button"
-          className="btn btn-outline btn-sm rp-rail-more"
-          onClick={onLoadMore}
-          disabled={loadingMore}
-          tabIndex={inert ? -1 : undefined}
-        >
-          {loadingMore ? 'Loading…' : 'Load more'}
-        </button>
-      )}
     </nav>
   </aside>
 );

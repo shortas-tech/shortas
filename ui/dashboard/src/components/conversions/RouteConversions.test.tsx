@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import RouteConversions from './RouteConversions';
 import { apiService, ConversionFigures, ConversionSummaryItem } from '../../services/api';
@@ -93,4 +93,23 @@ test('reports a failure', async () => {
   routeSummary.mockRejectedValue(new Error('x'));
   show();
   expect(await screen.findByText('Conversions are unavailable right now.')).toBeInTheDocument();
+});
+
+test('keeps the previous figures, dimmed, while another route loads', async () => {
+  routeSummary.mockResolvedValue([item('c1', 'Purchase', { conversions: 0 })]);
+  const view = show();
+  await screen.findByText('No conversions in this period');
+  let resolve: (v: ConversionSummaryItem[]) => void = () => {};
+  routeSummary.mockReturnValue(new Promise((r) => { resolve = r; }));
+  view.rerender(
+    <MemoryRouter>
+      <RouteConversions workspaceId="w1" routeId="r2" range="7d" canManage />
+    </MemoryRouter>
+  );
+  expect(screen.queryByText('Loading…')).toBeNull();
+  expect(screen.getByText('No conversions in this period')).toBeInTheDocument();
+  expect(screen.getByTestId('route-conversions-body')).toHaveClass('content-refreshing');
+  resolve([]);
+  expect(await screen.findByText('Not tracked')).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByTestId('route-conversions-body')).not.toHaveClass('content-refreshing'));
 });

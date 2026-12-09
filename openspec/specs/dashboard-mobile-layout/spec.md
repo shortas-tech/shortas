@@ -157,7 +157,7 @@ After a route is saved, the system SHALL show that route's analytics view.
 - **THEN** the URL becomes `/routes/<new route id>`
 
 ### Requirement: Routes page shows one pane at a time on narrow viewports
-At viewport widths of 900px and below, the Routes page SHALL show only the route list at `/routes`, and only the detail pane at full viewport width on any other Routes URL, without the route rail. Above 900px, `/routes` SHALL show the route list alone at full content width, and every other Routes URL SHALL show the route rail beside the detail pane.
+At viewport widths of 900px and below, the Routes page SHALL show only the route list at `/routes`, and only the detail pane at full viewport width on any other Routes URL, without the route rail. During a comparison at these widths, the compared routes SHALL be shown as a horizontally scrolling strip above the detail pane, from which the user can switch between them. Above 900px, `/routes` SHALL show the route list alone at full content width, other Routes URLs SHALL show the detail pane alone at full content width, and a comparison SHALL show the route rail beside the detail pane.
 
 #### Scenario: Create route on a phone
 - **GIVEN** a viewport 375px wide on `/routes`
@@ -177,7 +177,17 @@ At viewport widths of 900px and below, the Routes page SHALL show only the route
 #### Scenario: Desktop unchanged
 - **GIVEN** a viewport wider than 900px
 - **WHEN** the user opens `/routes/new`
-- **THEN** the route rail and the create form are shown side by side
+- **THEN** the create form fills the content width and no route rail is shown
+
+#### Scenario: Desktop comparison
+- **GIVEN** a viewport wider than 900px
+- **WHEN** the user compares `alpha` and `beta`
+- **THEN** the route rail listing `alpha` and `beta` is shown beside `alpha`'s analytics
+
+#### Scenario: Comparison on a phone
+- **GIVEN** a viewport 375px wide comparing `alpha` and `beta`, showing `alpha`
+- **WHEN** the user taps `beta` in the strip above the analytics
+- **THEN** `beta`'s analytics are shown, the page does not scroll horizontally, and the side rail is not shown
 
 ### Requirement: Back to Routes control on narrow viewports
 At viewport widths of 900px and below, every Routes detail view SHALL show a control that returns to the route list.

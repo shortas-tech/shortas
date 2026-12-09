@@ -32,6 +32,9 @@ function renderList(props: Partial<React.ComponentProps<typeof RoutesList>> = {}
   const onPeriodChange = jest.fn();
   const onOpen = jest.fn();
   const onLayoutChange = jest.fn();
+  const onToggleSelect = jest.fn();
+  const onClearSelection = jest.fn();
+  const onCompare = jest.fn();
   const utils = render(
     <MemoryRouter>
       <RoutesList
@@ -52,11 +55,15 @@ function renderList(props: Partial<React.ComponentProps<typeof RoutesList>> = {}
         createControl={<button>New route</button>}
         layout="list"
         onLayoutChange={onLayoutChange}
+        selectedIds={new Set<string>()}
+        onToggleSelect={onToggleSelect}
+        onClearSelection={onClearSelection}
+        onCompare={onCompare}
         {...props}
       />
     </MemoryRouter>
   );
-  return { ...utils, onQueryChange, onPeriodChange, onOpen, onLayoutChange };
+  return { ...utils, onQueryChange, onPeriodChange, onOpen, onLayoutChange, onToggleSelect, onClearSelection, onCompare };
 }
 
 const cardOf = (text: string) => screen.getByText(text).closest('li') as HTMLElement;
@@ -202,5 +209,48 @@ describe('RoutesList layouts', () => {
     expect(within(group).getByRole('button', { name: 'List' })).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(within(group).getByRole('button', { name: 'Grid' }));
     expect(onLayoutChange).toHaveBeenCalledWith('grid');
+  });
+});
+
+describe('RoutesList selection', () => {
+  it('puts a checkbox first on each card that selects without opening', () => {
+    const { onToggleSelect, onOpen } = renderList();
+    const box = within(cardOf('first')).getByRole('checkbox', { name: 'Select first' });
+    // Before everything else on the card, starting with the link.
+    const link = within(cardOf('first')).getByRole('link', { name: 'first' });
+    expect(box.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(box).not.toBeChecked();
+    fireEvent.click(box);
+    expect(onToggleSelect).toHaveBeenCalledWith(expect.objectContaining({ id: 'r1' }));
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it('ticks the selected routes', () => {
+    renderList({ selectedIds: new Set(['r2']) });
+    expect(screen.getByRole('checkbox', { name: 'Select first' })).not.toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Select blocked-one' })).toBeChecked();
+    expect(cardOf('blocked-one')).toHaveClass('selected');
+  });
+
+  it('shows no selection bar when nothing is selected', () => {
+    renderList();
+    expect(screen.queryByRole('group', { name: 'Selected routes' })).toBeNull();
+  });
+
+  it('shows the count and Clear, but no Compare, for one route', () => {
+    const { onClearSelection } = renderList({ selectedIds: new Set(['r1']) });
+    const bar = screen.getByRole('group', { name: 'Selected routes' });
+    expect(within(bar).getByText('1 selected')).toBeInTheDocument();
+    expect(within(bar).queryByRole('button', { name: /Compare/ })).toBeNull();
+    fireEvent.click(within(bar).getByRole('button', { name: /Clear/ }));
+    expect(onClearSelection).toHaveBeenCalled();
+  });
+
+  it('offers Compare from two routes', () => {
+    const { onCompare } = renderList({ selectedIds: new Set(['r1', 'r9']) });
+    const bar = screen.getByRole('group', { name: 'Selected routes' });
+    expect(within(bar).getByText('2 selected')).toBeInTheDocument();
+    fireEvent.click(within(bar).getByRole('button', { name: /Compare/ }));
+    expect(onCompare).toHaveBeenCalled();
   });
 });

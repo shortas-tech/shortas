@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { BarChart3, ChevronLeft, ChevronRight, LayoutGrid, LayoutList, RefreshCw, Search } from 'lucide-react';
+import { BarChart3, ChevronLeft, ChevronRight, Columns, LayoutGrid, LayoutList, RefreshCw, Search, X } from 'lucide-react';
 import { RouteDto, RouteSort } from '../../services/api';
 import Dropdown from '../Dropdown';
 import RefreshButton from '../RefreshButton';
@@ -69,6 +69,12 @@ interface RoutesListProps {
   notice?: React.ReactNode;
   layout: RoutesLayout;
   onLayoutChange: (layout: RoutesLayout) => void;
+  /** Ids of the selected routes, on any page. */
+  selectedIds: Set<string>;
+  onToggleSelect: (route: RouteDto) => void;
+  onClearSelection: () => void;
+  /** Opens the comparison of the selected routes. */
+  onCompare: () => void;
 }
 
 const ClicksCell: React.FC<{ clicks: RouteClicks; routeId?: string }> = ({ clicks, routeId }) => {
@@ -157,6 +163,29 @@ const StatusBadges: React.FC<{ route: RouteDto }> = ({ route }) => (
   </>
 );
 
+/** How many routes are selected, with Clear and, from two routes, Compare. */
+const SelectionBar: React.FC<{ count: number; onClear: () => void; onCompare: () => void }> = ({
+  count,
+  onClear,
+  onCompare,
+}) => (
+  <div className="rp-selection-bar" role="group" aria-label="Selected routes">
+    <span className="rp-selection-count" data-testid="routes-selected-count">
+      {count.toLocaleString()} selected
+    </span>
+    <button type="button" className="btn btn-outline btn-sm" onClick={onClear}>
+      <X size={14} />
+      Clear
+    </button>
+    {count >= 2 && (
+      <button type="button" className="btn btn-primary btn-sm" onClick={onCompare}>
+        <Columns size={14} />
+        Compare
+      </button>
+    )}
+  </div>
+);
+
 const EmptyRoutes: React.FC<{ query: RoutesQuery }> = ({ query }) => (
   <div className="rs-empty-list">
     <div className="rs-empty-list-icon">
@@ -191,6 +220,10 @@ const RoutesList: React.FC<RoutesListProps> = ({
   notice,
   layout,
   onLayoutChange,
+  selectedIds,
+  onToggleSelect,
+  onClearSelection,
+  onCompare,
 }) => {
   const clicksShown = clicks !== null;
   const searching = loading && query.search.trim() !== '';
@@ -276,11 +309,30 @@ const RoutesList: React.FC<RoutesListProps> = ({
               All routes
               <span className="badge badge-secondary" data-testid="routes-count">{totalCount.toLocaleString()}</span>
             </h3>
-            {clicksShown && <div className="rp-card-meta">Clicks over the last {PERIOD_DAYS_LABEL[period]}</div>}
+            {selectedIds.size > 0 ? (
+              <SelectionBar count={selectedIds.size} onClear={onClearSelection} onCompare={onCompare} />
+            ) : (
+              clicksShown && <div className="rp-card-meta">Clicks over the last {PERIOD_DAYS_LABEL[period]}</div>
+            )}
           </div>
           <ul className={`rp-cards${layout === 'grid' ? ' rp-cards-grid' : ''}`} aria-label="Routes">
-            {routes.map((route) => (
-              <li key={route.id || route.link} className="card rp-route-card" onClick={() => onOpen(route)}>
+            {routes.map((route) => {
+              const selected = !!route.id && selectedIds.has(route.id);
+              return (
+              <li
+                key={route.id || route.link}
+                className={`card rp-route-card${selected ? ' selected' : ''}`}
+                onClick={() => onOpen(route)}
+              >
+                <input
+                  type="checkbox"
+                  className="rp-route-card-check"
+                  aria-label={`Select ${route.link}`}
+                  checked={selected}
+                  disabled={!route.id}
+                  onClick={(e) => e.stopPropagation()}
+                  onChange={() => onToggleSelect(route)}
+                />
                 <RouteIcon route={route} iconRefreshKey={iconRefreshKey} />
                 <div className="rp-route-card-details">
                   <div className="rp-route-card-name">
@@ -316,7 +368,8 @@ const RoutesList: React.FC<RoutesListProps> = ({
                   <RouteActionsMenu routeLabel={route.link} groups={actionsFor(route)} />
                 </div>
               </li>
-            ))}
+              );
+            })}
           </ul>
           {!loading && routes.length === 0 && <EmptyRoutes query={query} />}
           <div className="card rp-cards-footer">

@@ -20,15 +20,26 @@ interface Props {
 const RouteConversions: React.FC<Props> = ({ workspaceId, routeId, range, canManage }) => {
   const [items, setItems] = useState<ConversionSummaryItem[] | null>(null);
   const [failed, setFailed] = useState(false);
+  // While another route or range loads, the previous figures stay, dimmed,
+  // so the section keeps its height.
+  const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
     let current = true;
-    setItems(null);
-    setFailed(false);
+    setRefreshing(true);
     apiService.conversions
       .routeSummary(workspaceId, routeId, periodDates(RANGE_DAYS[range] ?? 7))
-      .then((d) => current && setItems(d))
-      .catch(() => current && setFailed(true));
+      .then((d) => {
+        if (!current) return;
+        setItems(d);
+        setFailed(false);
+      })
+      .catch(() => {
+        if (!current) return;
+        setItems(null);
+        setFailed(true);
+      })
+      .finally(() => current && setRefreshing(false));
     return () => {
       current = false;
     };
@@ -95,7 +106,13 @@ const RouteConversions: React.FC<Props> = ({ workspaceId, routeId, range, canMan
         </h3>
         <p className="chart-desc">Conversions driven by this route. Rates use the click's date, totals the event's.</p>
       </div>
-      {body}
+      <div
+        className={refreshing && (items || failed) ? 'content-refreshing' : undefined}
+        aria-busy={refreshing}
+        data-testid="route-conversions-body"
+      >
+        {body}
+      </div>
     </section>
   );
 };

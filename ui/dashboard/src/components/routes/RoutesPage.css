@@ -230,6 +230,7 @@
   justify-content: space-between;
   gap: 1rem;
   flex-wrap: wrap;
+  min-height: 1.75rem;
   margin-bottom: 0.75rem;
 }
 
@@ -241,6 +242,48 @@
   font-size: 0.75rem;
   color: var(--text-muted);
   white-space: nowrap;
+}
+
+/* Selecting routes to compare */
+.rp-route-card-check {
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  accent-color: var(--color-primary);
+  cursor: pointer;
+}
+
+.rp-route-card.selected {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 1px var(--color-primary);
+}
+
+.rp-selection-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.rp-selection-count {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-right: 0.25rem;
+}
+
+/* Compact, and as tall as the header always is, so ticking the first route
+   doesn't push the cards down under the pointer. */
+.rp-selection-bar .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  width: auto;
+  height: 1.75rem;
+  min-height: 0;
+  padding: 0 0.625rem;
+  font-size: 0.75rem;
 }
 
 .rp-cards {
@@ -366,11 +409,11 @@
 
 .rp-cards-grid .rp-route-card {
   display: grid;
-  grid-template-columns: 38px minmax(0, 1fr) auto;
+  grid-template-columns: auto 38px minmax(0, 1fr) auto;
   grid-template-areas:
-    "icon name actions"
-    "meta meta meta"
-    "clicks clicks clicks";
+    "check icon name actions"
+    "meta meta meta meta"
+    "clicks clicks clicks clicks";
   align-items: center;
   column-gap: 0.875rem;
   row-gap: 0.75rem;
@@ -381,6 +424,7 @@
   display: contents;
 }
 
+.rp-cards-grid .rp-route-card-check { grid-area: check; }
 .rp-cards-grid .rp-route-card-icon { grid-area: icon; }
 .rp-cards-grid .rp-route-card-name { grid-area: name; gap: 0.5rem; }
 .rp-cards-grid .rp-route-card-actions { grid-area: actions; }
@@ -556,12 +600,23 @@
   padding: 0 0.25rem;
 }
 
-/* ===== DETAIL VIEWS WITH RAIL ===== */
+/* ===== DETAIL VIEWS, WITH THE RAIL WHILE COMPARING ===== */
+/* The detail views scroll with the window, as one page, so the app's footer
+   follows their content under both the rail and the detail. */
 .routes-page.has-detail {
-  display: flex;
-  height: calc(100vh - var(--topbar-height));
-  height: calc(100dvh - var(--topbar-height));
   background: var(--bg-primary);
+}
+
+/* .app-main is a scroll container that never scrolls (it grows with its
+   content); it would hold the rail in place instead of the window. */
+.app-main:has(.routes-page.has-detail) {
+  overflow: visible;
+}
+
+/* The rail and the detail, side by side. */
+.rp-panes {
+  display: flex;
+  align-items: flex-start;
 }
 
 .rp-rail {
@@ -569,7 +624,12 @@
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  border-right: 1px solid var(--border-primary);
+  /* Stays in view under the top bar while the page scrolls; its own list
+     scrolls when there are more routes than fit. */
+  position: sticky;
+  top: var(--topbar-height);
+  max-height: calc(100vh - var(--topbar-height));
+  max-height: calc(100dvh - var(--topbar-height));
   background: var(--bg-primary);
   transition: opacity var(--transition-normal);
 }
@@ -605,14 +665,12 @@
   color: var(--color-primary);
 }
 
-.rp-rail-search {
-  margin-bottom: 0;
-}
-
-.rp-rail-search input {
-  padding-top: 0.375rem;
-  padding-bottom: 0.375rem;
-  font-size: 0.8125rem;
+.rp-rail-title {
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
 }
 
 .rp-rail-list {
@@ -693,21 +751,15 @@
   color: var(--text-muted);
 }
 
-.rp-rail-empty {
-  margin: 0.75rem 0.5rem;
-  font-size: 0.75rem;
-  color: var(--text-muted);
-}
-
-.rp-rail-more {
-  width: 100%;
-  margin-top: 0.375rem;
-}
 
 .rp-detail {
   flex: 1;
   min-width: 0;
-  overflow-y: auto;
+}
+
+/* The divider runs the full height of the detail, however short the rail. */
+.with-rail .rp-detail {
+  border-left: 1px solid var(--border-primary);
 }
 
 .rp-detail .analytics-content {
@@ -727,6 +779,20 @@
 /* ===== ROUTE ANALYTICS HEADER ===== */
 .rd-header {
   min-width: 0;
+}
+
+/* No divider between the header and the stats cards, and no padding below
+   it: the stats' own top padding gives the dashboard's toolbar-to-cards gap. */
+.analytics-header.rd-header {
+  border-bottom: none;
+  padding-bottom: 0;
+  /* An older .analytics-header rule adds 2rem below the header. */
+  margin-bottom: 0;
+}
+
+/* The dashboard's spacing at the bottom of the page. */
+.routes-page .route-analytics-body {
+  padding-bottom: var(--space-xl);
 }
 
 .rd-info {
@@ -768,10 +834,11 @@
   margin-top: 0.125rem;
 }
 
-/* Buttons under the route's link and destination start on the left. */
+/* Buttons under the route's link and destination start on the left, a
+   section's gap below them, close to the dashboard's title-to-toolbar gap. */
 .rd-header .route-actions-header {
   justify-content: flex-start;
-  margin-top: 0.875rem;
+  margin-top: var(--space-lg);
 }
 
 .rd-arrow {
@@ -820,13 +887,36 @@
     display: none;
   }
 
-  .routes-page.has-detail {
+  /* A comparison keeps its routes as a strip above the detail. */
+  .rp-rail.compare {
     display: block;
-    height: auto;
+    width: auto;
+    position: static;
+    max-height: none;
+    border-bottom: 1px solid var(--border-primary);
   }
 
-  .rp-detail {
-    overflow: visible;
+  .rp-rail.compare .rp-rail-head {
+    display: none;
+  }
+
+  .rp-rail.compare .rp-rail-list {
+    flex-direction: row;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 0.5rem 1rem;
+  }
+
+  .rp-rail.compare .rp-rail-item {
+    max-width: 220px;
+  }
+
+  .rp-panes {
+    display: block;
+  }
+
+  .with-rail .rp-detail {
+    border-left: none;
   }
 
   .rs-mobile-back {
@@ -861,7 +951,7 @@
   }
 
   .routes-page .analytics-header {
-    padding: 1rem;
+    padding: 1rem 1rem 0;
   }
 
   .routes-page .route-actions-header {
