@@ -597,6 +597,9 @@ services:
       # Key for custom domains' TXT challenge values. Keep it the same across
       # deploys, or users must update their TXT records when re-adding domains.
       APP__DOMAIN_VERIFIER__TXT_SECRET: ${DOMAIN_TXT_SECRET:?set DOMAIN_TXT_SECRET in .env}
+      # Without this it falls back to default.toml's localhost:5831, so routes are
+      # never registered for Safe Browsing checks.
+      APP__ROUTE_VERIFIER__BASE_URL: http://shortas-route-verifier:5831
       APP__ELASTICSEARCH__URL: http://shortas-api-elasticsearch:9200
       APP__MINIO__ENDPOINT: http://minio:9000
       APP__MINIO__PUBLIC_ENDPOINT: https://${S3_PUBLIC_HOSTNAME}
