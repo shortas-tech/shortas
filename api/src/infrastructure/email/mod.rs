@@ -1,4 +1,4 @@
-//! Email sending abstraction. SMTP (MailHog) in dev, SES in prod.
+//! Email sending abstraction. SMTP (a provider, or MailHog in dev) or AWS SES.
 
 pub mod sender;
 pub mod ses_sender;
@@ -12,7 +12,7 @@ use std::sync::Arc;
 
 use crate::settings::EmailSettings;
 
-/// Build the configured email sender ("smtp" for dev/MailHog, "ses" for prod).
+/// Build the configured email sender ("smtp" or "ses").
 pub async fn build_email_sender(settings: &EmailSettings) -> anyhow::Result<Arc<dyn EmailSender>> {
     match settings.provider.as_str() {
         "smtp" => Ok(Arc::new(SmtpEmailSender::new(settings)?)),
