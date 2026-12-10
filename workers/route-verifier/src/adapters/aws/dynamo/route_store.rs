@@ -367,6 +367,23 @@ impl RouteStore for DynamoRouteStore {
         Ok(())
     }
 
+    async fn postpone_safety_check(&self, route_id: &str, next_check: DateTime<Utc>) -> Result<()> {
+        self.client
+            .update_item()
+            .table_name(&self.routes_table)
+            .key("id", AttributeValue::S(route_id.to_string()))
+            .update_expression("SET next_safety_check = :next_check")
+            .expression_attribute_values(
+                ":next_check",
+                AttributeValue::N(next_check.timestamp_millis().to_string()),
+            )
+            .send()
+            .await
+            .map_err(|e| anyhow!("Failed to postpone safety check: {}", e))?;
+
+        Ok(())
+    }
+
     async fn update_route_status(
         &self,
         route_id: &str,

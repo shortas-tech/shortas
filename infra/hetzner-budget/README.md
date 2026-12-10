@@ -181,10 +181,23 @@ docker run --rm --network shortas-net \
 
 ### Safe Browsing test URLs
 
-To check that blocking works, point a route at one of Google's permanent test URLs and wait for the next Route Verifier pass (5 minutes by default). The route should switch to `Blocked`.
+To check that blocking works, point a route at this test URL, which is always on the threat list, and wait up to 10 minutes. The route should switch to `Blocked`.
 
-- `http://testsafebrowsing.appspot.com/s/malware.html`
-- `http://testsafebrowsing.appspot.com/s/phishing.html`
-- `http://testsafebrowsing.appspot.com/s/unwanted.html`
+```
+http://testsafebrowsing.appspot.com/apiv4/ANY_PLATFORM/MALWARE/URL/
+```
 
-If nothing happens, check the `safe-browsing` logs. It has to finish syncing Google's threat lists first.
+If nothing happens, look that URL up yourself. The `safe-browsing` image has no `curl`, so run it from the `route-verifier` container:
+
+```bash
+docker compose exec route-verifier curl -s -w '\n%{http_code}\n' \
+  'http://shortas-safe-browsing:5000/gglsbl/v1/lookup/http%3A%2F%2Ftestsafebrowsing.appspot.com%2Fapiv4%2FANY_PLATFORM%2FMALWARE%2FURL%2F'
+```
+
+| Result | Meaning |
+|--------|---------|
+| `200` with `"threat":"MALWARE"` | Safe Browsing works. Check the `route-verifier` and `api` logs. |
+| `404` | The threat lists are missing: `GSB_API_KEY` is invalid, or the first download hasn't finished. Check the `safe-browsing` logs. |
+| `000` or no answer | The service isn't running yet. The first download takes several minutes. |
+
+While this doesn't return `200`, Route Verifier checks no routes and logs `Safe Browsing isn't ready` every 5 minutes. It catches up by itself once the lists are there.

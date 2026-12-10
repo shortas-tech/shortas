@@ -128,7 +128,8 @@ impl OutboxRepository for PgOutboxRepository {
     async fn requeue_interrupted(&self) -> Result<i64> {
         let result = sqlx::query(
             "UPDATE outbox_messages SET status = 'Pending' \
-             WHERE status = 'Processing' AND message_type = 'PropagateConversion'",
+             WHERE status = 'Processing' AND message_type IN \
+             ('PropagateConversion', 'CheckRouteSafety', 'DeleteRouteSafetyCheck')",
         )
         .execute(&self.pool)
         .await

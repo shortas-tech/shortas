@@ -19,8 +19,8 @@ pub trait OutboxRepository: Send + Sync {
     /// Get pending messages ready for processing.
     async fn get_pending(&self, limit: i32) -> Result<Vec<OutboxMessage>>;
 
-    /// Return conversion messages left unfinished by a restart to the queue.
-    /// Only those are safe to send twice.
+    /// Return conversion and route safety messages left unfinished by a
+    /// restart to the queue. Only those are known to be safe to send twice.
     async fn requeue_interrupted(&self) -> Result<i64>;
 
     /// Mark message as processing.

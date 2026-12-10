@@ -54,6 +54,17 @@ impl VerificationWorker {
             return;
         }
 
+        // Leave the routes as they are, so they stay due for the next round.
+        if let Err(e) = self.app_state.safe_browsing_client.confirm_ready().await {
+            error!(
+                "Safe Browsing isn't ready, {} due routes not checked: {:#}. \
+                 Check GSB_API_KEY and the safe-browsing logs",
+                routes.len(),
+                e
+            );
+            return;
+        }
+
         info!("Processing {} routes for safety verification", routes.len());
 
         for route in routes {
@@ -66,15 +77,31 @@ impl VerificationWorker {
                 continue;
             }
 
-            let result = match self
+            let result = self
                 .app_state
                 .safe_browsing_client
                 .check_urls(&route.destinations)
-                .await
-            {
+                .await;
+
+            // Destinations changed since the batch was read: the result is about
+            // the old ones, and the route is already due again for the new ones.
+            match self.app_state.route_store.get_route(route_id).await {
+                Ok(Some(current)) if current.destinations == route.destinations => {}
+                Ok(_) => continue,
+                Err(e) => {
+                    error!("Failed to re-read route {}: {}", route_id, e);
+                    continue;
+                }
+            }
+
+            let result = match result {
                 Ok(r) => r,
                 Err(e) => {
-                    error!("Failed to check URLs for route {}: {}", route_id, e);
+                    warn!("Check of route {} is incomplete, will retry: {:#}", route_id, e);
+                    let retry_at = Utc::now() + Duration::minutes(self.settings.retry_interval_minutes);
+                    if let Err(e) = self.app_state.route_store.postpone_safety_check(route_id, retry_at).await {
+                        error!("Failed to schedule a retry for route {}: {}", route_id, e);
+                    }
                     continue;
                 }
             };
@@ -171,5 +198,127 @@ impl VerificationWorker {
                 route_id, e
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::adapters::safe_browsing::SafeBrowsingClient;
+    use crate::core::RouteStore;
+    use crate::settings::SafeBrowsingSettings;
+    use crate::test_support::{MemoryRouteStore, SafeBrowsingMock};
+
+    fn worker(store: &MemoryRouteStore, safe_browsing: &SafeBrowsingMock) -> VerificationWorker {
+        let client = SafeBrowsingClient::new(&SafeBrowsingSettings {
+            base_url: safe_browsing.uri(),
+            timeout_seconds: 5,
+            self_test_url: SafeBrowsingMock::TEST_URL.to_string(),
+        });
+        VerificationWorker::new(
+            Arc::new(AppState::new(Box::new(store.clone()), None, client)),
+            WorkerSettings {
+                check_interval_seconds: 300,
+                batch_size: 100,
+                recheck_interval_hours: 24,
+                blocked_recheck_interval_hours: 1,
+                retry_interval_minutes: 5,
+            },
+        )
+    }
+
+    fn minutes_until(timestamp: Option<i64>) -> i64 {
+        (timestamp.unwrap() - Utc::now().timestamp_millis() + 30_000) / 60_000
+    }
+
+    #[tokio::test]
+    async fn blocks_unsafe_routes_and_passes_safe_ones() {
+        let safe_browsing = SafeBrowsingMock::ready().await;
+        safe_browsing.flag("https://bad.example.com").await;
+        let store = MemoryRouteStore::with(&[
+            ("good", &["https://good.example.com"]),
+            ("bad", &["https://good.example.com", "https://bad.example.com"]),
+        ]);
+
+        worker(&store, &safe_browsing).process_batch().await;
+
+        let good = store.get("good");
+        assert_eq!(good.status, "Active");
+        assert!(good.last_safety_check.is_some());
+        assert_eq!(minutes_until(good.next_safety_check), 24 * 60);
+        let bad = store.get("bad");
+        assert_eq!(bad.status, "Blocked");
+        assert_eq!(bad.blocked_reason.as_deref(), Some("Safe Browsing: MALWARE"));
+        assert_eq!(minutes_until(bad.next_safety_check), 60);
+    }
+
+    #[tokio::test]
+    async fn changes_nothing_while_safe_browsing_is_not_ready() {
+        // Answers "not found" to everything, as with an invalid API key.
+        let safe_browsing = SafeBrowsingMock::without_lists().await;
+        let store = MemoryRouteStore::with(&[("r", &["https://example.com"])]);
+        let worker = worker(&store, &safe_browsing);
+
+        worker.process_batch().await;
+
+        let route = store.get("r");
+        assert_eq!(route.status, "Active");
+        assert_eq!((route.last_safety_check, route.next_safety_check), (None, None));
+
+        // Once the lists are there, the same route is checked without any help.
+        safe_browsing.flag(SafeBrowsingMock::TEST_URL).await;
+        worker.process_batch().await;
+        assert!(store.get("r").last_safety_check.is_some());
+    }
+
+    #[tokio::test]
+    async fn retries_an_incomplete_check_soon_and_still_checks_other_routes() {
+        let safe_browsing = SafeBrowsingMock::ready().await;
+        safe_browsing.fail("https://broken.example.com").await;
+        let store = MemoryRouteStore::with(&[
+            ("a-broken", &["https://broken.example.com"]),
+            ("b-good", &["https://good.example.com"]),
+        ]);
+
+        worker(&store, &safe_browsing).process_batch().await;
+
+        let broken = store.get("a-broken");
+        assert_eq!(broken.status, "Active");
+        assert_eq!(broken.last_safety_check, None);
+        assert_eq!(minutes_until(broken.next_safety_check), 5);
+        assert!(store.get("b-good").last_safety_check.is_some());
+    }
+
+    #[tokio::test]
+    async fn result_for_old_destinations_does_not_count_for_new_ones() {
+        let safe_browsing = SafeBrowsingMock::ready().await;
+        safe_browsing.flag("https://bad.example.com").await;
+        safe_browsing.delay("https://slow.example.com", std::time::Duration::from_millis(500)).await;
+        let store = MemoryRouteStore::with(&[("r", &["https://slow.example.com"])]);
+        let worker = worker(&store, &safe_browsing);
+
+        // The route is registered again with a new destination during the lookup.
+        let mut changed = store.get("r");
+        changed.destinations = vec!["https://bad.example.com".to_string()];
+        let change = async {
+            tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+            store.store_route(&changed).await.unwrap();
+        };
+        tokio::join!(worker.process_batch(), change);
+        assert_eq!(store.get("r").next_safety_check, None, "still due");
+
+        worker.process_batch().await;
+        assert_eq!(store.get("r").status, "Blocked");
+    }
+
+    #[tokio::test]
+    async fn blocked_route_that_is_safe_again_stays_blocked() {
+        let safe_browsing = SafeBrowsingMock::ready().await;
+        let store = MemoryRouteStore::with(&[("r", &["https://example.com"])]);
+        store.update_route_status("r", "Blocked", Some("Safe Browsing: MALWARE")).await.unwrap();
+
+        worker(&store, &safe_browsing).process_batch().await;
+
+        assert_eq!(store.get("r").status, "Blocked");
     }
 }

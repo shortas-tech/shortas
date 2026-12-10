@@ -20,7 +20,7 @@ volumes:
   redis_data:
   elasticsearch_data:
   rabbitmq_data:
-  safe_browsing_data:
+  safe_browsing_db:
   fluvio_sc_metadata:
   fluvio_spu_data:
 
@@ -288,9 +288,9 @@ services:
     ports:
       - "5000:5000"
     volumes:
-      - safe_browsing_data:/var/lib/gglsbl
+      - safe_browsing_db:/home/gglsbl/db
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:5000/status"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:5000/gglsbl/v1/status"]
       interval: 60s
       timeout: 30s
       retries: 10

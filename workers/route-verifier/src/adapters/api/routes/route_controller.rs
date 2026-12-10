@@ -214,7 +214,8 @@ pub async fn delete_route(req: &mut Request, depot: &mut Depot, res: &mut Respon
     responses(
         (status_code = 200, description = "Verification completed", body = RouteDto),
         (status_code = 404, description = "Route not found", body = ErrorResponse),
-        (status_code = 500, description = "Internal server error", body = ErrorResponse)
+        (status_code = 500, description = "Internal server error", body = ErrorResponse),
+        (status_code = 503, description = "The check couldn't be completed", body = ErrorResponse)
     )
 )]
 pub async fn trigger_verification(req: &mut Request, depot: &mut Depot, res: &mut Response) {
@@ -244,11 +245,16 @@ pub async fn trigger_verification(req: &mut Request, depot: &mut Depot, res: &mu
         return;
     }
 
+    if let Err(e) = app_state.safe_browsing_client.confirm_ready().await {
+        res.status_code(StatusCode::SERVICE_UNAVAILABLE);
+        res.render(Json(ErrorResponse::unavailable(&format!("Safe Browsing isn't ready: {:#}", e))));
+        return;
+    }
     let result = match app_state.safe_browsing_client.check_urls(&route.destinations).await {
         Ok(r) => r,
         Err(e) => {
-            res.status_code(StatusCode::INTERNAL_SERVER_ERROR);
-            res.render(Json(ErrorResponse::internal(&e.to_string())));
+            res.status_code(StatusCode::SERVICE_UNAVAILABLE);
+            res.render(Json(ErrorResponse::unavailable(&format!("The check is incomplete: {:#}", e))));
             return;
         }
     };
@@ -341,6 +347,65 @@ pub async fn trigger_verification(req: &mut Request, depot: &mut Depot, res: &mu
             _ => {
                 res.render(Json(RouteDto::from(route)));
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::adapters::safe_browsing::SafeBrowsingClient;
+    use crate::settings::SafeBrowsingSettings;
+    use crate::test_support::{MemoryRouteStore, SafeBrowsingMock};
+    use salvo::test::{ResponseExt, TestClient};
+
+    struct InjectState(Arc<AppState>);
+
+    #[async_trait]
+    impl Handler for InjectState {
+        async fn handle(&self, _req: &mut Request, depot: &mut Depot, _res: &mut Response, _ctrl: &mut FlowCtrl) {
+            depot.inject(self.0.clone());
+        }
+    }
+
+    async fn verify(store: &MemoryRouteStore, safe_browsing: &SafeBrowsingMock) -> (StatusCode, serde_json::Value) {
+        let client = SafeBrowsingClient::new(&SafeBrowsingSettings {
+            base_url: safe_browsing.uri(),
+            timeout_seconds: 5,
+            self_test_url: SafeBrowsingMock::TEST_URL.to_string(),
+        });
+        let state = Arc::new(AppState::new(Box::new(store.clone()), None, client));
+        let service = Service::new(Router::new().hoop(InjectState(state)).push(api_routes()));
+        let mut res = TestClient::post("http://localhost/routes/r/verify").send(&service).await;
+        (res.status_code.unwrap(), res.take_json().await.unwrap())
+    }
+
+    #[tokio::test]
+    async fn verify_reports_safe_and_unsafe_routes() {
+        let safe_browsing = SafeBrowsingMock::ready().await;
+        safe_browsing.flag("https://bad.example.com").await;
+
+        let safe = MemoryRouteStore::with(&[("r", &["https://good.example.com"])]);
+        let (status, body) = verify(&safe, &safe_browsing).await;
+        assert_eq!((status, &body["status"]), (StatusCode::OK, &"Active".into()));
+        assert!(safe.get("r").last_safety_check.is_some());
+
+        let bad = MemoryRouteStore::with(&[("r", &["https://bad.example.com"])]);
+        let (status, body) = verify(&bad, &safe_browsing).await;
+        assert_eq!((status, &body["status"]), (StatusCode::OK, &"Blocked".into()));
+    }
+
+    #[tokio::test]
+    async fn verify_is_unavailable_when_the_check_cannot_be_completed() {
+        let not_ready = SafeBrowsingMock::without_lists().await;
+        let failing = SafeBrowsingMock::ready().await;
+        failing.fail("https://example.com").await;
+
+        for safe_browsing in [not_ready, failing] {
+            let store = MemoryRouteStore::with(&[("r", &["https://example.com"])]);
+            let (status, _) = verify(&store, &safe_browsing).await;
+            assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+            assert_eq!(store.get("r").last_safety_check, None);
         }
     }
 }

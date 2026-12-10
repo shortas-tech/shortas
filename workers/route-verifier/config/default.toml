@@ -22,9 +22,14 @@ reconnect_seconds = 5
 [safe_browsing]
 base_url = "http://safe-browsing:5000"
 timeout_seconds = 120
+# Always on the threat list. Routes are only checked while this is reported as a
+# threat; otherwise the API key is invalid or the lists aren't downloaded yet.
+self_test_url = "http://testsafebrowsing.appspot.com/apiv4/ANY_PLATFORM/MALWARE/URL/"
 
 [worker]
 check_interval_seconds = 300
 batch_size = 100
 recheck_interval_hours = 24
 blocked_recheck_interval_hours = 1
+# After a check that couldn't be completed.
+retry_interval_minutes = 5

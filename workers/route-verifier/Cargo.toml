@@ -43,4 +43,5 @@ url.workspace = true
 urlencoding.workspace = true
 
 [dev-dependencies]
+salvo = { workspace = true, features = ["test"] }
 wiremock.workspace = true
