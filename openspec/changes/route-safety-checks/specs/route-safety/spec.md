@@ -37,6 +37,17 @@ The system SHALL check the main destination and the destination of every conditi
 - **WHEN** the route is checked
 - **THEN** the route is blocked
 
+### Requirement: Destinations have a scheme
+The system SHALL refuse to save a new destination that has no scheme, whether it is the main destination or a condition's, because it could lead to another site without being checked. A destination that a route already had SHALL NOT keep other changes to that route from being saved.
+
+#### Scenario: Destination without a scheme
+- **WHEN** a user creates a route to `//example.org/x`, or changes a destination to it
+- **THEN** nothing is saved and the user is asked for a full address
+
+#### Scenario: App link
+- **WHEN** a user creates a route to `myapp://open`
+- **THEN** the route is saved
+
 ### Requirement: Checks follow destination changes
 The system SHALL check a route soon after it is created and soon after any of its destinations is added, changed or removed, without waiting for its next regular check. A new or changed route SHALL keep redirecting while it waits for that check.
 

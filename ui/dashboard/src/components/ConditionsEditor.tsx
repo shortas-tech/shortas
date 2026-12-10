@@ -8,6 +8,7 @@ import {
   ConditionRouteDto,
 } from '../services/api';
 import Dropdown from './Dropdown';
+import { destinationError } from '../utils/destination';
 import './DesignSystem.css';
 import './PolicyEditor.css';
 import './ConditionsEditor.css';
@@ -66,9 +67,8 @@ const computeConditionErrors = (conditions: ConditionRouteDto[]): Record<string,
   const errors: Record<string, string> = {};
 
   conditions.forEach((cond, index) => {
-    if (!cond.dest?.trim()) {
-      errors[`${index}.dest`] = 'Destination URL is required';
-    }
+    const destError = destinationError(cond.dest);
+    if (destError) errors[`${index}.dest`] = destError;
 
     const condition = cond.condition || {};
     (Object.keys(condition) as (keyof Expression)[]).forEach((field) => {

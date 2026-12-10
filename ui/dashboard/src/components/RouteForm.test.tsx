@@ -49,3 +49,13 @@ describe('conversion opt-out', () => {
     expect(screen.getByLabelText(label)).toBeDisabled();
   });
 });
+
+describe('destination', () => {
+  it('without a scheme is explained and not saved', () => {
+    const onSave = open({ workspaceId: 'w1' });
+    fireEvent.change(screen.getByPlaceholderText('https://example.com/destination'), { target: { value: '//example.com/x' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Update Route' }));
+    expect(screen.getByText(/Use a full address/)).toBeInTheDocument();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+});

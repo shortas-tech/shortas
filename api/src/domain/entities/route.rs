@@ -302,10 +302,8 @@ impl Route {
         }
     }
 
-    /// The distinct web addresses this route can lead to, from its main
-    /// destination and its conditions. App links such as `myapp://` are left
-    /// out: there is no threat list to check them against.
-    pub fn web_destinations(&self) -> BTreeSet<&str> {
+    /// All destinations, from the route itself and from its conditions.
+    pub fn destinations(&self) -> impl Iterator<Item = &str> {
         let conditions: &[ConditionalRouting] = match &self.policy {
             RoutingPolicy::Conditional { conditions } => conditions,
             _ => &[],
@@ -314,6 +312,12 @@ impl Route {
             .iter()
             .chain(conditions.iter().filter_map(|c| c.dest.as_ref()))
             .map(String::as_str)
+    }
+
+    /// The distinct web addresses this route can lead to. App links such as
+    /// `myapp://` are left out: there is no threat list to check them against.
+    pub fn web_destinations(&self) -> BTreeSet<&str> {
+        self.destinations()
             .filter(|dest| Url::parse(dest).is_ok_and(|u| matches!(u.scheme(), "http" | "https")))
             .collect()
     }
