@@ -4,6 +4,7 @@ import { RouteDto, RoutingPolicy, DomainDto, ConditionRouteDto, ConditionalRouti
 import { ConditionsEditor, ConditionsEditorHandle } from './ConditionsEditor';
 import Dropdown from './Dropdown';
 import { useWorkspace } from '../contexts/WorkspaceContext';
+import { destinationError } from '../utils/destination';
 import './DesignSystem.css';
 import './RouteForm.css';
 
@@ -246,7 +247,7 @@ const RouteForm: React.FC<RouteFormProps> = ({
         if (!formData.link?.trim()) error = 'Short link is required';
         break;
       case 'dest':
-        if (!formData.dest?.trim()) error = 'Destination URL is required';
+        error = destinationError(formData.dest) ?? null;
         break;
     }
     setErrors((prev) => {
@@ -288,7 +289,8 @@ const RouteForm: React.FC<RouteFormProps> = ({
     const newErrors: Record<string, string> = {};
     if (!formData.domainId?.trim()) newErrors.domainId = 'Domain is required';
     if (!formData.link?.trim()) newErrors.link = 'Short link is required';
-    if (!formData.dest?.trim()) newErrors.dest = 'Destination URL is required';
+    const destError = destinationError(formData.dest);
+    if (destError) newErrors.dest = destError;
     setErrors(newErrors);
     setTouched({ domainId: true, link: true, dest: true });
     // Always call through — it also touches/expands the invalid conditional

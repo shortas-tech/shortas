@@ -161,6 +161,7 @@ impl RouteService {
 
         route.normalize_link();
         check_not_reserved(&route)?;
+        check_destinations(&route, None)?;
 
         // Check link uniqueness
         if self.route_repo.link_exists(domain_id, &route.link).await? {
@@ -222,6 +223,8 @@ impl RouteService {
         route.properties.creator_id = existing.properties.creator_id.clone();
         route.properties.route_id = existing.properties.route_id.clone();
         self.check_workspace_move(&existing, &mut route, user_id).await?;
+
+        check_destinations(&route, Some(&existing))?;
 
         let destinations_changed = existing.web_destinations() != route.web_destinations();
 
@@ -322,6 +325,7 @@ impl RouteService {
         for route in &mut routes {
             route.normalize_link();
             check_not_reserved(route)?;
+            check_destinations(route, None)?;
             let Some(domain_id) = route.domain_id else {
                 return Err(ApiError::required("domain_id"));
             };
@@ -379,6 +383,7 @@ impl RouteService {
         // Validate ownership of all routes
         for route in &routes {
             self.validate_write_access(route, user_id).await?;
+            check_destinations(route, None)?;
         }
 
         let updated = self.route_repo.bulk_update(&routes).await?;
@@ -829,6 +834,23 @@ impl RouteService {
         }
 
         Ok(())
+    }
+}
+
+/// Destinations need a scheme. Browsers follow `//host/path` to another site,
+/// but without a scheme it isn't recognized as a web address and would skip the
+/// safety check. Destinations the route already had are accepted, so that older
+/// routes can still be changed.
+fn check_destinations(route: &Route, existing: Option<&Route>) -> Result<()> {
+    let is_new = |dest: &str| !existing.is_some_and(|e| e.destinations().any(|d| d == dest));
+    let invalid = route
+        .destinations()
+        .find(|dest| !dest.is_empty() && url::Url::parse(dest).is_err() && is_new(dest));
+    match invalid {
+        Some(dest) => Err(ApiError::validation(format!(
+            "Invalid destination '{dest}': use a full address such as https://example.com"
+        ))),
+        None => Ok(()),
     }
 }
 
@@ -1391,6 +1413,50 @@ mod tests {
         svc.update(id, updated, "owner-1").await.unwrap();
         let queued = queued.lock().unwrap();
         queued.contains(&"CheckRouteSafety")
+    }
+
+    #[test]
+    fn destinations_need_a_scheme() {
+        let to = |dest: &str| Route { dest: Some(dest.to_string()), ..route_with_domain(Uuid::nil(), "abc") };
+
+        for dest in ["https://example.com/a?b=c#d", "HTTP://example.com", "myapp://open", "mailto:a@example.com", ""] {
+            assert!(check_destinations(&to(dest), None).is_ok(), "{dest:?}");
+        }
+        for dest in ["//example.com/x", "/\\example.com", "\\\\example.com", " //example.com", "\t//example.com", "example.com", "/path", "https://"] {
+            let err = check_destinations(&to(dest), None).unwrap_err();
+            assert_eq!(err.code, crate::domain::entities::ErrorCode::ValidationError, "{dest:?}");
+        }
+
+        let in_condition = with_condition(to("https://example.com"), serde_json::json!({}), Some("//evil.example"));
+        assert!(check_destinations(&in_condition, None).is_err());
+
+        // An older route keeps its destination, but can't get another bad one.
+        let old = to("//old.example");
+        assert!(check_destinations(&old, Some(&old)).is_ok());
+        assert!(check_destinations(&to("//new.example"), Some(&old)).is_err());
+    }
+
+    /// The repositories fail the test if anything is written.
+    #[tokio::test]
+    async fn routes_with_a_destination_without_a_scheme_are_not_saved() {
+        let mut good = route_with_domain(Uuid::new_v4(), "abc");
+        good.properties.owner_id = Some("owner-1".to_string());
+        let bad = Route { dest: Some("//evil.example".to_string()), ..good.clone() };
+
+        let mut route_repo = MockRouteRepository::new();
+        route_repo.expect_get_by_id().returning(move |_| Ok(Some(good.clone())));
+        let (svc, queued) = recording_service(route_repo).await;
+
+        let errors = [
+            svc.create(bad.clone(), "owner-1").await.unwrap_err(),
+            svc.update(bad.id, bad.clone(), "owner-1").await.unwrap_err(),
+            svc.bulk_create(vec![bad.clone()], "owner-1").await.unwrap_err(),
+            svc.bulk_update(vec![bad], "owner-1").await.unwrap_err(),
+        ];
+        for err in errors {
+            assert!(err.message.contains("//evil.example"), "{}", err.message);
+        }
+        assert!(queued.lock().unwrap().is_empty());
     }
 
     #[tokio::test]
