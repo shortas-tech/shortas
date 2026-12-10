@@ -105,9 +105,9 @@ jobs:
           push: true
           cache-from: type=gha,scope=${{ matrix.service }}
           cache-to: type=gha,scope=${{ matrix.service }},mode=max
-          # Owner is hardcoded lowercase: Docker image refs must be
-          # lowercase, but github.repository_owner preserves "FlyingCow"'s
-          # casing as-is.
+          # Follows whichever repo runs this, since GITHUB_TOKEN can only push
+          # to its own owner's packages. Docker image refs must be lowercase,
+          # so the owner and repo names must be too.
           tags: |
-            ghcr.io/flyingcow/shortas/${{ matrix.service }}:${{ github.sha }}
-            ${{ github.ref == 'refs/heads/main' && format('ghcr.io/flyingcow/shortas/{0}:latest', matrix.service) || '' }}
+            ghcr.io/${{ github.repository }}/${{ matrix.service }}:${{ github.sha }}
+            ${{ github.ref == 'refs/heads/main' && format('ghcr.io/{0}/{1}:latest', github.repository, matrix.service) || '' }}

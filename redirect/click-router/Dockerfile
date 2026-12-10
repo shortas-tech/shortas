@@ -48,7 +48,7 @@ FROM debian:${DEBIAN_VERSION}-slim AS runtime
 LABEL org.opencontainers.image.title="Click Router" \
       org.opencontainers.image.description="High-performance redirect and routing service" \
       org.opencontainers.image.vendor="Shortas" \
-      org.opencontainers.image.source="https://github.com/FlyingCow/shortas"
+      org.opencontainers.image.source="https://github.com/shortas-tech/shortas"
 
 # Install runtime dependencies
 RUN apt-get update && apt-get install -y --no-install-recommends \

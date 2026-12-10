@@ -97,11 +97,11 @@ In the Hetzner console, go to **Firewalls → Create Firewall**. Allow inbound T
 ## 7. Code and images
 
 ```bash
-git clone https://github.com/FlyingCow/shortas.git
+git clone https://github.com/shortas-tech/shortas.git
 cd shortas/infra/hetzner-budget
 ```
 
-GHCR packages (`ghcr.io/flyingcow/shortas/*`) are private by default. Either make them public in GitHub's package settings, or run `docker login ghcr.io` with a token that has `read:packages`.
+GHCR packages (`ghcr.io/shortas-tech/shortas/*`) are private by default. Either make them public in GitHub's package settings, or run `docker login ghcr.io` with a token that has `read:packages`.
 
 ## 8. Secrets
 

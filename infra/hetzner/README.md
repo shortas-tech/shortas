@@ -52,7 +52,7 @@ A four-node layout with a redundant app tier, about €220–250 a month. It is 
 Every node needs a full checkout, because the compose files reference sibling paths. Every node also needs access to the GHCR images: make the packages public, or run `docker login ghcr.io` with a token that has `read:packages`.
 
 ```bash
-git clone https://github.com/FlyingCow/shortas.git
+git clone https://github.com/shortas-tech/shortas.git
 cd shortas/infra/hetzner
 cp .env.<role>.example .env              # data | platform | app
 ./deploy.sh <data|platform|app>          # app-node-2 too
