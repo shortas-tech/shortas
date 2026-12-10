@@ -26,6 +26,14 @@ pub struct RabbitMqSettings {
 pub struct SafeBrowsingSettings {
     pub base_url: String,
     pub timeout_seconds: u64,
+    /// A URL that is always on the threat list, looked up before checking
+    /// routes to confirm that Safe Browsing works.
+    #[serde(default = "default_self_test_url")]
+    pub self_test_url: String,
+}
+
+fn default_self_test_url() -> String {
+    "http://testsafebrowsing.appspot.com/apiv4/ANY_PLATFORM/MALWARE/URL/".to_string()
 }
 
 #[derive(Debug, Deserialize, Clone)]
@@ -34,6 +42,13 @@ pub struct WorkerSettings {
     pub batch_size: usize,
     pub recheck_interval_hours: i64,
     pub blocked_recheck_interval_hours: i64,
+    /// How soon a route is checked again after a check that couldn't be completed.
+    #[serde(default = "default_retry_interval_minutes")]
+    pub retry_interval_minutes: i64,
+}
+
+fn default_retry_interval_minutes() -> i64 {
+    5
 }
 
 #[derive(Debug, Deserialize, Clone)]
@@ -86,5 +101,15 @@ mod tests {
         assert!(settings.worker.batch_size > 0);
         assert!(settings.worker.recheck_interval_hours > 0);
         assert!(settings.worker.blocked_recheck_interval_hours > 0);
+    }
+
+    #[test]
+    fn every_config_file_loads() {
+        for run_mode in ["default", "development", "production", "aws", "aws-dev"] {
+            let settings = Settings::new(Some(run_mode), Some("./config"))
+                .unwrap_or_else(|e| panic!("{run_mode}: {e}"));
+            assert!(settings.worker.retry_interval_minutes > 0, "{run_mode}");
+            assert!(settings.safe_browsing.self_test_url.starts_with("http"), "{run_mode}");
+        }
     }
 }

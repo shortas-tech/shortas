@@ -110,6 +110,10 @@ impl ErrorResponse {
         Self::new("CONFLICT", "RESOURCE_EXISTS", message)
     }
 
+    pub fn unavailable(message: &str) -> Self {
+        Self::new("SERVICE_UNAVAILABLE", "SAFE_BROWSING_UNAVAILABLE", message)
+    }
+
     pub fn internal(message: &str) -> Self {
         Self::new("INTERNAL_ERROR", "INTERNAL_SERVER_ERROR", message)
     }

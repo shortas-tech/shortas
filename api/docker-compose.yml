@@ -90,6 +90,8 @@ services:
       # Click Aggregator API
       - APP__CLICK_AGGREGATOR__BASE_URL=http://shortas-click-aggregator-api:5820
       - APP__CLICK_AGGREGATOR__TIMEOUT_MS=10000
+      # Route Verifier
+      - APP__ROUTE_VERIFIER__BASE_URL=http://shortas-route-verifier:5831
       # Elasticsearch
       - APP__ELASTICSEARCH__URL=http://shortas-api-elasticsearch:9200
       - APP__ELASTICSEARCH__ROUTES_INDEX=routes

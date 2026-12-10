@@ -1,8 +1,8 @@
-use anyhow::Result;
+use anyhow::{bail, Context, Result};
 use reqwest::Client;
 use serde::Deserialize;
 use std::time::Duration;
-use tracing::{debug, error, info, warn};
+use tracing::{debug, info, warn};
 use url::Url;
 
 use crate::settings::SafeBrowsingSettings;
@@ -11,13 +11,13 @@ use crate::settings::SafeBrowsingSettings;
 pub struct SafeBrowsingClient {
     client: Client,
     base_url: String,
+    self_test_url: String,
 }
 
 /// Response format from gglsbl-rest API
 #[derive(Debug, Deserialize)]
 struct GglsblResponse {
-    #[serde(default)]
-    matches: Option<Vec<GglsblMatch>>,
+    matches: Vec<GglsblMatch>,
     #[serde(default)]
     url: Option<String>,
 }
@@ -82,19 +82,24 @@ impl SafeBrowsingClient {
         Self {
             client,
             base_url: settings.base_url.clone(),
+            self_test_url: settings.self_test_url.clone(),
         }
     }
 
-    /// Check if a URL is safe according to Google Safe Browsing.
-    /// Returns SafeBrowsingResult indicating if the URL is safe and any detected threats.
-    pub async fn check_url(&self, url: &str) -> Result<SafeBrowsingResult> {
-        // Validate URL first
-        if let Err(e) = Url::parse(url) {
-            warn!("Invalid URL for safe browsing check: {} - {}", url, e);
-            // Consider invalid URLs as safe (we can't check them anyway)
-            return Ok(SafeBrowsingResult::safe());
+    /// Confirm that lookups work by checking a URL that is always on the threat
+    /// list. With an invalid API key or no downloaded lists, the service answers
+    /// every lookup with "not found", which looks the same as "safe".
+    pub async fn confirm_ready(&self) -> Result<()> {
+        let result = self.check_url(&self.self_test_url).await?;
+        if result.is_safe {
+            bail!("the test URL {} was not reported as a threat", self.self_test_url);
         }
+        Ok(())
+    }
 
+    /// Look up a web address. An error means the lookup couldn't be completed
+    /// and says nothing about whether the address is safe.
+    async fn check_url(&self, url: &str) -> Result<SafeBrowsingResult> {
         // Build the lookup URL with properly percent-encoded URL parameter
         let base_url = self.base_url.trim_end_matches('/');
         // Encode the URL to ensure all special chars (including :) are percent-encoded
@@ -103,15 +108,13 @@ impl SafeBrowsingClient {
 
         debug!("Checking URL against Safe Browsing: {} -> {}", url, lookup_url);
 
-        let response = match self.client.get(lookup_url).send().await {
-            Ok(r) => r,
-            Err(e) => {
-                error!("Failed to connect to Safe Browsing service: {}", e);
-                // On connection error, assume safe to avoid blocking legitimate traffic
-                return Ok(SafeBrowsingResult::safe());
-            }
-        };
-
+        let response = self
+            .client
+            .get(lookup_url)
+            .send()
+            .await
+            .map_err(|e| e.without_url())
+            .context("Safe Browsing lookup failed")?;
         let status = response.status();
 
         if status == reqwest::StatusCode::NOT_FOUND {
@@ -119,74 +122,69 @@ impl SafeBrowsingClient {
             debug!("URL {} is safe (not in threat lists)", url);
             return Ok(SafeBrowsingResult::safe());
         }
-
         if !status.is_success() {
-            warn!(
-                "Safe Browsing API returned error status {} for URL: {}",
-                status, url
-            );
-            // On API error, assume safe to avoid blocking legitimate traffic
+            bail!("Safe Browsing lookup returned status {}", status);
+        }
+
+        let body: GglsblResponse = response
+            .json()
+            .await
+            .map_err(|e| e.without_url())
+            .context("Safe Browsing lookup returned an unexpected body")?;
+        if body.matches.is_empty() {
             return Ok(SafeBrowsingResult::safe());
         }
 
-        // Parse the response
-        let body = response.text().await?;
-
-        if body.is_empty() || body == "null" {
-            // Empty response means safe
-            return Ok(SafeBrowsingResult::safe());
-        }
-
-        match serde_json::from_str::<GglsblResponse>(&body) {
-            Ok(gglsbl_response) => {
-                if let Some(matches) = gglsbl_response.matches {
-                    if !matches.is_empty() {
-                        let threats: Vec<ThreatMatch> = matches
-                            .into_iter()
-                            .map(|m| ThreatMatch {
-                                threat_type: m.threat,
-                                platform_type: m.platform,
-                                url: gglsbl_response.url.clone().unwrap_or_else(|| url.to_string()),
-                            })
-                            .collect();
-
-                        info!(
-                            "URL {} flagged as unsafe: {} threats detected ({:?})",
-                            url,
-                            threats.len(),
-                            threats.first().map(|t| &t.threat_type)
-                        );
-                        return Ok(SafeBrowsingResult::unsafe_with_threats(
-                            threats,
-                            gglsbl_response.url.clone(),
-                        ));
-                    }
-                }
-                Ok(SafeBrowsingResult::safe())
-            }
-            Err(e) => {
-                warn!("Failed to parse Safe Browsing response: {} - body: {}", e, body);
-                // On parse error, assume safe
-                Ok(SafeBrowsingResult::safe())
-            }
-        }
+        let threats: Vec<ThreatMatch> = body
+            .matches
+            .into_iter()
+            .map(|m| ThreatMatch {
+                threat_type: m.threat,
+                platform_type: m.platform,
+                url: body.url.clone().unwrap_or_else(|| url.to_string()),
+            })
+            .collect();
+        info!(
+            "URL {} flagged as unsafe: {} threats detected ({:?})",
+            url,
+            threats.len(),
+            threats.first().map(|t| &t.threat_type)
+        );
+        Ok(SafeBrowsingResult::unsafe_with_threats(threats, body.url))
     }
 
-    /// Check multiple URLs and return the first unsafe result, if any.
+    /// Check a route's destinations. One unsafe destination makes the route
+    /// unsafe, even if other lookups failed. Otherwise a failed lookup is an
+    /// error: the check is incomplete and must be repeated. Destinations that
+    /// aren't web addresses (e.g. app links) can't be looked up and are skipped.
     pub async fn check_urls(&self, urls: &[String]) -> Result<SafeBrowsingResult> {
-        for url in urls {
-            let result = self.check_url(url).await?;
-            if !result.is_safe {
-                return Ok(result);
+        let mut failure = None;
+        for url in urls.iter().filter(|url| is_web_address(url)) {
+            match self.check_url(url).await {
+                Ok(result) if !result.is_safe => return Ok(result),
+                Ok(_) => {}
+                Err(e) => {
+                    warn!("Couldn't check a destination: {:#}", e);
+                    failure.get_or_insert(e);
+                }
             }
         }
-        Ok(SafeBrowsingResult::safe())
+        match failure {
+            Some(e) => Err(e),
+            None => Ok(SafeBrowsingResult::safe()),
+        }
     }
+}
+
+fn is_web_address(url: &str) -> bool {
+    Url::parse(url).is_ok_and(|u| matches!(u.scheme(), "http" | "https"))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use wiremock::matchers::{method, path};
+    use wiremock::{Mock, MockServer, ResponseTemplate};
 
     #[test]
     fn test_safe_browsing_result_safe() {
@@ -225,131 +223,145 @@ mod tests {
         }"#;
 
         let response: GglsblResponse = serde_json::from_str(json).unwrap();
-        assert!(response.matches.is_some());
-        assert_eq!(response.matches.as_ref().unwrap().len(), 2);
+        assert_eq!(response.matches.len(), 2);
         assert_eq!(response.url, Some("http://example.com/malware".to_string()));
     }
 
     fn test_client(base_url: String) -> SafeBrowsingClient {
-        SafeBrowsingClient::new(&SafeBrowsingSettings { base_url, timeout_seconds: 5 })
+        SafeBrowsingClient::new(&SafeBrowsingSettings {
+            base_url,
+            timeout_seconds: 1,
+            self_test_url: TEST_URL.to_string(),
+        })
     }
 
-    #[tokio::test]
-    async fn test_check_url_invalid_url_is_safe_without_network_call() {
-        // Deliberately unroutable base_url: if this made a request it would fail.
-        let client = test_client("http://127.0.0.1:1".to_string());
-        let result = client.check_url("not a url").await.unwrap();
-        assert!(result.is_safe);
+    const TEST_URL: &str = "http://test.example.com/malware";
+    const MATCH: &str = r#"{"matches":[{"platform":"ANY_PLATFORM","threat":"MALWARE","threat_entry":"URL"}],"url":"https://bad.example.com"}"#;
+
+    fn urls(urls: &[&str]) -> Vec<String> {
+        urls.iter().map(|u| u.to_string()).collect()
     }
 
-    #[tokio::test]
-    async fn test_check_url_404_is_safe() {
-        let server = wiremock::MockServer::start().await;
-        wiremock::Mock::given(wiremock::matchers::method("GET"))
-            .respond_with(wiremock::ResponseTemplate::new(404))
-            .mount(&server)
+    /// Answers every lookup the same way.
+    async fn server_answering(response: ResponseTemplate) -> MockServer {
+        let server = MockServer::start().await;
+        Mock::given(method("GET")).respond_with(response).mount(&server).await;
+        server
+    }
+
+    /// Answers the lookup of one URL; every other lookup gets a 404.
+    async fn answer_for(server: &MockServer, url: &str, response: ResponseTemplate) {
+        Mock::given(method("GET"))
+            .and(path(format!("/gglsbl/v1/lookup/{}", urlencoding::encode(url))))
+            .respond_with(response)
+            .mount(server)
             .await;
-
-        let client = test_client(server.uri());
-        let result = client.check_url("https://example.com").await.unwrap();
-        assert!(result.is_safe);
     }
 
     #[tokio::test]
-    async fn test_check_url_non_success_status_is_safe() {
-        let server = wiremock::MockServer::start().await;
-        wiremock::Mock::given(wiremock::matchers::method("GET"))
-            .respond_with(wiremock::ResponseTemplate::new(500))
-            .mount(&server)
-            .await;
-
-        let client = test_client(server.uri());
-        let result = client.check_url("https://example.com").await.unwrap();
-        assert!(result.is_safe);
+    async fn not_on_the_list_is_safe() {
+        let server = server_answering(ResponseTemplate::new(404)).await;
+        assert!(test_client(server.uri()).check_url("https://example.com").await.unwrap().is_safe);
     }
 
     #[tokio::test]
-    async fn test_check_url_empty_body_is_safe() {
-        let server = wiremock::MockServer::start().await;
-        wiremock::Mock::given(wiremock::matchers::method("GET"))
-            .respond_with(wiremock::ResponseTemplate::new(200).set_body_string(""))
-            .mount(&server)
-            .await;
-
-        let client = test_client(server.uri());
-        let result = client.check_url("https://example.com").await.unwrap();
-        assert!(result.is_safe);
+    async fn no_matches_is_safe() {
+        let server = server_answering(ResponseTemplate::new(200).set_body_string(r#"{"matches":[]}"#)).await;
+        assert!(test_client(server.uri()).check_url("https://example.com").await.unwrap().is_safe);
     }
 
     #[tokio::test]
-    async fn test_check_url_null_body_is_safe() {
-        let server = wiremock::MockServer::start().await;
-        wiremock::Mock::given(wiremock::matchers::method("GET"))
-            .respond_with(wiremock::ResponseTemplate::new(200).set_body_string("null"))
-            .mount(&server)
-            .await;
-
-        let client = test_client(server.uri());
-        let result = client.check_url("https://example.com").await.unwrap();
-        assert!(result.is_safe);
-    }
-
-    #[tokio::test]
-    async fn test_check_url_with_matches_is_unsafe() {
-        let server = wiremock::MockServer::start().await;
-        wiremock::Mock::given(wiremock::matchers::method("GET"))
-            .respond_with(wiremock::ResponseTemplate::new(200).set_body_string(
-                r#"{"matches":[{"platform":"ANY_PLATFORM","threat":"MALWARE","threat_entry":"URL"}],"url":"https://malware.example.com"}"#,
-            ))
-            .mount(&server)
-            .await;
-
-        let client = test_client(server.uri());
-        let result = client.check_url("https://malware.example.com").await.unwrap();
+    async fn a_match_is_unsafe() {
+        let server = server_answering(ResponseTemplate::new(200).set_body_string(MATCH)).await;
+        let result = test_client(server.uri()).check_url("https://bad.example.com").await.unwrap();
         assert!(!result.is_safe);
         assert_eq!(result.first_threat_type(), Some("MALWARE"));
     }
 
     #[tokio::test]
-    async fn test_check_url_malformed_json_is_safe() {
-        let server = wiremock::MockServer::start().await;
-        wiremock::Mock::given(wiremock::matchers::method("GET"))
-            .respond_with(wiremock::ResponseTemplate::new(200).set_body_string("not json"))
-            .mount(&server)
-            .await;
-
-        let client = test_client(server.uri());
-        let result = client.check_url("https://example.com").await.unwrap();
-        assert!(result.is_safe);
+    async fn error_status_is_an_error() {
+        let server = server_answering(ResponseTemplate::new(500)).await;
+        assert!(test_client(server.uri()).check_url("https://example.com").await.is_err());
     }
 
     #[tokio::test]
-    async fn test_check_urls_returns_first_unsafe_result() {
-        let server = wiremock::MockServer::start().await;
-        wiremock::Mock::given(wiremock::matchers::method("GET"))
-            .respond_with(wiremock::ResponseTemplate::new(200).set_body_string(
-                r#"{"matches":[{"platform":"ANY_PLATFORM","threat":"MALWARE","threat_entry":"URL"}],"url":"https://bad.example.com"}"#,
-            ))
-            .mount(&server)
-            .await;
-
-        let client = test_client(server.uri());
-        let urls = vec!["https://good.example.com".to_string(), "https://bad.example.com".to_string()];
-        let result = client.check_urls(&urls).await.unwrap();
-        assert!(!result.is_safe);
+    async fn unreadable_body_is_an_error() {
+        for body in ["", "null", "{}", "not json"] {
+            let server = server_answering(ResponseTemplate::new(200).set_body_string(body)).await;
+            let result = test_client(server.uri()).check_url("https://example.com").await;
+            assert!(result.is_err(), "body {body:?} must not pass as safe");
+        }
     }
 
     #[tokio::test]
-    async fn test_check_urls_all_safe_returns_safe() {
-        let server = wiremock::MockServer::start().await;
-        wiremock::Mock::given(wiremock::matchers::method("GET"))
-            .respond_with(wiremock::ResponseTemplate::new(404))
-            .mount(&server)
-            .await;
+    async fn timeout_is_an_error() {
+        let server = server_answering(ResponseTemplate::new(404).set_delay(Duration::from_secs(3))).await;
+        assert!(test_client(server.uri()).check_url("https://example.com").await.is_err());
+    }
 
+    #[tokio::test]
+    async fn refused_connection_is_an_error() {
+        let client = test_client("http://127.0.0.1:1".to_string());
+        assert!(client.check_url("https://example.com").await.is_err());
+    }
+
+    #[tokio::test]
+    async fn route_is_safe_when_all_destinations_are() {
+        let server = server_answering(ResponseTemplate::new(404)).await;
+        let result = test_client(server.uri())
+            .check_urls(&urls(&["https://a.example.com", "https://b.example.com"]))
+            .await;
+        assert!(result.unwrap().is_safe);
+    }
+
+    #[tokio::test]
+    async fn threat_wins_over_an_earlier_failure() {
+        let server = MockServer::start().await;
+        answer_for(&server, "https://broken.example.com", ResponseTemplate::new(500)).await;
+        answer_for(&server, "https://bad.example.com", ResponseTemplate::new(200).set_body_string(MATCH)).await;
+
+        let result = test_client(server.uri())
+            .check_urls(&urls(&["https://broken.example.com", "https://bad.example.com"]))
+            .await;
+        assert!(!result.unwrap().is_safe);
+    }
+
+    #[tokio::test]
+    async fn failure_without_a_threat_is_incomplete() {
+        let server = MockServer::start().await;
+        answer_for(&server, "https://broken.example.com", ResponseTemplate::new(500)).await;
+
+        let result = test_client(server.uri())
+            .check_urls(&urls(&["https://broken.example.com", "https://good.example.com"]))
+            .await;
+        assert!(result.is_err());
+    }
+
+    #[tokio::test]
+    async fn app_links_are_skipped() {
+        let server = MockServer::start().await;
+        answer_for(&server, "https://bad.example.com", ResponseTemplate::new(200).set_body_string(MATCH)).await;
         let client = test_client(server.uri());
-        let urls = vec!["https://a.example.com".to_string(), "https://b.example.com".to_string()];
-        let result = client.check_urls(&urls).await.unwrap();
-        assert!(result.is_safe);
+
+        let result = client.check_urls(&urls(&["myapp://open", "https://bad.example.com"])).await;
+        assert!(!result.unwrap().is_safe);
+
+        // Nothing to look up, so an unreachable service doesn't matter.
+        let offline = test_client("http://127.0.0.1:1".to_string());
+        assert!(offline.check_urls(&urls(&["myapp://open", "not a url"])).await.unwrap().is_safe);
+    }
+
+    #[tokio::test]
+    async fn ready_only_when_the_test_url_is_flagged() {
+        let flagged = MockServer::start().await;
+        answer_for(&flagged, TEST_URL, ResponseTemplate::new(200).set_body_string(MATCH)).await;
+        assert!(test_client(flagged.uri()).confirm_ready().await.is_ok());
+
+        // Empty lists: every lookup answers "not found".
+        let empty = server_answering(ResponseTemplate::new(404)).await;
+        assert!(test_client(empty.uri()).confirm_ready().await.is_err());
+
+        let failing = server_answering(ResponseTemplate::new(500)).await;
+        assert!(test_client(failing.uri()).confirm_ready().await.is_err());
     }
 }

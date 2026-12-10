@@ -43,6 +43,9 @@ pub trait RouteStore: DynClone + Send + Sync {
         next_check: DateTime<Utc>,
     ) -> Result<()>;
 
+    /// Move a route's next check without recording a completed one.
+    async fn postpone_safety_check(&self, route_id: &str, next_check: DateTime<Utc>) -> Result<()>;
+
     /// Update route status (Active/Blocked) with optional reason.
     async fn update_route_status(
         &self,

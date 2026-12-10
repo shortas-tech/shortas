@@ -3,7 +3,7 @@
 use rand::Rng;
 use std::collections::HashSet;
 use std::sync::Arc;
-use tracing::{debug, warn};
+use tracing::{debug, error, warn};
 use uuid::Uuid;
 
 use crate::domain::entities::{ApiError, BlockedReason, EntitlementKey, OutboxMessage, Result, Route, RouteDomain, RouteStatus};
@@ -184,13 +184,24 @@ impl RouteService {
         let outbox_msg = OutboxMessage::index_route(created.id);
         let _ = self.outbox_repo.create(&outbox_msg).await;
 
-        // Queue for safety check if has destination
-        if let Some(ref dest) = created.dest {
-            let safety_msg = OutboxMessage::check_route_safety(created.id, dest.clone());
-            let _ = self.outbox_repo.create(&safety_msg).await;
+        if !created.web_destinations().is_empty() {
+            self.queue_safety_message(OutboxMessage::check_route_safety(created.id)).await;
         }
 
         Ok(created)
+    }
+
+    /// The route is already saved when this runs, so a failure can only be
+    /// reported: the route goes unchecked until it is changed again.
+    async fn queue_safety_message(&self, message: OutboxMessage) {
+        if let Err(e) = self.outbox_repo.create(&message).await {
+            error!(
+                message_type = message.message_type.as_str(),
+                route_id = %message.payload["route_id"],
+                error = %e,
+                "Failed to queue a route safety message"
+            );
+        }
     }
 
     /// Update an existing route.
@@ -212,7 +223,7 @@ impl RouteService {
         route.properties.route_id = existing.properties.route_id.clone();
         self.check_workspace_move(&existing, &mut route, user_id).await?;
 
-        let dest_changed = existing.dest != route.dest;
+        let destinations_changed = existing.web_destinations() != route.web_destinations();
 
         // Update in database
         let saved = self.route_repo.update(&route).await?;
@@ -230,12 +241,9 @@ impl RouteService {
         let outbox_msg = OutboxMessage::index_route(saved.id);
         let _ = self.outbox_repo.create(&outbox_msg).await;
 
-        // Re-queue for safety check if the destination changed
-        if dest_changed {
-            if let Some(ref dest) = saved.dest {
-                let safety_msg = OutboxMessage::check_route_safety(saved.id, dest.clone());
-                let _ = self.outbox_repo.create(&safety_msg).await;
-            }
+        // Also when none are left, so the former ones are no longer checked
+        if destinations_changed {
+            self.queue_safety_message(OutboxMessage::check_route_safety(saved.id)).await;
         }
 
         Ok(saved)
@@ -293,8 +301,7 @@ impl RouteService {
         let _ = self.outbox_repo.create(&outbox_msg).await;
 
         // Queue removal from route-verifier
-        let safety_msg = OutboxMessage::delete_route_safety_check(id);
-        let _ = self.outbox_repo.create(&safety_msg).await;
+        self.queue_safety_message(OutboxMessage::delete_route_safety_check(id)).await;
 
         Ok(())
     }
@@ -359,10 +366,8 @@ impl RouteService {
             let outbox_msg = OutboxMessage::index_route(route.id);
             let _ = self.outbox_repo.create(&outbox_msg).await;
 
-            // Queue for safety check if has destination
-            if let Some(ref dest) = route.dest {
-                let safety_msg = OutboxMessage::check_route_safety(route.id, dest.clone());
-                let _ = self.outbox_repo.create(&safety_msg).await;
+            if !route.web_destinations().is_empty() {
+                self.queue_safety_message(OutboxMessage::check_route_safety(route.id)).await;
             }
         }
 
@@ -389,10 +394,7 @@ impl RouteService {
             let outbox_msg = OutboxMessage::index_route(route.id);
             let _ = self.outbox_repo.create(&outbox_msg).await;
 
-            if let Some(ref dest) = route.dest {
-                let safety_msg = OutboxMessage::check_route_safety(route.id, dest.clone());
-                let _ = self.outbox_repo.create(&safety_msg).await;
-            }
+            self.queue_safety_message(OutboxMessage::check_route_safety(route.id)).await;
         }
 
         Ok(updated)
@@ -435,8 +437,7 @@ impl RouteService {
             let _ = self.outbox_repo.create(&outbox_msg).await;
 
             // Queue removal from route-verifier
-            let safety_msg = OutboxMessage::delete_route_safety_check(route.id);
-            let _ = self.outbox_repo.create(&safety_msg).await;
+            self.queue_safety_message(OutboxMessage::delete_route_safety_check(route.id)).await;
         }
 
         Ok(())
@@ -1197,7 +1198,7 @@ mod tests {
         route_repo.expect_create().returning(|r, _| Ok(r.clone()));
 
         let mut outbox_repo = MockOutboxRepository::new();
-        // index_route + check_route_safety (dest is Some)
+        // index_route + check_route_safety (has a web destination)
         outbox_repo.expect_create().times(2).returning(|m| Ok(m.clone()));
 
         let svc = service(route_repo, domain_repo, outbox_repo, MockWorkspaceRepository::new()).await;
@@ -1354,6 +1355,84 @@ mod tests {
         assert_eq!(saved.link, "original-link");
         assert_eq!(saved.domain_id, Some(domain_id));
         assert_eq!(saved.properties.owner_id, Some("owner-1".to_string()));
+    }
+
+    fn with_condition(mut route: Route, rule: serde_json::Value, dest: Option<&str>) -> Route {
+        route.policy = serde_json::from_value(serde_json::json!({
+            "type": "Conditional",
+            "conditions": [{ "key": "c", "condition": rule, "dest": dest }],
+        }))
+        .unwrap();
+        route
+    }
+
+    /// An outbox that records the type of every message, and a service using it.
+    async fn recording_service(
+        route_repo: MockRouteRepository,
+    ) -> (RouteService, Arc<std::sync::Mutex<Vec<&'static str>>>) {
+        let queued = Arc::new(std::sync::Mutex::new(vec![]));
+        let log = queued.clone();
+        let mut outbox_repo = MockOutboxRepository::new();
+        outbox_repo.expect_create().returning(move |m| {
+            log.lock().unwrap().push(m.message_type.as_str());
+            Ok(m.clone())
+        });
+        let mut domain_repo = MockDomainRepository::new();
+        domain_repo.expect_get_by_id().returning(|_| Ok(Some(sample_domain("owner-1"))));
+        (service(route_repo, domain_repo, outbox_repo, MockWorkspaceRepository::new()).await, queued)
+    }
+
+    async fn update_queues_check(existing: Route, updated: Route) -> bool {
+        let id = existing.id;
+        let mut route_repo = MockRouteRepository::new();
+        route_repo.expect_get_by_id().returning(move |_| Ok(Some(existing.clone())));
+        route_repo.expect_update().returning(|r| Ok(r.clone()));
+        let (svc, queued) = recording_service(route_repo).await;
+        svc.update(id, updated, "owner-1").await.unwrap();
+        let queued = queued.lock().unwrap();
+        queued.contains(&"CheckRouteSafety")
+    }
+
+    #[tokio::test]
+    async fn update_queues_a_safety_check_when_any_destination_changes() {
+        let mut basic = route_with_domain(Uuid::new_v4(), "abc");
+        basic.properties.owner_id = Some("owner-1".to_string());
+        let ios = serde_json::json!({ "os": { "EQ": "ios" } });
+        let android = serde_json::json!({ "os": { "EQ": "android" } });
+        let existing = with_condition(basic.clone(), ios.clone(), Some("https://a.example.com"));
+
+        let new_dest = with_condition(basic.clone(), ios.clone(), Some("https://b.example.com"));
+        assert!(update_queues_check(existing.clone(), new_dest).await);
+
+        let new_rule = with_condition(basic.clone(), android, Some("https://a.example.com"));
+        assert_ne!(new_rule.policy, existing.policy);
+        assert!(!update_queues_check(existing.clone(), new_rule).await);
+
+        let mut none_left = with_condition(basic, ios, None);
+        none_left.dest = None;
+        assert!(update_queues_check(existing, none_left).await, "former destinations must be dropped");
+    }
+
+    #[tokio::test]
+    async fn bulk_writes_queue_safety_checks_for_conditional_destinations() {
+        let mut route = route_with_domain(Uuid::new_v4(), "abc");
+        route.dest = None;
+        route.properties.owner_id = Some("owner-1".to_string());
+        let without_dest = route.clone();
+        let route = with_condition(route, serde_json::json!({}), Some("https://a.example.com"));
+        let checks = |queued: &std::sync::Mutex<Vec<&str>>| {
+            queued.lock().unwrap().iter().filter(|t| **t == "CheckRouteSafety").count()
+        };
+
+        let mut route_repo = MockRouteRepository::new();
+        route_repo.expect_bulk_create().returning(|r, _| Ok(r.to_vec()));
+        route_repo.expect_bulk_update().returning(|r| Ok(r.to_vec()));
+        let (svc, queued) = recording_service(route_repo).await;
+
+        svc.bulk_create(vec![route.clone(), without_dest], "owner-1").await.unwrap();
+        assert_eq!(checks(&queued), 1);
+        svc.bulk_update(vec![route], "owner-1").await.unwrap();
+        assert_eq!(checks(&queued), 2);
     }
 
     #[tokio::test]

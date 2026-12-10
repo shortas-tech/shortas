@@ -380,9 +380,9 @@ services:
     environment:
       - TIMEOUT=120
     volumes:
-      - safe_browsing_data:/var/lib/gglsbl
+      - safe_browsing_db:/home/gglsbl/db
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:5000/status"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:5000/gglsbl/v1/status"]
       interval: 60s
       timeout: 30s
       retries: 10
@@ -461,7 +461,7 @@ volumes:
     driver: local
   redis_data:
     driver: local
-  safe_browsing_data:
+  safe_browsing_db:
     driver: local
   cert_bot_data:
     driver: local

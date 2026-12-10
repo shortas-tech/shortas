@@ -1,8 +1,11 @@
 //! Route types for URL shortening and conditional routing.
 
+use std::collections::BTreeSet;
+
 use salvo::oapi::ToSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use url::Url;
 use uuid::Uuid;
 
 use super::condition::Condition;
@@ -299,6 +302,22 @@ impl Route {
         }
     }
 
+    /// The distinct web addresses this route can lead to, from its main
+    /// destination and its conditions. App links such as `myapp://` are left
+    /// out: there is no threat list to check them against.
+    pub fn web_destinations(&self) -> BTreeSet<&str> {
+        let conditions: &[ConditionalRouting] = match &self.policy {
+            RoutingPolicy::Conditional { conditions } => conditions,
+            _ => &[],
+        };
+        self.dest
+            .iter()
+            .chain(conditions.iter().filter_map(|c| c.dest.as_ref()))
+            .map(String::as_str)
+            .filter(|dest| Url::parse(dest).is_ok_and(|u| matches!(u.scheme(), "http" | "https")))
+            .collect()
+    }
+
     /// Check if this route has a conditional policy.
     pub fn is_conditional(&self) -> bool {
         matches!(self.policy, RoutingPolicy::Conditional { .. })
@@ -384,6 +403,34 @@ mod tests {
         let family = route.build_family();
         assert_eq!(family.len(), 1);
         assert_eq!(family[0].id, route_id);
+    }
+
+    fn conditional_route(dest: Option<&str>, condition_dests: &[Option<&str>]) -> Route {
+        Route {
+            dest: dest.map(str::to_string),
+            policy: RoutingPolicy::Conditional {
+                conditions: condition_dests
+                    .iter()
+                    .map(|dest| ConditionalRouting { dest: dest.map(str::to_string), ..Default::default() })
+                    .collect(),
+            },
+            ..basic_route()
+        }
+    }
+
+    #[test]
+    fn web_destinations_cover_main_and_conditions() {
+        let found = |route: &Route| route.web_destinations().into_iter().map(str::to_string).collect::<Vec<_>>();
+
+        assert_eq!(found(&basic_route()), ["https://example.com"]);
+        assert_eq!(
+            found(&conditional_route(Some("https://b.com"), &[Some("http://a.com"), None, Some("https://b.com")])),
+            ["http://a.com", "https://b.com"],
+            "duplicates are listed once"
+        );
+        assert_eq!(found(&conditional_route(None, &[Some("https://a.com")])), ["https://a.com"]);
+        assert_eq!(found(&conditional_route(Some("myapp://open"), &[Some("https://a.com")])), ["https://a.com"]);
+        assert!(found(&conditional_route(Some("myapp://open"), &[None])).is_empty());
     }
 
     #[test]

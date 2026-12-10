@@ -166,12 +166,15 @@ impl OutboxMessage {
         message
     }
 
-    /// Create a message to check route safety.
-    pub fn check_route_safety(route_id: Uuid, url: String) -> Self {
-        Self::new(
+    /// Create a message to register a route's current destinations for safety
+    /// checks. Retried until delivered, so an outage leaves no route unchecked.
+    pub fn check_route_safety(route_id: Uuid) -> Self {
+        let mut message = Self::new(
             OutboxMessageType::CheckRouteSafety,
-            serde_json::json!({ "route_id": route_id, "url": url }),
-        )
+            serde_json::json!({ "route_id": route_id }),
+        );
+        message.max_retries = i32::MAX;
+        message
     }
 
     /// Create a message to remove a deleted domain from domain-verifier.
@@ -186,12 +189,15 @@ impl OutboxMessage {
         message
     }
 
-    /// Create a message to remove a deleted route from ongoing safety verification.
+    /// Create a message to remove a deleted route from ongoing safety
+    /// verification. Retried until delivered.
     pub fn delete_route_safety_check(route_id: Uuid) -> Self {
-        Self::new(
+        let mut message = Self::new(
             OutboxMessageType::DeleteRouteSafetyCheck,
             serde_json::json!({ "route_id": route_id }),
-        )
+        );
+        message.max_retries = i32::MAX;
+        message
     }
 
     /// Create a message to propagate a conversion. Retried until delivered.
@@ -314,6 +320,15 @@ mod tests {
             OutboxMessageType::from_str(m.message_type.as_str()),
             Some(OutboxMessageType::RemoveDomainVerification)
         );
+    }
+
+    #[test]
+    fn safety_messages_are_retried_until_delivered() {
+        let id = Uuid::new_v4();
+        for message in [OutboxMessage::check_route_safety(id), OutboxMessage::delete_route_safety_check(id)] {
+            assert_eq!(message.payload["route_id"], id.to_string());
+            assert_eq!(message.max_retries, i32::MAX);
+        }
     }
 
     #[test]

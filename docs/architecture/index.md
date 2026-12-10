@@ -80,7 +80,7 @@ The two internal APIs aren't authenticated and must stay on the private network.
 
 | Worker | Does |
 |---|---|
-| Route Verifier | Re-checks destinations against a local Google Safe Browsing mirror and blocks unsafe routes. |
+| Route Verifier | Checks every web destination of a route, main and conditional, against a local Google Safe Browsing mirror, and blocks the route if one is unsafe. Checks wait while the threat lists are not ready. |
 | Route Icon Worker | Fetches destination favicons into object storage for the dashboard. |
 | Domain Verifier | Confirms ownership of custom domains through a DNS TXT record. |
 | Cert Bot | Issues and renews Let's Encrypt certificates for verified domains. |

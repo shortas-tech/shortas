@@ -8,7 +8,7 @@ use tracing::{error, info, warn};
 
 use crate::application::services::{PlanEnforcementService, RouteService};
 use crate::domain::entities::OutboxMessageType;
-use crate::domain::traits::{ConversionRepository, DomainRepository, InvitationRepository, OutboxRepository};
+use crate::domain::traits::{ConversionRepository, DomainRepository, InvitationRepository, OutboxRepository, RouteRepository};
 use crate::infrastructure::http_clients::{ClickRouterClient, DomainVerifierClient, RouteVerifierClient};
 use crate::infrastructure::search::ElasticsearchService;
 
@@ -18,7 +18,7 @@ use super::NotificationPublisher;
 pub struct OutboxProcessor {
     outbox_repo: Arc<dyn OutboxRepository>,
     search_service: Arc<ElasticsearchService>,
-    route_repo: Arc<dyn crate::domain::traits::RouteRepository>,
+    route_repo: Arc<dyn RouteRepository>,
     domain_repo: Arc<dyn DomainRepository>,
     invitation_repo: Arc<dyn InvitationRepository>,
     notification_publisher: Arc<NotificationPublisher>,
@@ -35,7 +35,7 @@ impl OutboxProcessor {
     pub fn new(
         outbox_repo: Arc<dyn OutboxRepository>,
         search_service: Arc<ElasticsearchService>,
-        route_repo: Arc<dyn crate::domain::traits::RouteRepository>,
+        route_repo: Arc<dyn RouteRepository>,
         domain_repo: Arc<dyn DomainRepository>,
         invitation_repo: Arc<dyn InvitationRepository>,
         notification_publisher: Arc<NotificationPublisher>,
@@ -72,7 +72,7 @@ impl OutboxProcessor {
 
         match self.outbox_repo.requeue_interrupted().await {
             Ok(0) => {}
-            Ok(count) => info!("Requeued {} interrupted conversion messages", count),
+            Ok(count) => info!("Requeued {} interrupted messages", count),
             Err(e) => error!("Failed to requeue interrupted messages: {}", e),
         }
 
@@ -213,30 +213,12 @@ impl OutboxProcessor {
             .as_str()
             .ok_or_else(|| anyhow::anyhow!("Missing route_id"))?;
 
-        let route_uuid = uuid::Uuid::parse_str(route_id)?;
-
-        let route = self
-            .route_repo
-            .get_by_id(route_uuid)
-            .await?
-            .ok_or_else(|| anyhow::anyhow!("Route not found: {}", route_id))?;
-
-        let Some(dest) = route.dest.clone() else {
-            return Ok(());
-        };
-
-        self.route_verifier_client
-            .register_route(
-                route_id,
-                &route.link,
-                vec![dest],
-                route.properties.owner_id.clone(),
-                route.properties.workspace_id.clone(),
-            )
-            .await?;
-
-        info!("Registered route {} with route-verifier for safety checks", route_id);
-        Ok(())
+        register_for_safety_checks(
+            self.route_repo.as_ref(),
+            &self.route_verifier_client,
+            uuid::Uuid::parse_str(route_id)?,
+        )
+        .await
     }
 
     /// Process verify domain message: register the domain with
@@ -359,5 +341,112 @@ impl OutboxProcessor {
                 error!("Failed to cleanup old outbox messages: {}", e);
             }
         }
+    }
+}
+
+/// Bring route-verifier up to date with a route's current destinations.
+async fn register_for_safety_checks(
+    route_repo: &dyn RouteRepository,
+    route_verifier: &RouteVerifierClient,
+    route_id: uuid::Uuid,
+) -> anyhow::Result<()> {
+    // Deleted since the message was queued. Retrying can't succeed, and the
+    // deletion has its own message.
+    let Some(route) = route_repo.get_by_id(route_id).await? else {
+        return Ok(());
+    };
+    let id = route_id.to_string();
+    let destinations: Vec<String> = route.web_destinations().into_iter().map(str::to_string).collect();
+
+    if destinations.is_empty() {
+        // Otherwise the verifier would keep checking the former ones.
+        return route_verifier.remove_route(&id).await;
+    }
+
+    route_verifier
+        .register_route(
+            &id,
+            &route.link,
+            destinations,
+            route.properties.owner_id.clone(),
+            route.properties.workspace_id.clone(),
+        )
+        .await?;
+    info!("Registered route {} with route-verifier for safety checks", id);
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::domain::entities::{Route, RouteProperties};
+    use crate::domain::traits::MockRouteRepository;
+    use crate::settings::RouteVerifierSettings;
+    use wiremock::matchers::any;
+    use wiremock::{Mock, MockServer, ResponseTemplate};
+
+    /// Process a check for `route` and return the result and the requests sent.
+    async fn register(route: Option<Route>, status: u16) -> (anyhow::Result<()>, Vec<wiremock::Request>) {
+        let server = MockServer::start().await;
+        Mock::given(any()).respond_with(ResponseTemplate::new(status)).mount(&server).await;
+        let client =
+            RouteVerifierClient::new(&RouteVerifierSettings { base_url: server.uri(), timeout_ms: 5000 }).unwrap();
+        let id = route.as_ref().map_or_else(uuid::Uuid::new_v4, |r| r.id);
+        let mut repo = MockRouteRepository::new();
+        repo.expect_get_by_id().returning(move |_| Ok(route.clone()));
+
+        let result = register_for_safety_checks(&repo, &client, id).await;
+        (result, server.received_requests().await.unwrap())
+    }
+
+    fn route(dest: Option<&str>) -> Route {
+        Route::new("main".into(), "abc".into(), dest.map(str::to_string), RouteProperties::default())
+    }
+
+    #[tokio::test]
+    async fn registers_main_and_conditional_destinations() {
+        let mut route = route(Some("https://main.example.com"));
+        route.policy = serde_json::from_value(serde_json::json!({
+            "type": "Conditional",
+            "conditions": [
+                { "key": "a", "condition": {}, "dest": "https://condition.example.com" },
+                { "key": "b", "condition": {}, "dest": "myapp://open" },
+            ],
+        }))
+        .unwrap();
+
+        let (result, requests) = register(Some(route), 200).await;
+
+        result.unwrap();
+        assert_eq!(requests.len(), 1);
+        let body: serde_json::Value = requests[0].body_json().unwrap();
+        assert_eq!(
+            body["destinations"],
+            serde_json::json!(["https://condition.example.com", "https://main.example.com"])
+        );
+    }
+
+    #[tokio::test]
+    async fn route_without_web_destinations_is_removed() {
+        let route = route(Some("myapp://open"));
+        let id = route.id;
+        let (result, requests) = register(Some(route), 200).await;
+
+        result.unwrap();
+        assert_eq!(requests.len(), 1);
+        assert_eq!(requests[0].method.as_str(), "DELETE");
+        assert_eq!(requests[0].url.path(), format!("/v1/routes/{id}"));
+    }
+
+    #[tokio::test]
+    async fn deleted_route_is_done() {
+        let (result, requests) = register(None, 500).await;
+        result.unwrap();
+        assert!(requests.is_empty());
+    }
+
+    #[tokio::test]
+    async fn verifier_failure_is_an_error_so_it_is_retried() {
+        assert!(register(Some(route(Some("https://example.com"))), 500).await.0.is_err());
     }
 }

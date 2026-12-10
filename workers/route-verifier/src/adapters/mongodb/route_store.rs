@@ -165,6 +165,14 @@ impl RouteStore for MongodbRouteStore {
         Ok(())
     }
 
+    async fn postpone_safety_check(&self, route_id: &str, next_check: DateTime<Utc>) -> Result<()> {
+        let filter = doc! { "_id": route_id };
+        let update = doc! { "$set": { "next_safety_check": next_check.timestamp_millis() } };
+
+        self.collection.update_one(filter, update).await?;
+        Ok(())
+    }
+
     async fn update_route_status(
         &self,
         route_id: &str,
