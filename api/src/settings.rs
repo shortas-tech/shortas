@@ -399,9 +399,10 @@ fn default_notifications_max_retries() -> i64 {
     5
 }
 
-/// Email sending settings. "smtp" talks to a local relay (MailHog in dev);
-/// "ses" uses AWS SES via the ECS task's IAM role.
-#[derive(Debug, Clone, Deserialize)]
+/// Email sending settings. "smtp" talks to a mail provider when credentials
+/// are set, or to a local relay (MailHog in dev) when they are empty; "ses"
+/// uses AWS SES via the ECS task's IAM role.
+#[derive(Clone, Deserialize)]
 pub struct EmailSettings {
     #[serde(default = "default_email_provider")]
     pub provider: String,
@@ -410,11 +411,30 @@ pub struct EmailSettings {
     #[serde(default)]
     pub smtp_port: u16,
     #[serde(default)]
+    pub smtp_username: String,
+    #[serde(default)]
+    pub smtp_password: String,
+    #[serde(default)]
     pub ses_region: String,
     #[serde(default = "default_from_address")]
     pub from_address: String,
     #[serde(default = "default_dashboard_base_url")]
     pub dashboard_base_url: String,
+}
+
+impl std::fmt::Debug for EmailSettings {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("EmailSettings")
+            .field("provider", &self.provider)
+            .field("smtp_host", &self.smtp_host)
+            .field("smtp_port", &self.smtp_port)
+            .field("smtp_username", &self.smtp_username)
+            .field("smtp_password", &"<redacted>")
+            .field("ses_region", &self.ses_region)
+            .field("from_address", &self.from_address)
+            .field("dashboard_base_url", &self.dashboard_base_url)
+            .finish()
+    }
 }
 
 fn default_email_provider() -> String {
@@ -437,6 +457,8 @@ impl Default for EmailSettings {
             provider: default_email_provider(),
             smtp_host: "localhost".to_string(),
             smtp_port: 1025,
+            smtp_username: String::new(),
+            smtp_password: String::new(),
             ses_region: "us-east-1".to_string(),
             from_address: default_from_address(),
             dashboard_base_url: default_dashboard_base_url(),
