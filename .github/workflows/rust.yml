@@ -8,6 +8,11 @@ on:
 
 env:
   CARGO_TERM_COLOR: always
+  # Runners for private repositories have little free disk, and two workspaces
+  # with full debug info and incremental caches overflow it.
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
+  CARGO_PROFILE_TEST_DEBUG: 0
 
 jobs:
   build:
@@ -23,3 +28,8 @@ jobs:
       run: make build
     - name: Run tests
       run: make test
+    - name: Show disk usage
+      if: always()
+      run: |
+        df -h /
+        du -sh target redirect/target || true
