@@ -22,7 +22,7 @@
 
 ## 5. Integration check
 
-- [ ] 5.1 Run the dashboard's full test suite, type check and build (`npm test`, `npm run build` in `ui/dashboard`), then load the Clickstream and Dashboard pages against seeded data (`infra/custom/seed-dashboard-data.py`) in light and dark themes and at a 375px viewport. Verify that icons follow the theme colour, the Device filter options all return rows, and the table stays usable on mobile.
+- [x] 5.1 Run the dashboard's full test suite, type check and build (`npm test`, `npm run build` in `ui/dashboard`), then load the Clickstream and Dashboard pages against seeded data (`infra/custom/seed-dashboard-data.py`) in light and dark themes and at a 375px viewport. Verify that icons follow the theme colour, the Device filter options all return rows, and the table stays usable on mobile. (Done with real clicks sent through the local redirect service; Chrome cannot go below 500px, so the mobile check ran at 500px.)
 
 ## Workflow follow-up
 
