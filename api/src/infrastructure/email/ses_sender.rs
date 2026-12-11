@@ -6,7 +6,7 @@ use aws_config::BehaviorVersion;
 use aws_sdk_sesv2::types::{Body, Content, Destination, EmailContent, Message};
 use aws_sdk_sesv2::Client;
 
-use super::sender::EmailSender;
+use super::sender::{EmailMessage, EmailSender};
 use crate::settings::EmailSettings;
 
 pub struct SesEmailSender {
@@ -30,14 +30,15 @@ impl SesEmailSender {
 
 #[async_trait]
 impl EmailSender for SesEmailSender {
-    async fn send(&self, to: &str, subject: &str, html_body: &str) -> anyhow::Result<()> {
+    // SES has no idempotency key and stamps its own date, so both are ignored.
+    async fn send(&self, message: &EmailMessage) -> anyhow::Result<()> {
         let content = EmailContent::builder()
             .simple(
                 Message::builder()
-                    .subject(Content::builder().data(subject).build()?)
+                    .subject(Content::builder().data(&message.subject).build()?)
                     .body(
                         Body::builder()
-                            .html(Content::builder().data(html_body).build()?)
+                            .html(Content::builder().data(&message.html_body).build()?)
                             .build(),
                     )
                     .build(),
@@ -47,7 +48,7 @@ impl EmailSender for SesEmailSender {
         self.client
             .send_email()
             .from_email_address(&self.from_address)
-            .destination(Destination::builder().to_addresses(to).build())
+            .destination(Destination::builder().to_addresses(&message.to).build())
             .content(content)
             .send()
             .await?;

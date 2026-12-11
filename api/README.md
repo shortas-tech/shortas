@@ -28,7 +28,7 @@ It listens on 8080 (published as 8090 in compose). Swagger UI is at `/swagger-ui
 | `minio` | Object storage for QR logos, favicons and templates |
 | `rabbitmq` | Outbox publishing, status consumers, notification queues |
 | `shared_domains` | Domains every workspace can shorten under |
-| `email` | SES or SMTP sender |
+| `email` | `provider` is `smtp` or `ses` (the default when unset). Any other value stops the service at startup |
 | `billing.polar` | Paid plans through Polar. Billing is off while this section is absent |
 
 ## Billing

@@ -15,7 +15,7 @@ use tracing::{error, info, warn};
 
 use api::domain::entities::{Notification, NotificationEvent};
 use api::domain::traits::{NotificationRepository, UserRepository};
-use api::infrastructure::email::EmailSender;
+use api::infrastructure::email::{EmailMessage, EmailSender};
 use api::infrastructure::messaging::declare_notification_topology;
 use api::infrastructure::storage::{TemplateSet, TemplateStore};
 use api::settings::RabbitMqSettings;
@@ -221,14 +221,19 @@ async fn deliver_email(
         return Ok(());
     };
 
-    let subject = render(subject_template, &event.context)?;
-    let body = render(body_template, &event.context)?;
-
-    email_sender.send(&to_email, &subject, &body).await?;
+    // The key and date come from the event, so every retry sends the same email.
+    let message = EmailMessage {
+        to: to_email,
+        subject: render(subject_template, &event.context)?,
+        html_body: render(body_template, &event.context)?,
+        idempotency_key: event.idempotency_key,
+        date: event.occurred_at,
+    };
+    email_sender.send(&message).await?;
 
     info!(
         "Sent email for notification '{}' to {}",
-        event.notification_id, to_email
+        event.notification_id, message.to
     );
     Ok(())
 }
@@ -428,8 +433,8 @@ mod tests {
         let mut sender = MockEmailSender::new();
         sender
             .expect_send()
-            .withf(|to, subject, _body| to == "explicit@example.com" && subject == "Jane invited you to join \"Acme\" on Shortas")
-            .returning(|_, _, _| Ok(()));
+            .withf(|m| m.to == "explicit@example.com" && m.subject == "Jane invited you to join \"Acme\" on Shortas")
+            .returning(|_| Ok(()));
         let sender: Arc<dyn EmailSender> = Arc::new(sender);
 
         let event = event(None, Some("explicit@example.com"));
@@ -459,14 +464,42 @@ mod tests {
         let mut sender = MockEmailSender::new();
         sender
             .expect_send()
-            .withf(|to, _, _| to == "looked-up@example.com")
-            .returning(|_, _, _| Ok(()));
+            .withf(|m| m.to == "looked-up@example.com")
+            .returning(|_| Ok(()));
         let sender: Arc<dyn EmailSender> = Arc::new(sender);
 
         let event = event(Some("user-1"), None);
         let templates = template_set(None, Some("subject"), Some("body"));
 
         deliver_email(&user_repo, &sender, &event, &templates).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn test_deliver_email_repeats_the_same_message_for_the_same_event() {
+        let user_repo: Arc<dyn UserRepository> = Arc::new(MockUserRepository::new());
+        let sent = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let mut sender = MockEmailSender::new();
+        sender.expect_send().returning({
+            let sent = sent.clone();
+            move |m| {
+                sent.lock().unwrap().push(m.clone());
+                Ok(())
+            }
+        });
+        let sender: Arc<dyn EmailSender> = Arc::new(sender);
+        let templates = template_set(None, Some("subject"), Some("body"));
+
+        let first = event(None, Some("someone@example.com"));
+        let second = event(None, Some("someone@example.com"));
+        for event in [&first, &first, &second] {
+            deliver_email(&user_repo, &sender, event, &templates).await.unwrap();
+        }
+
+        let sent = sent.lock().unwrap();
+        assert_eq!(sent[0].idempotency_key, first.idempotency_key);
+        assert_eq!(sent[0].date, first.occurred_at);
+        assert_eq!(sent[0], sent[1]);
+        assert_ne!(sent[0].idempotency_key, sent[2].idempotency_key);
     }
 
     #[tokio::test]

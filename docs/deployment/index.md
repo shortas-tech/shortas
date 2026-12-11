@@ -70,6 +70,21 @@ These apply to every target:
   - AWS: Terraform generates it in the `shortas/<env>/api` secret. Don't taint or replace `random_password.domain_txt_secret`.
   - Local: `api/config/development.toml` sets a development value; nothing to do.
 - **Verified email for custom domains**: anyone who signs up with another person's email gets that person's TXT value, and can claim a domain they removed while its TXT record is still in DNS. Before opening sign-up to others, require a verified email to add a domain (the `email_verified` token claim) or enable email verification in Keycloak.
-- **Email**: configure real SMTP or SES credentials. MailHog exists only in the local stack.
+- **Email**: configure real SMTP or SES credentials. MailHog exists only in the local stack. `EMAIL_PROVIDER` must be `smtp` or `ses`; the Management API and Notification Worker refuse to start with anything else. To use [Resend](https://resend.com) on Hetzner:
+  1. [Add your domain](https://resend.com/docs/add-a-domain) in Resend, create the DNS records it shows and wait until it is verified. If you verify a subdomain, the sender address must be on that subdomain.
+  2. [Create an API key](https://resend.com/docs/create-an-api-key) with "Sending access", limited to that domain.
+  3. Set these in `.env`, or in both `.env.app` and `.env.platform` on the HA tier, where Keycloak reads the second file (it has no `EMAIL_PROVIDER`). If port 587 is blocked, use 2587:
+
+     ```bash
+     EMAIL_PROVIDER=smtp
+     SMTP_HOST=smtp.resend.com
+     SMTP_PORT=587
+     SMTP_USERNAME=resend
+     SMTP_PASSWORD=<API key>
+     EMAIL_FROM_ADDRESS=no-reply@yourdomain.com
+     ```
+  4. Redeploy. Invitations and Keycloak's password reset emails both go through Resend.
+
+  Resend's free plan allows 100 emails a day and 3,000 a month, shared by both kinds of email.
 - **Safe Browsing**: use your own Google Safe Browsing API key.
 - **Notification templates**: the deploy syncs `workers/notification-templates/` to object storage. On AWS, `deploy-services.sh` does this whenever `notification-worker` is deployed.

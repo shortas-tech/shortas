@@ -17,6 +17,8 @@ notifications (topic exchange, key = notification id)
 
 Messages in `notifications.dead` need manual inspection.
 
+A retry repeats every channel, so an email that was already sent is sent again. Over SMTP, each attempt carries the same `Resend-Idempotency-Key` header, date and content, which lets [Resend](https://resend.com/docs/send-with-smtp) drop repeats for 24 hours. Other providers ignore the header and deliver every attempt.
+
 ## Run
 
 ```bash
@@ -33,4 +35,4 @@ cargo test -p notification-worker
 | `database` | PostgreSQL (shared with `api`) |
 | `minio` | Bucket the templates are read from |
 | `rabbitmq` | Queue names, `notifications_retry_delay_ms` (30 s), `notifications_max_retries` (5) |
-| `email` | SES or SMTP sender |
+| `email` | `provider` is `smtp` or `ses` (the default when unset). Any other value stops the service at startup |
