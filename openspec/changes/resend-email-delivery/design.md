@@ -55,7 +55,7 @@ The number of failed attempts is the `count` of the `x-death` entry whose queue 
 
 ## Risks / Trade-offs
 
-- [Resend may answer a duplicate over SMTP with an error rather than accepting it, which would block the in-app step] → Task 5.2 tests this against a real account before the change is considered complete. If it errors, stop and revisit this design.
+- [Resend's SMTP page doesn't say how it answers a duplicate, and an error would block the in-app step] → Tested against a live account on 2026-12-11: the second send with the same key was accepted without an error, and only one email arrived.
 - [A template or a recipient's address changes between attempts, so the message differs under the same key] → Rare within the retry window of a few minutes. If Resend rejects it, the event ends in the dead queue, where it can be inspected.
 - [An event replayed from the dead queue more than 24 hours later is sent again] → Accepted; a replay is a manual action.
 - [`Date` is in the past when the queue is backed up] → Accurate for the event, and harmless for short delays.

@@ -26,5 +26,5 @@
 ## 5. Integration checks
 
 - [x] 5.1 Run the local stack, invite a user and verify in MailHog that the email arrives with the idempotency header and the event's date
-- [ ] 5.2 With a real Resend account (needs an API key and a verified domain), send one message twice with the same key through the SMTP sender. Verify that one email arrives and that the second send returns success. If it returns an error, stop and revisit the design
-- [ ] 5.3 With the same account, verify that a workspace invitation and a Keycloak password reset both arrive
+- [x] 5.2 With a real Resend account (needs an API key and a verified domain), send one message twice with the same key through the SMTP sender. Verify that one email arrives and that the second send returns success. If it returns an error, stop and revisit the design
+- [x] 5.3 With the same account, verify that a workspace invitation and a Keycloak password reset both arrive
