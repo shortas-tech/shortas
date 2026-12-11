@@ -25,6 +25,24 @@ The system SHALL send email through SMTP when the email provider is `smtp` and t
 - **WHEN** a service starts with the provider set to an empty string
 - **THEN** it exits with an error that lists `smtp` and `ses`
 
+### Requirement: Notification worker starts with its own settings
+The notification worker SHALL start when the settings it uses are valid: database, object storage, message broker and email. It SHALL NOT require settings that only the Management API uses.
+
+#### Scenario: No domain TXT secret
+- **WHEN** the notification worker starts without a domain TXT secret
+- **THEN** it starts and delivers notifications
+
+### Requirement: Limited notification retries
+When delivering a notification fails, the system SHALL try again after the configured delay, up to the configured maximum number of retries. When the last retry fails, it SHALL move the notification to the dead queue and stop trying.
+
+#### Scenario: Delivery keeps failing
+- **WHEN** the maximum is 5 retries and every attempt to deliver a notification fails
+- **THEN** it is attempted 6 times in total and then kept in the dead queue
+
+#### Scenario: Delivery recovers
+- **WHEN** an attempt fails and a retry within the limit succeeds
+- **THEN** the notification is not attempted again and does not reach the dead queue
+
 ### Requirement: Idempotency key on notification emails
 Every notification email sent over SMTP SHALL carry a `Resend-Idempotency-Key` header. Its value SHALL be the same for every attempt to deliver one notification event, and different for different events.
 

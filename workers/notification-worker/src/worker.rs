@@ -75,16 +75,20 @@ impl NotificationWorker {
                 delivery = consumer.next() => {
                     let Some(Ok(delivery)) = delivery else { continue };
 
-                    if redelivery_count(&delivery) >= self.settings.notifications_max_retries {
-                        self.dead_letter(&channel, &delivery.data).await;
-                        let _ = channel.basic_ack(delivery.delivery_tag, BasicAckOptions::default()).await;
-                        continue;
-                    }
-
                     match serde_json::from_slice::<NotificationEvent>(&delivery.data) {
                         Ok(event) => {
                             if let Err(e) = self.handle_event(&event).await {
                                 warn!("Failed to process notification '{}': {}", event.notification_id, e);
+                                let retries = retry_count(&delivery, &self.settings.notifications_queue);
+                                if retries >= self.settings.notifications_max_retries {
+                                    error!(
+                                        "Giving up on notification '{}' ({}) after {} retries",
+                                        event.notification_id, event.idempotency_key, retries
+                                    );
+                                    self.dead_letter(&channel, &delivery.data).await;
+                                    let _ = channel.basic_ack(delivery.delivery_tag, BasicAckOptions::default()).await;
+                                    continue;
+                                }
                                 let _ = channel
                                     .basic_nack(
                                         delivery.delivery_tag,
@@ -243,16 +247,33 @@ fn render(template: &str, context: &serde_json::Value) -> anyhow::Result<String>
     Ok(hb.render_template(template, context)?.trim().to_string())
 }
 
-/// Count how many times RabbitMQ has already dead-lettered this message
-/// back onto the main queue (the `x-death` header array length).
-fn redelivery_count(delivery: &lapin::message::Delivery) -> i64 {
-    delivery
+/// How many times this message was already rejected from `queue`, which is how
+/// many retries came before this delivery. RabbitMQ keeps one `x-death` entry
+/// per queue and reason and increments its `count`.
+fn retry_count(delivery: &lapin::message::Delivery, queue: &str) -> i64 {
+    let Some(AMQPValue::FieldArray(deaths)) = delivery
         .properties
         .headers()
         .as_ref()
         .and_then(|h| h.inner().get("x-death"))
-        .and_then(|v| match v {
-            AMQPValue::FieldArray(arr) => Some(arr.as_slice().len() as i64),
+    else {
+        return 0;
+    };
+    let is = |value: Option<&AMQPValue>, expected: &str| {
+        matches!(value, Some(AMQPValue::LongString(s)) if s.as_bytes() == expected.as_bytes())
+    };
+    deaths
+        .as_slice()
+        .iter()
+        .find_map(|death| match death {
+            AMQPValue::FieldTable(t)
+                if is(t.inner().get("queue"), queue) && is(t.inner().get("reason"), "rejected") =>
+            {
+                match t.inner().get("count") {
+                    Some(AMQPValue::LongLongInt(count)) => Some(*count),
+                    _ => None,
+                }
+            }
             _ => None,
         })
         .unwrap_or(0)
@@ -289,45 +310,42 @@ mod tests {
         }
     }
 
-    #[test]
-    fn test_redelivery_count_no_headers_is_zero() {
-        let delivery = delivery_with_headers(None);
-        assert_eq!(redelivery_count(&delivery), 0);
+    fn death(queue: &str, reason: &str, count: i64) -> AMQPValue {
+        let mut entry = FieldTable::default();
+        entry.insert("queue".into(), AMQPValue::LongString(queue.into()));
+        entry.insert("reason".into(), AMQPValue::LongString(reason.into()));
+        entry.insert("count".into(), AMQPValue::LongLongInt(count));
+        AMQPValue::FieldTable(entry)
+    }
+
+    fn delivery_with_x_death(x_death: AMQPValue) -> Delivery {
+        let mut headers = FieldTable::default();
+        headers.insert("x-death".into(), x_death);
+        delivery_with_headers(Some(headers))
     }
 
     #[test]
-    fn test_redelivery_count_no_x_death_header_is_zero() {
-        let mut headers = FieldTable::default();
-        headers.insert("some-other-header".into(), AMQPValue::LongString("x".into()));
-        let delivery = delivery_with_headers(Some(headers));
-        assert_eq!(redelivery_count(&delivery), 0);
+    fn test_retry_count_is_zero_on_first_delivery() {
+        assert_eq!(retry_count(&delivery_with_headers(None), "notifications"), 0);
+        let delivery = delivery_with_headers(Some(FieldTable::default()));
+        assert_eq!(retry_count(&delivery, "notifications"), 0);
     }
 
     #[test]
-    fn test_redelivery_count_reflects_x_death_array_length() {
-        let mut x_death_entry = FieldTable::default();
-        x_death_entry.insert("count".into(), AMQPValue::LongLongInt(1));
-
-        let mut array = FieldArray::default();
-        array.push(AMQPValue::FieldTable(x_death_entry.clone()));
-        array.push(AMQPValue::FieldTable(x_death_entry));
-
-        let mut headers = FieldTable::default();
-        headers.insert("x-death".into(), AMQPValue::FieldArray(array));
-
-        let delivery = delivery_with_headers(Some(headers));
-        assert_eq!(redelivery_count(&delivery), 2);
+    fn test_retry_count_reads_the_main_queues_rejections() {
+        let mut deaths = FieldArray::default();
+        deaths.push(death("notifications.retry", "expired", 7));
+        deaths.push(death("notifications", "expired", 9));
+        deaths.push(death("notifications", "rejected", 4));
+        let delivery = delivery_with_x_death(AMQPValue::FieldArray(deaths));
+        assert_eq!(retry_count(&delivery, "notifications"), 4);
     }
 
     #[test]
-    fn test_redelivery_count_ignores_x_death_of_wrong_type() {
-        let mut headers = FieldTable::default();
-        headers.insert(
-            "x-death".into(),
-            AMQPValue::LongString(LongString::from("not-an-array")),
-        );
-        let delivery = delivery_with_headers(Some(headers));
-        assert_eq!(redelivery_count(&delivery), 0);
+    fn test_retry_count_ignores_x_death_of_wrong_type() {
+        let delivery =
+            delivery_with_x_death(AMQPValue::LongString(LongString::from("not-an-array")));
+        assert_eq!(retry_count(&delivery, "notifications"), 0);
     }
 
     #[test]

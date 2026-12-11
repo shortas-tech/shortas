@@ -11,11 +11,12 @@ notifications (topic exchange, key = notification id)
    -> notifications queue -> worker --ok--> ack
                                |
                              fail -> notifications.retry (waits retry_delay)
-                                        -> back to the exchange
-                                        -> after max_retries: notifications.dead
+                               |        -> back to the exchange
+                               |
+                             last retry failed -> notifications.dead
 ```
 
-Messages in `notifications.dead` need manual inspection.
+With the default of 5 retries, a notification is attempted 6 times in total. Messages in `notifications.dead` need manual inspection.
 
 A retry repeats every channel, so an email that was already sent is sent again. Over SMTP, each attempt carries the same `Resend-Idempotency-Key` header, date and content, which lets [Resend](https://resend.com/docs/send-with-smtp) drop repeats for 24 hours. Other providers ignore the header and deliver every attempt.
 
