@@ -3,6 +3,7 @@ import { getToken, updateToken, isAuthenticated, isInitialized } from '../config
 import { getProxyApiUrl } from '../config/runtimeEnv';
 import { useMockData, mockAnalytics, mockRoutes, mockUserSettings } from '../config/development';
 import { getCountryDisplayName } from '../utils/countries';
+import type { DeviceType } from '../utils/deviceType';
 import {
   denialOf, EntitlementKey, EntitlementValue, EntitlementValues, upgradeMessage, UPGRADE_REQUIRED_EVENT,
 } from '../utils/plans';
@@ -238,6 +239,7 @@ export interface ClickAnalytics {
   }>;
   clicks_by_device: Array<{
     device: string;
+    type?: DeviceType;
     clicks: number;
   }>;
   clicks_by_browser: Array<{

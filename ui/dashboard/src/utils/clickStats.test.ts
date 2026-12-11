@@ -1,4 +1,4 @@
-import { clicksByBrowser, clicksByCountry } from './clickStats';
+import { clicksByBrowser, clicksByCountry, clicksByDeviceType } from './clickStats';
 
 const geo = (country: string, location: string, total_clicks: number) => ({
   country,
@@ -44,6 +44,32 @@ describe('clicksByBrowser', () => {
     expect(clicksByBrowser(rows, 8)).toEqual([
       { name: 'Chrome', clicks: 8 },
       { name: 'Firefox', clicks: 5 },
+    ]);
+  });
+});
+
+describe('clicksByDeviceType', () => {
+  const device = (device_family: string, os_family: string, total_clicks: number) => ({
+    device_family,
+    os_family,
+    total_clicks,
+    unique_clicks: total_clicks,
+  });
+
+  it('adds up the models of each device type, most clicks first', () => {
+    const rows = [device('Mac', 'Mac OS X', 6), device('iPhone', 'iOS', 5), device('Pixel 8', 'Android', 4)];
+    expect(clicksByDeviceType(rows)).toEqual([
+      { type: 'mobile', name: 'Mobile', clicks: 9 },
+      { type: 'desktop', name: 'Desktop', clicks: 6 },
+    ]);
+  });
+
+  it('labels tablets, bots and unrecognised devices', () => {
+    const rows = [device('iPad', 'iOS', 3), device('Spider', 'Linux', 2), device('Other', 'Other', 1)];
+    expect(clicksByDeviceType(rows)).toEqual([
+      { type: 'tablet', name: 'Tablet', clicks: 3 },
+      { type: 'bot', name: 'Bot', clicks: 2 },
+      { type: 'unknown', name: 'Unknown', clicks: 1 },
     ]);
   });
 });

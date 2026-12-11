@@ -2,9 +2,6 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   Activity,
   Clock,
-  Monitor,
-  Smartphone,
-  Tablet,
   Play,
   Pause,
   RotateCcw,
@@ -21,6 +18,8 @@ import LoadingSpinner from './LoadingSpinner';
 import RefreshButton from './RefreshButton';
 import { useAnalyticsPaused } from '../hooks/useAnalyticsPaused';
 import { AnalyticsPausedPanel } from './plans/PlanHints';
+import { browserIcon, deviceTypeIcon, osIcon } from './UserAgentIcons';
+import { classifyDeviceType, DEVICE_TYPE_LABELS, DeviceType, deviceModelLabel } from '../utils/deviceType';
 import './DesignSystem.css';
 
 // Clickstream-specific widgets with no shared DesignSystem.css equivalent:
@@ -92,6 +91,21 @@ const clickstreamStyles = `
   white-space: nowrap;
 }
 
+.cs-ua-line {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.cs-ua-line svg {
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.cs-device-model {
+  padding-left: calc(16px + var(--space-sm));
+}
+
 .cs-clear-btn {
   position: absolute;
   right: 0.5rem;
@@ -122,8 +136,10 @@ interface ClickEvent {
   routeDomainName: string;
   country: string;
   city: string;
-  device: string;
+  deviceType: DeviceType;
+  deviceModel: string | null;
   browser: string;
+  osFamily: string;
   os: string;
   ip: string;
   userType: 'new' | 'returning';
@@ -180,8 +196,15 @@ const Clickstream: React.FC = () => {
       routeDomainName: apiEvent.routeDomainName || '',
       country: apiEvent.country || 'Unknown',
       city: city,
-      device: apiEvent.deviceFamily || 'Unknown',
+      deviceType: classifyDeviceType({
+        os: apiEvent.osFamily,
+        browser: apiEvent.userAgentFamily,
+        device: apiEvent.deviceFamily,
+        isBot: apiEvent.isBot,
+      }),
+      deviceModel: deviceModelLabel(apiEvent.deviceFamily),
       browser: apiEvent.userAgentFamily || 'Unknown',
+      osFamily: apiEvent.osFamily || '',
       os: `${apiEvent.osFamily || 'Unknown'} ${apiEvent.osVersion || ''}`.trim(),
       ip: apiEvent.ip || 'Unknown',
       userType: apiEvent.isUnique ? 'new' : 'returning',
@@ -290,7 +313,7 @@ const Clickstream: React.FC = () => {
     let filtered = events;
 
     if (filters.device !== 'all') {
-      filtered = filtered.filter(e => e.device.toLowerCase() === filters.device.toLowerCase());
+      filtered = filtered.filter(e => e.deviceType === filters.device);
     }
 
     if (filters.country !== 'all') {
@@ -334,17 +357,6 @@ const Clickstream: React.FC = () => {
     if (intervalRef.current) {
       clearInterval(intervalRef.current);
       intervalRef.current = null;
-    }
-  };
-
-  const getDeviceIcon = (device: string) => {
-    switch (device.toLowerCase()) {
-      case 'mobile':
-        return <Smartphone size={14} />;
-      case 'tablet':
-        return <Tablet size={14} />;
-      default:
-        return <Monitor size={14} />;
     }
   };
 
@@ -482,6 +494,7 @@ const Clickstream: React.FC = () => {
                 { value: 'desktop', label: 'Desktop' },
                 { value: 'mobile', label: 'Mobile' },
                 { value: 'tablet', label: 'Tablet' },
+                { value: 'bot', label: 'Bot' },
               ]}
             />
           </div>
@@ -588,7 +601,11 @@ const Clickstream: React.FC = () => {
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredEvents.map((event) => (
+                    {filteredEvents.map((event) => {
+                      const DeviceIcon = deviceTypeIcon(event.deviceType);
+                      const BrowserIcon = browserIcon(event.browser);
+                      const OsIcon = osIcon(event.osFamily);
+                      return (
                       <tr key={event.id} style={event.isBot ? { opacity: 0.6 } : undefined}>
                         <td>
                           <div className="table-cell-content">
@@ -607,15 +624,18 @@ const Clickstream: React.FC = () => {
                           <div className="table-location-city">{event.city}</div>
                           <div className="table-location-country">{event.country}</div>
                         </td>
-                        <td>
+                        <td data-testid="cs-device-cell">
                           <div className="table-cell-content">
-                            <span className="table-cell-icon">{getDeviceIcon(event.device)}</span>
-                            <span className="table-cell-text">{event.device}</span>
+                            <span className="table-cell-icon"><DeviceIcon size={14} /></span>
+                            <span className="table-cell-text">{DEVICE_TYPE_LABELS[event.deviceType]}</span>
                           </div>
+                          {event.deviceModel && (
+                            <div className="table-device cs-device-model">{event.deviceModel}</div>
+                          )}
                         </td>
-                        <td>
-                          <div className="table-device-name">{event.browser}</div>
-                          <div className="table-device">{event.os}</div>
+                        <td data-testid="cs-ua-cell">
+                          <div className="table-device-name cs-ua-line"><BrowserIcon size={14} />{event.browser}</div>
+                          <div className="table-device cs-ua-line"><OsIcon size={14} />{event.os}</div>
                         </td>
                         <td className="table-cell-muted" style={{ fontFamily: 'var(--font-family-mono)', fontSize: '0.75rem' }}>
                           {event.ip}
@@ -631,7 +651,8 @@ const Clickstream: React.FC = () => {
                           </div>
                         </td>
                       </tr>
-                    ))}
+                      );
+                    })}
                   </tbody>
                 </table>
               ) : (
