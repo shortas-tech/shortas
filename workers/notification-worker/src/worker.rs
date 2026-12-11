@@ -15,7 +15,7 @@ use tracing::{error, info, warn};
 
 use api::domain::entities::{Notification, NotificationEvent};
 use api::domain::traits::{NotificationRepository, UserRepository};
-use api::infrastructure::email::EmailSender;
+use api::infrastructure::email::{EmailMessage, EmailSender};
 use api::infrastructure::messaging::declare_notification_topology;
 use api::infrastructure::storage::{TemplateSet, TemplateStore};
 use api::settings::RabbitMqSettings;
@@ -75,16 +75,20 @@ impl NotificationWorker {
                 delivery = consumer.next() => {
                     let Some(Ok(delivery)) = delivery else { continue };
 
-                    if redelivery_count(&delivery) >= self.settings.notifications_max_retries {
-                        self.dead_letter(&channel, &delivery.data).await;
-                        let _ = channel.basic_ack(delivery.delivery_tag, BasicAckOptions::default()).await;
-                        continue;
-                    }
-
                     match serde_json::from_slice::<NotificationEvent>(&delivery.data) {
                         Ok(event) => {
                             if let Err(e) = self.handle_event(&event).await {
                                 warn!("Failed to process notification '{}': {}", event.notification_id, e);
+                                let retries = retry_count(&delivery, &self.settings.notifications_queue);
+                                if retries >= self.settings.notifications_max_retries {
+                                    error!(
+                                        "Giving up on notification '{}' ({}) after {} retries",
+                                        event.notification_id, event.idempotency_key, retries
+                                    );
+                                    self.dead_letter(&channel, &delivery.data).await;
+                                    let _ = channel.basic_ack(delivery.delivery_tag, BasicAckOptions::default()).await;
+                                    continue;
+                                }
                                 let _ = channel
                                     .basic_nack(
                                         delivery.delivery_tag,
@@ -221,14 +225,19 @@ async fn deliver_email(
         return Ok(());
     };
 
-    let subject = render(subject_template, &event.context)?;
-    let body = render(body_template, &event.context)?;
-
-    email_sender.send(&to_email, &subject, &body).await?;
+    // The key and date come from the event, so every retry sends the same email.
+    let message = EmailMessage {
+        to: to_email,
+        subject: render(subject_template, &event.context)?,
+        html_body: render(body_template, &event.context)?,
+        idempotency_key: event.idempotency_key,
+        date: event.occurred_at,
+    };
+    email_sender.send(&message).await?;
 
     info!(
         "Sent email for notification '{}' to {}",
-        event.notification_id, to_email
+        event.notification_id, message.to
     );
     Ok(())
 }
@@ -238,16 +247,33 @@ fn render(template: &str, context: &serde_json::Value) -> anyhow::Result<String>
     Ok(hb.render_template(template, context)?.trim().to_string())
 }
 
-/// Count how many times RabbitMQ has already dead-lettered this message
-/// back onto the main queue (the `x-death` header array length).
-fn redelivery_count(delivery: &lapin::message::Delivery) -> i64 {
-    delivery
+/// How many times this message was already rejected from `queue`, which is how
+/// many retries came before this delivery. RabbitMQ keeps one `x-death` entry
+/// per queue and reason and increments its `count`.
+fn retry_count(delivery: &lapin::message::Delivery, queue: &str) -> i64 {
+    let Some(AMQPValue::FieldArray(deaths)) = delivery
         .properties
         .headers()
         .as_ref()
         .and_then(|h| h.inner().get("x-death"))
-        .and_then(|v| match v {
-            AMQPValue::FieldArray(arr) => Some(arr.as_slice().len() as i64),
+    else {
+        return 0;
+    };
+    let is = |value: Option<&AMQPValue>, expected: &str| {
+        matches!(value, Some(AMQPValue::LongString(s)) if s.as_bytes() == expected.as_bytes())
+    };
+    deaths
+        .as_slice()
+        .iter()
+        .find_map(|death| match death {
+            AMQPValue::FieldTable(t)
+                if is(t.inner().get("queue"), queue) && is(t.inner().get("reason"), "rejected") =>
+            {
+                match t.inner().get("count") {
+                    Some(AMQPValue::LongLongInt(count)) => Some(*count),
+                    _ => None,
+                }
+            }
             _ => None,
         })
         .unwrap_or(0)
@@ -284,45 +310,42 @@ mod tests {
         }
     }
 
-    #[test]
-    fn test_redelivery_count_no_headers_is_zero() {
-        let delivery = delivery_with_headers(None);
-        assert_eq!(redelivery_count(&delivery), 0);
+    fn death(queue: &str, reason: &str, count: i64) -> AMQPValue {
+        let mut entry = FieldTable::default();
+        entry.insert("queue".into(), AMQPValue::LongString(queue.into()));
+        entry.insert("reason".into(), AMQPValue::LongString(reason.into()));
+        entry.insert("count".into(), AMQPValue::LongLongInt(count));
+        AMQPValue::FieldTable(entry)
+    }
+
+    fn delivery_with_x_death(x_death: AMQPValue) -> Delivery {
+        let mut headers = FieldTable::default();
+        headers.insert("x-death".into(), x_death);
+        delivery_with_headers(Some(headers))
     }
 
     #[test]
-    fn test_redelivery_count_no_x_death_header_is_zero() {
-        let mut headers = FieldTable::default();
-        headers.insert("some-other-header".into(), AMQPValue::LongString("x".into()));
-        let delivery = delivery_with_headers(Some(headers));
-        assert_eq!(redelivery_count(&delivery), 0);
+    fn test_retry_count_is_zero_on_first_delivery() {
+        assert_eq!(retry_count(&delivery_with_headers(None), "notifications"), 0);
+        let delivery = delivery_with_headers(Some(FieldTable::default()));
+        assert_eq!(retry_count(&delivery, "notifications"), 0);
     }
 
     #[test]
-    fn test_redelivery_count_reflects_x_death_array_length() {
-        let mut x_death_entry = FieldTable::default();
-        x_death_entry.insert("count".into(), AMQPValue::LongLongInt(1));
-
-        let mut array = FieldArray::default();
-        array.push(AMQPValue::FieldTable(x_death_entry.clone()));
-        array.push(AMQPValue::FieldTable(x_death_entry));
-
-        let mut headers = FieldTable::default();
-        headers.insert("x-death".into(), AMQPValue::FieldArray(array));
-
-        let delivery = delivery_with_headers(Some(headers));
-        assert_eq!(redelivery_count(&delivery), 2);
+    fn test_retry_count_reads_the_main_queues_rejections() {
+        let mut deaths = FieldArray::default();
+        deaths.push(death("notifications.retry", "expired", 7));
+        deaths.push(death("notifications", "expired", 9));
+        deaths.push(death("notifications", "rejected", 4));
+        let delivery = delivery_with_x_death(AMQPValue::FieldArray(deaths));
+        assert_eq!(retry_count(&delivery, "notifications"), 4);
     }
 
     #[test]
-    fn test_redelivery_count_ignores_x_death_of_wrong_type() {
-        let mut headers = FieldTable::default();
-        headers.insert(
-            "x-death".into(),
-            AMQPValue::LongString(LongString::from("not-an-array")),
-        );
-        let delivery = delivery_with_headers(Some(headers));
-        assert_eq!(redelivery_count(&delivery), 0);
+    fn test_retry_count_ignores_x_death_of_wrong_type() {
+        let delivery =
+            delivery_with_x_death(AMQPValue::LongString(LongString::from("not-an-array")));
+        assert_eq!(retry_count(&delivery, "notifications"), 0);
     }
 
     #[test]
@@ -428,8 +451,8 @@ mod tests {
         let mut sender = MockEmailSender::new();
         sender
             .expect_send()
-            .withf(|to, subject, _body| to == "explicit@example.com" && subject == "Jane invited you to join \"Acme\" on Shortas")
-            .returning(|_, _, _| Ok(()));
+            .withf(|m| m.to == "explicit@example.com" && m.subject == "Jane invited you to join \"Acme\" on Shortas")
+            .returning(|_| Ok(()));
         let sender: Arc<dyn EmailSender> = Arc::new(sender);
 
         let event = event(None, Some("explicit@example.com"));
@@ -459,14 +482,42 @@ mod tests {
         let mut sender = MockEmailSender::new();
         sender
             .expect_send()
-            .withf(|to, _, _| to == "looked-up@example.com")
-            .returning(|_, _, _| Ok(()));
+            .withf(|m| m.to == "looked-up@example.com")
+            .returning(|_| Ok(()));
         let sender: Arc<dyn EmailSender> = Arc::new(sender);
 
         let event = event(Some("user-1"), None);
         let templates = template_set(None, Some("subject"), Some("body"));
 
         deliver_email(&user_repo, &sender, &event, &templates).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn test_deliver_email_repeats_the_same_message_for_the_same_event() {
+        let user_repo: Arc<dyn UserRepository> = Arc::new(MockUserRepository::new());
+        let sent = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let mut sender = MockEmailSender::new();
+        sender.expect_send().returning({
+            let sent = sent.clone();
+            move |m| {
+                sent.lock().unwrap().push(m.clone());
+                Ok(())
+            }
+        });
+        let sender: Arc<dyn EmailSender> = Arc::new(sender);
+        let templates = template_set(None, Some("subject"), Some("body"));
+
+        let first = event(None, Some("someone@example.com"));
+        let second = event(None, Some("someone@example.com"));
+        for event in [&first, &first, &second] {
+            deliver_email(&user_repo, &sender, event, &templates).await.unwrap();
+        }
+
+        let sent = sent.lock().unwrap();
+        assert_eq!(sent[0].idempotency_key, first.idempotency_key);
+        assert_eq!(sent[0].date, first.occurred_at);
+        assert_eq!(sent[0], sent[1]);
+        assert_ne!(sent[0].idempotency_key, sent[2].idempotency_key);
     }
 
     #[tokio::test]

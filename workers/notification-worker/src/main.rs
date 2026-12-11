@@ -47,7 +47,8 @@ async fn main() -> Result<()> {
     dotenv::from_filename("./.env").ok();
 
     let args = Args::parse();
-    let settings = Settings::new(Some(&args.run_mode), Some(&args.config_path))?;
+    // Not `Settings::new`: its checks cover settings only the API uses.
+    let settings = Settings::load_unvalidated(Some(&args.run_mode), Some(&args.config_path))?;
     info!("Loaded configuration");
 
     let pool = PgPoolOptions::new()
@@ -91,4 +92,16 @@ async fn main() -> Result<()> {
 
     info!("notification-worker shutdown complete");
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn production_config_loads_without_the_api_only_settings() {
+        let config = concat!(env!("CARGO_MANIFEST_DIR"), "/config");
+        let settings = Settings::load_unvalidated(Some("production"), Some(config)).unwrap();
+        assert!(settings.domain_verifier.txt_secret.is_empty());
+    }
 }

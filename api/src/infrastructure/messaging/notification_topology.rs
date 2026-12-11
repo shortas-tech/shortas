@@ -8,9 +8,9 @@
 //! delivery is nacked (no requeue) so it dead-letters into the retry queue,
 //! which holds it for `notifications_retry_delay_ms` (via per-queue TTL)
 //! before dead-lettering it back onto the main exchange for another attempt.
-//! After `notifications_max_retries` redeliveries (tracked by RabbitMQ's
-//! `x-death` header), the consumer routes it to the dead queue instead of
-//! nacking again.
+//! When the last of `notifications_max_retries` retries fails (counted from
+//! RabbitMQ's `x-death` header), the consumer routes it to the dead queue
+//! instead of nacking again.
 
 use lapin::{
     options::{ExchangeDeclareOptions, QueueBindOptions, QueueDeclareOptions},
