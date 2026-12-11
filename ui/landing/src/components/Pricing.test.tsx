@@ -73,9 +73,9 @@ describe('Pricing', () => {
     const dedicated = within(card('Dedicated'));
     expect(dedicated.getByRole('link', { name: 'Contact sales' })).toHaveAttribute(
       'href',
-      'mailto:sales@shortas.work?subject=Shortas%20Dedicated%20instance'
+      'mailto:sales@shortas.com?subject=Shortas%20Dedicated%20instance'
     );
-    expect(dedicated.getByText('sales@shortas.work')).toBeInTheDocument();
+    expect(dedicated.getByText('sales@shortas.com')).toBeInTheDocument();
   });
 
   it('uses a configured sales address instead of the default', () => {
@@ -87,7 +87,7 @@ describe('Pricing', () => {
       'mailto:hello@example.com?subject=Shortas%20Dedicated%20instance'
     );
     expect(dedicated.getByText('hello@example.com')).toBeInTheDocument();
-    expect(screen.queryByText('sales@shortas.work')).not.toBeInTheDocument();
+    expect(screen.queryByText('sales@shortas.com')).not.toBeInTheDocument();
   });
 
   it('marks only Pro as most popular', () => {
@@ -99,8 +99,8 @@ describe('Pricing', () => {
 
   it('points to self-hosting under the MIT license', () => {
     render(<Pricing />);
-    expect(screen.getByText(/self-hosting shortas is free forever under the mit license/i)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /see how to self-host/i })).toHaveAttribute('href', '#open-source');
+    expect(screen.getByText(/self-hosting the open-source edition is free under the mit license/i)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /see what it includes/i })).toHaveAttribute('href', '#open-source');
   });
 
   it('offers no checkout', () => {

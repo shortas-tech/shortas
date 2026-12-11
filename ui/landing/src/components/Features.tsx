@@ -1,45 +1,39 @@
 import React from 'react';
 import './Features.css';
 import {
-  ZapIcon,
   BarChartIcon,
-  LinkIcon,
-  ShieldIcon,
   GlobeIcon,
-  CodeIcon,
+  LinkIcon,
+  QrCodeIcon,
+  ShieldIcon,
 } from './Icons';
 
 const Features: React.FC = () => {
   const features = [
     {
-      icon: <ZapIcon />,
-      title: 'Built for Speed',
-      description: 'A Rust and Tokio redirect engine with in-memory caching keeps the hot path fast, even under heavy traffic.'
-    },
-    {
-      icon: <BarChartIcon />,
-      title: 'Real-Time Analytics',
-      description: 'Every click is enriched with geography, device, and browser data and streamed into ClickHouse for instant dashboards.'
-    },
-    {
       icon: <GlobeIcon />,
-      title: 'Conditional Routing',
-      description: 'Send visitors to different destinations based on country, language, device, browser, OS, day, or a percentage split - all from one short link.'
+      title: 'One link, the right page',
+      description: 'Send visitors to different pages by country, language, device or day, or split traffic by percentage to test two pages. The link stays the same.'
     },
     {
       icon: <LinkIcon />,
-      title: 'Custom Domains',
-      description: 'Bring your own domain with automatic TLS certificates issued and renewed via Let’s Encrypt.'
+      title: 'Your own domains',
+      description: 'Use links people recognize, like go.yourbrand.com. We set up and renew the HTTPS certificate for you.'
+    },
+    {
+      icon: <QrCodeIcon />,
+      title: 'QR codes in your brand',
+      description: 'Pick the colors and dot style, add your logo, and download a code for print, packaging or events.'
+    },
+    {
+      icon: <BarChartIcon />,
+      title: 'Click analytics',
+      description: 'See clicks within seconds, by country, device and browser, and pick links to compare.'
     },
     {
       icon: <ShieldIcon />,
-      title: 'Safe by Default',
-      description: 'Destinations are checked against Google Safe Browsing on a schedule, with unsafe links blocked automatically.'
-    },
-    {
-      icon: <CodeIcon />,
-      title: 'Open Source',
-      description: 'MIT-licensed with a documented REST API and an MCP server for AI assistants. Self-host it, read the code, or contribute a feature back.'
+      title: 'Link checks',
+      description: 'Destinations are checked regularly for known threats, and unsafe links are blocked.'
     }
   ];
 
@@ -47,15 +41,15 @@ const Features: React.FC = () => {
     <section id="features" className="features section">
       <div className="container">
         <span className="section-eyebrow">Features</span>
-        <h2 className="section-title">Everything a short link needs</h2>
+        <h2 className="section-title">Everything a campaign link needs</h2>
         <p className="section-subtitle">
-          From the redirect path to the analytics pipeline, built as a set of focused Rust services.
+          Included in every plan, from your first link.
         </p>
 
         <div className="features-grid">
-          {features.map((feature, index) => (
-            <div key={index} className="feature-card">
-              <div className="feature-icon">{feature.icon}</div>
+          {features.map((feature) => (
+            <div key={feature.title} className="feature-card">
+              <div className="feature-icon" aria-hidden="true">{feature.icon}</div>
               <h3 className="feature-title">{feature.title}</h3>
               <p className="feature-description">{feature.description}</p>
             </div>

@@ -5,7 +5,7 @@ const iconNames = Object.keys(Icons) as Array<keyof typeof Icons>;
 
 describe('Icons', () => {
   it('exports at least the icons used elsewhere on the page', () => {
-    ['GithubIcon', 'MenuIcon', 'CloseIcon', 'ArrowRightIcon', 'ZapIcon'].forEach((name) => {
+    ['GithubIcon', 'MenuIcon', 'CloseIcon', 'ArrowRightIcon', 'LinkIcon'].forEach((name) => {
       expect(iconNames).toContain(name);
     });
   });
@@ -25,7 +25,7 @@ describe('Icons', () => {
   });
 
   it('defaults to a 24x24 viewBox when no size props are given', () => {
-    const { container } = render(<Icons.ZapIcon />);
+    const { container } = render(<Icons.LinkIcon />);
     const svg = container.querySelector('svg');
     expect(svg).toHaveAttribute('width', '24');
     expect(svg).toHaveAttribute('viewBox', '0 0 24 24');

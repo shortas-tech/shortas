@@ -5,7 +5,7 @@
 
 .ai-content {
   display: grid;
-  grid-template-columns: 1.1fr 0.9fr;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
   gap: 64px;
   align-items: center;
 }
@@ -26,52 +26,10 @@
   max-width: none;
 }
 
-.ai-features {
-  margin-bottom: 36px;
-}
-
-.ai-feature {
-  display: flex;
-  align-items: flex-start;
-  gap: 18px;
-  margin-bottom: 26px;
-}
-
-.ai-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--color-bg-elevated);
-  border: 1px solid var(--color-border-strong);
-  color: var(--color-primary-light);
-  width: 44px;
-  height: 44px;
-  border-radius: var(--radius-sm);
-  flex-shrink: 0;
-}
-
-.ai-feature-content h3 {
-  font-size: 1.0625rem;
-  font-weight: 700;
-  margin-bottom: 6px;
-  color: var(--color-text);
-}
-
-.ai-feature-content p {
-  color: var(--color-text-secondary);
-  line-height: 1.6;
-  font-size: 0.9375rem;
-}
-
 .ai-actions {
   display: flex;
   gap: 14px;
-}
-
-.ai-plan-note {
-  margin-top: 14px;
-  color: var(--color-text-muted);
-  font-size: 0.875rem;
+  margin-bottom: 20px;
 }
 
 .ai-visual {
@@ -92,6 +50,11 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.ai-chat-caption {
+  display: flex;
+  justify-content: flex-end;
 }
 
 .ai-chat-message {
@@ -149,8 +112,7 @@
   gap: 8px;
 }
 
-/* .topic is defined in OpenSource.css; repeated here so this section stands alone. */
-.ai-clients .topic {
+.ai-client {
   background: var(--color-bg-elevated);
   border: 1px solid var(--color-border);
   color: var(--color-text-secondary);
@@ -163,8 +125,12 @@
 
 @media (max-width: 860px) {
   .ai-content {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 40px;
+  }
+
+  .ai-text {
+    text-align: center;
   }
 
   .ai .section-eyebrow,
@@ -176,16 +142,6 @@
   .ai-actions {
     flex-direction: column;
     align-items: stretch;
-  }
-
-  .ai-plan-note {
-    text-align: center;
-  }
-
-  .ai-feature {
-    flex-direction: column;
-    text-align: center;
-    align-items: center;
   }
 
   .ai-chat {

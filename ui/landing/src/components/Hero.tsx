@@ -1,7 +1,15 @@
 import React from 'react';
 import './Hero.css';
-import { GithubIcon, ArrowRightIcon, ZapIcon, CodeIcon, ServerIcon } from './Icons';
+import { ArrowRightIcon, BarChartIcon, LinkIcon, QrCodeIcon, UsersIcon } from './Icons';
 import { getDashboardUrl } from '../config/runtimeEnv';
+
+// Made-up figures for the illustration, which is labelled "Example". The link
+// with the most clicks earns the least: that is the point of the product.
+const EXAMPLE_LINKS = [
+  { link: '/newsletter', clicks: '1,240', conversions: '62', revenue: '€3,038' },
+  { link: '/partners', clicks: '860', conversions: '31', revenue: '€1,519' },
+  { link: '/instagram', clicks: '4,910', conversions: '9', revenue: '€441' },
+];
 
 const Hero: React.FC = () => {
   return (
@@ -11,67 +19,73 @@ const Hero: React.FC = () => {
         <div className="hero-content">
           <div className="hero-text">
             <div className="hero-badge">
-              <ZapIcon width={14} height={14} />
-              Rust-powered redirect engine
+              <BarChartIcon width={14} height={14} />
+              For marketing teams and agencies
             </div>
             <h1 className="hero-title">
-              URL shortening,
-              <span className="gradient-text"> built for speed</span>
+              Know which links
+              <span className="gradient-text"> bring in sales</span>
             </h1>
             <p className="hero-subtitle">
-              Shortas is an open-source, self-hostable link shortener with conditional
-              routing, real-time click analytics, QR codes, automatic TLS for your
-              own custom domains, and an MCP server for AI assistants.
+              Put your campaigns on short links with your own domain, then see the clicks,
+              conversions and revenue behind each one.
             </p>
             <div className="hero-actions">
               <a href={getDashboardUrl()} className="btn btn-primary btn-large">
-                Get Started
+                Start free
                 <ArrowRightIcon width={18} height={18} />
               </a>
-              <a href="https://github.com/FlyingCow/shortas" target="_blank" rel="noopener noreferrer" className="btn btn-secondary btn-large">
-                <GithubIcon width={18} height={18} />
-                View on GitHub
+              <a href="#pricing" className="btn btn-secondary btn-large">
+                See pricing
               </a>
             </div>
+            <p className="hero-note">Free to start, no credit card. Conversion tracking is included in Pro.</p>
             <div className="hero-highlights">
               <div className="highlight">
-                <CodeIcon width={18} height={18} />
-                <span>MIT licensed</span>
+                <LinkIcon width={18} height={18} />
+                <span>Your own domains</span>
               </div>
               <div className="highlight">
-                <ServerIcon width={18} height={18} />
-                <span>Self-hostable anywhere</span>
+                <QrCodeIcon width={18} height={18} />
+                <span>Branded QR codes</span>
               </div>
               <div className="highlight">
-                <ZapIcon width={18} height={18} />
-                <span>Rust &amp; Tokio core</span>
+                <UsersIcon width={18} height={18} />
+                <span>Team workspaces</span>
               </div>
             </div>
           </div>
           <div className="hero-visual">
-            <div className="url-demo">
-              <div className="url-demo-header">
-                <span className="dot dot-red" />
-                <span className="dot dot-yellow" />
-                <span className="dot dot-green" />
-              </div>
-              <div className="url-input">
-                <span className="url-label">Long URL</span>
-                <div className="url-box">
-                  https://example.com/campaign/summer?utm_source=newsletter&amp;utm_id=204
-                </div>
-              </div>
-              <div className="arrow-row">
-                <div className="arrow">↓</div>
-                <span className="arrow-label">conditional routing · click tracking</span>
-              </div>
-              <div className="url-output">
-                <span className="url-label">Short URL</span>
-                <div className="url-box short">
-                  shortas.work/s-2a9f
-                </div>
-              </div>
-            </div>
+            <figure className="hero-report" aria-label="Example report of three links">
+              <figcaption className="hero-report-header">
+                <span className="hero-report-title">Spring sale</span>
+                <span className="example-label">Example</span>
+              </figcaption>
+              <ul className="hero-report-links">
+                {EXAMPLE_LINKS.map((row) => (
+                  <li key={row.link} className="hero-report-link">
+                    <p className="hero-report-url">
+                      <span className="hero-report-domain">go.yourbrand.com</span>{row.link}
+                    </p>
+                    <dl className="hero-report-figures">
+                      <div>
+                        <dt>Clicks</dt>
+                        <dd>{row.clicks}</dd>
+                      </div>
+                      <div>
+                        <dt>Conversions</dt>
+                        <dd>{row.conversions}</dd>
+                      </div>
+                      <div className="hero-report-revenue">
+                        <dt>Revenue</dt>
+                        <dd>{row.revenue}</dd>
+                      </div>
+                    </dl>
+                  </li>
+                ))}
+              </ul>
+              <p className="hero-report-insight">The most clicked link earned the least.</p>
+            </figure>
           </div>
         </div>
       </div>

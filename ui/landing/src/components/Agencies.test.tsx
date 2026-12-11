@@ -1,0 +1,22 @@
+import { render, screen } from '@testing-library/react';
+import Agencies from './Agencies';
+
+describe('Agencies', () => {
+  it('is anchored at #agencies for the header nav link to target', () => {
+    const { container } = render(<Agencies />);
+    expect(container.querySelector('section#agencies')).not.toBeNull();
+  });
+
+  it('covers separate workspaces, client domains and roles', () => {
+    const { container } = render(<Agencies />);
+    expect(screen.getByRole('heading', { name: /a workspace for each client/i })).toBeInTheDocument();
+    expect(container).toHaveTextContent(/keep every client’s links and analytics apart/i);
+    expect(screen.getByRole('heading', { name: /links on the client’s own domain/i })).toBeInTheDocument();
+    expect(container).toHaveTextContent(/teammates as admins who manage links, and clients as members who can only view/i);
+  });
+
+  it('says which plan includes several workspaces', () => {
+    const { container } = render(<Agencies />);
+    expect(container).toHaveTextContent(/pro includes 10 workspaces/i);
+  });
+});

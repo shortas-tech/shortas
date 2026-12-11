@@ -2,26 +2,24 @@ import { render, screen } from '@testing-library/react';
 import OpenSource from './OpenSource';
 
 describe('OpenSource', () => {
-  it('renders the three open-source feature callouts', () => {
+  it('says the open-source edition is MIT licensed, free to self-host, and has fewer features', () => {
     render(<OpenSource />);
-    expect(screen.getByRole('heading', { name: 'Fully Open Source' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Community Driven' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Self-Hostable' })).toBeInTheDocument();
+    const text = screen.getByText(/the open-source edition of shortas is free to run on your own servers, under the mit license/i);
+    expect(text).toHaveTextContent(/newer features, such as ai assistants, are only in the hosted service/i);
   });
 
-  it('links to the source repo and the contributing guide', () => {
+  it('links to the public repository and the self-hosting guide', () => {
     render(<OpenSource />);
-    expect(screen.getByRole('link', { name: /view source code/i })).toHaveAttribute(
+    const source = screen.getByRole('link', { name: /view source code/i });
+    expect(source).toHaveAttribute('href', 'https://github.com/FlyingCow/shortas');
+    expect(source).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(screen.getByRole('link', { name: /self-hosting guide/i })).toHaveAttribute(
       'href',
-      'https://github.com/FlyingCow/shortas'
-    );
-    expect(screen.getByRole('link', { name: /start contributing/i })).toHaveAttribute(
-      'href',
-      'https://shortas.work/development/'
+      'https://shortas.work/deployment/'
     );
   });
 
-  it('is anchored at #open-source for the header nav link to target', () => {
+  it('is anchored at #open-source for the pricing link to target', () => {
     const { container } = render(<OpenSource />);
     expect(container.querySelector('section#open-source')).not.toBeNull();
   });

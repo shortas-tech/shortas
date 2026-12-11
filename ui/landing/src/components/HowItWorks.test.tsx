@@ -2,11 +2,20 @@ import { render, screen } from '@testing-library/react';
 import HowItWorks from './HowItWorks';
 
 describe('HowItWorks', () => {
-  it('renders all three steps in order', () => {
+  it('renders the three steps of the hosted service in order', () => {
     render(<HowItWorks />);
-    expect(screen.getByRole('heading', { name: 'Deploy It' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Add a Route' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Share & Track' })).toBeInTheDocument();
+    const titles = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
+    expect(titles).toEqual(['Add your domain', 'Create a link', 'See results']);
+  });
+
+  it('asks for no deployment', () => {
+    const { container } = render(<HowItWorks />);
+    expect(container).not.toHaveTextContent(/deploy|docker|clone|terraform/i);
+  });
+
+  it('marks conversions as part of Pro', () => {
+    const { container } = render(<HowItWorks />);
+    expect(container).toHaveTextContent(/with pro, follow them through to conversions/i);
   });
 
   it('does not render a connector after the last step', () => {
@@ -17,11 +26,5 @@ describe('HowItWorks', () => {
     const connectors = container.querySelectorAll('.step-connector');
     expect(connectors).toHaveLength(2);
     expect(steps[2].querySelector('.step-connector')).toBeNull();
-  });
-
-  it('links to the getting-started guide', () => {
-    render(<HowItWorks />);
-    const link = screen.getByRole('link', { name: /read the getting started guide/i });
-    expect(link).toHaveAttribute('href', 'https://shortas.work/getting-started/');
   });
 });

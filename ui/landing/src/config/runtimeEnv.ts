@@ -23,7 +23,7 @@ function getRuntimeEnv(key: keyof NonNullable<Window['__APP_ENV__']>): string {
 export const getDashboardUrl = (): string =>
   getRuntimeEnv('REACT_APP_DASHBOARD_URL') || 'http://localhost:3000';
 
-export const DEFAULT_SALES_EMAIL = 'sales@shortas.work';
+export const DEFAULT_SALES_EMAIL = 'sales@shortas.com';
 
 export const getSalesEmail = (): string =>
   getRuntimeEnv('REACT_APP_SALES_EMAIL') || DEFAULT_SALES_EMAIL;

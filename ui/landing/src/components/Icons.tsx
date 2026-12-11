@@ -18,9 +18,6 @@ const base = (children: React.ReactNode, props: IconProps) => (
   </svg>
 );
 
-export const ZapIcon: React.FC<IconProps> = (props) =>
-  base(<path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z" />, props);
-
 export const BarChartIcon: React.FC<IconProps> = (props) =>
   base(
     <>
@@ -61,15 +58,6 @@ export const GlobeIcon: React.FC<IconProps> = (props) =>
     props
   );
 
-export const CodeIcon: React.FC<IconProps> = (props) =>
-  base(
-    <>
-      <path d="m9 7-5 5 5 5" />
-      <path d="m15 7 5 5-5 5" />
-    </>,
-    props
-  );
-
 export const GithubIcon: React.FC<IconProps> = (props) =>
   base(
     <path d="M12 2a10 10 0 0 0-3.16 19.5c.5.1.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.46-1.15-1.11-1.46-1.11-1.46-.9-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.9 1.52 2.34 1.08 2.91.83.09-.65.35-1.08.63-1.33-2.22-.25-4.56-1.11-4.56-4.95 0-1.09.39-1.98 1.03-2.68-.1-.26-.45-1.3.1-2.7 0 0 .84-.27 2.75 1.02a9.6 9.6 0 0 1 5 0c1.91-1.3 2.75-1.02 2.75-1.02.55 1.4.2 2.44.1 2.7.64.7 1.03 1.59 1.03 2.68 0 3.85-2.35 4.7-4.58 4.94.36.31.68.92.68 1.85v2.75c0 .26.18.57.69.48A10 10 0 0 0 12 2z" />,
@@ -104,15 +92,6 @@ export const ArrowRightIcon: React.FC<IconProps> = (props) =>
     props
   );
 
-export const UnlockIcon: React.FC<IconProps> = (props) =>
-  base(
-    <>
-      <rect x="4.5" y="10.5" width="13" height="10" rx="1.5" />
-      <path d="M8 10.5V7a4 4 0 0 1 7.5-1.9" />
-    </>,
-    props
-  );
-
 export const UsersIcon: React.FC<IconProps> = (props) =>
   base(
     <>
@@ -124,44 +103,28 @@ export const UsersIcon: React.FC<IconProps> = (props) =>
     props
   );
 
-export const ServerIcon: React.FC<IconProps> = (props) =>
-  base(
-    <>
-      <rect x="3.5" y="4" width="17" height="6.5" rx="1.5" />
-      <rect x="3.5" y="13.5" width="17" height="6.5" rx="1.5" />
-      <path d="M7 7.3h.01" />
-      <path d="M7 16.8h.01" />
-    </>,
-    props
-  );
-
-export const BotIcon: React.FC<IconProps> = (props) =>
-  base(
-    <>
-      <rect x="4" y="8" width="16" height="12" rx="2.5" />
-      <path d="M12 8V4.5" />
-      <circle cx="12" cy="3.5" r="1" />
-      <path d="M9 13.5v1.5" />
-      <path d="M15 13.5v1.5" />
-      <path d="M2 13v3" />
-      <path d="M22 13v3" />
-    </>,
-    props
-  );
-
-export const KeyIcon: React.FC<IconProps> = (props) =>
-  base(
-    <>
-      <circle cx="8" cy="15" r="4" />
-      <path d="m10.8 12.2 8.7-8.7" />
-      <path d="m16.5 6.5 2.5 2.5" />
-      <path d="m14.5 8.5 2 2" />
-    </>,
-    props
-  );
-
 export const CheckIcon: React.FC<IconProps> = (props) =>
   base(<path d="m5 12 5 5 9-10" />, props);
 
 export const MinusIcon: React.FC<IconProps> = (props) =>
   base(<path d="M6 12h12" />, props);
+
+export const QrCodeIcon: React.FC<IconProps> = (props) =>
+  base(
+    <>
+      <rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1" />
+      <rect x="14" y="3.5" width="6.5" height="6.5" rx="1" />
+      <rect x="3.5" y="14" width="6.5" height="6.5" rx="1" />
+      <path d="M14 14h2.5v2.5" />
+      <path d="M20.5 14v.01" />
+      <path d="M14 20.5h2.5" />
+      <path d="M20.5 17.5v3" />
+    </>,
+    props
+  );
+
+export const FolderIcon: React.FC<IconProps> = (props) =>
+  base(
+    <path d="M3.5 18V6.5A1.5 1.5 0 0 1 5 5h4l2 2.5h8A1.5 1.5 0 0 1 20.5 9v9a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18z" />,
+    props
+  );

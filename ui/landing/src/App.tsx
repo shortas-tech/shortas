@@ -2,12 +2,15 @@ import React from 'react';
 import './App.css';
 import Header from './components/Header';
 import Hero from './components/Hero';
+import Conversions from './components/Conversions';
+import Agencies from './components/Agencies';
 import Features from './components/Features';
 import AiAssistants from './components/AiAssistants';
-import OpenSource from './components/OpenSource';
 import HowItWorks from './components/HowItWorks';
 import Pricing from './components/Pricing';
-import Stats from './components/Stats';
+import Faq from './components/Faq';
+import OpenSource from './components/OpenSource';
+import ClosingCta from './components/ClosingCta';
 import Footer from './components/Footer';
 
 function App() {
@@ -15,12 +18,15 @@ function App() {
     <div className="App">
       <Header />
       <Hero />
+      <Conversions />
+      <Agencies />
       <Features />
       <AiAssistants />
-      <OpenSource />
       <HowItWorks />
       <Pricing />
-      <Stats />
+      <Faq />
+      <OpenSource />
+      <ClosingCta />
       <Footer />
     </div>
   );
