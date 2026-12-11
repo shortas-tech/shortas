@@ -1,5 +1,6 @@
-import { BrowserStatsDto, GeographicStatsDto } from '../services/api';
+import { BrowserStatsDto, DeviceStatsDto, GeographicStatsDto } from '../services/api';
 import { getCountryDisplayName } from './countries';
+import { classifyDeviceType, DEVICE_TYPE_LABELS, DeviceType } from './deviceType';
 
 export interface NamedClicks {
   name: string;
@@ -34,3 +35,21 @@ export const clicksByCountry = (rows: GeographicStatsDto[], limit: number): Name
  * of a browser are added up, so each browser is listed once. */
 export const clicksByBrowser = (rows: BrowserStatsDto[], limit: number): NamedClicks[] =>
   topByName(rows, (r) => r.user_agent_family || 'Unknown', (r) => r.total_clicks, limit);
+
+export interface DeviceTypeClicks extends NamedClicks {
+  type: DeviceType;
+}
+
+/** Clicks per device type. The API answers per device model and operating
+ * system: the rows of each type are added up, so each type is listed once.
+ * The rows carry no browser, so Android counts as mobile. */
+export const clicksByDeviceType = (rows: DeviceStatsDto[]): DeviceTypeClicks[] =>
+  topByName(
+    rows,
+    (r) => classifyDeviceType({ os: r.os_family, device: r.device_family }),
+    (r) => r.total_clicks,
+    Number.MAX_SAFE_INTEGER
+  ).map(({ name, clicks }) => {
+    const type = name as DeviceType;
+    return { type, name: DEVICE_TYPE_LABELS[type], clicks };
+  });

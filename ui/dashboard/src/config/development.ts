@@ -25,9 +25,9 @@ export const mockAnalytics = {
     { country: 'FR', clicks: 900 },
   ],
   clicks_by_device: [
-    { device: 'Desktop', clicks: 8500 },
-    { device: 'Mobile', clicks: 5200 },
-    { device: 'Tablet', clicks: 1720 },
+    { device: 'Desktop', type: 'desktop' as const, clicks: 8500 },
+    { device: 'Mobile', type: 'mobile' as const, clicks: 5200 },
+    { device: 'Tablet', type: 'tablet' as const, clicks: 1720 },
   ],
   clicks_by_browser: [
     { browser: 'Chrome', clicks: 9200 },

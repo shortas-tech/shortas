@@ -37,7 +37,8 @@ import {
   BlockedRouteSummaryDto,
   DomainSummaryDto,
 } from '../services/api';
-import { clicksByBrowser, clicksByCountry } from '../utils/clickStats';
+import { clicksByBrowser, clicksByCountry, clicksByDeviceType } from '../utils/clickStats';
+import { deviceTypeIcon } from './UserAgentIcons';
 import { useWorkspace } from '../contexts/WorkspaceContext';
 import LoadingSpinner from './LoadingSpinner';
 import RefreshButton from './RefreshButton';
@@ -114,6 +115,12 @@ const dashboardStyles = `
   width: 8px;
   height: 8px;
   border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.db-pie-legend-icon {
+  display: inline-flex;
+  color: var(--text-muted);
   flex-shrink: 0;
 }
 
@@ -333,11 +340,12 @@ const CustomTooltip = ({ active, payload, label }: any) => {
   );
 };
 
-const PieLegend: React.FC<{ items: { name: string; color: string }[] }> = ({ items }) => (
+const PieLegend: React.FC<{ items: { name: string; color: string; icon?: React.ReactNode }[] }> = ({ items }) => (
   <div className="db-pie-legend">
     {items.slice(0, 6).map((item, i) => (
       <div key={i} className="db-pie-legend-item">
         <span className="db-pie-legend-dot" style={{ backgroundColor: item.color }} />
+        {item.icon && <span className="db-pie-legend-icon">{item.icon}</span>}
         <span className="db-pie-legend-label">{item.name}</span>
       </div>
     ))}
@@ -453,9 +461,10 @@ const Dashboard: React.FC = () => {
           date: new Date(stat.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
           clicks: stat.total_clicks,
         })),
-        clicks_by_device: deviceStats.slice(0, 8).map(stat => ({
-          device: `${stat.device_family} (${stat.os_family})`,
-          clicks: stat.total_clicks,
+        clicks_by_device: clicksByDeviceType(deviceStats).map(({ type, name, clicks }) => ({
+          device: name,
+          type,
+          clicks,
         })),
         clicks_by_country: clicksByCountry(geographicStats, 10).map(({ name, clicks }) => ({ country: name, clicks })),
         clicks_by_browser: clicksByBrowser(browserStats, 8).map(({ name, clicks }) => ({ browser: name, clicks })),
@@ -910,10 +919,14 @@ const Dashboard: React.FC = () => {
             </div>
             {(analytics?.clicks_by_device || []).length > 0 && (
               <PieLegend
-                items={(analytics?.clicks_by_device || []).map((entry, i) => ({
-                  name: entry.device,
-                  color: CHART_COLORS[i % CHART_COLORS.length],
-                }))}
+                items={(analytics?.clicks_by_device || []).map((entry, i) => {
+                  const Icon = entry.type ? deviceTypeIcon(entry.type) : null;
+                  return {
+                    name: entry.device,
+                    color: CHART_COLORS[i % CHART_COLORS.length],
+                    icon: Icon ? <Icon size={12} /> : undefined,
+                  };
+                })}
               />
             )}
           </div>
