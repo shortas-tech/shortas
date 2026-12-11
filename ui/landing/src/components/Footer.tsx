@@ -1,9 +1,11 @@
 import React from 'react';
 import './Footer.css';
-import { GithubIcon } from './Icons';
+import { getSalesEmail } from '../config/runtimeEnv';
+import { DOCS_URL, EXTERNAL, REPO_URL } from '../config/links';
 
 const Footer: React.FC = () => {
   const year = new Date().getFullYear();
+  const salesEmail = getSalesEmail();
 
   return (
     <footer className="footer">
@@ -12,47 +14,49 @@ const Footer: React.FC = () => {
           <div className="footer-section footer-brand">
             <div className="footer-logo">
               <h3>Shortas</h3>
-              <p>An open-source, self-hostable URL shortener built in Rust.</p>
+              <p>Short links on your own domain, with the sales behind every click.</p>
             </div>
-            <div className="social-links">
-              <a href="https://github.com/FlyingCow/shortas" target="_blank" rel="noopener noreferrer" aria-label="GitHub">
-                <GithubIcon width={18} height={18} />
-              </a>
-            </div>
+            <h4>Contact</h4>
+            <ul>
+              <li><a href={`mailto:${salesEmail}`}>{salesEmail}</a></li>
+            </ul>
+          </div>
+
+          <div className="footer-section">
+            <h4>Product</h4>
+            <ul>
+              <li><a href="#conversions">Conversion tracking</a></li>
+              <li><a href="#agencies">For agencies</a></li>
+              <li><a href="#features">Features</a></li>
+              <li><a href="#ai">AI assistants</a></li>
+              <li><a href="#pricing">Pricing</a></li>
+              <li><a href="#faq">FAQ</a></li>
+            </ul>
           </div>
 
           <div className="footer-section">
             <h4>Documentation</h4>
             <ul>
-              <li><a href="https://shortas.work/getting-started/" target="_blank" rel="noopener noreferrer">Getting Started</a></li>
-              <li><a href="https://shortas.work/architecture/" target="_blank" rel="noopener noreferrer">Architecture</a></li>
-              <li><a href="https://shortas.work/api/" target="_blank" rel="noopener noreferrer">API Reference</a></li>
-              <li><a href="https://shortas.work/deployment/" target="_blank" rel="noopener noreferrer">Deployment</a></li>
+              <li><a href={`${DOCS_URL}/api/conversion-tracking`} {...EXTERNAL}>Set up conversion tracking</a></li>
+              <li><a href={`${DOCS_URL}/api/mcp`} {...EXTERNAL}>Connect an AI assistant</a></li>
+              <li><a href={`${DOCS_URL}/api/`} {...EXTERNAL}>API reference</a></li>
+              <li><a href={`${DOCS_URL}/architecture/`} {...EXTERNAL}>Architecture</a></li>
             </ul>
           </div>
 
           <div className="footer-section">
-            <h4>Project</h4>
+            <h4>Open source</h4>
             <ul>
-              <li><a href="https://github.com/FlyingCow/shortas" target="_blank" rel="noopener noreferrer">Source Code</a></li>
-              <li><a href="https://github.com/FlyingCow/shortas/issues" target="_blank" rel="noopener noreferrer">Report an Issue</a></li>
-              <li><a href="https://github.com/FlyingCow/shortas/discussions" target="_blank" rel="noopener noreferrer">Discussions</a></li>
-              <li><a href="https://shortas.work/development/" target="_blank" rel="noopener noreferrer">Contributing</a></li>
-            </ul>
-          </div>
-
-          <div className="footer-section">
-            <h4>About</h4>
-            <ul>
-              <li><a href="https://shortas.work/about/" target="_blank" rel="noopener noreferrer">About Shortas</a></li>
-              <li><a href="https://github.com/FlyingCow/shortas/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT License</a></li>
-              <li><a href="https://github.com/FlyingCow/shortas/releases" target="_blank" rel="noopener noreferrer">Releases</a></li>
+              <li><a href={REPO_URL} {...EXTERNAL}>Source code</a></li>
+              <li><a href={`${DOCS_URL}/deployment/`} {...EXTERNAL}>Self-hosting</a></li>
+              <li><a href={`${REPO_URL}/issues`} {...EXTERNAL}>Report an issue</a></li>
+              <li><a href={`${REPO_URL}/blob/main/LICENSE`} {...EXTERNAL}>MIT license</a></li>
             </ul>
           </div>
         </div>
 
         <div className="footer-bottom">
-          <p>&copy; {year} Shortas. Released under the MIT License.</p>
+          <p>&copy; {year} Shortas</p>
         </div>
       </div>
     </footer>

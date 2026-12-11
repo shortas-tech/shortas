@@ -1,6 +1,6 @@
 {
   "short_name": "Shortas",
-  "name": "Shortas - Lightning Fast URL Shortener",
+  "name": "Shortas - Know which links bring in sales",
   "icons": [
     {
       "src": "favicon.ico",
@@ -22,5 +22,5 @@
   "display": "standalone",
   "theme_color": "#667eea",
   "background_color": "#ffffff",
-  "description": "The fastest and most reliable URL shortening service with advanced analytics and custom domains."
+  "description": "Short links on your own domain for marketing teams and agencies. See the clicks, conversions and revenue behind every campaign link. Start free."
 }

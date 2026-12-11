@@ -1,0 +1,35 @@
+import { render, screen, within } from '@testing-library/react';
+import Conversions from './Conversions';
+
+describe('Conversions', () => {
+  it('is anchored at #conversions for the header nav link to target', () => {
+    const { container } = render(<Conversions />);
+    expect(container.querySelector('section#conversions')).not.toBeNull();
+  });
+
+  it('is marked as part of the Pro plan', () => {
+    render(<Conversions />);
+    expect(screen.getByText(/included in the pro plan/i)).toBeInTheDocument();
+  });
+
+  it('covers the funnel, revenue less refunds, and the breakdowns', () => {
+    const { container } = render(<Conversions />);
+    expect(screen.getByRole('heading', { name: /a funnel from click to sale/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /revenue per link, less refunds/i })).toBeInTheDocument();
+    expect(container).toHaveTextContent(/by link, country, device and browser/i);
+  });
+
+  it('says how it is installed and links to the guide', () => {
+    render(<Conversions />);
+    expect(screen.getByText(/add a small script to your website or send events from your server/i)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /read the setup guide/i })).toHaveAttribute(
+      'href',
+      'https://shortas.work/api/conversion-tracking'
+    );
+  });
+
+  it('marks the illustration as an example', () => {
+    render(<Conversions />);
+    expect(within(screen.getByRole('figure')).getByText('Example')).toBeInTheDocument();
+  });
+});

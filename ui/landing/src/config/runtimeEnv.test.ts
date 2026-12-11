@@ -12,7 +12,7 @@ describe('getSalesEmail', () => {
   it('defaults to the Shortas sales address when nothing is set', () => {
     delete process.env.REACT_APP_SALES_EMAIL;
     expect(getSalesEmail()).toBe(DEFAULT_SALES_EMAIL);
-    expect(DEFAULT_SALES_EMAIL).toBe('sales@shortas.work');
+    expect(DEFAULT_SALES_EMAIL).toBe('sales@shortas.com');
   });
 
   it('falls back to the default when the runtime value is empty', () => {

@@ -1,0 +1,38 @@
+.closing-card {
+  text-align: center;
+  padding: 56px 40px;
+  background: var(--color-bg-elevated);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-lg);
+}
+
+.closing-title {
+  font-size: clamp(1.5rem, 1.2rem + 1vw, 2rem);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--color-text);
+  margin-bottom: 12px;
+}
+
+.closing-subtitle {
+  font-size: 1.0625rem;
+  color: var(--color-text-secondary);
+  margin-bottom: 32px;
+}
+
+.closing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px;
+}
+
+@media (max-width: 768px) {
+  .closing-card {
+    padding: 36px 24px;
+  }
+
+  .closing-actions {
+    flex-direction: column;
+  }
+}

@@ -25,6 +25,15 @@ describe('AiAssistants', () => {
     expect(guide).toHaveAttribute('rel', 'noopener noreferrer');
   });
 
+  it('is marked as part of Pro, with the conversation marked as an example', () => {
+    render(<AiAssistants />);
+    expect(screen.getByText(/included in the pro plan/i)).toBeInTheDocument();
+    const chat = screen.getByRole('figure');
+    expect(chat).toHaveTextContent('Example');
+    expect(chat).toHaveTextContent('go.yourbrand.com/app');
+    expect(chat).not.toHaveTextContent('shortas.work');
+  });
+
   it('lists the supported assistants', () => {
     render(<AiAssistants />);
     ['Claude', 'Claude Code', 'Cursor', 'VS Code'].forEach((name) => {

@@ -2,6 +2,15 @@ import React, { useState } from 'react';
 import './Header.css';
 import { GithubIcon, MenuIcon, CloseIcon } from './Icons';
 import { getDashboardUrl } from '../config/runtimeEnv';
+import { DOCS_URL, EXTERNAL, REPO_URL } from '../config/links';
+
+const SECTIONS = [
+  { href: '#conversions', label: 'Conversions' },
+  { href: '#agencies', label: 'Agencies' },
+  { href: '#features', label: 'Features' },
+  { href: '#pricing', label: 'Pricing' },
+  { href: '#faq', label: 'FAQ' },
+];
 
 const Header: React.FC = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -15,45 +24,33 @@ const Header: React.FC = () => {
           </a>
 
           <nav className={`nav ${isMenuOpen ? 'nav-open' : ''}`}>
-            <a href="#features" className="nav-link" onClick={() => setIsMenuOpen(false)}>Features</a>
-            <a href="#ai" className="nav-link" onClick={() => setIsMenuOpen(false)}>AI</a>
-            <a href="#how-it-works" className="nav-link" onClick={() => setIsMenuOpen(false)}>How It Works</a>
-            <a href="#open-source" className="nav-link" onClick={() => setIsMenuOpen(false)}>Open Source</a>
-            <a href="#pricing" className="nav-link" onClick={() => setIsMenuOpen(false)}>Pricing</a>
-            <a href="https://shortas.work/" target="_blank" rel="noopener noreferrer" className="nav-link">Docs</a>
-            <a
-              href="https://github.com/FlyingCow/shortas"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="nav-link nav-link-mobile-only"
-            >
+            {SECTIONS.map((section) => (
+              <a key={section.href} href={section.href} className="nav-link" onClick={() => setIsMenuOpen(false)}>
+                {section.label}
+              </a>
+            ))}
+            <a href={`${DOCS_URL}/`} {...EXTERNAL} className="nav-link">Docs</a>
+            <a href={REPO_URL} {...EXTERNAL} className="nav-link nav-link-mobile-only">
               GitHub
             </a>
           </nav>
 
           <div className="header-actions">
-            <a
-              href="https://github.com/FlyingCow/shortas"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="icon-link"
-              aria-label="View source on GitHub"
-            >
+            <a href={REPO_URL} {...EXTERNAL} className="icon-link" aria-label="View source on GitHub">
               <GithubIcon width={20} height={20} />
             </a>
             <a href={getDashboardUrl()} className="btn btn-primary">
-              Get Started
+              Start free
             </a>
+            <button
+              className="mobile-menu-toggle"
+              onClick={() => setIsMenuOpen(!isMenuOpen)}
+              aria-label="Toggle menu"
+              aria-expanded={isMenuOpen}
+            >
+              {isMenuOpen ? <CloseIcon width={22} height={22} /> : <MenuIcon width={22} height={22} />}
+            </button>
           </div>
-
-          <button
-            className="mobile-menu-toggle"
-            onClick={() => setIsMenuOpen(!isMenuOpen)}
-            aria-label="Toggle menu"
-            aria-expanded={isMenuOpen}
-          >
-            {isMenuOpen ? <CloseIcon width={22} height={22} /> : <MenuIcon width={22} height={22} />}
-          </button>
         </div>
       </div>
     </header>
