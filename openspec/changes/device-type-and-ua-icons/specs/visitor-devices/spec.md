@@ -21,8 +21,12 @@ The dashboard SHALL classify every click as desktop, mobile, tablet, bot or unkn
 - **WHEN** a click comes from iOS on an iPhone, or from Android with a mobile browser such as "Chrome Mobile"
 - **THEN** its device type is mobile
 
+#### Scenario: Android browser without a mobile variant
+- **WHEN** a click comes from Android with a browser whose name is the same on phones and tablets, such as "Samsung Internet" or an in-app browser like "Instagram"
+- **THEN** its device type is mobile
+
 #### Scenario: Tablet
-- **WHEN** a click's device model is "iPad", or it comes from Android with a browser that is not a mobile browser (such as "Chrome")
+- **WHEN** a click's device model is "iPad", or it comes from Android with the non-mobile variant of a browser that has one (such as "Chrome" rather than "Chrome Mobile")
 - **THEN** its device type is tablet
 
 #### Scenario: Android without browser information

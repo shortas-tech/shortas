@@ -42,7 +42,8 @@ Rules are checked in this order, and the first match wins:
  2. device_family == "Spider"                     -> bot
  3. device_family == "iPad"                       -> tablet
  4. os == Android:
-      browser known and has no "Mobile" in name   -> tablet
+      browser is Chrome, Chromium, Firefox,
+        Edge or Opera (no "Mobile" variant)       -> tablet
       otherwise                                   -> mobile
  5. os in iOS, Windows Phone, KaiOS, BlackBerry   -> mobile
  6. os in Windows, Mac OS X, Linux, Ubuntu,
@@ -50,7 +51,7 @@ Rules are checked in this order, and the first match wins:
  7. otherwise ("Other", "_unknown", empty)        -> unknown
 ```
 
-Rule 4 uses the fact that Android tablets leave `Mobile` out of the User-Agent, so uaparser reports `Chrome` rather than `Chrome Mobile`. The Devices chart has no browser field, so for the chart, Android always falls to "mobile". Phones are the large majority of Android traffic, so that error is small. Name comparisons ignore case.
+Rule 4 uses the fact that Android tablets leave `Mobile` out of the User-Agent, so uaparser reports `Chrome` rather than `Chrome Mobile`. Only browsers that have a separate mobile name in uaparser (Chrome, Chromium, Firefox, Edge, Opera) carry that signal. Samsung Internet and in-app browsers (Instagram, Facebook) have the same name on phones and tablets, so they count as mobile. Real clicks confirmed this: a Galaxy S23 running Samsung Internet is reported as `Samsung Internet` on `Android`. The Devices chart has no browser field, so for the chart, Android always falls to "mobile". Phones are the large majority of Android traffic, so that error is small. Name comparisons ignore case.
 
 The function takes a plain `{ os, browser?, device?, isBot? }` object, so each view maps its own field names into it. The chart sums the rows of each device type, as `utils/clickStats.ts` already does for browsers, then keeps the slices in order of clicks.
 
