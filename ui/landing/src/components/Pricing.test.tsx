@@ -99,8 +99,8 @@ describe('Pricing', () => {
 
   it('points to self-hosting under the MIT license', () => {
     render(<Pricing />);
-    expect(screen.getByText(/self-hosting shortas is free forever under the mit license/i)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /see how to self-host/i })).toHaveAttribute('href', '#open-source');
+    expect(screen.getByText(/self-hosting the open-source edition is free under the mit license/i)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /see what it includes/i })).toHaveAttribute('href', '#open-source');
   });
 
   it('offers no checkout', () => {

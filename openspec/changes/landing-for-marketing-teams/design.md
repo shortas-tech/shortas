@@ -7,6 +7,7 @@ See proposal.md for the motivation. `ui/landing` is a Create React App single pa
 Facts that shape the approach:
 
 - The public repository is `FlyingCow/shortas`. Development moved to `shortas-tech/shortas`, which is private, so links to it return 404 for visitors. Discussions are off in the public repository.
+- The public repository was deliberately set back to its state of 1 December 2026. It has conversion tracking, but not the MCP server, plans or billing. It also publishes `shortas.work`.
 - `shortas.com` serves this page. `shortas.work` is the documentation site.
 - `nginx.conf` serves `index.html` with status 200 for unknown page paths, so a missing page looks like it exists.
 - Free has neither conversions nor the MCP server (`plan-entitlements`), although conversions are the page's main message.
@@ -37,6 +38,10 @@ Facts that shape the approach:
 **One place for outbound addresses.** A small `config/links.ts` holds the public repository and documentation addresses. Moving to another public repository is then a one-line change.
 - *Alternative:* point to `shortas-tech/shortas` now. Visitors would get a 404 while it is private.
 
+**Describe an open-source edition, not "Shortas is open source".** Newer features stay private, so the page says what the edition has and that newer features are only in the hosted service.
+- *Alternative:* publish the current code again. That gives away the features Pro sells.
+- *Alternative:* drop open source from the page. It is still true for the edition, and useful to people who want to self-host.
+
 **Fixed metadata in `index.html`.** Title, description, canonical and social tags are static and name `https://shortas.com/`. Link preview crawlers generally don't run scripts, so values from `env.js` would not reach them. The `noscript` text gets a one-line description of the product.
 - *Trade-off:* someone who deploys this page elsewhere has to edit the file. It is our own marketing site, so that is acceptable.
 
@@ -49,18 +54,15 @@ Facts that shape the approach:
 - [A visitor signs up for Free expecting sales tracking] → The hero and the conversion section both say it is in Pro, and the pricing table shows it as not included in Free.
 - [FAQ answers drift from the billing or limit rules] → The comment in the component names the specs, and tests check the key statements.
 - [Developers find less about the technology] → The documentation has it, and the header, footer and open-source section link there.
-- [The public repository falls behind the private one, so "open source" becomes less true] → See Open Questions. The copy says the code is MIT licensed and can be self-hosted, which holds for the published version.
+- [The open-source edition and the hosted service drift further apart] → The copy names only AI assistants as an example of what is missing. Check it when the public repository is updated.
 - [The page goes live and sells before the legal pages exist] → The change can be deployed while billing is off. Turning on live billing waits for the legal pages.
 
 ## Migration Plan
 
-1. Confirm that `sales@shortas.com` receives mail.
-2. Check the server's `.env`: if it sets `REACT_APP_SALES_EMAIL` to the old address, change or remove it.
-3. Update the compose file on the server, publish the landing image and redeploy the landing service.
-4. Check the live page: `env.js` has the new address, `/og-image.png` loads as an image, and a link preview shows it.
+1. Publish `docs/api/mcp.md` to the public repository, and confirm that `https://shortas.work/api/mcp` loads.
+2. Confirm that `sales@shortas.com` receives mail.
+3. Check the server's `.env`: if it sets `REACT_APP_SALES_EMAIL` to the old address, change or remove it.
+4. Update the compose file on the server, publish the landing image and redeploy the landing service.
+5. Check the live page: `env.js` has the new address, `/og-image.png` loads as an image, and a link preview shows it.
 
 To roll back, redeploy the previous image.
-
-## Open Questions
-
-- Will new versions keep being published to a public repository, and which one? Until that is decided the page links to `FlyingCow/shortas`. Another public repository only changes `config/links.ts`.

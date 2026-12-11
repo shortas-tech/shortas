@@ -31,12 +31,14 @@ describe('Faq', () => {
 
   it("says the workspace owner's plan covers invited people", () => {
     render(<Faq />);
-    expect(answer(/people i invite/i)).toHaveTextContent(/the plan of the workspace owner applies/i);
+    const item = answer(/people i invite/i);
+    expect(item).toHaveTextContent(/the plan of the workspace owner applies/i);
+    expect(item).toHaveTextContent(/exception is ai assistants: each person who wants to connect one needs pro/i);
   });
 
   it('covers payment and self-hosting', () => {
     render(<Faq />);
     expect(answer(/how does payment work/i)).toHaveTextContent(/polar/i);
-    expect(answer(/host shortas myself/i)).toHaveTextContent(/mit license/i);
+    expect(answer(/host shortas myself/i)).toHaveTextContent(/open-source edition.*mit license.*does not include newer features/i);
   });
 });

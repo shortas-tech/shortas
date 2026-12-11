@@ -18,8 +18,8 @@ Component, `src` and `public` paths are in `ui/landing`. Each task updates the t
 - [x] 3.1 Rewrite `Features` around conditional routing, custom domains, QR codes, click analytics and link checks. Verify tests find the five features and find neither "Rust" nor "Google".
 - [x] 3.2 Shorten `AiAssistants`, use a branded example domain, mark the conversation as an example, and keep its dashboard link, guide link and Pro label. Verify its tests cover all of these.
 - [x] 3.3 Rewrite `HowItWorks` as add a domain, create a link, see results, and remove the self-hosting guide button. Verify tests find the three steps in order and no "Deploy".
-- [x] 3.4 Add `Faq` at `#faq` with native `<details>`, answering cancelling, limits, shared workspaces, payment and self-hosting, with a comment naming the `billing` and `plan-enforcement` specs. Verify each answer against those specs, and with tests for the click limit, cancelling and shared workspace statements.
-- [x] 3.5 Shorten `OpenSource` to the "never locked in" message with links to the repository and the self-hosting guide. Verify tests for the anchor, the MIT statement and both links.
+- [x] 3.4 Add `Faq` at `#faq` with native `<details>`, answering cancelling, limits, shared workspaces, payment and self-hosting, with a comment naming the `billing`, `plan-enforcement` and `mcp-server` specs. Verify each answer against those specs, and with tests for the click limit, cancelling and shared workspace statements.
+- [x] 3.5 Shorten `OpenSource` to a description of the open-source edition and what it lacks, with links to the repository and the self-hosting guide, and match the self-hosting note in `Pricing` and the FAQ. Verify tests for the anchor, the MIT statement, the missing features and both links.
 - [x] 3.6 Add `ClosingCta` with "Start free" and "Contact sales" using the configured address, and delete `Stats` with its stylesheet and test. Verify tests for both links and that nothing imports `Stats`.
 
 ## 4. Page frame
@@ -37,8 +37,8 @@ Component, `src` and `public` paths are in `ui/landing`. Each task updates the t
 
 - [x] 6.1 Run the test suite and the production build. Verify both pass without warnings.
 - [x] 6.2 Run the landing container and look at the page at 360px, 768px and 1440px. Verify there is no sideways scrolling, every navigation link reaches its section, the FAQ works with the keyboard only, and `/og-image.png` is served as an image.
-- [ ] 6.3 Open every external link without being signed in. Verify each one loads.
-- [ ] 6.4 Read the whole page against the "Honest claims" and "Pro features are marked outside pricing" requirements. Verify every product claim matches a spec or a working feature.
+- [ ] 6.3 Publish `docs/api/mcp.md` to the public repository's documentation, then open every external link without being signed in. Verify each one loads.
+- [x] 6.4 Read the whole page against the "Honest claims" and "Pro features are marked outside pricing" requirements. Verify every product claim matches a spec or a working feature.
 
 ## Workflow follow-up
 

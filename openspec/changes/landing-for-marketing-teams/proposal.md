@@ -11,7 +11,7 @@ Shortas is about to be sold, but its landing page persuades developers to clone 
 - A new section for agencies shows one workspace per client, custom domains, and team roles.
 - "How It Works" describes the hosted service: add a domain, create a link, see results.
 - A new FAQ answers what buyers ask before paying: cancelling, going over a limit, whose plan counts in a shared workspace, and self-hosting.
-- The AI assistants and open-source sections stay but get shorter. Open source becomes a reason to trust the hosted service: customers can always leave and host it themselves.
+- The AI assistants and open-source sections stay but get shorter. The open-source section now describes the open-source edition: free to self-host, without newer features such as AI assistants, which stay in the private repository.
 - The "By the Numbers" section is removed. Its closing call to action is replaced by one that leads to signing up or contacting sales.
 - The page makes no claim the product can't back up, marks sample figures as examples, and no longer names Google Safe Browsing.
 - The default sales address changes from `sales@shortas.work` to `sales@shortas.com`.
@@ -30,10 +30,11 @@ Out of scope:
 - `landing-page`: what the public landing page tells visitors and where it leads them. Covers its audience and message, sections, navigation, calls to action, the rules for honest claims, and how it appears when shared or found in search.
 
 ### Modified Capabilities
-- `landing-pricing`: the default sales address becomes `sales@shortas.com`.
+- `landing-pricing`: the default sales address becomes `sales@shortas.com`, and the self-hosting note is about the open-source edition.
 
 ## Impact
 
 - **Landing page** (`ui/landing`): most section components, their styles and tests; new sections for conversions, agencies, FAQ and the closing call to action; `Stats` removed; `public/index.html`, `public/manifest.json`, a new `public/og-image.png`; the default in `runtimeEnv.ts`; the README.
 - **Deployment**: the default of `REACT_APP_SALES_EMAIL` in `ui/docker-compose.yml`, `infra/hetzner/docker-compose.app.yml` and `infra/hetzner-budget/docker-compose.yml`. A server whose `.env` sets the old address must be updated by hand.
+- **Documentation site**: it is published from the public repository, which lacks the AI assistants guide the page links to. `docs/api/mcp.md` has to be published there.
 - **API, dashboard and database**: no changes.

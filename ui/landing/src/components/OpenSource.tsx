@@ -8,10 +8,11 @@ const OpenSource: React.FC = () => {
     <section id="open-source" className="open-source section">
       <div className="container">
         <span className="section-eyebrow">Open source</span>
-        <h2 className="section-title">Never locked in</h2>
+        <h2 className="section-title">Prefer to run it yourself?</h2>
         <p className="section-subtitle">
-          Shortas is open source under the MIT license. Read the code, or run it on your own servers for
-          free if you ever want to leave the hosted service.
+          The open-source edition of Shortas is free to run on your own servers, under the MIT license. It has
+          custom domains, routing, analytics and conversion tracking. Newer features, such as AI assistants,
+          are only in the hosted service.
         </p>
         <div className="open-source-actions">
           <a href={REPO_URL} {...EXTERNAL} className="btn btn-secondary">

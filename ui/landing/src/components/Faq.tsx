@@ -1,8 +1,9 @@
 import React from 'react';
 import './Faq.css';
 
-// These answers restate rules from openspec/specs/billing/spec.md and
-// openspec/specs/plan-enforcement/spec.md. Update them when those change.
+// These answers restate rules from openspec/specs/billing/spec.md,
+// openspec/specs/plan-enforcement/spec.md and, for AI assistants,
+// openspec/specs/mcp-server/spec.md. Update them when those change.
 const QUESTIONS = [
   {
     question: 'What happens if I go over my monthly clicks?',
@@ -17,12 +18,12 @@ const QUESTIONS = [
   {
     question: 'What happens when I cancel Pro?',
     answer:
-      'You keep Pro until the end of the period you paid for, then move to Free. Conversion tracking pauses, and links, domains, workspaces and members above the Free limits are suspended, not deleted. Suspended links stop redirecting until you upgrade again. The oldest ones stay active, and you can choose others instead.',
+      'You keep Pro until the end of the period you paid for, then move to Free. Conversion tracking and AI assistants are paused, and links, domains, workspaces and members above the Free limits are suspended, not deleted. Suspended links stop redirecting until you upgrade again. The oldest ones stay active, and you can choose others instead.',
   },
   {
     question: 'Do the people I invite have to pay?',
     answer:
-      'No. The plan of the workspace owner applies to everyone in the workspace. If you are on Pro, your teammates and clients get Pro features in your workspaces without a plan of their own.',
+      'No. The plan of the workspace owner applies in the workspace, so on Pro your teammates and clients can work with everything in it, including conversion tracking. The exception is AI assistants: each person who wants to connect one needs Pro.',
   },
   {
     question: 'How does payment work?',
@@ -32,7 +33,7 @@ const QUESTIONS = [
   {
     question: 'Can I host Shortas myself?',
     answer:
-      'Yes. The code is open source under the MIT license, so you can run it on your own servers for free.',
+      'Yes. The open-source edition is free to run on your own servers under the MIT license. It does not include newer features such as AI assistants.',
   },
 ];
 

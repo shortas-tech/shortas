@@ -80,14 +80,18 @@ The landing page SHALL have an FAQ reachable at `#faq`. It SHALL answer what hap
 
 #### Scenario: Shared workspace
 - **WHEN** a visitor reads whether invited people need to pay
-- **THEN** they learn that the workspace owner's plan applies
+- **THEN** they learn that the workspace owner's plan applies, except for AI assistants, which need Pro for each person who connects one
 
 #### Scenario: Keyboard use
 - **WHEN** a visitor moves through the FAQ with the keyboard only
 - **THEN** they can reach, open and close every question
 
-### Requirement: Open source as reassurance
-The landing page SHALL have an open-source section reachable at `#open-source`, after pricing. It SHALL state that the code is MIT licensed and can be self-hosted for free, and SHALL link to the public source repository and the self-hosting guide.
+### Requirement: Open-source edition
+The landing page SHALL have an open-source section reachable at `#open-source`, after pricing. It SHALL state that an open-source edition is MIT licensed and free to self-host, and that newer features are only in the hosted service. It SHALL link to the public source repository and the self-hosting guide.
+
+#### Scenario: Differences are clear
+- **WHEN** a visitor reads the open-source section
+- **THEN** they learn that the open-source edition lacks newer features, such as AI assistants
 
 #### Scenario: Visitor wants to self-host
 - **WHEN** a visitor follows the section's links

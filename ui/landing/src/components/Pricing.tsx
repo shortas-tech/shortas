@@ -153,8 +153,8 @@ const Pricing: React.FC = () => {
         </div>
 
         <p className="pricing-self-host">
-          Prefer to run it yourself? Self-hosting Shortas is free forever under the MIT
-          license. <a href="#open-source">See how to self-host</a>
+          Prefer to run it yourself? Self-hosting the open-source edition is free under the MIT
+          license. <a href="#open-source">See what it includes</a>
         </p>
       </div>
     </section>

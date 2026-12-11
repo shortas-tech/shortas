@@ -2,10 +2,10 @@ import { render, screen } from '@testing-library/react';
 import OpenSource from './OpenSource';
 
 describe('OpenSource', () => {
-  it('says the code is MIT licensed and free to self-host', () => {
+  it('says the open-source edition is MIT licensed, free to self-host, and has fewer features', () => {
     render(<OpenSource />);
-    expect(screen.getByRole('heading', { name: 'Never locked in' })).toBeInTheDocument();
-    expect(screen.getByText(/open source under the mit license/i)).toHaveTextContent(/on your own servers for free/i);
+    const text = screen.getByText(/the open-source edition of shortas is free to run on your own servers, under the mit license/i);
+    expect(text).toHaveTextContent(/newer features, such as ai assistants, are only in the hosted service/i);
   });
 
   it('links to the public repository and the self-hosting guide', () => {

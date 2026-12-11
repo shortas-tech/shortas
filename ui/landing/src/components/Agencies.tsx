@@ -16,7 +16,7 @@ const POINTS = [
   {
     icon: <UsersIcon />,
     title: 'Clients see results, not settings',
-    text: 'Invite teammates as admins who manage links, and clients as members who can only view them. Your plan covers them all.',
+    text: 'Invite teammates as admins who manage links, and clients as members who can only view them. Neither needs a paid plan.',
   },
 ];
 
