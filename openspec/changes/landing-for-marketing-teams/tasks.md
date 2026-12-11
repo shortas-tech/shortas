@@ -37,7 +37,7 @@ Component, `src` and `public` paths are in `ui/landing`. Each task updates the t
 
 - [x] 6.1 Run the test suite and the production build. Verify both pass without warnings.
 - [x] 6.2 Run the landing container and look at the page at 360px, 768px and 1440px. Verify there is no sideways scrolling, every navigation link reaches its section, the FAQ works with the keyboard only, and `/og-image.png` is served as an image.
-- [ ] 6.3 Publish `docs/api/mcp.md` to the public repository's documentation, then open every external link without being signed in. Verify each one loads.
+- [x] 6.3 Publish `docs/api/mcp.md` to the public repository's documentation, then open every external link without being signed in. Verify each one loads.
 - [x] 6.4 Read the whole page against the "Honest claims" and "Pro features are marked outside pricing" requirements. Verify every product claim matches a spec or a working feature.
 
 ## Workflow follow-up
