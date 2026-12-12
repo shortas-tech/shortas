@@ -245,13 +245,27 @@
 }
 
 /* Selecting routes to compare */
-.rp-route-card-check {
+.rp-route-card-select {
+  display: flex;
   flex-shrink: 0;
-  width: 1rem;
-  height: 1rem;
+  align-items: center;
+  justify-content: center;
   margin: 0;
-  accent-color: var(--color-primary);
   cursor: pointer;
+}
+
+.rp-route-card-select:has(:disabled) {
+  cursor: not-allowed;
+}
+
+/* On touch screens the zone is 44x44 around the 18px box; negative margins
+   keep the card's spacing as it was. */
+@media (pointer: coarse) {
+  .rp-route-card-select {
+    width: 44px;
+    height: 44px;
+    margin: -13px;
+  }
 }
 
 .rp-route-card.selected {
@@ -424,7 +438,7 @@
   display: contents;
 }
 
-.rp-cards-grid .rp-route-card-check { grid-area: check; }
+.rp-cards-grid .rp-route-card-select { grid-area: check; }
 .rp-cards-grid .rp-route-card-icon { grid-area: icon; }
 .rp-cards-grid .rp-route-card-name { grid-area: name; gap: 0.5rem; }
 .rp-cards-grid .rp-route-card-actions { grid-area: actions; }

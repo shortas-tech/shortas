@@ -324,15 +324,18 @@ const RoutesList: React.FC<RoutesListProps> = ({
                 className={`card rp-route-card${selected ? ' selected' : ''}`}
                 onClick={() => onOpen(route)}
               >
-                <input
-                  type="checkbox"
-                  className="rp-route-card-check"
-                  aria-label={`Select ${route.link}`}
-                  checked={selected}
-                  disabled={!route.id}
-                  onClick={(e) => e.stopPropagation()}
-                  onChange={() => onToggleSelect(route)}
-                />
+                {/* The label widens the tap zone around the box; clicks in it
+                    toggle the checkbox and never reach the card. */}
+                <label className="rp-route-card-select" onClick={(e) => e.stopPropagation()}>
+                  <input
+                    type="checkbox"
+                    className="check"
+                    aria-label={`Select ${route.link}`}
+                    checked={selected}
+                    disabled={!route.id}
+                    onChange={() => onToggleSelect(route)}
+                  />
+                </label>
                 <RouteIcon route={route} iconRefreshKey={iconRefreshKey} />
                 <div className="rp-route-card-details">
                   <div className="rp-route-card-name">

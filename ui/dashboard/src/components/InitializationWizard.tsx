@@ -225,24 +225,6 @@ const wizardStyles = `
   color: var(--text-tertiary);
   font-size: var(--font-size-sm);
 }
-
-.checkbox-group {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.75rem;
-  margin-bottom: 1rem;
-}
-
-.checkbox-group input[type="checkbox"] {
-  width: auto;
-  margin-top: 0.25rem;
-}
-
-.checkbox-group label {
-  flex: 1;
-  margin: 0;
-  font-weight: var(--font-weight-normal);
-}
 `;
 
 interface WizardStep {
@@ -383,20 +365,22 @@ const InitializationWizard: React.FC<InitializationWizardProps> = ({ onComplete 
               <small>Enter your domain without http:// or https://</small>
             </div>
 
-            <div className="checkbox-group">
+            <label className="choice-row" htmlFor="skip-domain" style={{ alignItems: 'flex-start', marginBottom: '1rem' }}>
               <input
                 id="skip-domain"
                 type="checkbox"
+                className="check"
+                style={{ marginTop: '0.125rem' }}
                 checked={skipDomain}
                 onChange={(e) => setSkipDomain(e.target.checked)}
               />
-              <label htmlFor="skip-domain">
+              <span>
                 I don't have a spare domain — use {sharedDomainLabel} for now
                 <small style={{ display: 'block', marginTop: '0.25rem', color: 'var(--text-tertiary)' }}>
                   You can add your own domain any time later from the Domains page.
                 </small>
-              </label>
-            </div>
+              </span>
+            </label>
 
             {error && (
               <div className="alert alert-error" style={{ marginTop: '1rem' }}>

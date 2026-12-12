@@ -54,8 +54,8 @@ const RoutePicker: React.FC<Props> = ({ workspaceId, selected, onChange }) => {
       <div className="cv-routes">
         {error && <span className="cv-error">Failed to load routes.</span>}
         {routes.map((r) => (
-          <label key={r.id} className="cv-check">
-            <input type="checkbox" checked={selected.includes(r.id!)} onChange={() => toggle(r.id!)} />
+          <label key={r.id} className="choice-row">
+            <input type="checkbox" className="check" checked={selected.includes(r.id!)} onChange={() => toggle(r.id!)} />
             {r.domain?.name ? `${r.domain.name}/${r.link}` : r.link}
           </label>
         ))}

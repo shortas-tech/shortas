@@ -316,6 +316,22 @@ describe('editor', () => {
     expect(document.body.textContent).not.toContain(SECRET);
   });
 
+  it('accepts values only from servers when that switch is on', async () => {
+    api.create.mockResolvedValue({ ...conversion(), secretKey: SECRET });
+    open('/conversions/new');
+    await screen.findByText('New conversion');
+    type('Name', 'Purchase');
+    type('Step 1 name', 'Sale');
+    type('Step 1 key', 'sale');
+    const toggle = screen.getByRole('switch', { name: 'Accept values only from servers' });
+    expect(toggle).not.toBeChecked();
+    fireEvent.click(toggle);
+    expect(toggle).toBeChecked();
+    fireEvent.click(button('Create'));
+    await waitFor(() => expect(api.create).toHaveBeenCalled());
+    expect(api.create.mock.calls[0][1].serverValuesOnly).toBe(true);
+  });
+
   it('keeps saved keys, sends the edited version and chooses a domain', async () => {
     api.get.mockResolvedValue(conversion({ domainId: null }));
     api.update.mockResolvedValue(conversion());

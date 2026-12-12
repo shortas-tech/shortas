@@ -537,6 +537,26 @@ describe('RoutesPage selection and comparison', () => {
     expect(screen.queryByRole('button', { name: /Compare/ })).toBeNull();
   });
 
+  it('toggles from the tap zone around the checkbox without opening the route', async () => {
+    renderAt('/routes');
+    await screen.findByText('first');
+    const zone = box('first').closest('label')!;
+    expect(zone).toHaveClass('rp-route-card-select');
+    fireEvent.click(zone);
+    expect(box('first')).toBeChecked();
+    expect(currentPath()).toBe('/routes');
+    fireEvent.click(zone);
+    expect(box('first')).not.toBeChecked();
+    expect(currentPath()).toBe('/routes');
+  });
+
+  it('still opens the route from the card outside the tap zone', async () => {
+    renderAt('/routes');
+    await screen.findByText('first');
+    fireEvent.click(box('first').closest('li')!);
+    await waitFor(() => expect(currentPath()).toBe('/routes/r1'));
+  });
+
   it('keeps a selection across pages', async () => {
     const page = (n: number, routes: any[]) => ({
       data: routes,
