@@ -452,6 +452,19 @@ mod tests {
     // --- pure helpers ---
 
     #[test]
+    fn test_route_dto_sends_link_preview_fields_in_camel_case() {
+        let mut route = sample_route();
+        route.properties.opengraph = true;
+        route.properties.og_title = Some("Spring sale".to_string());
+        route.properties.og_description = Some("Everything 20% off".to_string());
+        route.properties.og_image_url = Some("https://cdn.example.com/card.png".to_string());
+        let props = ClickRouterRouteDto::from(&route).properties.unwrap();
+        assert_eq!(props["ogTitle"], "Spring sale");
+        assert_eq!(props["ogDescription"], "Everything 20% off");
+        assert_eq!(props["ogImageUrl"], "https://cdn.example.com/card.png");
+    }
+
+    #[test]
     fn test_encode_link() {
         assert_eq!(ClickRouterClient::encode_link("example.com", "abc"), "example.com%2Fabc");
     }

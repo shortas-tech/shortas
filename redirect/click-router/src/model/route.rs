@@ -67,6 +67,15 @@ pub struct RouteProperties {
     pub conversion_opt_out: bool,
     #[serde(default)]
     pub track_conversions: bool,
+    /// Link preview title
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub og_title: Option<String>,
+    /// Link preview description
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub og_description: Option<String>,
+    /// Link preview image URL (https)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub og_image_url: Option<String>,
 }
 
 impl Default for RouteProperties {
@@ -86,6 +95,9 @@ impl Default for RouteProperties {
             allow_debug: false,
             conversion_opt_out: false,
             track_conversions: false,
+            og_title: None,
+            og_description: None,
+            og_image_url: None,
         }
     }
 }
@@ -306,16 +318,33 @@ mod tests {
             allow_debug: true,
             conversion_opt_out: false,
             track_conversions: true,
+            og_title: Some("Spring sale".to_string()),
+            og_description: Some("Everything 20% off".to_string()),
+            og_image_url: Some("https://cdn.example.com/card.png".to_string()),
         };
 
         let serialized = serde_json::to_string(&props).unwrap();
         let deserialized: RouteProperties = serde_json::from_str(&serialized).unwrap();
 
+        assert_eq!(deserialized.og_title.as_deref(), Some("Spring sale"));
+        assert_eq!(deserialized.og_description.as_deref(), Some("Everything 20% off"));
+        assert_eq!(deserialized.og_image_url.as_deref(), Some("https://cdn.example.com/card.png"));
         assert_eq!(deserialized.route_id, Some("route_123".to_string()));
         assert_eq!(deserialized.opengraph, true);
         assert_eq!(deserialized.allow_debug, true);
         assert!(deserialized.track_conversions && !deserialized.conversion_opt_out);
         assert!(deserialized.custom.is_some());
+    }
+
+    #[test]
+    fn route_properties_stored_before_link_previews_still_read() {
+        let props: RouteProperties =
+            serde_json::from_value(json!({ "route_id": "r", "opengraph": true })).unwrap();
+        assert!(props.opengraph);
+        assert_eq!((props.og_title, props.og_description, props.og_image_url), (None, None, None));
+        // And absent fields are not written as nulls.
+        let written = serde_json::to_value(RouteProperties::default()).unwrap();
+        assert!(written.get("og_title").is_none());
     }
 
     #[test]

@@ -5,6 +5,12 @@ import { ConditionsEditor, ConditionsEditorHandle } from './ConditionsEditor';
 import Dropdown from './Dropdown';
 import { useWorkspace } from '../contexts/WorkspaceContext';
 import { destinationError } from '../utils/destination';
+import {
+  linkPreviewErrors,
+  previewDescriptionError,
+  previewImageUrlError,
+  previewTitleError,
+} from '../utils/linkPreview';
 import './DesignSystem.css';
 import './RouteForm.css';
 
@@ -231,6 +237,13 @@ const RouteForm: React.FC<RouteFormProps> = ({
       ...prev,
       properties: { ...prev.properties, [key]: value } as any,
     }));
+    if (errors[key]) {
+      setErrors((prev) => {
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      });
+    }
   };
 
   const handleBlur = (field: string) => {
@@ -249,6 +262,15 @@ const RouteForm: React.FC<RouteFormProps> = ({
         break;
       case 'dest':
         error = destinationError(formData.dest) ?? null;
+        break;
+      case 'ogTitle':
+        if (formData.properties?.opengraph) error = previewTitleError(formData.properties) ?? null;
+        break;
+      case 'ogDescription':
+        if (formData.properties?.opengraph) error = previewDescriptionError(formData.properties) ?? null;
+        break;
+      case 'ogImageUrl':
+        if (formData.properties?.opengraph) error = previewImageUrlError(formData.properties) ?? null;
         break;
     }
     setErrors((prev) => {
@@ -292,8 +314,9 @@ const RouteForm: React.FC<RouteFormProps> = ({
     if (!formData.link?.trim()) newErrors.link = 'Short link is required';
     const destError = destinationError(formData.dest);
     if (destError) newErrors.dest = destError;
+    Object.assign(newErrors, linkPreviewErrors(formData.properties ?? {}));
     setErrors(newErrors);
-    setTouched({ domainId: true, link: true, dest: true });
+    setTouched({ domainId: true, link: true, dest: true, ogTitle: true, ogDescription: true, ogImageUrl: true });
     // Always call through — it also touches/expands the invalid conditional
     // rules so their errors become visible, not just a short-circuit check.
     const conditionsValid = conditionsRef.current?.validate() ?? true;
@@ -599,6 +622,66 @@ const RouteForm: React.FC<RouteFormProps> = ({
                     disabled={saving}
                   />
                 </label>
+
+                {/* Hidden, not cleared, while off: turning it back on restores them. */}
+                {formData.properties?.opengraph && (
+                  <div className="rf-preview-fields">
+                    <p className="rf-helper">
+                      Shown when the link is shared in apps such as Slack, WhatsApp or X. People who open it still go
+                      to the destination. Apps keep a preview for a while, so changes can take time to appear there.
+                    </p>
+                    <div className="rf-control-group">
+                      <label className="rf-control-label" htmlFor={`${optId}-og-title`}>
+                        Preview title<span className="rf-required">*</span>
+                      </label>
+                      <input
+                        id={`${optId}-og-title`}
+                        className={fieldClass('ogTitle')}
+                        type="text"
+                        placeholder="Spring sale: everything 20% off"
+                        value={formData.properties?.ogTitle || ''}
+                        onChange={(e) => handlePropertyChange('ogTitle', e.target.value)}
+                        onBlur={() => handleBlur('ogTitle')}
+                        disabled={saving}
+                      />
+                      {fieldError('ogTitle')}
+                    </div>
+                    <div className="rf-control-group">
+                      <label className="rf-control-label" htmlFor={`${optId}-og-description`}>
+                        Preview description
+                      </label>
+                      <textarea
+                        id={`${optId}-og-description`}
+                        className={fieldClass('ogDescription')}
+                        rows={2}
+                        value={formData.properties?.ogDescription || ''}
+                        onChange={(e) => handlePropertyChange('ogDescription', e.target.value)}
+                        onBlur={() => handleBlur('ogDescription')}
+                        disabled={saving}
+                      />
+                      {fieldError('ogDescription')}
+                    </div>
+                    <div className="rf-control-group">
+                      <label className="rf-control-label" htmlFor={`${optId}-og-image`}>
+                        Preview image URL
+                      </label>
+                      <input
+                        id={`${optId}-og-image`}
+                        className={fieldClass('ogImageUrl')}
+                        type="url"
+                        inputMode="url"
+                        placeholder="https://example.com/card.png"
+                        value={formData.properties?.ogImageUrl || ''}
+                        onChange={(e) => handlePropertyChange('ogImageUrl', e.target.value)}
+                        onBlur={() => handleBlur('ogImageUrl')}
+                        disabled={saving}
+                      />
+                      {fieldError('ogImageUrl') || (
+                        <span className="rf-helper">An https address. 1200 x 630 pixels suits most apps.</span>
+                      )}
+                    </div>
+                  </div>
+                )}
 
                 <label className="switch-row">
                   <span className="switch-row-text" id={`${optId}-debug`}>Allow Debug</span>

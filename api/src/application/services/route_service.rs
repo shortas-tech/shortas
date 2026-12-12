@@ -162,6 +162,7 @@ impl RouteService {
         route.normalize_link();
         check_not_reserved(&route)?;
         check_destinations(&route, None)?;
+        check_preview(&route)?;
 
         // Check link uniqueness
         if self.route_repo.link_exists(domain_id, &route.link).await? {
@@ -225,6 +226,7 @@ impl RouteService {
         self.check_workspace_move(&existing, &mut route, user_id).await?;
 
         check_destinations(&route, Some(&existing))?;
+        check_preview(&route)?;
 
         let destinations_changed = existing.web_destinations() != route.web_destinations();
 
@@ -326,6 +328,7 @@ impl RouteService {
             route.normalize_link();
             check_not_reserved(route)?;
             check_destinations(route, None)?;
+            check_preview(route)?;
             let Some(domain_id) = route.domain_id else {
                 return Err(ApiError::required("domain_id"));
             };
@@ -384,6 +387,7 @@ impl RouteService {
         for route in &routes {
             self.validate_write_access(route, user_id).await?;
             check_destinations(route, None)?;
+            check_preview(route)?;
         }
 
         let updated = self.route_repo.bulk_update(&routes).await?;
@@ -852,6 +856,42 @@ fn check_destinations(route: &Route, existing: Option<&Route>) -> Result<()> {
         ))),
         None => Ok(()),
     }
+}
+
+const PREVIEW_TITLE_MAX: usize = 200;
+const PREVIEW_DESCRIPTION_MAX: usize = 500;
+const PREVIEW_IMAGE_URL_MAX: usize = 2048;
+
+/// What link-preview crawlers are shown. A title is needed while OpenGraph is
+/// on; the limits apply whenever a value is set, so values kept while it is
+/// off are still valid when it is turned back on.
+fn check_preview(route: &Route) -> Result<()> {
+    let props = &route.properties;
+    let title = props.og_title.as_deref().map(str::trim).unwrap_or("");
+    if props.opengraph && title.is_empty() {
+        return Err(ApiError::validation("Preview title is required while OpenGraph is on"));
+    }
+    if title.chars().count() > PREVIEW_TITLE_MAX {
+        return Err(ApiError::validation(format!(
+            "Preview title must be at most {PREVIEW_TITLE_MAX} characters"
+        )));
+    }
+    if let Some(description) = &props.og_description {
+        if description.chars().count() > PREVIEW_DESCRIPTION_MAX {
+            return Err(ApiError::validation(format!(
+                "Preview description must be at most {PREVIEW_DESCRIPTION_MAX} characters"
+            )));
+        }
+    }
+    if let Some(image) = props.og_image_url.as_deref().filter(|i| !i.trim().is_empty()) {
+        let is_https = url::Url::parse(image).is_ok_and(|u| u.scheme() == "https" && u.host().is_some());
+        if !is_https || image.len() > PREVIEW_IMAGE_URL_MAX {
+            return Err(ApiError::validation(format!(
+                "Preview image URL must be a full https address of at most {PREVIEW_IMAGE_URL_MAX} characters"
+            )));
+        }
+    }
+    Ok(())
 }
 
 fn check_not_reserved(route: &Route) -> Result<()> {
@@ -1434,6 +1474,77 @@ mod tests {
         let old = to("//old.example");
         assert!(check_destinations(&old, Some(&old)).is_ok());
         assert!(check_destinations(&to("//new.example"), Some(&old)).is_err());
+    }
+
+    fn with_preview(on: bool, title: Option<&str>, description: Option<&str>, image: Option<&str>) -> Route {
+        let mut route = route_with_domain(Uuid::nil(), "abc");
+        route.properties.opengraph = on;
+        route.properties.og_title = title.map(str::to_string);
+        route.properties.og_description = description.map(str::to_string);
+        route.properties.og_image_url = image.map(str::to_string);
+        route
+    }
+
+    fn preview_error(route: &Route) -> String {
+        let err = check_preview(route).unwrap_err();
+        assert_eq!(err.code, crate::domain::entities::ErrorCode::ValidationError);
+        err.message
+    }
+
+    #[test]
+    fn preview_title_is_required_while_opengraph_is_on() {
+        assert!(preview_error(&with_preview(true, None, None, None)).contains("Preview title"));
+        assert!(preview_error(&with_preview(true, Some("   "), None, None)).contains("Preview title"));
+        // Off, nothing is needed.
+        assert!(check_preview(&with_preview(false, None, None, None)).is_ok());
+        // Description and image are optional.
+        assert!(check_preview(&with_preview(true, Some("Spring sale"), None, None)).is_ok());
+    }
+
+    #[test]
+    fn preview_fields_have_limits() {
+        let ok_title = "t".repeat(200);
+        assert!(check_preview(&with_preview(true, Some(&ok_title), None, None)).is_ok());
+        let long_title = "t".repeat(201);
+        assert!(preview_error(&with_preview(true, Some(&long_title), None, None)).contains("Preview title"));
+        // Characters, not bytes.
+        let accented = "é".repeat(200);
+        assert!(check_preview(&with_preview(true, Some(&accented), None, None)).is_ok());
+
+        let ok_description = "d".repeat(500);
+        assert!(check_preview(&with_preview(true, Some("t"), Some(&ok_description), None)).is_ok());
+        let long_description = "d".repeat(501);
+        assert!(preview_error(&with_preview(true, Some("t"), Some(&long_description), None)).contains("Preview description"));
+
+        // Limits apply while OpenGraph is off too.
+        assert!(preview_error(&with_preview(false, Some(&long_title), None, None)).contains("Preview title"));
+    }
+
+    #[test]
+    fn preview_image_must_be_an_https_address() {
+        assert!(check_preview(&with_preview(true, Some("t"), None, Some("https://cdn.example.com/card.png"))).is_ok());
+        for image in ["http://example.com/card.png", "//example.com/card.png", "card.png", "javascript:alert(1)", "data:image/png;base64,AAAA", "https://"] {
+            assert!(preview_error(&with_preview(true, Some("t"), None, Some(image))).contains("Preview image URL"), "{image:?}");
+        }
+        let long = format!("https://cdn.example.com/{}", "a".repeat(2048));
+        assert!(preview_error(&with_preview(true, Some("t"), None, Some(&long))).contains("Preview image URL"));
+    }
+
+    #[tokio::test]
+    async fn update_is_refused_when_opengraph_is_on_without_a_title() {
+        let mut existing = route_with_domain(Uuid::nil(), "abc");
+        existing.properties.owner_id = Some("owner-1".to_string());
+        let id = existing.id;
+        let mut route_repo = MockRouteRepository::new();
+        route_repo.expect_get_by_id().returning(move |_| Ok(Some(existing.clone())));
+        route_repo.expect_update().never();
+        let (svc, _) = recording_service(route_repo).await;
+
+        let mut updated = with_preview(true, None, Some("No title"), None);
+        updated.id = id;
+        let err = svc.update(id, updated, "owner-1").await.unwrap_err();
+        assert_eq!(err.code, crate::domain::entities::ErrorCode::ValidationError);
+        assert!(err.message.contains("Preview title"));
     }
 
     /// The repositories fail the test if anything is written.

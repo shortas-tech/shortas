@@ -64,8 +64,8 @@ impl PgRouteRepository {
             r#"
             INSERT INTO route_properties (id, route_id, domain_id, owner_id, creator_id, workspace_id,
                 scripts_json, tags_json, custom_json, native_json, bundling_json, qr_settings_json,
-                opengraph, allow_debug, conversion_opt_out)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+                opengraph, allow_debug, conversion_opt_out, og_title, og_description, og_image_url)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
             "#,
         )
         .bind(Uuid::new_v4())
@@ -83,6 +83,9 @@ impl PgRouteRepository {
         .bind(route.properties.opengraph)
         .bind(route.properties.allow_debug)
         .bind(route.properties.conversion_opt_out)
+        .bind(&route.properties.og_title)
+        .bind(&route.properties.og_description)
+        .bind(&route.properties.og_image_url)
         .execute(&mut **tx)
         .await
         .map_err(|e| ApiError::internal(e.to_string()))?;
@@ -157,6 +160,9 @@ impl PgRouteRepository {
             allow_debug: row.try_get("allow_debug").unwrap_or(false),
             conversion_opt_out: row.try_get("conversion_opt_out").unwrap_or(false),
             track_conversions: row.try_get("track_conversions").unwrap_or(false),
+            og_title: row.try_get("og_title").ok().flatten(),
+            og_description: row.try_get("og_description").ok().flatten(),
+            og_image_url: row.try_get("og_image_url").ok().flatten(),
         };
 
         let dest_format = match dest_format_str.as_str() {
@@ -263,7 +269,8 @@ impl RouteRepository for PgRouteRepository {
                    p.id as properties_id, p.route_id as prop_route_id, p.domain_id as prop_domain_id,
                    p.owner_id, p.creator_id, p.workspace_id,
                    p.scripts_json, p.tags_json, p.custom_json, p.native_json,
-                   p.bundling_json, p.qr_settings_json, p.opengraph, p.allow_debug, p.conversion_opt_out, p.track_conversions
+                   p.bundling_json, p.qr_settings_json, p.opengraph, p.allow_debug, p.conversion_opt_out, p.track_conversions,
+                   p.og_title, p.og_description, p.og_image_url
             FROM routes r
             LEFT JOIN route_properties p ON r.id = p.route_id
             WHERE r.id = $1
@@ -323,7 +330,8 @@ impl RouteRepository for PgRouteRepository {
                    p.id as properties_id, p.route_id as prop_route_id, p.domain_id as prop_domain_id,
                    p.owner_id, p.creator_id, p.workspace_id,
                    p.scripts_json, p.tags_json, p.custom_json, p.native_json,
-                   p.bundling_json, p.qr_settings_json, p.opengraph, p.allow_debug, p.conversion_opt_out, p.track_conversions
+                   p.bundling_json, p.qr_settings_json, p.opengraph, p.allow_debug, p.conversion_opt_out, p.track_conversions,
+                   p.og_title, p.og_description, p.og_image_url
             FROM routes r
             LEFT JOIN route_properties p ON r.id = p.route_id
             JOIN route_domains d ON r.domain_id = d.id
@@ -390,7 +398,8 @@ impl RouteRepository for PgRouteRepository {
                    p.id as properties_id, p.route_id as prop_route_id, p.domain_id as prop_domain_id,
                    p.owner_id, p.creator_id, p.workspace_id,
                    p.scripts_json, p.tags_json, p.custom_json, p.native_json,
-                   p.bundling_json, p.qr_settings_json, p.opengraph, p.allow_debug, p.conversion_opt_out, p.track_conversions
+                   p.bundling_json, p.qr_settings_json, p.opengraph, p.allow_debug, p.conversion_opt_out, p.track_conversions,
+                   p.og_title, p.og_description, p.og_image_url
             FROM routes r
             LEFT JOIN route_properties p ON r.id = p.route_id
             WHERE r.switch = 'main'
@@ -495,7 +504,8 @@ impl RouteRepository for PgRouteRepository {
             UPDATE route_properties
             SET workspace_id = $2, scripts_json = $3, tags_json = $4, custom_json = $5,
                 native_json = $6, bundling_json = $7, qr_settings_json = $8,
-                opengraph = $9, allow_debug = $10, conversion_opt_out = $11
+                opengraph = $9, allow_debug = $10, conversion_opt_out = $11,
+                og_title = $12, og_description = $13, og_image_url = $14
             WHERE route_id = $1
             "#,
         )
@@ -510,6 +520,9 @@ impl RouteRepository for PgRouteRepository {
         .bind(route.properties.opengraph)
         .bind(route.properties.allow_debug)
         .bind(route.properties.conversion_opt_out)
+        .bind(&route.properties.og_title)
+        .bind(&route.properties.og_description)
+        .bind(&route.properties.og_image_url)
         .execute(&mut *tx)
         .await
         .map_err(|e| ApiError::internal(e.to_string()))?;
@@ -747,7 +760,8 @@ impl RouteRepository for PgRouteRepository {
                    p.id as properties_id, p.route_id as prop_route_id, p.domain_id as prop_domain_id,
                    p.owner_id, p.creator_id, p.workspace_id,
                    p.scripts_json, p.tags_json, p.custom_json, p.native_json,
-                   p.bundling_json, p.qr_settings_json, p.opengraph, p.allow_debug, p.conversion_opt_out, p.track_conversions
+                   p.bundling_json, p.qr_settings_json, p.opengraph, p.allow_debug, p.conversion_opt_out, p.track_conversions,
+                   p.og_title, p.og_description, p.og_image_url
             FROM routes r
             LEFT JOIN route_properties p ON r.id = p.route_id
             WHERE p.owner_id = $1 AND r.switch = 'main'
@@ -832,6 +846,37 @@ mod tests {
             .fetch_one(pool)
             .await
             .unwrap()
+    }
+
+    #[tokio::test]
+    #[ignore = "needs PostgreSQL"]
+    async fn preview_fields_are_saved_and_reloaded() {
+        let pool = test_pool().await;
+        let repo = PgRouteRepository::new(pool.clone());
+        let owner = insert_user(&pool).await;
+        let team = owned_workspace(&pool, &owner, "User").await;
+
+        let mut route = route_for(&owner, team, "main");
+        route.properties.opengraph = true;
+        route.properties.og_title = Some("Spring sale".into());
+        route.properties.og_description = Some("Everything 20% off".into());
+        route.properties.og_image_url = Some("https://cdn.example.com/card.png".into());
+        repo.create(&route, None).await.unwrap();
+
+        let loaded = repo.get_by_id(route.id).await.unwrap().unwrap();
+        assert!(loaded.properties.opengraph);
+        assert_eq!(loaded.properties.og_title.as_deref(), Some("Spring sale"));
+        assert_eq!(loaded.properties.og_description.as_deref(), Some("Everything 20% off"));
+        assert_eq!(loaded.properties.og_image_url.as_deref(), Some("https://cdn.example.com/card.png"));
+
+        let mut changed = loaded.clone();
+        changed.properties.og_title = Some("Summer sale".into());
+        changed.properties.og_description = None;
+        repo.update(&changed).await.unwrap();
+        let reloaded = repo.get_by_id(route.id).await.unwrap().unwrap();
+        assert_eq!(reloaded.properties.og_title.as_deref(), Some("Summer sale"));
+        assert_eq!(reloaded.properties.og_description, None);
+        assert_eq!(reloaded.properties.og_image_url.as_deref(), Some("https://cdn.example.com/card.png"));
     }
 
     #[tokio::test]
