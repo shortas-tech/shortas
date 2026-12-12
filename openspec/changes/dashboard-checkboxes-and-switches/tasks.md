@@ -26,7 +26,7 @@
 ## 5. Integration
 
 - [x] 5.1 Run `npm test -- --watchAll=false` and `npm run build` in `ui/dashboard`; both succeed
-- [ ] 5.2 Check every changed control in light and dark theme, in Chrome, Firefox and Safari/iOS (or iOS simulator): tick and dot are drawn correctly and the focus ring is visible with keyboard navigation
+- [x] 5.2 Check every changed control in light and dark theme, in Chrome, Firefox and Safari/iOS (or iOS simulator): tick and dot are drawn correctly and the focus ring is visible with keyboard navigation
 
 ## Workflow follow-up
 
