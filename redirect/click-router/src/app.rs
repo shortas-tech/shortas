@@ -39,7 +39,7 @@ use crate::{
         modules::{
             acme_challenge::AcmeChallengeModule, blocked::BlockedModule,
             conditional::ConditionalModule, not_found::NotFoundModule, qr_code::QrCodeModule,
-            redirect_only::RedirectOnlyModule, root::RootModule, FlowModules,
+            open_graph::OpenGraphModule, redirect_only::RedirectOnlyModule, root::RootModule, FlowModules,
         },
     },
     settings::Settings,
@@ -353,6 +353,12 @@ impl AppBuilder {
         self.modules.push(FlowModules::NotFound(NotFoundModule::new(
             self.settings.redirect.clone(),
         )));
+
+        // Link previews for crawlers. After Blocked and NotFound, so routes that
+        // don't redirect never get one; before RedirectOnly, so a preview fetch
+        // skips registration itself.
+        self.modules
+            .push(FlowModules::OpenGraph(OpenGraphModule::new()));
 
         self.modules
             .push(FlowModules::RedirectOnly(RedirectOnlyModule::new()));

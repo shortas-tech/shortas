@@ -62,6 +62,10 @@ describe('option switches', () => {
     expect(toggle).not.toBeChecked();
     fireEvent.click(toggle);
     expect(toggle).toBeChecked();
+    // OpenGraph needs a preview title before it can be saved.
+    if (key === 'opengraph') {
+      fireEvent.change(screen.getByLabelText(/Preview title/), { target: { value: 'Spring sale' } });
+    }
     fireEvent.click(screen.getByRole('button', { name: 'Update Route' }));
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     expect(onSave.mock.calls[0][0].properties[key]).toBe(true);
@@ -94,5 +98,109 @@ describe('destination', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Update Route' }));
     expect(screen.getByText(/Use a full address/)).toBeInTheDocument();
     expect(onSave).not.toHaveBeenCalled();
+  });
+});
+
+describe('link preview', () => {
+  const openGraph = () => screen.getByRole('switch', { name: 'Enable OpenGraph' });
+  const title = () => screen.getByLabelText(/Preview title/);
+  const description = () => screen.getByLabelText('Preview description');
+  const image = () => screen.getByLabelText('Preview image URL');
+  const update = () => fireEvent.click(screen.getByRole('button', { name: 'Update Route' }));
+
+  it('shows its fields only while OpenGraph is on', () => {
+    open({ workspaceId: 'w1' });
+    expect(screen.queryByLabelText(/Preview title/)).not.toBeInTheDocument();
+    fireEvent.click(openGraph());
+    expect(title()).toBeInTheDocument();
+    expect(description()).toBeInTheDocument();
+    expect(image()).toBeInTheDocument();
+    expect(screen.getByText(/Apps keep a preview for a while/)).toBeInTheDocument();
+    fireEvent.click(openGraph());
+    expect(screen.queryByLabelText(/Preview title/)).not.toBeInTheDocument();
+  });
+
+  it('keeps its values while OpenGraph is off', async () => {
+    const onSave = open({ workspaceId: 'w1', opengraph: true, ogTitle: 'Spring sale', ogImageUrl: 'https://cdn.example.com/a.png' });
+    expect(title()).toHaveValue('Spring sale');
+    fireEvent.click(openGraph());
+    fireEvent.click(openGraph());
+    expect(title()).toHaveValue('Spring sale');
+    expect(image()).toHaveValue('https://cdn.example.com/a.png');
+
+    // Saved while off, they are still sent, so the API keeps them.
+    fireEvent.click(openGraph());
+    update();
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    const props = onSave.mock.calls[0][0].properties;
+    expect(props.opengraph).toBe(false);
+    expect(props.ogTitle).toBe('Spring sale');
+  });
+
+  it('is not saved without a title', () => {
+    const onSave = open({ workspaceId: 'w1' });
+    fireEvent.click(openGraph());
+    update();
+    expect(screen.getByText(/preview title is required/i)).toBeInTheDocument();
+    expect(title()).toHaveClass('rf-input-error');
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it('is not saved with a title that is too long', () => {
+    const onSave = open({ workspaceId: 'w1', opengraph: true });
+    fireEvent.change(title(), { target: { value: 't'.repeat(201) } });
+    update();
+    expect(screen.getByText('Use at most 200 characters')).toBeInTheDocument();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it('is not saved with a description that is too long', () => {
+    const onSave = open({ workspaceId: 'w1', opengraph: true, ogTitle: 'Sale' });
+    fireEvent.change(description(), { target: { value: 'd'.repeat(501) } });
+    update();
+    expect(screen.getByText('Use at most 500 characters')).toBeInTheDocument();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it('is not saved with an image that is not https', () => {
+    const onSave = open({ workspaceId: 'w1', opengraph: true, ogTitle: 'Sale' });
+    fireEvent.change(image(), { target: { value: 'http://example.com/card.png' } });
+    update();
+    expect(screen.getByText(/Use a full https address/)).toBeInTheDocument();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it('explains a bad image address when leaving the field', () => {
+    open({ workspaceId: 'w1', opengraph: true, ogTitle: 'Sale' });
+    fireEvent.change(image(), { target: { value: 'card.png' } });
+    fireEvent.blur(image());
+    expect(screen.getByText(/Use a full https address/)).toBeInTheDocument();
+    fireEvent.change(image(), { target: { value: 'https://cdn.example.com/card.png' } });
+    expect(screen.queryByText(/Use a full https address/)).not.toBeInTheDocument();
+  });
+
+  it('saves all three fields', async () => {
+    const onSave = open({ workspaceId: 'w1' });
+    fireEvent.click(openGraph());
+    fireEvent.change(title(), { target: { value: 'Spring sale' } });
+    fireEvent.change(description(), { target: { value: 'Everything 20% off' } });
+    fireEvent.change(image(), { target: { value: 'https://cdn.example.com/card.png' } });
+    update();
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(onSave.mock.calls[0][0].properties).toMatchObject({
+      opengraph: true,
+      ogTitle: 'Spring sale',
+      ogDescription: 'Everything 20% off',
+      ogImageUrl: 'https://cdn.example.com/card.png',
+    });
+  });
+
+  it('can clear the description', async () => {
+    const onSave = open({ workspaceId: 'w1', opengraph: true, ogTitle: 'Sale', ogDescription: 'Old' });
+    fireEvent.change(description(), { target: { value: '' } });
+    update();
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    // An empty value clears it in the API; leaving it out would keep 'Old'.
+    expect(onSave.mock.calls[0][0].properties.ogDescription).toBe('');
   });
 });

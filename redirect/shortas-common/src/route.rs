@@ -162,6 +162,15 @@ pub struct RouteProperties {
     pub conversion_opt_out: bool,
     #[serde(default)]
     pub track_conversions: bool,
+    /// Link preview title
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub og_title: Option<String>,
+    /// Link preview description
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub og_description: Option<String>,
+    /// Link preview image URL (https)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub og_image_url: Option<String>,
 }
 
 impl Default for RouteProperties {
@@ -182,6 +191,9 @@ impl Default for RouteProperties {
             allow_debug: false,
             conversion_opt_out: false,
             track_conversions: false,
+            og_title: None,
+            og_description: None,
+            og_image_url: None,
         }
     }
 }
@@ -298,6 +310,24 @@ impl Route {
 mod tests {
     use super::*;
     use crate::condition::StringCondition;
+
+    #[test]
+    fn test_route_properties_carry_link_preview_fields() {
+        let props = RouteProperties {
+            opengraph: true,
+            og_title: Some("Spring sale".to_string()),
+            og_description: Some("Everything 20% off".to_string()),
+            og_image_url: Some("https://cdn.example.com/card.png".to_string()),
+            ..Default::default()
+        };
+        let json = serde_json::to_value(&props).unwrap();
+        assert_eq!(json["og_title"], "Spring sale");
+        let back: RouteProperties = serde_json::from_value(json).unwrap();
+        assert_eq!(back, props);
+
+        let old: RouteProperties = serde_json::from_value(serde_json::json!({ "opengraph": true })).unwrap();
+        assert_eq!((old.og_title, old.og_description, old.og_image_url), (None, None, None));
+    }
 
     #[test]
     fn test_route_creation() {

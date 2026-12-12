@@ -1,3 +1,4 @@
+pub mod bot;
 pub mod challenge;
 pub mod client_address;
 pub mod conversion_events;
@@ -6,6 +7,8 @@ pub mod rate_limit;
 pub mod click_id;
 #[cfg(test)]
 mod click_tracking_tests;
+#[cfg(test)]
+mod open_graph_tests;
 pub mod conversion_definitions;
 pub mod crypto;
 

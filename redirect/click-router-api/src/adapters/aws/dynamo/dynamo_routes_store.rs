@@ -264,6 +264,9 @@ mod tests {
                 allow_debug: true,
                 conversion_opt_out: true,
                 track_conversions: true,
+                og_title: Some("Spring sale".into()),
+                og_description: Some("Everything 20% off".into()),
+                og_image_url: Some("https://cdn.example.com/card.png".into()),
             },
         }
     }
@@ -299,6 +302,27 @@ mod tests {
         assert_eq!(store.get_route("main", LINK).await.unwrap(), None);
     }
 
+    #[test]
+    fn link_preview_fields_round_trip_through_an_item() {
+        let route = full();
+        let item = route_item(&route).unwrap();
+        let Some(AttributeValue::M(properties)) = item.get("properties") else { panic!() };
+        assert_eq!(properties.get("og_title"), Some(&AttributeValue::S("Spring sale".into())));
+        let back: Route = from_item(item).unwrap();
+        assert_eq!(back, route);
+
+        // A route without a preview writes no preview attributes.
+        let mut plain = full();
+        plain.properties.og_title = None;
+        plain.properties.og_description = None;
+        plain.properties.og_image_url = None;
+        let item = route_item(&plain).unwrap();
+        let Some(AttributeValue::M(properties)) = item.get("properties") else { panic!() };
+        assert!(!properties.contains_key("og_title"));
+        let back: Route = from_item(item).unwrap();
+        assert_eq!(back.properties.og_title, None);
+    }
+
     #[tokio::test]
     #[ignore = "needs DynamoDB"]
     async fn items_without_newer_fields_are_read() {
@@ -309,9 +333,13 @@ mod tests {
         let Some(AttributeValue::M(properties)) = item.get_mut("properties") else { panic!() };
         properties.remove("conversion_opt_out");
         properties.remove("track_conversions");
+        properties.remove("og_title");
+        properties.remove("og_description");
+        properties.remove("og_image_url");
         store.client.put_item().table_name("routes-older").set_item(Some(item)).send().await.unwrap();
         let route = store.get_route("main", LINK).await.unwrap().unwrap();
         assert!(!route.properties.conversion_opt_out && !route.properties.track_conversions);
+        assert_eq!(route.properties.og_title, None);
         assert_eq!((route.status, route.ttl), (RouteStatus::Active, None));
     }
 

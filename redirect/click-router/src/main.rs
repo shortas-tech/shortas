@@ -69,6 +69,25 @@ lazy_static! {
 /// Fetches `url` and returns its body/headers as-is; the caller overrides the
 /// status code with the one the flow router decided on (e.g. 404 for a
 /// not-found page served by `pages`, even though `pages` itself answers 200).
+/// How long apps and caches may keep a link preview page, so preview edits
+/// reach crawlers within minutes.
+const HTML_CACHE_CONTROL: &str = "public, max-age=300";
+
+/// An HTML page, such as a link preview. It is only for the client that asked,
+/// so search engines are told not to index it.
+fn html_response(content: String, status: StatusCode) -> Response {
+    (
+        status,
+        [
+            (http::header::CONTENT_TYPE, "text/html; charset=utf-8"),
+            (http::header::CACHE_CONTROL, HTML_CACHE_CONTROL),
+            (http::header::HeaderName::from_static("x-robots-tag"), "noindex"),
+        ],
+        content,
+    )
+        .into_response()
+}
+
 async fn proxy_request(url: &http::Uri) -> anyhow::Result<Response> {
     let proxied_request = HttpRequest::builder()
         .method(http::Method::GET)
@@ -181,6 +200,7 @@ async fn redirect_handler(
                 FlowRouterResult::PlainText(content, status_code) => {
                     (status_code, content).into_response()
                 }
+                FlowRouterResult::Html(content, status_code) => html_response(content, status_code),
                 FlowRouterResult::Image(data, content_type, status_code) => {
                     (
                         status_code,
@@ -418,4 +438,21 @@ async fn main() {
     axum::serve(listener, app)
         .await
         .expect("HTTP server failed");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn html_results_are_short_lived_unindexed_pages() {
+        let response = html_response("<!doctype html><title>Sale</title>".to_string(), StatusCode::OK);
+        assert_eq!(response.status(), StatusCode::OK);
+        let headers = response.headers();
+        assert_eq!(headers[http::header::CONTENT_TYPE], "text/html; charset=utf-8");
+        assert_eq!(headers[http::header::CACHE_CONTROL], "public, max-age=300");
+        assert_eq!(headers["x-robots-tag"], "noindex");
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        assert_eq!(&body[..], b"<!doctype html><title>Sale</title>");
+    }
 }

@@ -70,6 +70,15 @@ pub struct RouteProperties {
     pub conversion_opt_out: bool,
     #[serde(default)]
     pub track_conversions: bool,
+    /// Link preview title
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub og_title: Option<String>,
+    /// Link preview description
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub og_description: Option<String>,
+    /// Link preview image URL (https)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub og_image_url: Option<String>,
 }
 
 impl Default for RouteProperties {
@@ -89,6 +98,9 @@ impl Default for RouteProperties {
             allow_debug: false,
             conversion_opt_out: false,
             track_conversions: false,
+            og_title: None,
+            og_description: None,
+            og_image_url: None,
         }
     }
 }

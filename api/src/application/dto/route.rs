@@ -405,6 +405,20 @@ pub struct RoutePropertiesDto {
     /// Whether redirects add a click ID. Read-only.
     #[serde(default, skip_deserializing)]
     pub track_conversions: bool,
+    /// Link preview title. Unchanged when absent; an empty value clears it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub og_title: Option<String>,
+    /// Link preview description. Unchanged when absent; an empty value clears it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub og_description: Option<String>,
+    /// Link preview image (https). Unchanged when absent; an empty value clears it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub og_image_url: Option<String>,
+}
+
+/// A preview field as stored: trimmed, and absent when blank.
+fn preview_value(value: Option<String>) -> Option<String> {
+    value.map(|v| v.trim().to_string()).filter(|v| !v.is_empty())
 }
 
 impl RoutePropertiesDto {
@@ -425,6 +439,9 @@ impl RoutePropertiesDto {
             allow_debug: props.allow_debug,
             conversion_opt_out: Some(props.conversion_opt_out),
             track_conversions: props.track_conversions,
+            og_title: props.og_title.clone(),
+            og_description: props.og_description.clone(),
+            og_image_url: props.og_image_url.clone(),
         }
     }
 
@@ -445,6 +462,9 @@ impl RoutePropertiesDto {
             allow_debug: self.allow_debug,
             conversion_opt_out: self.conversion_opt_out.unwrap_or(false),
             track_conversions: false,
+            og_title: preview_value(self.og_title),
+            og_description: preview_value(self.og_description),
+            og_image_url: preview_value(self.og_image_url),
         }
     }
 
@@ -465,6 +485,18 @@ impl RoutePropertiesDto {
             allow_debug: self.allow_debug,
             conversion_opt_out: self.conversion_opt_out.unwrap_or(existing.conversion_opt_out),
             track_conversions: existing.track_conversions,
+            og_title: match self.og_title {
+                Some(v) => preview_value(Some(v)),
+                None => existing.og_title,
+            },
+            og_description: match self.og_description {
+                Some(v) => preview_value(Some(v)),
+                None => existing.og_description,
+            },
+            og_image_url: match self.og_image_url {
+                Some(v) => preview_value(Some(v)),
+                None => existing.og_image_url,
+            },
         }
     }
 }
@@ -777,6 +809,9 @@ mod tests {
                 allow_debug: false,
                 conversion_opt_out: None,
                 track_conversions: false,
+                og_title: None,
+                og_description: None,
+                og_image_url: None,
             }),
             conditions: None,
         };
@@ -789,6 +824,68 @@ mod tests {
         // Mutable field is updated
         assert_eq!(updated.properties.workspace_id, Some("ws-1".to_string()));
         assert!(updated.properties.opengraph);
+    }
+
+    fn preview_props(json: serde_json::Value) -> RoutePropertiesDto {
+        serde_json::from_value(json).unwrap()
+    }
+
+    #[test]
+    fn test_preview_fields_roundtrip_through_json_and_entity() {
+        let dto = preview_props(serde_json::json!({
+            "opengraph": true,
+            "ogTitle": "Spring sale",
+            "ogDescription": "Everything 20% off",
+            "ogImageUrl": "https://cdn.example.com/card.png"
+        }));
+        let entity = dto.to_entity();
+        assert_eq!(entity.og_title.as_deref(), Some("Spring sale"));
+        assert_eq!(entity.og_description.as_deref(), Some("Everything 20% off"));
+        assert_eq!(entity.og_image_url.as_deref(), Some("https://cdn.example.com/card.png"));
+
+        let json = serde_json::to_value(RoutePropertiesDto::from_entity(&entity)).unwrap();
+        assert_eq!(json["ogTitle"], "Spring sale");
+        assert_eq!(json["ogDescription"], "Everything 20% off");
+        assert_eq!(json["ogImageUrl"], "https://cdn.example.com/card.png");
+    }
+
+    #[test]
+    fn test_preview_fields_are_trimmed_and_blank_means_absent() {
+        let entity = preview_props(serde_json::json!({
+            "ogTitle": "  Spring sale  ",
+            "ogDescription": "   ",
+            "ogImageUrl": ""
+        }))
+        .to_entity();
+        assert_eq!(entity.og_title.as_deref(), Some("Spring sale"));
+        assert_eq!(entity.og_description, None);
+        assert_eq!(entity.og_image_url, None);
+    }
+
+    #[test]
+    fn test_preview_fields_merge_keeps_when_absent_and_clears_when_empty() {
+        let existing = RouteProperties {
+            opengraph: true,
+            og_title: Some("Old title".to_string()),
+            og_description: Some("Old description".to_string()),
+            og_image_url: Some("https://cdn.example.com/old.png".to_string()),
+            ..Default::default()
+        };
+        // Switching OpenGraph off without sending the fields keeps them.
+        let merged = preview_props(serde_json::json!({ "opengraph": false })).merge_with(existing.clone());
+        assert!(!merged.opengraph);
+        assert_eq!(merged.og_title.as_deref(), Some("Old title"));
+        assert_eq!(merged.og_image_url.as_deref(), Some("https://cdn.example.com/old.png"));
+
+        let merged = preview_props(serde_json::json!({
+            "opengraph": true,
+            "ogTitle": "New title",
+            "ogDescription": ""
+        }))
+        .merge_with(existing);
+        assert_eq!(merged.og_title.as_deref(), Some("New title"));
+        assert_eq!(merged.og_description, None);
+        assert_eq!(merged.og_image_url.as_deref(), Some("https://cdn.example.com/old.png"));
     }
 
     #[test]

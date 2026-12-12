@@ -136,6 +136,9 @@ mod tests {
                 allow_debug: true,
                 conversion_opt_out: false,
                 track_conversions: true,
+                og_title: None,
+                og_description: None,
+                og_image_url: None,
             },
             policy: RoutingPolicy::Conditional(
                 [ConditionalRouting {

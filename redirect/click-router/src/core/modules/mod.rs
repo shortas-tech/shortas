@@ -3,6 +3,7 @@ use acme_challenge::AcmeChallengeModule;
 use blocked::BlockedModule;
 pub use conditional::ConditionalModule;
 use not_found::NotFoundModule;
+pub use open_graph::OpenGraphModule;
 use qr_code::QrCodeModule;
 pub use redirect_only::RedirectOnlyModule;
 use root::RootModule;
@@ -19,7 +20,7 @@ pub mod redirect_only;
 // pub mod full_path_module;
 pub mod conditional;
 pub mod not_found;
-// pub mod open_graph_module;
+pub mod open_graph;
 // pub mod paused_module;
 // pub mod robots_module;
 pub mod qr_code;
@@ -33,6 +34,7 @@ pub enum FlowModules {
     QrCode(QrCodeModule),
     Conditional(ConditionalModule),
     NotFound(NotFoundModule),
+    OpenGraph(OpenGraphModule),
     RedirectOnly(RedirectOnlyModule),
 }
 
@@ -50,6 +52,7 @@ impl FlowModule for FlowModules {
             FlowModules::QrCode(module) => module.init(context, flow_router).await,
             FlowModules::Conditional(module) => module.init(context, flow_router).await,
             FlowModules::NotFound(module) => module.init(context, flow_router).await,
+            FlowModules::OpenGraph(module) => module.init(context, flow_router).await,
             FlowModules::RedirectOnly(module) => module.init(context, flow_router).await,
         }
     }
@@ -66,6 +69,7 @@ impl FlowModule for FlowModules {
             FlowModules::QrCode(module) => module.handle_start(context, flow_router).await,
             FlowModules::Conditional(module) => module.handle_start(context, flow_router).await,
             FlowModules::NotFound(module) => module.handle_start(context, flow_router).await,
+            FlowModules::OpenGraph(module) => module.handle_start(context, flow_router).await,
             FlowModules::RedirectOnly(module) => module.handle_start(context, flow_router).await,
         }
     }
@@ -84,6 +88,7 @@ impl FlowModule for FlowModules {
                 module.handle_url_extract(context, flow_router).await
             }
             FlowModules::NotFound(module) => module.handle_url_extract(context, flow_router).await,
+            FlowModules::OpenGraph(module) => module.handle_url_extract(context, flow_router).await,
             FlowModules::RedirectOnly(module) => {
                 module.handle_url_extract(context, flow_router).await
             }
@@ -102,6 +107,7 @@ impl FlowModule for FlowModules {
             FlowModules::QrCode(module) => module.handle_register(context, flow_router).await,
             FlowModules::Conditional(module) => module.handle_register(context, flow_router).await,
             FlowModules::NotFound(module) => module.handle_register(context, flow_router).await,
+            FlowModules::OpenGraph(module) => module.handle_register(context, flow_router).await,
             FlowModules::RedirectOnly(module) => module.handle_register(context, flow_router).await,
         }
     }
@@ -120,6 +126,7 @@ impl FlowModule for FlowModules {
                 module.handle_build_result(context, flow_router).await
             }
             FlowModules::NotFound(module) => module.handle_build_result(context, flow_router).await,
+            FlowModules::OpenGraph(module) => module.handle_build_result(context, flow_router).await,
             FlowModules::RedirectOnly(module) => {
                 module.handle_build_result(context, flow_router).await
             }
@@ -138,6 +145,7 @@ impl FlowModule for FlowModules {
             FlowModules::QrCode(module) => module.handle_end(context, flow_router).await,
             FlowModules::Conditional(module) => module.handle_end(context, flow_router).await,
             FlowModules::NotFound(module) => module.handle_end(context, flow_router).await,
+            FlowModules::OpenGraph(module) => module.handle_end(context, flow_router).await,
             FlowModules::RedirectOnly(module) => module.handle_end(context, flow_router).await,
         }
     }

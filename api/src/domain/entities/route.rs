@@ -164,6 +164,13 @@ pub struct RouteProperties {
     /// Computed when the route is saved; see `route_coverage`.
     #[serde(default)]
     pub track_conversions: bool,
+    /// What link-preview crawlers are shown while `opengraph` is on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub og_title: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub og_description: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub og_image_url: Option<String>,
 }
 
 impl Default for RouteProperties {
@@ -184,6 +191,9 @@ impl Default for RouteProperties {
             allow_debug: false,
             conversion_opt_out: false,
             track_conversions: false,
+            og_title: None,
+            og_description: None,
+            og_image_url: None,
         }
     }
 }

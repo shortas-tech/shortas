@@ -253,6 +253,9 @@ impl From<&internal::RouteProperties> for common::RouteProperties {
             allow_debug: props.allow_debug,
             conversion_opt_out: props.conversion_opt_out,
             track_conversions: props.track_conversions,
+            og_title: props.og_title.clone(),
+            og_description: props.og_description.clone(),
+            og_image_url: props.og_image_url.clone(),
         }
     }
 }
@@ -477,6 +480,9 @@ impl From<&common::RouteProperties> for internal::RouteProperties {
             allow_debug: props.allow_debug,
             conversion_opt_out: props.conversion_opt_out,
             track_conversions: props.track_conversions,
+            og_title: props.og_title.clone(),
+            og_description: props.og_description.clone(),
+            og_image_url: props.og_image_url.clone(),
         }
     }
 }
@@ -630,8 +636,14 @@ mod tests {
         props.route_id = Some("route-1".to_string());
         props.tags = Some(vec!["a".to_string(), "b".to_string()]);
         props.opengraph = true;
+        props.og_title = Some("Spring sale".to_string());
+        props.og_description = Some("Everything 20% off".to_string());
+        props.og_image_url = Some("https://cdn.example.com/card.png".to_string());
 
         let common_props: common::RouteProperties = (&props).into();
+        assert_eq!(common_props.og_title, props.og_title);
+        assert_eq!(common_props.og_description, props.og_description);
+        assert_eq!(common_props.og_image_url, props.og_image_url);
         assert_eq!(common_props.route_id, Some("route-1".to_string()));
         assert_eq!(common_props.tags, Some(vec!["a".to_string(), "b".to_string()]));
         assert!(common_props.opengraph);
@@ -640,5 +652,6 @@ mod tests {
         assert_eq!(back.route_id, props.route_id);
         assert_eq!(back.tags, props.tags);
         assert_eq!(back.opengraph, props.opengraph);
+        assert_eq!(back, props);
     }
 }

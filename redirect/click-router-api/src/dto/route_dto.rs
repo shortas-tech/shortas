@@ -69,6 +69,15 @@ pub struct RoutePropertiesDto {
     /// Click IDs are added to destinations
     #[serde(default)]
     pub track_conversions: bool,
+    /// Link preview title
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub og_title: Option<String>,
+    /// Link preview description
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub og_description: Option<String>,
+    /// Link preview image URL (https)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub og_image_url: Option<String>,
 }
 
 impl RouteDto {
@@ -248,6 +257,9 @@ impl Default for RoutePropertiesDto {
             allow_debug: false,
             conversion_opt_out: false,
             track_conversions: false,
+            og_title: None,
+            og_description: None,
+            og_image_url: None,
         }
     }
 }
@@ -295,6 +307,9 @@ impl From<crate::model::route::Route> for RouteDto {
                 allow_debug: route.properties.allow_debug,
                 conversion_opt_out: route.properties.conversion_opt_out,
                 track_conversions: route.properties.track_conversions,
+                og_title: route.properties.og_title,
+                og_description: route.properties.og_description,
+                og_image_url: route.properties.og_image_url,
             },
         }
     }
@@ -343,6 +358,9 @@ impl From<&crate::model::route::Route> for RouteDto {
                 allow_debug: route.properties.allow_debug,
                 conversion_opt_out: route.properties.conversion_opt_out,
                 track_conversions: route.properties.track_conversions,
+                og_title: route.properties.og_title.clone(),
+                og_description: route.properties.og_description.clone(),
+                og_image_url: route.properties.og_image_url.clone(),
             },
         }
     }
@@ -392,7 +410,49 @@ impl Into<crate::model::route::Route> for RouteDto {
                 allow_debug: self.properties.allow_debug,
                 conversion_opt_out: self.properties.conversion_opt_out,
                 track_conversions: self.properties.track_conversions,
+                og_title: self.properties.og_title,
+                og_description: self.properties.og_description,
+                og_image_url: self.properties.og_image_url,
             },
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The shape the API sends (see api/src/infrastructure/http_clients/click_router.rs).
+    #[test]
+    fn link_preview_fields_from_the_api_reach_the_stored_route() {
+        let dto: RouteDto = serde_json::from_value(serde_json::json!({
+            "switch": "main", "link": "e.com%2Fsale", "dest": "https://e.com", "destFormat": "Http",
+            "status": "Active", "terminal": "External", "policy": "Basic",
+            "properties": {
+                "opengraph": true, "allowDebug": false,
+                "ogTitle": "Spring sale", "ogDescription": "Everything 20% off",
+                "ogImageUrl": "https://cdn.example.com/card.png"
+            }
+        }))
+        .unwrap();
+        let route: crate::model::route::Route = dto.into();
+        assert_eq!(route.properties.og_title.as_deref(), Some("Spring sale"));
+        assert_eq!(route.properties.og_description.as_deref(), Some("Everything 20% off"));
+        assert_eq!(route.properties.og_image_url.as_deref(), Some("https://cdn.example.com/card.png"));
+
+        let back = serde_json::to_value(RouteDto::from(route)).unwrap();
+        assert_eq!(back["properties"]["ogTitle"], "Spring sale");
+    }
+
+    #[test]
+    fn routes_without_link_preview_fields_are_accepted() {
+        let dto: RouteDto = serde_json::from_value(serde_json::json!({
+            "switch": "main", "link": "e.com%2Fold", "destFormat": "Http",
+            "status": "Active", "terminal": "External",
+            "properties": { "opengraph": false, "allowDebug": false }
+        }))
+        .unwrap();
+        let route: crate::model::route::Route = dto.into();
+        assert_eq!(route.properties.og_title, None);
     }
 }

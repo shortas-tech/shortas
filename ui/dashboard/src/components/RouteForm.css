@@ -319,6 +319,22 @@
   font-size: 0.8125rem;
 }
 
+/* Link preview fields, under the OpenGraph switch */
+.rf-preview-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 0.25rem 0 0.5rem;
+  padding-left: 0.75rem;
+  border-left: 2px solid var(--border-primary, #e4e4e7);
+  min-width: 0;
+}
+
+.rf-preview-fields textarea.rf-input {
+  resize: vertical;
+  min-height: 3.5rem;
+}
+
 /* Actions */
 .rf-actions {
   display: flex;

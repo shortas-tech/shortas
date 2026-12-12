@@ -208,6 +208,11 @@ export interface RouteDto {
     allowDebug: boolean;
     /** Keeps the route out of conversion tracking. */
     conversionOptOut?: boolean;
+    /** Link preview shown to link-preview crawlers while `opengraph` is on. Required then. */
+    ogTitle?: string;
+    ogDescription?: string;
+    /** An https address. */
+    ogImageUrl?: string;
   };
   /** Served as blocked: the workspace Owner's plan allows fewer routes. */
   suspendedByPlan?: boolean;

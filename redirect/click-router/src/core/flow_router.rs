@@ -79,6 +79,8 @@ pub enum FlowRouterResult {
     PlainText(String, StatusCode),
     /// Return an image response with binary data, content type, and HTTP status code
     Image(Vec<u8>, String, StatusCode),
+    /// Return an HTML page with HTTP status code; used for link previews
+    Html(String, StatusCode),
     /// Proxy the request to another URI and return the response with the specified status code
     Proxied(Uri, StatusCode),
     /// Perform an HTTP redirect to the destination as written. Not a `Uri`,
