@@ -122,14 +122,6 @@
   margin-top: 0.25rem;
 }
 
-.cv-check {
-  display: flex;
-  gap: 0.5rem;
-  align-items: center;
-  padding: 0.25rem 0;
-  overflow-wrap: anywhere;
-}
-
 .cv-routes {
   max-height: 240px;
   overflow-y: auto;

@@ -3741,19 +3741,147 @@ select.rf-select,
   line-height: 1.4;
 }
 
-.checkbox-label {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
+/* ==========================================================================
+   Choice controls: checkbox (.check), radio (.radio), switch (.switch)
+   Native inputs drawn with theme tokens so light and dark match.
+   ========================================================================== */
+
+.check,
+.radio,
+.switch {
+  -webkit-appearance: none;
+  appearance: none;
+  flex-shrink: 0;
+  margin: 0;
+  border: 1.5px solid var(--border-secondary);
+  background-color: var(--bg-secondary);
+  background-repeat: no-repeat;
+  background-position: center;
   cursor: pointer;
-  font-weight: 500;
-  color: var(--text-primary);
+  transition: background-color 0.15s ease, border-color 0.15s ease, background-position 0.15s ease;
 }
 
-.checkbox-label input[type="checkbox"] {
-  width: 16px;
-  height: 16px;
-  accent-color: var(--color-primary);
+.check,
+.radio {
+  width: 18px;
+  height: 18px;
+}
+
+.check {
+  border-radius: 4px;
+}
+
+.radio {
+  border-radius: 50%;
+}
+
+.check:hover:not(:disabled),
+.radio:hover:not(:disabled),
+.switch:hover:not(:disabled) {
+  border-color: var(--color-primary);
+}
+
+.check:checked {
+  border-color: var(--color-primary);
+  background-color: var(--color-primary);
+  background-size: 12px 12px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2l2.4 2.4 4.6-5' fill='none' stroke='%23ffffff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+.radio:checked {
+  border-color: var(--color-primary);
+  border-width: 5px;
+  background-color: var(--text-inverse);
+}
+
+.switch {
+  width: 36px;
+  height: 20px;
+  border-radius: 999px;
+  background-color: var(--border-secondary);
+  border-color: var(--border-secondary);
+  background-size: 16px 16px;
+  background-position: left 1px center;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%23ffffff'/%3E%3C/svg%3E");
+}
+
+.switch:checked {
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+  background-position: right 1px center;
+}
+
+.check:focus-visible,
+.radio:focus-visible,
+.switch:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 2px;
+}
+
+.check:disabled,
+.radio:disabled,
+.switch:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .check,
+  .radio,
+  .switch {
+    transition: none;
+  }
+}
+
+/* A label wrapping a checkbox or radio and its text. */
+.choice-row {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.25rem 0;
+  cursor: pointer;
+  color: var(--text-primary);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+/* A full-width settings row: text at the start, switch at the end. */
+.switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  width: 100%;
+  padding: 0.375rem 0;
+  cursor: pointer;
+  color: var(--text-primary);
+  font-size: 0.875rem;
+}
+
+.switch-row-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.switch-row-text small {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
+.choice-row:has(:disabled),
+.switch-row:has(:disabled) {
+  cursor: not-allowed;
+}
+
+@media (pointer: coarse) {
+  .choice-row,
+  .switch-row {
+    min-height: 44px;
+    padding: 0.5rem 0;
+  }
 }
 
 .inline-edit-form .form-group {

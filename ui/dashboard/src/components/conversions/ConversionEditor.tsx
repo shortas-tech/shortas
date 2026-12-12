@@ -270,12 +270,12 @@ const ConversionEditor: React.FC<ConversionPageProps> = ({ workspaceId }) => {
 
         <section className="cv-card">
           <h2>Routes</h2>
-          <label className="cv-check">
-            <input type="radio" name="cv-routes" checked={!form.filtered} onChange={() => set({ filtered: false })} />
+          <label className="choice-row">
+            <input type="radio" className="radio" name="cv-routes" checked={!form.filtered} onChange={() => set({ filtered: false })} />
             Every route in this workspace
           </label>
-          <label className="cv-check">
-            <input type="radio" name="cv-routes" checked={form.filtered} onChange={() => set({ filtered: true })} />
+          <label className="choice-row">
+            <input type="radio" className="radio" name="cv-routes" checked={form.filtered} onChange={() => set({ filtered: true })} />
             Only chosen routes
           </label>
           {form.filtered && (
@@ -286,9 +286,9 @@ const ConversionEditor: React.FC<ConversionPageProps> = ({ workspaceId }) => {
 
         <section className="cv-card">
           <h2>Trust</h2>
-          <label className="cv-check">
-            <input type="checkbox" checked={form.serverValuesOnly} onChange={(e) => set({ serverValuesOnly: e.target.checked })} />
-            Accept values only from servers
+          <label className="switch-row">
+            <span className="switch-row-text">Accept values only from servers</span>
+            <input type="checkbox" role="switch" className="switch" checked={form.serverValuesOnly} onChange={(e) => set({ serverValuesOnly: e.target.checked })} />
           </label>
           <div className="form-group" style={{ marginTop: '0.75rem' }}>
             <label className="form-label" htmlFor="cv-origins">Allowed origins, one per line</label>

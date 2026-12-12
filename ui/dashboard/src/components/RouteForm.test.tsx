@@ -1,4 +1,5 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import RouteForm from './RouteForm';
 import { RouteDto } from '../services/api';
 
@@ -47,6 +48,42 @@ describe('conversion opt-out', () => {
     const explanation = screen.getByText(/belongs to no workspace, so it cannot drive conversions/);
     expect(explanation.closest('details')).toHaveAttribute('open');
     expect(screen.getByLabelText(label)).toBeDisabled();
+  });
+});
+
+describe('option switches', () => {
+  it.each([
+    ['Enable OpenGraph', 'opengraph'],
+    ['Allow Debug', 'allowDebug'],
+    ['Exclude from conversion tracking', 'conversionOptOut'],
+  ])('%s is a switch that toggles and saves', async (name, key) => {
+    const onSave = open({ workspaceId: 'w1' });
+    const toggle = screen.getByRole('switch', { name });
+    expect(toggle).not.toBeChecked();
+    fireEvent.click(toggle);
+    expect(toggle).toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: 'Update Route' }));
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(onSave.mock.calls[0][0].properties[key]).toBe(true);
+  });
+
+  it('toggles from its label text', () => {
+    open({ workspaceId: 'w1' });
+    fireEvent.click(screen.getByText('Allow Debug'));
+    expect(screen.getByRole('switch', { name: 'Allow Debug' })).toBeChecked();
+  });
+
+  it('describes the opt-out switch with its helper text', () => {
+    open({ workspaceId: 'w1' });
+    expect(screen.getByRole('switch', { name: label })).toHaveAccessibleDescription(/shortas_cid is added/);
+  });
+
+  it('cannot turn on the opt-out switch without a workspace', () => {
+    open({});
+    const toggle = screen.getByRole('switch', { name: label });
+    expect(toggle).toBeDisabled();
+    userEvent.click(toggle);
+    expect(toggle).not.toBeChecked();
   });
 });
 

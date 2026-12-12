@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useId } from 'react';
 import { Shuffle, Link2, Globe, ChevronRight, ArrowRightLeft, GitBranch, Tag, Settings } from 'lucide-react';
 import { RouteDto, RoutingPolicy, DomainDto, ConditionRouteDto, ConditionalRouting, apiService } from '../services/api';
 import { ConditionsEditor, ConditionsEditorHandle } from './ConditionsEditor';
@@ -111,6 +111,7 @@ const RouteForm: React.FC<RouteFormProps> = ({
   showWorkspace,
 }) => {
   const isEdit = !!route;
+  const optId = useId();
   const { currentWorkspaceId } = useWorkspace();
 
   // Only allow creating routes on verified domains
@@ -586,40 +587,52 @@ const RouteForm: React.FC<RouteFormProps> = ({
                 Options
               </label>
               <div className="rf-checkbox-group">
-                <label className="rf-checkbox-label">
+                <label className="switch-row">
+                  <span className="switch-row-text" id={`${optId}-opengraph`}>Enable OpenGraph</span>
                   <input
                     type="checkbox"
+                    role="switch"
+                    className="switch"
+                    aria-labelledby={`${optId}-opengraph`}
                     checked={formData.properties?.opengraph || false}
                     onChange={(e) => handlePropertyChange('opengraph', e.target.checked)}
                     disabled={saving}
                   />
-                  Enable OpenGraph
                 </label>
 
-                <label className="rf-checkbox-label">
+                <label className="switch-row">
+                  <span className="switch-row-text" id={`${optId}-debug`}>Allow Debug</span>
                   <input
                     type="checkbox"
+                    role="switch"
+                    className="switch"
+                    aria-labelledby={`${optId}-debug`}
                     checked={formData.properties?.allowDebug || false}
                     onChange={(e) => handlePropertyChange('allowDebug', e.target.checked)}
                     disabled={saving}
                   />
-                  Allow Debug
                 </label>
 
-                <label className="rf-checkbox-label">
+                <label className="switch-row">
+                  <span className="switch-row-text">
+                    <span id={`${optId}-cv-optout`}>Exclude from conversion tracking</span>
+                    <small id={`${optId}-cv-optout-help`}>
+                      {formData.properties?.workspaceId
+                        ? 'While a conversion covers this route, shortas_cid is added to its destination. Exclude the route if its destination is signed or rejects unknown parameters.'
+                        : 'This route belongs to no workspace, so it cannot drive conversions.'}
+                    </small>
+                  </span>
                   <input
                     type="checkbox"
+                    role="switch"
+                    className="switch"
+                    aria-labelledby={`${optId}-cv-optout`}
+                    aria-describedby={`${optId}-cv-optout-help`}
                     checked={formData.properties?.conversionOptOut || false}
                     onChange={(e) => handlePropertyChange('conversionOptOut', e.target.checked)}
                     disabled={saving || !formData.properties?.workspaceId}
                   />
-                  Exclude from conversion tracking
                 </label>
-                <span className="rf-helper">
-                  {formData.properties?.workspaceId
-                    ? 'While a conversion covers this route, shortas_cid is added to its destination. Exclude the route if its destination is signed or rejects unknown parameters.'
-                    : 'This route belongs to no workspace, so it cannot drive conversions.'}
-                </span>
               </div>
             </div>
           </div>
