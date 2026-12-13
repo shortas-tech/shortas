@@ -4715,8 +4715,14 @@ select.rf-select,
   display: none;
 }
 
+/* The "shortas." wordmark, matching the landing page header */
 .sidebar-logo-text {
-  letter-spacing: var(--letter-spacing-wide);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.sidebar-logo-dot {
+  color: #f59e0b;
 }
 
 .sidebar-nav {

@@ -22,11 +22,15 @@ The landing page header SHALL show the Shortas mark (the same mark as the browse
 - **THEN** the mark and wordmark stay on one line beside the menu button, without overlapping it
 
 ### Requirement: Dashboard logo
-Everywhere the dashboard shows the Shortas logo (the sidebar, the logged-out page and the invitation page), it SHALL show the Shortas mark instead of the lightning bolt.
+Everywhere the dashboard shows the Shortas logo (the sidebar, the logged-out page and the invitation page), it SHALL show the Shortas mark instead of the lightning bolt. The sidebar SHALL follow the mark with the same lowercase "shortas" wordmark ending in an amber dot as the landing page, and its logo link SHALL be announced to assistive technology as "Shortas".
 
 #### Scenario: Sidebar
 - **WHEN** a signed-in user looks at the sidebar header
-- **THEN** it shows the Shortas mark before the product name
+- **THEN** it shows the Shortas mark followed by "shortas." with an amber dot, in place of the uppercase "SHORTAS"
+
+#### Scenario: Sidebar logo for screen readers
+- **WHEN** a screen reader reaches the sidebar logo
+- **THEN** it announces a link named "Shortas"
 
 #### Scenario: Logged-out and invitation pages
 - **WHEN** a user opens the logged-out page or an invitation page

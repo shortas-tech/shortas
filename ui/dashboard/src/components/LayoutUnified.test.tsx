@@ -61,6 +61,14 @@ describe('LayoutUnified', () => {
     (getUserInfo as jest.Mock).mockReturnValue({ username: 'jane', email: 'jane@example.com' });
   });
 
+  it('shows the "shortas." wordmark in a logo link named "Shortas"', () => {
+    renderLayout();
+    const logo = screen.getByRole('link', { name: 'Shortas' });
+    expect(logo).toHaveAttribute('href', '/dashboard');
+    expect(logo).toHaveTextContent('shortas.');
+    expect(logo).not.toHaveTextContent('SHORTAS');
+  });
+
   it('highlights the active nav item for the current route', () => {
     renderLayout('/domains');
     expect(screen.getByRole('link', { name: /domains/i }).className).toContain('active');

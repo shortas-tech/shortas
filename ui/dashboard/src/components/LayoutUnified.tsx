@@ -166,9 +166,11 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
         {/* Sidebar */}
         <aside id="app-sidebar" className={`app-sidebar ${isNavOpen ? 'is-open' : ''}`}>
           <div className="sidebar-header">
-            <Link to="/dashboard" className="sidebar-logo">
+            <Link to="/dashboard" className="sidebar-logo" aria-label="Shortas">
               <Logo size={22} />
-              <span className="sidebar-logo-text">SHORTAS</span>
+              <span className="sidebar-logo-text" aria-hidden="true">
+                shortas<span className="sidebar-logo-dot">.</span>
+              </span>
             </Link>
             <button
               type="button"
