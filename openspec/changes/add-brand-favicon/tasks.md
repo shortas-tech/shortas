@@ -48,7 +48,12 @@
 - [x] 8.1 In `LayoutUnified.tsx`, replace the sidebar's "SHORTAS" text with "shortas" and an amber `.` span, `aria-label="Shortas"` on the logo link and the wordmark `aria-hidden`; update `.sidebar-logo-text` in `DesignSystem.css` (lowercase tracking, `.sidebar-logo-dot` amber). Add a test that the sidebar logo link is named "Shortas" and shows "shortas.", and verify the dashboard tests and `tsc` pass
 - [x] 8.2 Check the sidebar in light and dark themes and in the narrow-viewport drawer; verify the wordmark fits beside the mark and the drawer's close button without truncation
 
+## 9. Keycloak masthead wordmark
+
+- [x] 9.1 Redraw `shortas-logo.svg` in the account and admin themes as the mark plus the "shortas." wordmark with an amber dot, and update the brand README's description of it; verify both files are identical and render within the 148×28 frame with `rsvg-convert`
+- [x] 9.2 Start a throwaway Keycloak 26.8.2 with this branch's themes and sign in to the account console and the admin console; verify each masthead shows the mark and "shortas." without clipping
+
 ## Workflow follow-up
 
-- Follow-up changes, out of scope here: decide whether the landing footer and the Keycloak console mastheads adopt the "shortas." wordmark.
+- Follow-up changes, out of scope here: decide whether the landing footer adopts the "shortas." wordmark.
 - Archive the change once it is deployed and the icons are confirmed in production.

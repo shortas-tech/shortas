@@ -15,7 +15,7 @@ Every Shortas-branded Keycloak page (the sign-in pages, the account console and 
 
 #### Scenario: Console mastheads
 - **WHEN** a user opens the account console, or an operator opens the admin console
-- **THEN** the masthead logo is the Shortas mark followed by the product name
+- **THEN** the masthead logo is the Shortas mark followed by the lowercase "shortas" wordmark ending in an amber dot, as on the landing page and dashboard
 
 #### Scenario: Tab icon
 - **WHEN** a user has a sign-in page, the account console or the admin console open in a browser tab

@@ -11,7 +11,7 @@ Shortas has no browser icon of its own. The landing page still ships Create Reac
 - Declare those icons in both apps' `index.html` and web app manifests. The dashboard manifest also gets brand theme and background colours instead of black.
 - Serve the icon files with a short cache lifetime instead of the one-year immutable rule that hashed build assets get. Without this, returning visitors would keep the old React icon for a year.
 - Show the mark as the logo inside both apps. The landing page header shows the mark followed by a lowercase "shortas." wordmark with an amber dot, instead of the plain text "Shortas". The dashboard's shared logo, used in the sidebar, the logged-out page and the invite page, shows the mark instead of the lightning bolt, and the sidebar's uppercase "SHORTAS" becomes the same "shortas." wordmark.
-- Use the mark on the Shortas Keycloak pages as well: the sign-in pages' branding panel and form logo, the account and admin consoles' masthead logo, and the browser tab icon of all three. The lightning bolt goes away everywhere, so a user moving from shortas.com to sign-in to the dashboard sees one logo.
+- Use the mark on the Shortas Keycloak pages as well: the sign-in pages' branding panel and form logo, the account and admin consoles' masthead logo (mark plus the "shortas." wordmark), and the browser tab icon of all three. The lightning bolt goes away everywhere, so a user moving from shortas.com to sign-in to the dashboard sees one logo.
 - **Removal:** delete the landing page's Create React App placeholder images (`logo192.png`, `logo512.png`, the old `favicon.ico`) and the unused `src/logo.svg`.
 
 Out of scope, as follow-ups: the landing page footer and the docs site.
