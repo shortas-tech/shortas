@@ -1,9 +1,15 @@
 name: Build and publish images
 
-# Builds every deployable service image and pushes it to GHCR, tagged with
-# the short commit SHA and (on main) "latest". Used by the Hetzner compose
-# files in infra/hetzner/ via IMAGE_REGISTRY/IMAGE_TAG — see
+# Builds the deployable service images listed in .github/images.json and pushes
+# them to GHCR, tagged with the commit SHA and (on main) "latest". Used by the
+# Hetzner compose files in infra/hetzner/ via IMAGE_REGISTRY/IMAGE_TAG — see
 # infra/hetzner/README.md.
+#
+# On main, only images whose inputs changed since the last successful run are
+# rebuilt (see .github/scripts/image-plan.sh). The others get the new tags by
+# pointing them at the image already published for that run's commit, so every
+# service still has an image for every main commit. Version tags and manual
+# runs rebuild everything.
 
 on:
   push:
@@ -14,70 +20,50 @@ on:
 permissions:
   contents: read
   packages: write
+  actions: read
+
+# Runs on the same ref queue instead of racing to tag the same images.
+concurrency:
+  group: docker-publish-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      base: ${{ steps.base.outputs.sha }}
+      build: ${{ steps.plan.outputs.build }}
+      retag: ${{ steps.plan.outputs.retag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Find the last successful run on main
+        id: base
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=""
+          if [ "${{ github.event_name }}" = "push" ] && [ "${{ github.ref }}" = "refs/heads/main" ]; then
+            sha=$(gh run list --repo "${{ github.repository }}" --workflow docker-publish.yml \
+              --branch main --status success --limit 1 --json headSha --jq '.[0].headSha // ""')
+          fi
+          echo "base: ${sha:-none, rebuilding every image}"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+      - name: Plan which images to build
+        id: plan
+        run: .github/scripts/image-plan.sh "${{ steps.base.outputs.sha }}" "${{ github.sha }}"
+
   build:
+    needs: plan
+    if: needs.plan.outputs.build != '[]'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - service: click-router
-            dockerfile: redirect/click-router/Dockerfile
-            context: .
-          - service: click-router-api
-            dockerfile: redirect/click-router-api/Dockerfile
-            context: .
-          - service: click-tracker
-            dockerfile: redirect/click-tracker/Dockerfile
-            context: .
-          - service: click-aggregator
-            dockerfile: redirect/click-aggregator/Dockerfile
-            context: .
-          - service: click-aggregator-api
-            dockerfile: redirect/click-aggregator-api/Dockerfile
-            context: .
-          - service: conversion-attributor
-            dockerfile: redirect/conversion-attributor/Dockerfile
-            context: .
-          - service: domain-verifier
-            dockerfile: workers/domain-verifier/Dockerfile
-            context: .
-          - service: route-verifier
-            dockerfile: workers/route-verifier/Dockerfile
-            context: .
-          - service: route-icon-worker
-            dockerfile: workers/route-icon-worker/Dockerfile
-            context: .
-          - service: cert-bot
-            dockerfile: workers/cert-bot/Dockerfile
-            context: .
-          - service: pages
-            dockerfile: redirect/infra/pages/Dockerfile
-            context: .
-          - service: api
-            dockerfile: api/Dockerfile
-            context: .
-          - service: notification-worker
-            dockerfile: workers/notification-worker/Dockerfile
-            context: .
-          - service: billing-sync
-            dockerfile: workers/billing-sync/Dockerfile
-            context: .
-          - service: dashboard
-            dockerfile: ui/dashboard/Dockerfile
-            context: ui/dashboard
-          - service: landing
-            dockerfile: ui/landing/Dockerfile
-            context: ui/landing
-          # fluvio-run (infinyon/fluvio:stable) only contains the SPU/SC
-          # server runner, not the fluvio client CLI — this image is for the
-          # sc-setup/topic-setup one-off jobs in infra/hetzner*/ that need
-          # `fluvio profile|cluster|topic` commands, which that image can't
-          # run at all.
-          - service: fluvio-cli
-            dockerfile: redirect/Dockerfile
-            context: .
+        include: ${{ fromJSON(needs.plan.outputs.build) }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -111,3 +97,34 @@ jobs:
           tags: |
             ghcr.io/${{ github.repository }}/${{ matrix.service }}:${{ github.sha }}
             ${{ github.ref == 'refs/heads/main' && format('ghcr.io/{0}/{1}:latest', github.repository, matrix.service) || '' }}
+
+  retag:
+    needs: plan
+    if: needs.plan.outputs.retag != '[]'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      # Points the new tags at the image published for the base commit; no
+      # layers are pulled or rebuilt.
+      - name: Tag unchanged images for this commit
+        env:
+          BASE: ${{ needs.plan.outputs.base }}
+          RETAG: ${{ needs.plan.outputs.retag }}
+          REPO: ghcr.io/${{ github.repository }}
+          ON_MAIN: ${{ github.ref == 'refs/heads/main' }}
+        run: |
+          for service in $(jq -r '.[]' <<< "$RETAG"); do
+            tags=(-t "$REPO/$service:${{ github.sha }}")
+            if [ "$ON_MAIN" = "true" ]; then tags+=(-t "$REPO/$service:latest"); fi
+            echo "$service: $REPO/$service:$BASE -> ${tags[*]}"
+            docker buildx imagetools create "${tags[@]}" "$REPO/$service:$BASE"
+          done

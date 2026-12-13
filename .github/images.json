@@ -1,0 +1,88 @@
+[
+  {
+    "service": "click-router",
+    "dockerfile": "redirect/click-router/Dockerfile",
+    "context": "."
+  },
+  {
+    "service": "click-router-api",
+    "dockerfile": "redirect/click-router-api/Dockerfile",
+    "context": "."
+  },
+  {
+    "service": "click-tracker",
+    "dockerfile": "redirect/click-tracker/Dockerfile",
+    "context": "."
+  },
+  {
+    "service": "click-aggregator",
+    "dockerfile": "redirect/click-aggregator/Dockerfile",
+    "context": "."
+  },
+  {
+    "service": "click-aggregator-api",
+    "dockerfile": "redirect/click-aggregator-api/Dockerfile",
+    "context": "."
+  },
+  {
+    "service": "conversion-attributor",
+    "dockerfile": "redirect/conversion-attributor/Dockerfile",
+    "context": "."
+  },
+  {
+    "service": "domain-verifier",
+    "dockerfile": "workers/domain-verifier/Dockerfile",
+    "context": "."
+  },
+  {
+    "service": "route-verifier",
+    "dockerfile": "workers/route-verifier/Dockerfile",
+    "context": "."
+  },
+  {
+    "service": "route-icon-worker",
+    "dockerfile": "workers/route-icon-worker/Dockerfile",
+    "context": "."
+  },
+  {
+    "service": "cert-bot",
+    "dockerfile": "workers/cert-bot/Dockerfile",
+    "context": "."
+  },
+  {
+    "service": "pages",
+    "dockerfile": "redirect/infra/pages/Dockerfile",
+    "context": "."
+  },
+  {
+    "service": "api",
+    "dockerfile": "api/Dockerfile",
+    "context": "."
+  },
+  {
+    "service": "notification-worker",
+    "dockerfile": "workers/notification-worker/Dockerfile",
+    "context": "."
+  },
+  {
+    "service": "billing-sync",
+    "dockerfile": "workers/billing-sync/Dockerfile",
+    "context": "."
+  },
+  {
+    "service": "dashboard",
+    "dockerfile": "ui/dashboard/Dockerfile",
+    "context": "ui/dashboard"
+  },
+  {
+    "service": "landing",
+    "dockerfile": "ui/landing/Dockerfile",
+    "context": "ui/landing"
+  },
+  {
+    "service": "fluvio-cli",
+    "dockerfile": "redirect/Dockerfile",
+    "context": ".",
+    "note": "fluvio-run (infinyon/fluvio:stable) only contains the SPU/SC server runner, not the fluvio client CLI. This image is for the sc-setup/topic-setup one-off jobs in infra/hetzner*/ that need `fluvio profile|cluster|topic` commands, which that image can't run at all."
+  }
+]
