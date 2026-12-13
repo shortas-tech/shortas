@@ -36,7 +36,14 @@
 
 - [x] 6.1 With both containers running locally, open the landing page and the dashboard side by side in Chrome and Firefox, on light and dark themes; verify both tabs show the same Shortas icon and each page's logo matches it. In Chrome DevTools, verify Application > Manifest shows the icons and reports no maskable warnings
 
+## 7. Keycloak pages
+
+- [x] 7.1 Extend `ui/brand/generate-icons.sh` to also write `favicon.svg` into `resources/img/` of the three Keycloak themes, and list those copies, the sign-in template and the console logo in `ui/brand/README.md`; verify two runs leave identical output and the account and admin `favicon.svg` are now the mark
+- [x] 7.2 In `keycloak-theme/template.ftl`, declare the SVG tab icon and replace both inline bolts with the mark (with the inner ring); verify no `polygon` bolt remains in `infra/custom/keycloak`
+- [x] 7.3 Redraw `shortas-logo.svg` in the account and admin themes as the mark plus "SHORTAS"; verify both files are identical and render with `rsvg-convert`
+- [x] 7.4 Start a throwaway Keycloak 26.8.2 on a spare port with this branch's themes and the realm export, and check the sign-in page at desktop and phone widths, the account console masthead and the admin console masthead; verify each shows the mark and declares the mark as its tab icon
+
 ## Workflow follow-up
 
-- Follow-up changes, out of scope here: replace the Keycloak themes' lightning-bolt icons and logos, and decide whether the landing footer and the dashboard sidebar text adopt the "shortas." wordmark.
+- Follow-up changes, out of scope here: decide whether the landing footer and the dashboard sidebar text adopt the "shortas." wordmark.
 - Archive the change once it is deployed and the icons are confirmed in production.

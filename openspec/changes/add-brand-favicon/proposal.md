@@ -11,9 +11,10 @@ Shortas has no browser icon of its own. The landing page still ships Create Reac
 - Declare those icons in both apps' `index.html` and web app manifests. The dashboard manifest also gets brand theme and background colours instead of black.
 - Serve the icon files with a short cache lifetime instead of the one-year immutable rule that hashed build assets get. Without this, returning visitors would keep the old React icon for a year.
 - Show the mark as the logo inside both apps. The landing page header shows the mark followed by a lowercase "shortas." wordmark with an amber dot, instead of the plain text "Shortas". The dashboard's shared logo, used in the sidebar, the logged-out page and the invite page, shows the mark instead of the lightning bolt.
+- Use the mark on the Shortas Keycloak pages as well: the sign-in pages' branding panel and form logo, the account and admin consoles' masthead logo, and the browser tab icon of all three. The lightning bolt goes away everywhere, so a user moving from shortas.com to sign-in to the dashboard sees one logo.
 - **Removal:** delete the landing page's Create React App placeholder images (`logo192.png`, `logo512.png`, the old `favicon.ico`) and the unused `src/logo.svg`.
 
-Out of scope, as follow-ups: the Keycloak themes' icons and logos (still the lightning bolt), the landing page footer, the dashboard sidebar's "SHORTAS" text, and the docs site.
+Out of scope, as follow-ups: the landing page footer, the dashboard sidebar's "SHORTAS" text, and the docs site.
 
 ## Capabilities
 
@@ -22,7 +23,7 @@ Out of scope, as follow-ups: the Keycloak themes' icons and logos (still the lig
 - `brand-logo`: how the landing page and the dashboard show the Shortas logo inside their pages.
 
 ### Modified Capabilities
-<!-- None: no existing requirement changes. -->
+- `auth-pages-branding`: adds a requirement that the Keycloak sign-in pages, account console and admin console show the Shortas mark as their logo and tab icon.
 
 ## Impact
 
@@ -32,4 +33,5 @@ Out of scope, as follow-ups: the Keycloak themes' icons and logos (still the lig
 - A small script or documented command that generates the PNG and ICO files from the source SVG. The generated files are committed, so builds and containers need no new dependencies.
 - `ui/landing/src/components/Header.tsx` and `Header.css`: the header logo, through a new landing component for the mark.
 - `ui/dashboard/src/components/Logo.tsx` and its test: draws the mark; its `color` prop goes away (no caller passes it).
+- `infra/custom/keycloak/keycloak-theme/template.ftl` and `resources/`: the sign-in pages' logos and a tab icon. `keycloak-theme-account` and `keycloak-theme-admin` `resources/img/`: masthead logo and favicon.
 - No API, data or backend changes.

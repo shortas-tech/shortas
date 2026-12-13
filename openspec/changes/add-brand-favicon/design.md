@@ -56,9 +56,16 @@ The full-bleed variants come from the same source with the tile's `rx` set to 0,
 
 **Landing wordmark as styled text.** "shortas" is live text in the header's existing font (weight 800, existing letter spacing), followed by a `.` in amber `#f59e0b` wrapped in a span. The link gets `aria-label="Shortas"` so assistive technology reads the name once. Text rather than an outlined SVG wordmark keeps it crisp, selectable and sized by the existing CSS.
 
+**Keycloak pages.** Three themes are mounted into Keycloak from `infra/custom/keycloak/`: `keycloak-theme` (sign-in pages, a custom `template.ftl`), `keycloak-theme-account` and `keycloak-theme-admin` (both set `logo` and `favIcon` in `theme.properties`).
+- *Tab icon:* the generator also copies `favicon.svg` to `resources/img/favicon.svg` in all three themes, replacing the bolt icon in the account and admin themes. The sign-in template's own `<head>` declares no icon today, so it gains `<link rel="icon" type="image/svg+xml" href="${url.resourcesPath}/img/favicon.svg">`. SVG only: these pages are for signed-in users and operators on current browsers, and Keycloak serves no `/favicon.ico` of ours.
+- *Sign-in logos:* the two inline bolts in `template.ftl` (56px on the dark branding panel, 36px above the form on narrow screens) become the inline mark with the inner ring, like the app components. The form logo's muted text colour no longer applies, since the mark has fixed colours.
+- *Console mastheads:* `shortas-logo.svg` (identical in both console themes) keeps its 148×28 frame and the existing "SHORTAS" text, and draws the mark at 28px in place of the bolt. That matches the dashboard sidebar: mark plus "SHORTAS". The consoles stay light (`darkMode=false`), so the ring is not needed there and is left out.
+
+The brand README lists these copies along with the two app components.
+
 ## Risks / Trade-offs
 
-- [The mark's geometry now exists in three places: the source SVG and two components] → Each component carries a comment naming `ui/brand/shortas-icon.svg` as the source, and the brand README lists both components as places to update when the mark changes.
+- [The mark's geometry now exists in several places: the source SVG, two app components, the sign-in template and the console logo] → Each copy carries a comment naming `ui/brand/shortas-icon.svg` as the source, and the brand README lists every copy as a place to update when the mark changes. Theme favicons are written by the generator, not copied by hand.
 
 - [The navy tile blends into a dark tab bar, so only the white "s" and the amber dot stand out] → Accepted. The canvas review showed the glyph reads well on dark tabs, and the tile still marks the icon's edge on light tabs.
 - [The glyph is drawn by stroke and gets thin at 16px] → The stroke is 3 of 32 units (1.5px at 16px). Check `favicon.ico`'s 16px frame by eye before merging, and raise the stroke to 3.4 if it smears.

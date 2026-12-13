@@ -40,3 +40,11 @@ for dir in "${targets[@]}"; do
      "$work/icon-192.png" "$work/icon-512.png" "$work/icon-maskable-512.png" "$dir/"
   echo "wrote icons to $(cd "$dir" && pwd)"
 done
+
+# Keycloak themes (sign-in pages, account and admin consoles): SVG tab icon only.
+keycloak="$here/../../infra/custom/keycloak"
+for theme in keycloak-theme keycloak-theme-account keycloak-theme-admin; do
+  mkdir -p "$keycloak/$theme/resources/img"
+  cp "$src" "$keycloak/$theme/resources/img/favicon.svg"
+  echo "wrote favicon.svg to $(cd "$keycloak/$theme/resources/img" && pwd)"
+done

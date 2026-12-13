@@ -1,6 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="148" height="28" viewBox="0 0 148 28" role="img" aria-label="Shortas">
-  <g transform="translate(2 2)" fill="none" stroke="#09090b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+  <!-- The Shortas mark at 28px; geometry from ui/brand/shortas-icon.svg (change both together). -->
+  <g transform="scale(0.875)">
+    <rect width="32" height="32" rx="7" fill="#0f172a"/>
+    <path d="M18.5 13.2c-.8-1.2-2.1-1.8-3.6-1.8-2 0-3.5 1-3.5 2.6 0 3.6 7.3 2 7.3 5.9 0 1.7-1.6 2.8-3.8 2.8-1.7 0-3.1-.7-3.8-1.9" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="23" cy="21.5" r="2.6" fill="#f59e0b"/>
   </g>
-  <text x="32" y="20.5" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="18" font-weight="700" letter-spacing="0.6" fill="#09090b">SHORTAS</text>
+  <text x="38" y="20.5" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="18" font-weight="700" letter-spacing="0.6" fill="#09090b">SHORTAS</text>
 </svg>

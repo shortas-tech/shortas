@@ -14,15 +14,21 @@ rounded tile. The "s" stands for Shortas, the dot for a conversion.
 [`shortas-icon.svg`](shortas-icon.svg) is the only source of the mark. Change
 it here, never in the generated files.
 
-Two components draw the same geometry inline, so they need the same edit when
+These files draw the same geometry by hand, so they need the same edit when
 the mark changes:
 
 - `ui/landing/src/components/BrandMark.tsx` (landing page header)
 - `ui/dashboard/src/components/Logo.tsx` (dashboard sidebar, logged-out and
   invitation pages)
+- `infra/custom/keycloak/keycloak-theme/template.ftl` (Keycloak sign-in pages:
+  branding panel and form logo)
+- `infra/custom/keycloak/keycloak-theme-account/resources/img/shortas-logo.svg`
+  and the identical `keycloak-theme-admin` copy (console mastheads: mark plus
+  "SHORTAS")
 
-Both add a faint white ring inside the tile so its edge shows on dark
-backgrounds. The icon files leave the ring out.
+The two components and the sign-in template add a faint white ring inside the
+tile so its edge shows on dark backgrounds. The icon files and the light
+console mastheads leave the ring out.
 
 ## Regenerating the icons
 
@@ -42,6 +48,9 @@ It writes the same files into `ui/landing/public/` and `ui/dashboard/public/`:
 | `apple-touch-icon.png` | 180 | full-bleed square; iOS rounds the corners |
 | `icon-192.png`, `icon-512.png` | 192, 512 | manifest icons, rounded tile |
 | `icon-maskable-512.png` | 512 | full-bleed, glyph at 80% so launchers can crop it to any shape |
+
+It also copies `favicon.svg` into `resources/img/` of the three Keycloak themes
+under `infra/custom/keycloak/`, where it is their browser tab icon.
 
 The output is deterministic: running the script again without changing the
 source leaves the committed files unchanged. Commit the generated files;
