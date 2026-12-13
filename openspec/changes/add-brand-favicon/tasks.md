@@ -4,7 +4,7 @@
 
 - [ ] 1.1 Add `ui/brand/shortas-icon.svg` with the mark exactly as in design.md (navy rounded tile, white "s" stroke, amber dot), and verify it renders as the canvas's concept 05 by opening it in a browser
 - [ ] 1.2 Add `ui/brand/generate-icons.sh` that writes `favicon.svg`, `favicon.ico` (16/32/48), `apple-touch-icon.png` (180, full-bleed), `icon-192.png`, `icon-512.png` and `icon-maskable-512.png` (full-bleed, glyph in the central 80%) into both apps' `public/` folders using `rsvg-convert` and ImageMagick. Verify by running it twice: the second run leaves `git status` unchanged, and `file` reports the expected sizes for each output
-- [ ] 1.3 Add `ui/brand/README.md` saying what the mark is, which file is the source and how to regenerate the icons, and verify the documented command reproduces the committed files
+- [ ] 1.3 Add `ui/brand/README.md` saying what the mark is, which file is the source, how to regenerate the icons, and which components copy its geometry (the landing `BrandMark` and the dashboard `Logo`), and verify the documented command reproduces the committed files
 - [ ] 1.4 Check the 16px frame of `favicon.ico` by eye on a light and a dark background. If the "s" smears, raise the stroke width per design.md and regenerate; record the outcome in the README
 
 ## 2. Landing page
@@ -21,11 +21,22 @@
 - [ ] 3.3 Update `ui/dashboard/public/manifest.json` with the three PNG icons, `theme_color` `#0f172a` and `background_color` `#ffffff`; verify it parses and every listed `src` exists
 - [ ] 3.4 Add the same cache rule to `ui/dashboard/nginx.conf`, keeping the `/api` location unchanged; verify with `nginx -t` and `curl -I` as in 2.4. Also verify `curl -I /favicon.ico` answers `image/x-icon` (or `image/vnd.microsoft.icon`), not `text/html`
 
-## 4. Integration check
+## 4. Landing header logo
 
-- [ ] 4.1 With both containers running locally, open the landing page and the dashboard side by side in Chrome and Firefox, on light and dark themes; verify both tabs show the same Shortas icon. In Chrome DevTools, verify Application > Manifest shows the icons and reports no maskable warnings
+- [ ] 4.1 Add `ui/landing/src/components/BrandMark.tsx`: inline SVG of the mark with the hairline inner ring from design.md, `aria-hidden`, a `size` prop, and a comment naming the source SVG. Add a test that it renders at the given size, is `aria-hidden`, and draws the tile, "s" and dot in the brand colours
+- [ ] 4.2 In `Header.tsx`, replace the plain "Shortas" logo text with `BrandMark` followed by "shortas" and an amber `.` span, with `aria-label="Shortas"` on the link; adjust `.logo` in `Header.css` to lay them out in a row. Update `Header.test.tsx` so the logo is found by its accessible name "Shortas", and verify the landing tests pass
+- [ ] 4.3 Check the header at 360px, 768px and 1440px widths; verify the logo stays on one line and does not overlap the menu button or navigation
+
+## 5. Dashboard logo
+
+- [ ] 5.1 Rewrite `ui/dashboard/src/components/Logo.tsx` to draw the mark (tile, "s", dot, hairline ring) in fixed colours, keeping the `size` and `className` props and removing `color`; mark it `aria-hidden` and add the source comment. Update `Logo.test.tsx` for the new output and verify the dashboard tests and `tsc` pass
+- [ ] 5.2 Check the sidebar, the logged-out page and an invitation page in both the light and dark themes; verify the mark shows at each size, and that the ring outlines the tile in dark theme and is not noticeable in light theme
+
+## 6. Integration check
+
+- [ ] 6.1 With both containers running locally, open the landing page and the dashboard side by side in Chrome and Firefox, on light and dark themes; verify both tabs show the same Shortas icon and each page's logo matches it. In Chrome DevTools, verify Application > Manifest shows the icons and reports no maskable warnings
 
 ## Workflow follow-up
 
-- Follow-up changes, out of scope here: use the mark as the logo in the landing page header and the dashboard's `Logo` component, and replace the Keycloak themes' lightning-bolt icons.
+- Follow-up changes, out of scope here: replace the Keycloak themes' lightning-bolt icons and logos, and decide whether the landing footer and the dashboard sidebar text adopt the "shortas." wordmark.
 - Archive the change once it is deployed and the icons are confirmed in production.

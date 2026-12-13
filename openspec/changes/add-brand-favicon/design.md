@@ -17,10 +17,12 @@ See proposal.md for why. Current state:
 **Goals:**
 - One source SVG; every raster is generated from it, so the mark cannot drift between files or apps.
 - Builds and containers need no image tooling: the generated files are committed.
+- The in-page logo uses the same geometry as the icon files, drawn inline as SVG so it scales sharply and needs no extra request.
 
 **Non-Goals:**
 - Tuning a separate pixel-hinted 16px drawing. If the 16px result proves blurry in review, that becomes a follow-up.
 - A shared package or build step linking the two apps' `public/` folders.
+- A shared React component across the two apps: they are separate builds with no shared source folder, so each gets its own small component.
 
 ## Decisions
 
@@ -48,7 +50,15 @@ The full-bleed variants come from the same source with the tile's `rx` set to 0,
 
 **nginx.** Add an exact-match location for each icon path and the manifest, `location = /favicon.ico { expires 1d; }` and so on. Exact-match locations win over the regex static rule regardless of order, so the long-lived rule for `/static/` is untouched. `expires 1d` sets `Cache-Control: max-age=86400` without `immutable`.
 
+**In-page mark as inline SVG components.** The dashboard's existing `Logo` keeps its name, file and `size`/`className` props, so its three callers (sidebar 22px, logged-out page 32px, invitation page 28px) need no change. It now draws the tile, the "s" and the dot in fixed brand colours. Its `color` prop is removed, since a brand mark should not be recoloured and no caller passes one. The landing page gets its own `BrandMark` component with the same geometry. Both are `aria-hidden`: the surrounding link or heading carries the accessible name. Alternative considered: `<img src="/favicon.svg">`. That costs a request, and an `<img>` can't be styled for the dark-background edge below.
+
+**Edge on dark backgrounds: a hairline ring inside the tile.** The in-page tile adds a 1-unit inner stroke of white at about 14% opacity. On the landing page (`#0a0f1d`, `#0f172a`) and the dashboard's dark theme (`#18181b`) it outlines the tile. On the light theme's white it blends away, so the spec's "no visible outline" holds. The ring is in the components only; the favicon files stay without it, since browser tab bars do not need it and it would muddy 16px. Alternative considered: a lighter tile (`#1e293b`) in dark contexts. That makes the mark's colour depend on the theme, while a ring keeps one tile colour everywhere.
+
+**Landing wordmark as styled text.** "shortas" is live text in the header's existing font (weight 800, existing letter spacing), followed by a `.` in amber `#f59e0b` wrapped in a span. The link gets `aria-label="Shortas"` so assistive technology reads the name once. Text rather than an outlined SVG wordmark keeps it crisp, selectable and sized by the existing CSS.
+
 ## Risks / Trade-offs
+
+- [The mark's geometry now exists in three places: the source SVG and two components] → Each component carries a comment naming `ui/brand/shortas-icon.svg` as the source, and the brand README lists both components as places to update when the mark changes.
 
 - [The navy tile blends into a dark tab bar, so only the white "s" and the amber dot stand out] → Accepted. The canvas review showed the glyph reads well on dark tabs, and the tile still marks the icon's edge on light tabs.
 - [The glyph is drawn by stroke and gets thin at 16px] → The stroke is 3 of 32 units (1.5px at 16px). Check `favicon.ico`'s 16px frame by eye before merging, and raise the stroke to 3.4 if it smears.
