@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import './Header.css';
 import { GithubIcon, MenuIcon, CloseIcon } from './Icons';
+import BrandMark from './BrandMark';
 import { getDashboardUrl } from '../config/runtimeEnv';
 import { DOCS_URL, EXTERNAL, REPO_URL } from '../config/links';
 
@@ -19,8 +20,11 @@ const Header: React.FC = () => {
     <header className="header">
       <div className="container">
         <div className="nav-wrapper">
-          <a href="#top" className="logo">
-            Shortas
+          <a href="#top" className="logo" aria-label="Shortas">
+            <BrandMark size={28} />
+            <span className="logo-word" aria-hidden="true">
+              shortas<span className="logo-dot">.</span>
+            </span>
           </a>
 
           <nav className={`nav ${isMenuOpen ? 'nav-open' : ''}`}>

@@ -23,6 +23,13 @@ describe('Header', () => {
     expect(screen.getByRole('link', { name: 'Docs' })).toHaveAttribute('href', 'https://shortas.work/');
   });
 
+  it('shows the brand mark and the "shortas." wordmark, named once as "Shortas"', () => {
+    render(<Header />);
+    const logo = screen.getByRole('link', { name: 'Shortas' });
+    expect(logo.querySelector('svg[aria-hidden="true"]')).toBeInTheDocument();
+    expect(logo).toHaveTextContent('shortas.');
+  });
+
   it('sends "Start free" to the dashboard, outside the mobile menu', () => {
     window.__APP_ENV__ = { REACT_APP_DASHBOARD_URL: 'https://app.example.com' };
     render(<Header />);

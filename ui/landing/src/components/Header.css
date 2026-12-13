@@ -22,6 +22,18 @@
   color: var(--color-text);
   text-decoration: none;
   flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+}
+
+.logo svg {
+  flex-shrink: 0;
+}
+
+.logo-dot {
+  color: #f59e0b;
 }
 
 .nav {
