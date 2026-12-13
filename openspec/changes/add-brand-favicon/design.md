@@ -56,6 +56,8 @@ The full-bleed variants come from the same source with the tile's `rx` set to 0,
 
 **Landing wordmark as styled text.** "shortas" is live text in the header's existing font (weight 800, existing letter spacing), followed by a `.` in amber `#f59e0b` wrapped in a span. The link gets `aria-label="Shortas"` so assistive technology reads the name once. Text rather than an outlined SVG wordmark keeps it crisp, selectable and sized by the existing CSS.
 
+**Landing footer wordmark.** The footer's `<h3>Shortas</h3>` keeps its heading element and size, and holds `BrandMark` plus the "shortas." wordmark, both `aria-hidden`, and a visually hidden "Shortas" as the heading's accessible text. Real hidden text rather than `aria-label`, because screen readers announce a heading by its content and handle `aria-label` on headings unevenly. The `.visually-hidden` rule, until now only in `Pricing.css`, moves to `index.css` since two components use it.
+
 **Dashboard sidebar wordmark.** The sidebar's `SHORTAS` text becomes "shortas" plus an amber `.` span, styled like the landing wordmark (no wide letter spacing, slight negative tracking), with `aria-label="Shortas"` on the link and the wordmark `aria-hidden`, as in the landing header. The text keeps the theme's primary text colour, so it works in light and dark; only the dot is fixed amber. The Keycloak console mastheads use the same wordmark (see below).
 
 **Keycloak pages.** Three themes are mounted into Keycloak from `infra/custom/keycloak/`: `keycloak-theme` (sign-in pages, a custom `template.ftl`), `keycloak-theme-account` and `keycloak-theme-admin` (both set `logo` and `favIcon` in `theme.properties`).

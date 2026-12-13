@@ -21,6 +21,17 @@ The landing page header SHALL show the Shortas mark (the same mark as the browse
 - **WHEN** the landing page is shown on a 360px-wide viewport
 - **THEN** the mark and wordmark stay on one line beside the menu button, without overlapping it
 
+### Requirement: Landing footer logo
+The landing page footer SHALL show the Shortas mark followed by the "shortas." wordmark with an amber dot, in place of the plain name "Shortas". The footer's brand heading SHALL still be announced to assistive technology as "Shortas".
+
+#### Scenario: Visitor reaches the footer
+- **WHEN** a visitor scrolls to the landing page footer
+- **THEN** the brand column shows the mark and "shortas." above the tagline
+
+#### Scenario: Screen reader
+- **WHEN** a screen reader lists the footer's headings
+- **THEN** the brand heading is announced as "Shortas", not as the separate letters or the dot
+
 ### Requirement: Dashboard logo
 Everywhere the dashboard shows the Shortas logo (the sidebar, the logged-out page and the invitation page), it SHALL show the Shortas mark instead of the lightning bolt. The sidebar SHALL follow the mark with the same lowercase "shortas" wordmark ending in an amber dot as the landing page, and its logo link SHALL be announced to assistive technology as "Shortas".
 

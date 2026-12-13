@@ -12,6 +12,13 @@ describe('Footer', () => {
     expect(screen.getByText(new RegExp(`© ${year} Shortas`))).toBeInTheDocument();
   });
 
+  it('shows the brand mark and "shortas." in a heading named "Shortas"', () => {
+    render(<Footer />);
+    const brand = screen.getByRole('heading', { name: 'Shortas' });
+    expect(brand.querySelector('svg[aria-hidden="true"]')).toBeInTheDocument();
+    expect(brand).toHaveTextContent('shortas.');
+  });
+
   it('groups links by product, contact, documentation and open source', () => {
     render(<Footer />);
     ['Product', 'Contact', 'Documentation', 'Open source'].forEach((name) =>

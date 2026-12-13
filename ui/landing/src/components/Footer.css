@@ -21,6 +21,18 @@
   font-weight: 800;
   letter-spacing: -0.02em;
   margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+}
+
+.footer-logo h3 svg {
+  flex-shrink: 0;
+}
+
+.footer-logo-dot {
+  color: #f59e0b;
 }
 
 .footer-section h4 {

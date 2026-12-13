@@ -53,7 +53,12 @@
 - [x] 9.1 Redraw `shortas-logo.svg` in the account and admin themes as the mark plus the "shortas." wordmark with an amber dot, and update the brand README's description of it; verify both files are identical and render within the 148×28 frame with `rsvg-convert`
 - [x] 9.2 Start a throwaway Keycloak 26.8.2 with this branch's themes and sign in to the account console and the admin console; verify each masthead shows the mark and "shortas." without clipping
 
+## 10. Landing footer wordmark
+
+- [x] 10.1 Move `.visually-hidden` from `Pricing.css` to `index.css`; in `Footer.tsx`, make the brand heading `BrandMark` plus "shortas" and an amber `.` span (both `aria-hidden`) with a visually hidden "Shortas"; adjust `.footer-logo h3` in `Footer.css` for the row. Add a test that the footer has a heading named "Shortas" showing the mark and "shortas.", and verify the landing tests, `tsc` and the Pricing tests pass
+- [x] 10.2 Check the footer at 360px and 1440px; verify the mark and wordmark sit on one line above the tagline and the pricing section's hidden text stays hidden
+
 ## Workflow follow-up
 
-- Follow-up changes, out of scope here: decide whether the landing footer adopts the "shortas." wordmark.
+- Follow-up change, out of scope here: brand the docs site.
 - Archive the change once it is deployed and the icons are confirmed in production.
