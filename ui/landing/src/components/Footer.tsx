@@ -2,6 +2,7 @@ import React from 'react';
 import './Footer.css';
 import { getSalesEmail } from '../config/runtimeEnv';
 import { DOCS_URL, EXTERNAL, REPO_URL } from '../config/links';
+import BrandMark from './BrandMark';
 
 const Footer: React.FC = () => {
   const year = new Date().getFullYear();
@@ -13,7 +14,13 @@ const Footer: React.FC = () => {
         <div className="footer-content">
           <div className="footer-section footer-brand">
             <div className="footer-logo">
-              <h3>Shortas</h3>
+              <h3>
+                <BrandMark size={26} />
+                <span aria-hidden="true">
+                  shortas<span className="footer-logo-dot">.</span>
+                </span>
+                <span className="visually-hidden">Shortas</span>
+              </h3>
               <p>Short links on your own domain, with the sales behind every click.</p>
             </div>
             <h4>Contact</h4>

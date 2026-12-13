@@ -470,6 +470,8 @@ body {
 
   .shortas-login-form-logo {
     display: block;
+    margin-left: auto;
+    margin-right: auto;
   }
 }
 

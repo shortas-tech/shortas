@@ -16,6 +16,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
     <title>${msg("loginTitle",(realm.displayName!''))}</title>
+    <link rel="icon" type="image/svg+xml" href="${url.resourcesPath}/img/favicon.svg">
     <link rel="stylesheet" href="${url.resourcesPath}/css/login.css">
 </head>
 <body>
@@ -25,8 +26,12 @@
             <div class="shortas-login-branding">
                 <div class="shortas-login-branding-inner">
                     <div>
-                        <svg class="shortas-login-logo" width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+                        <#-- The Shortas mark; geometry from ui/brand/shortas-icon.svg (change both together). -->
+                        <svg class="shortas-login-logo" width="56" height="56" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+                            <rect width="32" height="32" rx="7" fill="#0f172a" />
+                            <rect x="0.5" y="0.5" width="31" height="31" rx="6.5" fill="none" stroke="#ffffff" stroke-opacity="0.14" />
+                            <path d="M18.5 13.2c-.8-1.2-2.1-1.8-3.6-1.8-2 0-3.5 1-3.5 2.6 0 3.6 7.3 2 7.3 5.9 0 1.7-1.6 2.8-3.8 2.8-1.7 0-3.1-.7-3.8-1.9" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+                            <circle cx="23" cy="21.5" r="2.6" fill="#f59e0b" />
                         </svg>
                         <h1 class="shortas-login-title">SHORTAS</h1>
                     </div>
@@ -78,8 +83,11 @@
                 <div class="shortas-login-card">
                     <div class="shortas-login-card-body">
                         <div class="shortas-login-header">
-                            <svg class="shortas-login-form-logo" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+                            <svg class="shortas-login-form-logo" width="36" height="36" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+                                <rect width="32" height="32" rx="7" fill="#0f172a" />
+                                <rect x="0.5" y="0.5" width="31" height="31" rx="6.5" fill="none" stroke="#ffffff" stroke-opacity="0.14" />
+                                <path d="M18.5 13.2c-.8-1.2-2.1-1.8-3.6-1.8-2 0-3.5 1-3.5 2.6 0 3.6 7.3 2 7.3 5.9 0 1.7-1.6 2.8-3.8 2.8-1.7 0-3.1-.7-3.8-1.9" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+                                <circle cx="23" cy="21.5" r="2.6" fill="#f59e0b" />
                             </svg>
                             <h2 class="shortas-login-form-title"><#nested "header"></h2>
                         </div>
