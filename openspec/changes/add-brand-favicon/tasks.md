@@ -34,7 +34,7 @@
 
 ## 6. Integration check
 
-- [ ] 6.1 With both containers running locally, open the landing page and the dashboard side by side in Chrome and Firefox, on light and dark themes; verify both tabs show the same Shortas icon and each page's logo matches it. In Chrome DevTools, verify Application > Manifest shows the icons and reports no maskable warnings
+- [x] 6.1 With both containers running locally, open the landing page and the dashboard side by side in Chrome and Firefox, on light and dark themes; verify both tabs show the same Shortas icon and each page's logo matches it. In Chrome DevTools, verify Application > Manifest shows the icons and reports no maskable warnings
 
 ## Workflow follow-up
 
