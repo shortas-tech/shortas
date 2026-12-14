@@ -374,6 +374,32 @@ mod tests {
         assert!(!rendered.is_empty());
     }
 
+    fn invite_accepted_path(name: &str) -> String {
+        format!(
+            "{}/../notification-templates/workspace.invite_accepted/{}",
+            env!("CARGO_MANIFEST_DIR"),
+            name
+        )
+    }
+
+    #[test]
+    fn test_render_real_invite_accepted_in_app_template() {
+        let template = fs::read_to_string(invite_accepted_path("in_app.hbs"))
+            .expect("fixture template should exist");
+        let context = serde_json::json!({ "workspace_name": "Acme", "invitee_name": "Bob" });
+        let rendered = render(&template, &context).expect("render should succeed");
+        assert_eq!(rendered.trim(), "Bob joined \"Acme\"");
+    }
+
+    #[test]
+    fn test_invite_accepted_is_in_app_only() {
+        let raw = fs::read_to_string(invite_accepted_path("metadata.json"))
+            .expect("fixture metadata should exist");
+        let metadata: TemplateMetadata = serde_json::from_str(&raw).expect("metadata should parse");
+        assert_eq!(metadata.channels, vec!["in_app".to_string()]);
+        assert_eq!(metadata.required_context, vec!["workspace_name", "invitee_name"]);
+    }
+
     // --- deliver_in_app / deliver_email ---
 
     use api::domain::entities::{NotificationRecipient, User};

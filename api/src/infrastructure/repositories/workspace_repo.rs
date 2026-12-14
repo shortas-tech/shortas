@@ -289,7 +289,7 @@ impl WorkspaceRepository for PgWorkspaceRepository {
             r#"
             SELECT w.* FROM workspaces w
             JOIN user_workspaces uw ON w.id = uw.workspace_id
-            WHERE uw.user_id = $1 AND w.type = 'System'
+            WHERE uw.user_id = $1 AND w.type = 'System' AND uw.role = 'Owner'
             LIMIT 1
             "#,
         )
@@ -485,6 +485,23 @@ mod tests {
         let err = repo.create_owned(&Workspace::new("c".into(), "User".into()), &owner, Some(0)).await.unwrap_err();
         assert_eq!(err.entitlement.unwrap().usage, Some(1));
         repo.create_owned(&Workspace::new("d".into(), "User".into()), &owner, None).await.unwrap();
+    }
+
+    #[tokio::test]
+    #[ignore = "needs PostgreSQL"]
+    async fn system_workspace_is_only_one_the_user_owns() {
+        let repo = PgWorkspaceRepository::new(test_pool().await);
+        let (alice, bob) = (Uuid::new_v4().to_string(), Uuid::new_v4().to_string());
+        let alices = repo.create_system_workspace(&alice).await.unwrap();
+
+        // A member of someone else's personal workspace has none of their own.
+        repo.add_member(&UserWorkspace::new(bob.clone(), alices.id, "Member".into())).await.unwrap();
+        assert!(repo.get_system_workspace(&bob).await.unwrap().is_none());
+
+        // Once Bob owns one, that is the one returned, not Alice's.
+        let bobs = repo.create_system_workspace(&bob).await.unwrap();
+        assert_eq!(repo.get_system_workspace(&bob).await.unwrap().map(|w| w.id), Some(bobs.id));
+        assert_eq!(repo.get_system_workspace(&alice).await.unwrap().map(|w| w.id), Some(alices.id));
     }
 
     #[tokio::test]

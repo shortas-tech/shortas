@@ -512,6 +512,36 @@ async fn accept_invitation_internal(
     }
     let _ = app_state.notification_repo.mark_actioned_by_invitation(invitation.id).await;
 
+    // Tell the inviter the invitee joined. The context deliberately has no
+    // `invitation_id`: `mark_actioned_by_invitation` matches on it, and would
+    // otherwise action this notification too.
+    let invitee_name = depot
+        .user_profile()
+        .ok()
+        .and_then(|p| p.name.clone().or_else(|| p.email.clone()))
+        .unwrap_or_else(|| "Someone".to_string());
+    let workspace_name = app_state
+        .workspace_repo
+        .get_by_id(invitation.workspace_id)
+        .await
+        .ok()
+        .flatten()
+        .map(|w| w.name)
+        .unwrap_or_else(|| "the workspace".to_string());
+    let joined_msg = OutboxMessage::notify(
+        "workspace.invite_accepted",
+        NotificationRecipient {
+            user_id: Some(invitation.invited_by.clone()),
+            email: None,
+        },
+        serde_json::json!({
+            "workspace_id": invitation.workspace_id,
+            "workspace_name": workspace_name,
+            "invitee_name": invitee_name,
+        }),
+    );
+    let _ = app_state.outbox_repo.create(&joined_msg).await;
+
     render_success(res, WorkspaceMemberDto::from_entity(created));
 }
 
@@ -635,5 +665,171 @@ pub async fn decline_invitation(req: &mut Request, depot: &mut Depot, res: &mut 
             render_no_content(res)
         }
         Err(e) => render_error(res, e),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::domain::entities::{UserProfile, Workspace};
+    use crate::domain::traits::{
+        MockCertificateRepository, MockConversionRepository, MockDomainRepository, MockInvitationRepository,
+        MockNotificationRepository, MockOutboxRepository, MockPlanRepository, MockRouteRepository,
+        MockSubscriptionRepository, MockUserRepository, MockWorkspaceRepository, UserPlan,
+    };
+    use crate::infrastructure::email::MockEmailSender;
+    use crate::presentation::controllers::plans::tests::pro_plan;
+    use crate::presentation::middleware::{AppState, AppStateMiddleware, Repositories};
+    use crate::settings::Settings;
+    use salvo::test::TestClient;
+    use std::sync::{Arc, Mutex};
+    use wiremock::MockServer;
+
+    /// How the accept is set up to go.
+    enum Case {
+        Joins,
+        AlreadyMember,
+        OverMemberLimit,
+    }
+
+    struct InjectUser(UserProfile);
+
+    #[async_trait]
+    impl Handler for InjectUser {
+        async fn handle(&self, req: &mut Request, depot: &mut Depot, res: &mut Response, ctrl: &mut FlowCtrl) {
+            depot.inject(self.0.clone());
+            ctrl.call_next(req, depot, res).await;
+        }
+    }
+
+    fn bob() -> UserProfile {
+        UserProfile {
+            id: "bob".into(),
+            email: Some("bob@example.test".into()),
+            name: Some("Bob".into()),
+            preferred_username: None,
+            email_verified: true,
+            roles: vec![],
+        }
+    }
+
+    /// Accepts an invitation from "alice" to "Marketing" as "bob", and
+    /// returns the response status and every outbox message queued.
+    async fn accept(case: Case) -> (Option<StatusCode>, Vec<OutboxMessage>) {
+        let server = MockServer::start().await;
+        let workspace = Workspace::new("Marketing".into(), "User".into());
+        let invitation = WorkspaceInvitation::new(
+            workspace.id,
+            "bob@example.test".into(),
+            Some("bob".into()),
+            "Member".into(),
+            "alice".into(),
+            "hash".into(),
+        );
+        let invitation_id = invitation.id;
+
+        let mut invitations = MockInvitationRepository::new();
+        invitations.expect_get_by_id().returning(move |_| Ok(Some(invitation.clone())));
+        invitations.expect_mark_accepted().returning(|_| Ok(()));
+        let mut notifications = MockNotificationRepository::new();
+        notifications.expect_mark_actioned_by_invitation().returning(|_| Ok(()));
+
+        let mut workspaces = MockWorkspaceRepository::new();
+        let already = matches!(case, Case::AlreadyMember);
+        workspaces.expect_user_has_access().returning(move |_, _| Ok(already));
+        let ws = workspace.clone();
+        workspaces.expect_get_by_id().returning(move |_| Ok(Some(ws.clone())));
+        workspaces.expect_get_owner_user_id().returning(|_| Ok(Some("alice".into())));
+        let over = matches!(case, Case::OverMemberLimit);
+        workspaces.expect_add_member_limited().returning(move |m, _, _| {
+            if over {
+                Err(ApiError::upgrade_required("workspace_members", serde_json::json!(1), Some(1)))
+            } else {
+                Ok(m.clone())
+            }
+        });
+
+        let mut plans = MockPlanRepository::new();
+        plans.expect_user_plan().returning(|_| Ok(Some(UserPlan { plan: pro_plan(), grants: vec![] })));
+
+        let queued = Arc::new(Mutex::new(Vec::new()));
+        let mut outbox = MockOutboxRepository::new();
+        let q = queued.clone();
+        outbox.expect_create().returning(move |m| {
+            q.lock().unwrap().push(m.clone());
+            Ok(m.clone())
+        });
+
+        let mut settings = Settings::default();
+        settings.click_router.base_url = server.uri();
+        settings.click_aggregator.base_url = server.uri();
+        settings.route_verifier.base_url = server.uri();
+        settings.domain_verifier.base_url = server.uri();
+        settings.elasticsearch.url = server.uri();
+        settings.minio.endpoint = Some(server.uri());
+        settings.minio.access_key = Some("test".into());
+        settings.minio.secret_key = Some("test".into());
+        settings.minio.bucket = "test".into();
+
+        let repos = Repositories {
+            route: Arc::new(MockRouteRepository::new()),
+            domain: Arc::new(MockDomainRepository::new()),
+            workspace: Arc::new(workspaces),
+            certificate: Arc::new(MockCertificateRepository::new()),
+            outbox: Arc::new(outbox),
+            user: Arc::new(MockUserRepository::new()),
+            invitation: Arc::new(invitations),
+            notification: Arc::new(notifications),
+            plan: Arc::new(plans),
+            conversion: Arc::new(MockConversionRepository::new()),
+            subscription: Arc::new(MockSubscriptionRepository::new()),
+        };
+        let app = AppState::assemble(settings, repos, Arc::new(MockEmailSender::new()), None)
+            .await
+            .expect("test app state");
+        let service = Service::new(
+            Router::with_path("api/v1")
+                .hoop(AppStateMiddleware::new(app))
+                .hoop(InjectUser(bob()))
+                .push(invitations_controller()),
+        );
+
+        let res = TestClient::post(format!("http://localhost/api/v1/invitations/{invitation_id}/accept"))
+            .send(&service)
+            .await;
+        let queued = queued.lock().unwrap().clone();
+        (res.status_code, queued)
+    }
+
+    fn joined(messages: &[OutboxMessage]) -> Vec<&OutboxMessage> {
+        messages.iter().filter(|m| m.payload["notification_id"] == "workspace.invite_accepted").collect()
+    }
+
+    #[tokio::test]
+    async fn accepting_tells_the_inviter_the_invitee_joined() {
+        let (status, queued) = accept(Case::Joins).await;
+        assert_eq!(status, Some(StatusCode::OK));
+        let joined = joined(&queued);
+        assert_eq!(joined.len(), 1, "exactly one joined event");
+        let payload = &joined[0].payload;
+        assert_eq!(payload["recipient"]["user_id"], "alice");
+        assert!(payload["recipient"]["email"].is_null(), "in-app only, no email address");
+        assert_eq!(payload["context"]["invitee_name"], "Bob");
+        assert_eq!(payload["context"]["workspace_name"], "Marketing");
+        assert!(payload["context"].get("invitation_id").is_none(), "would be actioned with the invite");
+    }
+
+    #[tokio::test]
+    async fn an_existing_member_accepting_tells_no_one() {
+        let (status, queued) = accept(Case::AlreadyMember).await;
+        assert_eq!(status, Some(StatusCode::CONFLICT));
+        assert!(joined(&queued).is_empty());
+    }
+
+    #[tokio::test]
+    async fn an_accept_refused_by_the_member_limit_tells_no_one() {
+        let (status, queued) = accept(Case::OverMemberLimit).await;
+        assert_ne!(status, Some(StatusCode::OK));
+        assert!(joined(&queued).is_empty());
     }
 }

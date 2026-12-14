@@ -98,6 +98,11 @@ const bellStyles = `
 }
 `;
 
+// 'WorkspaceInvite' is the legacy type for notifications created before
+// template-based rendering; 'workspace.invite_created' is the current one.
+const isInviteType = (n: NotificationDto): boolean =>
+  n.type === 'WorkspaceInvite' || n.type === 'workspace.invite_created';
+
 const describeNotification = (n: NotificationDto): string => {
   if (n.renderedText) {
     return n.renderedText;
@@ -181,7 +186,26 @@ const NotificationBell: React.FC = () => {
   };
 
   const handleOpen = () => {
+    if (!open) {
+      markInformationalRead();
+    }
     setOpen((v) => !v);
+  };
+
+  // Opening the panel reads every notification that asks for nothing (e.g.
+  // "Bob joined"), so the badge clears. Pending invites stay unread until
+  // they're accepted or declined. Failures are silent: the next poll shows
+  // the server's state.
+  const markInformationalRead = () => {
+    const toRead = notifications.filter((n) => n.status === 'Unread' && !isInviteType(n));
+    if (toRead.length === 0) return;
+    const ids = new Set(toRead.map((n) => n.id));
+    setNotifications((prev) => prev.map((n) => (ids.has(n.id) ? { ...n, status: 'Read' as const } : n)));
+    toRead.forEach((n) => {
+      Promise.resolve()
+        .then(() => apiService.notifications.markRead(n.id))
+        .catch(() => {});
+    });
   };
 
   return (
@@ -199,11 +223,7 @@ const NotificationBell: React.FC = () => {
             <div className="nb-empty">You're all caught up.</div>
           ) : (
             notifications.map((n) => {
-              // 'WorkspaceInvite' is the legacy type for notifications created before
-              // template-based rendering; 'workspace.invite_created' is the current one.
-              const isInvite =
-                (n.type === 'WorkspaceInvite' || n.type === 'workspace.invite_created') &&
-                n.status !== 'Actioned';
+              const isInvite = isInviteType(n) && n.status !== 'Actioned';
               const isBusy = busyId === n.id;
               return (
                 <div key={n.id} className="nb-item">
