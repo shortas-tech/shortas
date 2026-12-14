@@ -1,0 +1,5 @@
+{
+  "channels": ["in_app"],
+  "required_context": ["workspace_name", "invitee_name"],
+  "description": "Sent to the inviter when an invitee accepts the invitation and joins the workspace."
+}

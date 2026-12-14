@@ -14,7 +14,7 @@ Shortas is a self-hostable URL shortener with custom domains and real-time click
 - **Click analytics**: geography, devices, browsers, traffic sources and conversions, stored in ClickHouse and visible within seconds.
 - **QR codes** for every link, with custom styling.
 - **Link safety**: destinations are checked against Google Safe Browsing and unsafe ones are blocked.
-- **Workspaces**: invite teammates with roles; invitations arrive in-app and by email.
+- **Workspaces**: invite teammates with roles; invitations arrive in-app and by email, and you're notified in-app when someone you invited joins.
 
 ## How it fits together
 

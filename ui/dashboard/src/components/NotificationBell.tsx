@@ -98,6 +98,11 @@ const bellStyles = `
 }
 `;
 
+// An invitation is any notification that carries the invitation to answer;
+// accept/decline need that id. Others (e.g. "Bob joined") carry none.
+const invitationIdOf = (n: NotificationDto): string | undefined =>
+  n.payload?.invitation_id || n.payload?.invitationId;
+
 const describeNotification = (n: NotificationDto): string => {
   if (n.renderedText) {
     return n.renderedText;
@@ -151,7 +156,7 @@ const NotificationBell: React.FC = () => {
   const dismiss = (id: string) => setNotifications((prev) => prev.filter((n) => n.id !== id));
 
   const handleAccept = async (n: NotificationDto) => {
-    const invitationId = n.payload?.invitation_id || n.payload?.invitationId;
+    const invitationId = invitationIdOf(n);
     if (!invitationId) return;
     setBusyId(n.id);
     try {
@@ -167,7 +172,7 @@ const NotificationBell: React.FC = () => {
   };
 
   const handleDecline = async (n: NotificationDto) => {
-    const invitationId = n.payload?.invitation_id || n.payload?.invitationId;
+    const invitationId = invitationIdOf(n);
     if (!invitationId) return;
     setBusyId(n.id);
     try {
@@ -181,7 +186,25 @@ const NotificationBell: React.FC = () => {
   };
 
   const handleOpen = () => {
+    if (!open) {
+      markAllRead();
+    }
     setOpen((v) => !v);
+  };
+
+  // Opening the panel reads every unread notification, whatever its kind, so
+  // the badge means "new since you last looked". Invitations stay answerable
+  // from the list. Failures are silent: the next poll shows the server's state.
+  const markAllRead = () => {
+    const toRead = notifications.filter((n) => n.status === 'Unread');
+    if (toRead.length === 0) return;
+    const ids = new Set(toRead.map((n) => n.id));
+    setNotifications((prev) => prev.map((n) => (ids.has(n.id) ? { ...n, status: 'Read' as const } : n)));
+    toRead.forEach((n) => {
+      Promise.resolve()
+        .then(() => apiService.notifications.markRead(n.id))
+        .catch(() => {});
+    });
   };
 
   return (
@@ -199,11 +222,7 @@ const NotificationBell: React.FC = () => {
             <div className="nb-empty">You're all caught up.</div>
           ) : (
             notifications.map((n) => {
-              // 'WorkspaceInvite' is the legacy type for notifications created before
-              // template-based rendering; 'workspace.invite_created' is the current one.
-              const isInvite =
-                (n.type === 'WorkspaceInvite' || n.type === 'workspace.invite_created') &&
-                n.status !== 'Actioned';
+              const isInvite = !!invitationIdOf(n) && n.status !== 'Actioned';
               const isBusy = busyId === n.id;
               return (
                 <div key={n.id} className="nb-item">

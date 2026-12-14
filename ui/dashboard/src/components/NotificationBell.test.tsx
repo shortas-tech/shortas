@@ -4,7 +4,7 @@ import { apiService, NotificationDto } from '../services/api';
 
 jest.mock('../services/api', () => ({
   apiService: {
-    notifications: { list: jest.fn() },
+    notifications: { list: jest.fn(), markRead: jest.fn() },
     invitations: { accept: jest.fn(), decline: jest.fn() },
   },
 }));
@@ -23,6 +23,19 @@ jest.mock('../contexts/WorkspaceContext', () => ({
 const mockList = apiService.notifications.list as jest.Mock;
 const mockAccept = apiService.invitations.accept as jest.Mock;
 const mockDecline = apiService.invitations.decline as jest.Mock;
+const mockMarkRead = apiService.notifications.markRead as jest.Mock;
+
+function joined(overrides: Partial<NotificationDto> = {}): NotificationDto {
+  return {
+    id: 'j1',
+    type: 'workspace.invite_accepted',
+    payload: { workspace_id: 'ws-1', workspace_name: 'Marketing', invitee_name: 'Bob' },
+    renderedText: 'Bob joined "Marketing"',
+    status: 'Unread',
+    createdAt: new Date().toISOString(),
+    ...overrides,
+  };
+}
 
 function notification(overrides: Partial<NotificationDto> = {}): NotificationDto {
   return {
@@ -39,6 +52,57 @@ describe('NotificationBell', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockList.mockResolvedValue([]);
+    mockMarkRead.mockResolvedValue(undefined);
+  });
+
+  it('opening the panel marks a joined notification read and clears the badge', async () => {
+    mockList.mockResolvedValue([joined()]);
+    render(<NotificationBell />);
+    await waitFor(() => expect(screen.getByText('1')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByTitle('Notifications'));
+
+    expect(screen.getByText('Bob joined "Marketing"')).toBeInTheDocument();
+    expect(screen.queryByText('1')).not.toBeInTheDocument();
+    await waitFor(() => expect(mockMarkRead).toHaveBeenCalledTimes(1));
+    expect(mockMarkRead).toHaveBeenCalledWith('j1');
+
+    // Reopening sends nothing more: it is already read, and still listed.
+    fireEvent.click(screen.getByTitle('Notifications'));
+    fireEvent.click(screen.getByTitle('Notifications'));
+    expect(screen.getByText('Bob joined "Marketing"')).toBeInTheDocument();
+    await act(async () => {});
+    expect(mockMarkRead).toHaveBeenCalledTimes(1);
+  });
+
+  it('opening the panel reads invites too, which stay answerable', async () => {
+    mockList.mockResolvedValue([notification({ id: 'n1' }), joined()]);
+    render(<NotificationBell />);
+    await waitFor(() => expect(screen.getByText('2')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByTitle('Notifications'));
+
+    expect(screen.queryByText('2')).not.toBeInTheDocument();
+    expect(screen.queryByText('1')).not.toBeInTheDocument();
+    await waitFor(() => expect(mockMarkRead).toHaveBeenCalledTimes(2));
+    expect(mockMarkRead).toHaveBeenCalledWith('n1');
+    expect(mockMarkRead).toHaveBeenCalledWith('j1');
+    expect(screen.getByRole('button', { name: /accept/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /decline/i })).toBeInTheDocument();
+  });
+
+  it('opens quietly when marking read fails', async () => {
+    mockList.mockResolvedValue([joined()]);
+    mockMarkRead.mockRejectedValue(new Error('network'));
+    render(<NotificationBell />);
+    await waitFor(() => expect(screen.getByText('1')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByTitle('Notifications'));
+
+    await waitFor(() => expect(mockMarkRead).toHaveBeenCalled());
+    await act(async () => {});
+    expect(screen.getByText('Bob joined "Marketing"')).toBeInTheDocument();
+    expect(mockShowToast).not.toHaveBeenCalled();
   });
 
   it('shows no badge when there are no unread notifications', async () => {
