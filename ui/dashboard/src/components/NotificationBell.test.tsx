@@ -75,16 +75,20 @@ describe('NotificationBell', () => {
     expect(mockMarkRead).toHaveBeenCalledTimes(1);
   });
 
-  it('opening the panel leaves a pending invite unread and counted', async () => {
+  it('opening the panel reads invites too, which stay answerable', async () => {
     mockList.mockResolvedValue([notification({ id: 'n1' }), joined()]);
     render(<NotificationBell />);
     await waitFor(() => expect(screen.getByText('2')).toBeInTheDocument());
 
     fireEvent.click(screen.getByTitle('Notifications'));
 
-    expect(screen.getByText('1')).toBeInTheDocument();
-    await waitFor(() => expect(mockMarkRead).toHaveBeenCalledTimes(1));
-    expect(mockMarkRead).not.toHaveBeenCalledWith('n1');
+    expect(screen.queryByText('2')).not.toBeInTheDocument();
+    expect(screen.queryByText('1')).not.toBeInTheDocument();
+    await waitFor(() => expect(mockMarkRead).toHaveBeenCalledTimes(2));
+    expect(mockMarkRead).toHaveBeenCalledWith('n1');
+    expect(mockMarkRead).toHaveBeenCalledWith('j1');
+    expect(screen.getByRole('button', { name: /accept/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /decline/i })).toBeInTheDocument();
   });
 
   it('opens quietly when marking read fails', async () => {

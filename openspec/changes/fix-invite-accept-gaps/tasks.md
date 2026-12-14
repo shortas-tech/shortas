@@ -14,8 +14,8 @@
 
 ## 3. Notification bell marks informational notifications read on open
 
-- [ ] 3.1 In `ui/dashboard/src/components/NotificationBell.tsx`, when the panel opens, set the `Unread` notifications that are not invites (same `isInvite` type test) to `Read` in local state. Then call `apiService.notifications.markRead` for each without waiting, ignoring failures. Verify by checking in the browser that the badge clears for a joined notification and stays for a pending invite.
-- [x] 3.2 Extend `ui/dashboard/src/components/NotificationBell.test.tsx` with three cases. Opening the panel marks a joined notification read and calls `markRead` once. A pending invite is neither marked nor uncounted. A rejected `markRead` shows no error toast. Verify with the dashboard test run, `npm test -- NotificationBell`, from `ui/dashboard`.
+- [ ] 3.1 In `ui/dashboard/src/components/NotificationBell.tsx`, when the panel opens, set every `Unread` notification to `Read` in local state, whatever its kind. Then call `apiService.notifications.markRead` for each without waiting, ignoring failures. Verify by checking in the browser that the badge clears on open and that a read invite still offers Accept and Decline.
+- [x] 3.2 Extend `ui/dashboard/src/components/NotificationBell.test.tsx` with three cases. Opening the panel marks a joined notification read and calls `markRead` once. A pending invite is marked read too and still offers Accept and Decline. A rejected `markRead` shows no error toast. Verify with the dashboard test run, `npm test -- NotificationBell`, from `ui/dashboard`.
 
 ## 4. Integration check
 
