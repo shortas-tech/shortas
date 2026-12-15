@@ -122,15 +122,25 @@ Migrations always say `storage_policy = 'tiered'` and `TO VOLUME 'cold'`. Each e
  | tiered               |   | tiered               |
  |  hot : disk default  |   |  hot : disk default  |
  |  cold: s3_cache      |   |  cold: disk cold_local|
- |        -> s3 (bucket)|   |        /var/lib/ch/cold|
+ |        -> s3_cold    |   |        /var/lib/ch/cold|
  +----------------------+   +----------------------+
 ```
 
-- **Hetzner:** `s3_cache` is a `type=cache` disk, up to 10 GiB on the local volume, in front of the S3 disk. Old partitions that are read again stay local.
+- **Hetzner:** `s3_cache` is a `type=cache` disk, up to 10 GiB on the local volume, in front of the `s3_cold` disk. Old partitions that are read again stay local. The cold volume sets `perform_ttl_move_on_insert = 0`, so a late click past the 30-day TTL is written locally and moved later instead of slowing the insert.
+- **`s3_cold` keeps its metadata in S3, if the test passes.** Preferred: `type=object_storage, object_storage_type=s3, metadata_type=plain_rewritable`. Part files and their metadata then live under readable paths in the bucket, and a new server running the same migrations can re-attach cold partitions after the data node is lost. A plain `s3` disk keeps that metadata on the local volume, so losing the volume leaves only unreadable objects in the bucket.
+
+  It's adopted only if a test on the pinned version (tasks group 1) shows that a table whose policy mixes a local and a `plain_rewritable` disk can:
+  - move parts by TTL to the cold volume
+  - take `ALTER TABLE ... ADD COLUMN`, `MODIFY TTL` and `DROP PARTITION`
+  - be backed up while a move runs
+  - be re-attached from the bucket on a fresh server
+
+  One report says `plain_rewritable` tables refuse every ALTER except settings and comments (error 344). Partition commands on policies with disks that have no hard links need 25.4 or later. If any check fails, `s3_cold` is a plain `type=s3` disk and backups (D11) alone cover node loss. Migrations don't change either way, because they name only the policy and volume.
 - **Hetzner budget and local dev:** `cold_local` is a second local directory, so the same migration runs everywhere. ClickHouse stops using MinIO. MinIO itself stays, because the API stores route images there; only the `clickhouse` bucket and ClickHouse's S3 settings go.
 - **Alternatives:**
   - Env-specific migrations. Rejected: drift.
   - `move_factor` only, without a TTL move. Rejected: moves would depend on disk fill rather than age.
+  - Everything on `plain_rewritable`, with no local hot volume. Rejected: every insert and merge would go to S3, which is the write cost this change removes.
 
 ### D8. Shared server config: `config.d/tuning.xml`, the same file everywhere
 - **Memory:**
@@ -147,7 +157,7 @@ Migrations always say `storage_policy = 'tiered'` and `TO VOLUME 'cold'`. Each e
 - **Ports:** native TCP (9000) is disabled with `<tcp_port remove="1"/>`; every client uses HTTP. In Hetzner compose, `8123` is published as `${DATA_NODE_IP}:8123:8123`. In the budget stack, it is not published at all.
 
 ### D9. Version pin
-All compose files use `clickhouse/clickhouse-server:<LTS>` with an exact patch tag (the newest LTS at implementation time, e.g. `26.8.x`). The AWS `user_data.sh` installs the same version.
+All compose files use `clickhouse/clickhouse-server:<LTS>` with an exact patch tag (the newest LTS at implementation time, e.g. `26.8.x`, and never below 25.4, which D7 needs). The AWS `user_data.sh` installs the same version.
 
 ### D10. Credentials and the AWS module
 - **Migration scripts:** `apply_migrations.sh` and `reset_clickhouse.sh` pass the user and password as `X-ClickHouse-User` / `X-ClickHouse-Key` headers, not URL query parameters.
@@ -155,12 +165,31 @@ All compose files use `clickhouse/clickhouse-server:<LTS>` with an exact patch t
   - drop the inline `shortas.clicks` and `clicks_hourly` DDL (migrations own the schema) and the 8 GiB / 5 GiB caches, and use `tuning.xml`
   - limit `default` to the VPC CIDR (a new `allowed_cidr` variable) instead of `::/0`
 
+### D11. Nightly native backups, off the host
+- **Mechanism:** ClickHouse's own `BACKUP DATABASE shortas TO S3(...)`. It covers every table, including parts on S3 disks, with no extra tool to run.
+- **Schedule:**
+  - full backup on Sunday
+  - incremental on other days, with `base_backup` set to the latest backup
+  - 4 weeks of chains kept; older chains are pruned by the script
+- **Where it runs:** a `clickhouse-backup` compose service (alpine with crond) running `scripts/backup_clickhouse.sh` over HTTP with header credentials.
+- **Moves:** the script runs `SYSTEM STOP MOVES` before the backup and `SYSTEM START MOVES` after it, even if it fails. A move during a backup can remove parts the backup is reading.
+- **Target:** a separate bucket on Hetzner Object Storage for both Hetzner stacks, with its own credentials (`CH_BACKUP_*` env vars). The budget stack's MinIO runs on the same VM, so it would be lost along with the data it protects.
+- **Local dev:** no backups.
+- **AWS:** the existing daily cron gains `base_backup` and pruning.
+- **Restore:** `scripts/restore_clickhouse.sh` restores a chain into a named database (the default is a scratch database). The restore check compares row counts with the live tables.
+
+*Alternatives:*
+- Altinity `clickhouse-backup`. It has built-in retention and supports mixed local and `plain_rewritable` policies, but it's another tool to version and configure. Kept as a fallback if native pruning proves awkward.
+- A read replica. It protects against losing the node, not against `DROP` or a bad migration, and doubles the infrastructure. Deferred until stats need an uptime promise.
+
 ## Risks / Trade-offs
 
 - **[`uniqCombined` is approximate]** Unique counts can be off by about 1%. The spec allows 2%, and the dashboards show no exactness promise.
 - **[Bloom filter false positives]** A lookup may read a few extra granules. At 0.001 false-positive rate, the cost is negligible next to today's full scan.
 - **[Owner-only filters scan]** Queries filtered by `owner_id` without a workspace can't use the key prefix. If the API still makes such calls, they should pass the workspace; see Open Questions.
 - **[2 s batch window]** Clicks show up in stats up to about 2 s later than today. Still within `click-recording`'s "few seconds".
+- **[`plain_rewritable` could block future schema changes]** If the D7 test misses a case, a later `ALTER` on `click_stream` could be refused. Mitigation: the test covers ADD COLUMN, MODIFY TTL and DROP PARTITION, and the fallback (a plain S3 disk) needs only a config change before any data exists.
+- **[A backup chain depends on its full backup]** If a weekly full backup is corrupt, its incrementals are useless. Mitigation: the restore check runs against the newest chain after each full backup, and 4 chains are kept.
 - **[Cold reads on Hetzner hit S3]** Queries over raw clicks older than 30 days go to object storage. The 10 GiB cache covers repeat reads; the dashboards mostly read the local aggregate tables.
 - **[A smaller `mark_cache` could slow big scans]** It's tuned for this host size; raise it when ClickHouse gets its own node.
 
