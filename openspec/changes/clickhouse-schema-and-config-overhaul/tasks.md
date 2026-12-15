@@ -11,7 +11,7 @@
 
 - [x] 2.1 Add `redirect/clickhouse/config.d/tuning.xml` (memory limit via env substitution, caches, `max_concurrent_queries`, system-log TTLs and removals, native TCP port published nowhere). Verify: on the local stack, `SELECT name, value FROM system.server_settings WHERE name IN ('mark_cache_size','max_server_memory_usage','tcp_port')` shows the configured values and `SHOW TABLES FROM system LIKE 'trace_log'` returns nothing after a query.
 - [x] 2.2 Rewrite `redirect/clickhouse/config.d/storage.xml` to define policy `tiered` with volumes `hot` (default disk) and `cold` (local `cold_local` disk), with no MinIO. Verify: `SELECT policy_name, volume_name, disks FROM system.storage_policies WHERE policy_name = 'tiered'` lists both volumes.
-- [ ] 2.3 Update `redirect/docker-compose.yml`: pin the ClickHouse LTS patch tag, mount `tuning.xml`, set `mem_limit`, and drop ClickHouse's dependency on MinIO. Verify: `docker compose up clickhouse` becomes healthy and `SELECT version()` matches the pinned tag.
+- [x] 2.3 Update `redirect/docker-compose.yml`: pin the ClickHouse LTS patch tag, mount `tuning.xml`, set `mem_limit`, and drop ClickHouse's dependency on MinIO. Verify: `docker compose up clickhouse` becomes healthy and `SELECT version()` matches the pinned tag.
 - [x] 2.4 Hetzner: replace `infra/hetzner/clickhouse/storage.xml.template` with policy `tiered` (hot local, cold = 10 GiB `cache` disk over `s3_cold`, of the type chosen in 1.4, and `perform_ttl_move_on_insert = 0` on the cold volume). Add `tuning.xml`. In `docker-compose.data.yml`, pin the tag, move cold data to its own private bucket (`CH_COLD_BUCKET`), set `mem_limit`, publish only `${DATA_NODE_IP}:8123:8123`, and remove `9000`. Verify: `docker compose -f docker-compose.data.yml config` renders, and the rendered `storage.xml` contains the `cache` disk and an `s3_cold` disk of the type chosen in 1.4.
 - [x] 2.5 Hetzner budget: replace `infra/hetzner-budget/clickhouse/storage.xml.template` (now a plain `storage.xml`) with the local-only `tiered` policy, add `tuning.xml`, pin the tag, set `mem_limit`, and drop ClickHouse's S3 env vars and the `clickhouse` bucket from `minio-setup`. MinIO stays for route images. Verify: `docker compose config` renders and no ClickHouse setting references `minio`.
 - [x] 2.6 Update `infra/hetzner/README.md` and `infra/hetzner-budget/README.md` for the storage tiers, memory limits, the private-IP-only port and the pinned version. Verify: the README steps match the compose files.
@@ -25,8 +25,8 @@
 
 ## 4. Click writer (design D6)
 
-- [ ] 4.1 In `redirect/click-aggregator/src/lib.rs`, raise `MAX_BATCH` to 20,000 and `BATCH_TIME` to 2 s, and update the doc comments. Verify: the aggregator's existing tests pass, and on the local stack a click is visible in `click_stream` within 3 s of the redirect.
-- [ ] 4.2 Run the `click-recording` burst check (50,000 redirects at about 9,000/s) against the new schema. Verify: `SELECT count() FROM click_stream` is 50,000 and `SELECT sum(total_clicks) FROM clicks_daily` matches.
+- [x] 4.1 In `redirect/click-aggregator/src/lib.rs`, raise `MAX_BATCH` to 20,000 and `BATCH_TIME` to 2 s, and update the doc comments. Verify: the aggregator's existing tests pass, and on the local stack a click is visible in `click_stream` within 3 s of the redirect.
+- [x] 4.2 Run the `click-recording` burst check (50,000 redirects at about 9,000/s) against the new schema. Verify: `SELECT count() FROM click_stream` is 50,000 and `SELECT sum(total_clicks) FROM clicks_daily` matches.
 
 ## 5. Stats API (design D3, D4; specs `click-analytics`)
 
