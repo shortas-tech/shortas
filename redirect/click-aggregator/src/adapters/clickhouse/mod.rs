@@ -163,3 +163,80 @@ pub fn row(click: ClickStreamItem) -> Option<ClickStreamItemRow> {
         is_trackable: click.is_trackable.into(),
     })
 }
+
+/// Needs ClickHouse with the migrations applied:
+/// `CLICKS_CLICKHOUSE_URL`, `_USER`, `_PASSWORD` and `_DATABASE`.
+/// Run with `cargo test -p click-aggregator -- --ignored`.
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn store() -> (ClickhouseClickStreamStore, Client) {
+        let var = |name: &str| std::env::var(format!("CLICKS_CLICKHOUSE_{name}")).unwrap();
+        let settings = ClickStreamStoreConfig {
+            url: var("URL"),
+            database: var("DATABASE"),
+            table: "click_stream".into(),
+            user: Some(var("USER")),
+            password: Some(var("PASSWORD")),
+        };
+        let client = Client::default()
+            .with_url(&settings.url)
+            .with_database(&settings.database)
+            .with_user(var("USER"))
+            .with_password(var("PASSWORD"));
+        (ClickhouseClickStreamStore::new(&settings), client)
+    }
+
+    /// A full batch is stored in one INSERT, and every aggregate table counts it.
+    #[tokio::test]
+    #[ignore]
+    async fn a_full_batch_is_stored_and_aggregated() {
+        let (store, client) = store();
+        let workspace = format!("w-{}", Utc::now().timestamp_nanos_opt().unwrap());
+        let rows: Vec<ClickStreamItemRow> = (0..20_000u32)
+            .map(|n| ClickStreamItemRow {
+                id: format!("{workspace}-{n}"),
+                owner_id: "o".into(),
+                creator_id: "c".into(),
+                route_id: format!("r{}", n % 4),
+                workspace_id: workspace.clone(),
+                created: Utc::now() - chrono::Duration::days(i64::from(n % 3)),
+                dest: "https://example.com".into(),
+                // 200 x 7 = 1,400 distinct addresses
+                ip: format!("10.0.{}.{}", n % 200, n % 7),
+                continent: "EU".into(),
+                country: if n % 2 == 0 { "DE" } else { "_unknown" }.into(),
+                location: "Berlin".into(),
+                os_family: "iOS".into(),
+                os_version: "17".into(),
+                user_agent_family: "Safari".into(),
+                user_agent_version: "17".into(),
+                device_brand: "Apple".into(),
+                device_family: "iPhone".into(),
+                device_model: "iPhone".into(),
+                session_first: Utc::now(),
+                session_clicks: 1,
+                is_unique: u8::from(n % 5 == 0),
+                is_bot: u8::from(n % 10 == 0),
+                is_trackable: u8::from(n % 4 == 0),
+            })
+            .collect();
+        store.insert(&rows).await.unwrap();
+
+        let count = |sql: &'static str| {
+            let client = client.clone();
+            let workspace = workspace.clone();
+            async move { client.query(sql).bind(workspace).fetch_one::<u64>().await.unwrap() }
+        };
+        assert_eq!(count("SELECT count() FROM click_stream WHERE workspace_id = ?").await, 20_000);
+        assert_eq!(count("SELECT sum(total_clicks) FROM clicks_daily WHERE workspace_id = ?").await, 20_000);
+        assert_eq!(count("SELECT sum(total_clicks) FROM clicks_hourly WHERE workspace_id = ?").await, 20_000);
+        assert_eq!(count("SELECT sum(total_clicks) FROM clicks_geo_daily WHERE workspace_id = ?").await, 10_000);
+        assert_eq!(count("SELECT sum(clicks) FROM trackable_clicks_daily WHERE workspace_id = ?").await, 5_000);
+        assert_eq!(
+            count("SELECT uniqCombinedMerge(unique_ips) FROM clicks_daily WHERE workspace_id = ?").await,
+            1_400
+        );
+    }
+}

@@ -11,10 +11,14 @@ use tokio_util::sync::CancellationToken;
 use adapters::clickhouse::ClickhouseClickStreamStore;
 pub use settings::Settings;
 
-/// Most clicks in one INSERT, and so the most a crash can store twice.
-const MAX_BATCH: usize = 1_000;
-/// Longest a click waits for others before its batch is stored.
-const BATCH_TIME: Duration = Duration::from_millis(500);
+/// Most clicks in one INSERT, and so the most a crash can store twice. Each
+/// INSERT also writes a part to every aggregate table, so fewer, larger
+/// INSERTs mean far fewer parts for ClickHouse to merge. A burst of about
+/// 9,000 clicks a second fills one batch every 2 seconds.
+const MAX_BATCH: usize = 20_000;
+/// Longest a click waits for others before its batch is stored. Clicks still
+/// reach the stats within a few seconds.
+const BATCH_TIME: Duration = Duration::from_secs(2);
 
 /// Adds the reader, which stores clicks from the stream until `token` is
 /// cancelled, reconnecting after stream errors.

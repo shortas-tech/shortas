@@ -30,10 +30,10 @@
 
 ## 5. Stats API (design D3, D4; specs `click-analytics`)
 
-- [ ] 5.1 In `clickstream_store.rs`, move every query to bound HTTP parameters and remove `escape_sql_string`. Verify: unit tests assert the generated SQL contains `{workspace_id:String}`-style placeholders and no literal filter values.
-- [ ] 5.2 Point the daily stats and route performance at `clicks_daily`, hourly stats and traffic type at `clicks_hourly`, and the other stats at their `clicks_*_daily` tables. Read distinct counts with `uniqCombinedMerge`. Verify: endpoint DTO fields are unchanged (existing DTO tests pass).
-- [ ] 5.3 List raw clicks with `ORDER BY created DESC, id DESC`. Verify: a test inserts 120 clicks and checks pages of 50, 50 and 20, newest first, with a total of 120 (spec: Raw clicks are listed newest first).
-- [ ] 5.4 Add integration tests against ClickHouse for the `click-analytics` scenarios:
+- [x] 5.1 In `clickstream_store.rs`, move every query to bound HTTP parameters and remove `escape_sql_string`. Verify: unit tests assert the generated SQL contains `{workspace_id:String}`-style placeholders and no literal filter values.
+- [x] 5.2 Point the daily stats and route performance at `clicks_daily`, hourly stats and traffic type at `clicks_hourly`, and the other stats at their `clicks_*_daily` tables. Read distinct counts with `uniqCombinedMerge`. Verify: endpoint DTO fields are unchanged (existing DTO tests pass).
+- [x] 5.3 List raw clicks with `ORDER BY created DESC, id DESC`. Verify: a test inserts 120 clicks and checks pages of 50, 50 and 20, newest first, with a total of 120 (spec: Raw clicks are listed newest first).
+- [x] 5.4 Add integration tests against ClickHouse for the `click-analytics` scenarios:
   - totals over 50 batches, before and after `OPTIMIZE TABLE ... FINAL`
   - bot/human split
   - one IP over 7 days and over 20 batches has 1 unique IP
