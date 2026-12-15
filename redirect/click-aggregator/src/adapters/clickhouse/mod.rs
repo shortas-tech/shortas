@@ -255,7 +255,12 @@ mod tests {
             1_400
         );
         assert_eq!(count("SELECT sum(total_clicks) FROM clicks_sources_daily WHERE workspace_id = ?").await, 20_000);
-        assert_eq!(count("SELECT sum(total_clicks) FROM clicks_variants_daily WHERE workspace_id = ?").await, 10_000);
+        // Plain-route clicks are kept under variant ''
+        assert_eq!(count("SELECT sum(total_clicks) FROM clicks_variants_daily WHERE workspace_id = ?").await, 20_000);
+        assert_eq!(
+            count("SELECT sum(total_clicks) FROM clicks_variants_daily WHERE workspace_id = ? AND variant != ''").await,
+            10_000
+        );
         assert_eq!(
             count("SELECT sum(clicks) FROM trackable_clicks_variant_daily WHERE workspace_id = ?").await,
             5_000

@@ -5,6 +5,7 @@ use chrono::{DateTime, Utc};
 use tracing::{debug, error, warn};
 use crate::core::clickstream_store::ClickStreamStore;
 use crate::model::clickstream::{ClickStreamItem, ClickStreamQuery, ClickStreamResponse};
+use crate::dto::clickstream_dto::{ActivityCellDto, SourcesStatsDto, SummaryStatsDto, VariantsStatsDto};
 
 /// Custom deserializer for ClickHouse UInt8 (0/1) to bool
 fn deserialize_uint8_as_bool<'de, D>(deserializer: D) -> Result<bool, D::Error>
@@ -395,6 +396,121 @@ fn traffic_type_sql(owner_id: Option<&str>, workspace_id: Option<&str>, route_id
     )
 }
 
+/// Aggregate-table filters with a period of days.
+fn daily_filter(owner_id: Option<&str>, workspace_id: Option<&str>, route_id: Option<&str>, from_date: Option<&str>, to_date: Option<&str>) -> Filter {
+    let mut filter = stats_filter(owner_id, workspace_id, route_id);
+    filter.period("date", true, from_date, to_date);
+    filter
+}
+
+/// Totals of the whole period. Distinct visitors are merged across the
+/// period, never added up per day.
+fn summary_sql(owner_id: Option<&str>, workspace_id: Option<&str>, route_id: Option<&str>, from_date: Option<&str>, to_date: Option<&str>) -> Sql {
+    let filter = daily_filter(owner_id, workspace_id, route_id, from_date, to_date);
+    Sql::new(
+        format!(
+            "SELECT sum(total_clicks) AS total_clicks, sum(unique_clicks) AS unique_clicks, \
+             sum(bot_clicks) AS bot_clicks, uniqCombinedMerge(unique_ips) AS visitors \
+             FROM clicks_daily {} FORMAT JSONEachRow",
+            filter.where_clause()
+        ),
+        filter,
+    )
+}
+
+/// Whether ClickHouse knows time zone `tz`.
+fn time_zone_sql(tz: &str) -> Sql {
+    let filter = Filter { conditions: vec![], params: vec![("tz".into(), tz.into())] };
+    Sql::new(
+        "SELECT count() AS count FROM system.time_zones WHERE time_zone = {tz:String} FORMAT JSONEachRow".into(),
+        filter,
+    )
+}
+
+/// Clicks per weekday and hour of day in time zone `tz`. The hours are
+/// stored in UTC, so in a zone with a half-hour offset each hour is counted
+/// in the local hour it starts in.
+fn activity_sql(owner_id: Option<&str>, workspace_id: Option<&str>, route_id: Option<&str>, from_date: Option<&str>, to_date: Option<&str>, tz: &str) -> Sql {
+    let mut filter = stats_filter(owner_id, workspace_id, route_id);
+    filter.period("toDate(hour)", true, from_date, to_date);
+    filter.params.push(("tz".into(), tz.into()));
+    Sql::new(
+        format!(
+            "SELECT toDayOfWeek(toTimeZone(hour, {{tz:String}})) AS weekday, \
+             toHour(toTimeZone(hour, {{tz:String}})) AS hour_of_day, \
+             sum(total_clicks) AS total_clicks, sum(unique_clicks) AS unique_clicks \
+             FROM clicks_hourly {} \
+             GROUP BY weekday, hour_of_day ORDER BY weekday, hour_of_day FORMAT JSONEachRow",
+            filter.where_clause()
+        ),
+        filter,
+    )
+}
+
+/// The largest traffic sources, most clicks first.
+fn sources_sql(owner_id: Option<&str>, workspace_id: Option<&str>, route_id: Option<&str>, from_date: Option<&str>, to_date: Option<&str>, limit: Option<u32>) -> Sql {
+    let filter = daily_filter(owner_id, workspace_id, route_id, from_date, to_date);
+    Sql::new(
+        format!(
+            "SELECT source, sum(total_clicks) AS total_clicks, sum(unique_clicks) AS unique_clicks, \
+             uniqCombinedMerge(unique_ips) AS unique_ips \
+             FROM clicks_sources_daily {} \
+             GROUP BY source ORDER BY total_clicks DESC, source LIMIT {} FORMAT JSONEachRow",
+            filter.where_clause(),
+            limit.unwrap_or(10).clamp(1, 100)
+        ),
+        filter,
+    )
+}
+
+/// Clicks per variant, most clicks first. Clicks on routes without
+/// conditional routing (variant '') are left out of the rows.
+fn variants_sql(owner_id: Option<&str>, workspace_id: Option<&str>, route_id: Option<&str>, from_date: Option<&str>, to_date: Option<&str>) -> Sql {
+    let mut filter = daily_filter(owner_id, workspace_id, route_id, from_date, to_date);
+    filter.conditions.push("variant != ''".into());
+    Sql::new(
+        format!(
+            "SELECT variant, sum(total_clicks) AS total_clicks, sum(unique_clicks) AS unique_clicks, \
+             uniqCombinedMerge(unique_ips) AS unique_ips \
+             FROM clicks_variants_daily {} \
+             GROUP BY variant ORDER BY total_clicks DESC, variant LIMIT 100 FORMAT JSONEachRow",
+            filter.where_clause()
+        ),
+        filter,
+    )
+}
+
+/// For a breakdown table that holds only recorded clicks: its clicks, the
+/// clicks of its value `empty` (when given), and all clicks of the period.
+fn recorded_totals_sql(table: &str, empty: Option<&str>, owner_id: Option<&str>, workspace_id: Option<&str>, route_id: Option<&str>, from_date: Option<&str>, to_date: Option<&str>) -> Sql {
+    let filter = daily_filter(owner_id, workspace_id, route_id, from_date, to_date);
+    let w = filter.where_clause();
+    let empty = match empty {
+        Some(column) => format!("(SELECT sumIf(total_clicks, {column} = '') FROM {table} {w})"),
+        None => "0".into(),
+    };
+    Sql::new(
+        format!(
+            "SELECT (SELECT sum(total_clicks) FROM {table} {w}) AS recorded, {empty} AS empty, \
+             (SELECT sum(total_clicks) FROM clicks_daily {w}) AS total FORMAT JSONEachRow"
+        ),
+        filter,
+    )
+}
+
+/// The first day of `table`'s data, from its parts' metadata, so without
+/// reading the table.
+fn first_day_sql(table: &str) -> Sql {
+    Sql::new(
+        format!(
+            "SELECT toString(min(min_date)) AS day FROM system.parts \
+             WHERE database = currentDatabase() AND table = '{table}' AND active AND rows > 0 \
+             FORMAT JSONEachRow"
+        ),
+        Filter::default(),
+    )
+}
+
 /// Filters on raw clicks.
 fn clickstream_filter(query: &ClickStreamQuery) -> Filter {
     let mut filter = Filter::default();
@@ -507,6 +623,36 @@ impl ClickHouseClickStreamStore {
 
     async fn rows<T: for<'de> Deserialize<'de>>(&self, sql: &Sql) -> Result<Vec<T>> {
         Ok(parse_rows(&self.fetch(sql).await?))
+    }
+
+    /// The single row of `sql`.
+    async fn one<T: for<'de> Deserialize<'de>>(&self, sql: &Sql) -> Result<T> {
+        let text = self.fetch(sql).await?;
+        let line = text.lines().next().ok_or_else(|| anyhow::anyhow!("no row returned"))?;
+        Ok(serde_json::from_str(line)?)
+    }
+
+    /// Recorded, empty-value and all clicks for a breakdown table; see
+    /// `recorded_totals_sql`.
+    async fn recorded_totals(&self, sql: &Sql) -> Result<(u64, u64, u64)> {
+        #[derive(Deserialize)]
+        struct Totals {
+            recorded: u64,
+            empty: u64,
+            total: u64,
+        }
+        let t: Totals = self.one(sql).await?;
+        Ok((t.recorded, t.empty, t.total))
+    }
+
+    /// The first day of `table`'s data, or `None` while it is empty.
+    async fn first_day(&self, table: &str) -> Result<Option<String>> {
+        #[derive(Deserialize)]
+        struct Day {
+            day: String,
+        }
+        let Day { day } = self.one(&first_day_sql(table)).await?;
+        Ok((day != "1970-01-01").then_some(day))
     }
 
     /// Convert ClickStreamRow to ClickStreamItem
@@ -689,6 +835,78 @@ impl ClickStreamStore for ClickHouseClickStreamStore {
             })
             .collect())
     }
+
+    async fn get_summary_stats(&self, owner_id: Option<&str>, workspace_id: Option<&str>, route_id: Option<&str>, from_date: Option<&str>, to_date: Option<&str>) -> Result<SummaryStatsDto> {
+        #[derive(Deserialize)]
+        struct SummaryRow {
+            total_clicks: u64,
+            unique_clicks: u64,
+            bot_clicks: u64,
+            visitors: u64,
+        }
+        let row: SummaryRow = self.one(&summary_sql(owner_id, workspace_id, route_id, from_date, to_date)).await?;
+        Ok(SummaryStatsDto {
+            total_clicks: row.total_clicks,
+            unique_clicks: row.unique_clicks,
+            bot_clicks: row.bot_clicks,
+            human_clicks: row.total_clicks.saturating_sub(row.bot_clicks),
+            visitors: row.visitors,
+        })
+    }
+
+    async fn get_activity_stats(&self, owner_id: Option<&str>, workspace_id: Option<&str>, route_id: Option<&str>, from_date: Option<&str>, to_date: Option<&str>, tz: &str) -> Result<Option<Vec<ActivityCellDto>>> {
+        let known: CountRow = self.one(&time_zone_sql(tz)).await?;
+        if known.count == 0 {
+            return Ok(None);
+        }
+
+        #[derive(Deserialize)]
+        struct ActivityRow {
+            weekday: u8,
+            hour_of_day: u8,
+            total_clicks: u64,
+            unique_clicks: u64,
+        }
+        let rows: Vec<ActivityRow> = self.rows(&activity_sql(owner_id, workspace_id, route_id, from_date, to_date, tz)).await?;
+        Ok(Some(
+            rows.into_iter()
+                .map(|row| ActivityCellDto {
+                    weekday: row.weekday,
+                    hour: row.hour_of_day,
+                    total_clicks: row.total_clicks,
+                    unique_clicks: row.unique_clicks,
+                })
+                .collect(),
+        ))
+    }
+
+    async fn get_sources_stats(&self, owner_id: Option<&str>, workspace_id: Option<&str>, route_id: Option<&str>, from_date: Option<&str>, to_date: Option<&str>, limit: Option<u32>) -> Result<SourcesStatsDto> {
+        const TABLE: &str = "clicks_sources_daily";
+        let sources = self.rows(&sources_sql(owner_id, workspace_id, route_id, from_date, to_date, limit)).await?;
+        let (recorded, _, total) = self
+            .recorded_totals(&recorded_totals_sql(TABLE, None, owner_id, workspace_id, route_id, from_date, to_date))
+            .await?;
+        Ok(SourcesStatsDto {
+            sources,
+            recorded_clicks: recorded,
+            not_recorded: total.saturating_sub(recorded),
+            recorded_since: self.first_day(TABLE).await?,
+        })
+    }
+
+    async fn get_variants_stats(&self, owner_id: Option<&str>, workspace_id: Option<&str>, route_id: Option<&str>, from_date: Option<&str>, to_date: Option<&str>) -> Result<VariantsStatsDto> {
+        const TABLE: &str = "clicks_variants_daily";
+        let variants = self.rows(&variants_sql(owner_id, workspace_id, route_id, from_date, to_date)).await?;
+        let (recorded, no_variant, total) = self
+            .recorded_totals(&recorded_totals_sql(TABLE, Some("variant"), owner_id, workspace_id, route_id, from_date, to_date))
+            .await?;
+        Ok(VariantsStatsDto {
+            variants,
+            no_variant,
+            not_recorded: total.saturating_sub(recorded),
+            recorded_since: self.first_day(TABLE).await?,
+        })
+    }
 }
 
 #[cfg(test)]
@@ -730,6 +948,25 @@ mod tests {
         assert!(f(route_performance_sql(None, w, None, None, None, None)).contains("FROM clicks_daily "));
         assert!(f(top_destinations_sql(None, w, None, None, None, None)).contains("FROM clicks_destinations_daily "));
         assert!(f(traffic_type_sql(None, w, None, None, None)).contains("FROM clicks_hourly "));
+    }
+
+    #[test]
+    fn new_breakdowns_read_their_tables_with_parameters() {
+        let w = Some("ws-1");
+        assert!(summary_sql(None, w, None, None, None).text.contains("uniqCombinedMerge(unique_ips) AS visitors"));
+        assert!(sources_sql(None, w, None, None, None, None).text.contains("FROM clicks_sources_daily "));
+        assert!(sources_sql(None, w, None, None, None, Some(10_000)).text.contains("LIMIT 100 "));
+        let variants = variants_sql(None, w, Some("r1"), None, None).text;
+        assert!(variants.contains("FROM clicks_variants_daily ") && variants.contains("variant != ''"), "{variants}");
+
+        let hostile = "UTC') OR 1=1 --";
+        for sql in [activity_sql(None, w, None, None, None, hostile), time_zone_sql(hostile)] {
+            assert!(sql.text.contains("{tz:String}"), "{}", sql.text);
+            assert!(!sql.text.contains(hostile), "the time zone leaked into the SQL: {}", sql.text);
+            assert_eq!(param(&sql, "tz"), Some(hostile));
+        }
+        let totals = recorded_totals_sql("clicks_variants_daily", Some("variant"), None, w, None, None, None).text;
+        assert!(totals.contains("FROM clicks_daily ") && totals.contains("sumIf(total_clicks, variant = '')"), "{totals}");
     }
 
     #[test]

@@ -3,7 +3,8 @@ use tracing::error;
 use crate::adapters::api::app_state::AppState;
 use crate::dto::clickstream_dto::{
     DailyStatsDto, HourlyStatsDto, GeographicStatsDto, DeviceStatsDto,
-    BrowserStatsDto, RoutePerformanceDto, TopDestinationDto, TrafficTypeStatsDto
+    BrowserStatsDto, RoutePerformanceDto, TopDestinationDto, TrafficTypeStatsDto,
+    SummaryStatsDto, ActivityCellDto, SourcesStatsDto, VariantsStatsDto,
 };
 use crate::core::clickstream_store::ClickStreamStore;
 
@@ -455,6 +456,163 @@ pub async fn get_traffic_type_stats(
     }
 }
 
+/// Filters shared by the period statistics below.
+struct PeriodQuery {
+    owner_id: Option<String>,
+    workspace_id: Option<String>,
+    route_id: Option<String>,
+    from_date: Option<String>,
+    to_date: Option<String>,
+}
+
+impl PeriodQuery {
+    fn of(req: &mut Request) -> Self {
+        Self {
+            owner_id: req.query::<String>("owner_id"),
+            workspace_id: req.query::<String>("workspace_id"),
+            route_id: req.query::<String>("route_id"),
+            from_date: req.query::<String>("from_date"),
+            to_date: req.query::<String>("to_date"),
+        }
+    }
+}
+
+fn internal_error(res: &mut Response, what: &str, e: anyhow::Error) {
+    error!("Error fetching {what}: {e:?}");
+    res.status_code(salvo::http::StatusCode::INTERNAL_SERVER_ERROR);
+    res.render(Json(serde_json::json!({"error": format!("Failed to fetch {what}")})));
+}
+
+fn no_state(res: &mut Response) {
+    res.status_code(salvo::http::StatusCode::INTERNAL_SERVER_ERROR);
+    res.render(Json(serde_json::json!({"error": "Failed to get application state"})));
+}
+
+/// Totals of a whole period, with distinct visitors counted once across it
+#[endpoint(
+    operation_id = "get_summary_stats",
+    summary = "Get period totals",
+    description = "Clicks, sessions (unique clicks), bot and human clicks, and distinct visitors counted once across the whole period",
+    parameters(
+        ("owner_id" = Option<String>, Query, description = "Filter by owner ID"),
+        ("workspace_id" = Option<String>, Query, description = "Filter by workspace ID"),
+        ("route_id" = Option<String>, Query, description = "Filter by route ID"),
+        ("from_date" = Option<String>, Query, description = "Start date (YYYY-MM-DD)"),
+        ("to_date" = Option<String>, Query, description = "End date (YYYY-MM-DD)")
+    ),
+    responses(
+        (status_code = 200, description = "Period totals", body = SummaryStatsDto)
+    ),
+    security(("BearerAuth" = []))
+)]
+pub async fn get_summary_stats(req: &mut Request, res: &mut Response, depot: &mut Depot) {
+    let Ok(app_state) = depot.obtain::<AppState>() else { return no_state(res) };
+    let q = PeriodQuery::of(req);
+    match app_state.clickstream_store.get_summary_stats(
+        q.owner_id.as_deref(), q.workspace_id.as_deref(), q.route_id.as_deref(),
+        q.from_date.as_deref(), q.to_date.as_deref(),
+    ).await {
+        Ok(stats) => res.render(Json(stats)),
+        Err(e) => internal_error(res, "summary statistics", e),
+    }
+}
+
+/// Clicks per weekday and hour of day
+#[endpoint(
+    operation_id = "get_activity_stats",
+    summary = "Get clicks by weekday and hour",
+    description = "Clicks per weekday (1 = Monday) and hour of day in the given time zone",
+    parameters(
+        ("owner_id" = Option<String>, Query, description = "Filter by owner ID"),
+        ("workspace_id" = Option<String>, Query, description = "Filter by workspace ID"),
+        ("route_id" = Option<String>, Query, description = "Filter by route ID"),
+        ("from_date" = Option<String>, Query, description = "Start date (YYYY-MM-DD)"),
+        ("to_date" = Option<String>, Query, description = "End date (YYYY-MM-DD)"),
+        ("tz" = Option<String>, Query, description = "IANA time zone, such as Europe/Kyiv (default UTC)")
+    ),
+    responses(
+        (status_code = 200, description = "Clicks per weekday and hour", body = Vec<ActivityCellDto>),
+        (status_code = 400, description = "Unknown time zone")
+    ),
+    security(("BearerAuth" = []))
+)]
+pub async fn get_activity_stats(req: &mut Request, res: &mut Response, depot: &mut Depot) {
+    let Ok(app_state) = depot.obtain::<AppState>() else { return no_state(res) };
+    let q = PeriodQuery::of(req);
+    let tz = req.query::<String>("tz").unwrap_or_else(|| "UTC".into());
+    match app_state.clickstream_store.get_activity_stats(
+        q.owner_id.as_deref(), q.workspace_id.as_deref(), q.route_id.as_deref(),
+        q.from_date.as_deref(), q.to_date.as_deref(), &tz,
+    ).await {
+        Ok(Some(cells)) => res.render(Json(cells)),
+        Ok(None) => {
+            res.status_code(salvo::http::StatusCode::BAD_REQUEST);
+            res.render(Json(serde_json::json!({"error": "Unknown time zone"})));
+        }
+        Err(e) => internal_error(res, "activity statistics", e),
+    }
+}
+
+/// Clicks per traffic source
+#[endpoint(
+    operation_id = "get_sources_stats",
+    summary = "Get clicks by traffic source",
+    description = "The largest traffic sources (app:<slug>, _direct or a referrer host), with the clicks made before sources were recorded",
+    parameters(
+        ("owner_id" = Option<String>, Query, description = "Filter by owner ID"),
+        ("workspace_id" = Option<String>, Query, description = "Filter by workspace ID"),
+        ("route_id" = Option<String>, Query, description = "Filter by route ID"),
+        ("from_date" = Option<String>, Query, description = "Start date (YYYY-MM-DD)"),
+        ("to_date" = Option<String>, Query, description = "End date (YYYY-MM-DD)"),
+        ("limit" = Option<u32>, Query, description = "Number of sources to list (default 10, at most 100)")
+    ),
+    responses(
+        (status_code = 200, description = "Clicks by traffic source", body = SourcesStatsDto)
+    ),
+    security(("BearerAuth" = []))
+)]
+pub async fn get_sources_stats(req: &mut Request, res: &mut Response, depot: &mut Depot) {
+    let Ok(app_state) = depot.obtain::<AppState>() else { return no_state(res) };
+    let q = PeriodQuery::of(req);
+    let limit = req.query::<u32>("limit");
+    match app_state.clickstream_store.get_sources_stats(
+        q.owner_id.as_deref(), q.workspace_id.as_deref(), q.route_id.as_deref(),
+        q.from_date.as_deref(), q.to_date.as_deref(), limit,
+    ).await {
+        Ok(stats) => res.render(Json(stats)),
+        Err(e) => internal_error(res, "source statistics", e),
+    }
+}
+
+/// Clicks per variant of conditional routes
+#[endpoint(
+    operation_id = "get_variants_stats",
+    summary = "Get clicks by variant",
+    description = "Clicks per variant (matched rule key, or _default) of conditional routes, with the clicks made before variants were recorded",
+    parameters(
+        ("owner_id" = Option<String>, Query, description = "Filter by owner ID"),
+        ("workspace_id" = Option<String>, Query, description = "Filter by workspace ID"),
+        ("route_id" = Option<String>, Query, description = "Filter by route ID"),
+        ("from_date" = Option<String>, Query, description = "Start date (YYYY-MM-DD)"),
+        ("to_date" = Option<String>, Query, description = "End date (YYYY-MM-DD)")
+    ),
+    responses(
+        (status_code = 200, description = "Clicks by variant", body = VariantsStatsDto)
+    ),
+    security(("BearerAuth" = []))
+)]
+pub async fn get_variants_stats(req: &mut Request, res: &mut Response, depot: &mut Depot) {
+    let Ok(app_state) = depot.obtain::<AppState>() else { return no_state(res) };
+    let q = PeriodQuery::of(req);
+    match app_state.clickstream_store.get_variants_stats(
+        q.owner_id.as_deref(), q.workspace_id.as_deref(), q.route_id.as_deref(),
+        q.from_date.as_deref(), q.to_date.as_deref(),
+    ).await {
+        Ok(stats) => res.render(Json(stats)),
+        Err(e) => internal_error(res, "variant statistics", e),
+    }
+}
+
 /// Create the statistics API routes
 pub fn stats_routes() -> Router {
     Router::with_path("/stats")
@@ -466,4 +624,8 @@ pub fn stats_routes() -> Router {
         .push(Router::with_path("/route-performance").get(get_route_performance))
         .push(Router::with_path("/top-destinations").get(get_top_destinations))
         .push(Router::with_path("/traffic-types").get(get_traffic_type_stats))
+        .push(Router::with_path("/summary").get(get_summary_stats))
+        .push(Router::with_path("/activity").get(get_activity_stats))
+        .push(Router::with_path("/sources").get(get_sources_stats))
+        .push(Router::with_path("/variants").get(get_variants_stats))
 }

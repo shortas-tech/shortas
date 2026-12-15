@@ -59,9 +59,10 @@ FROM click_stream
 WHERE source != '_unrecorded'
 GROUP BY workspace_id, route_id, owner_id, date, source;
 
--- Daily totals per variant of a conditional route. Clicks on routes without
--- conditional routing, and clicks whose variant was not recorded, are left
--- out.
+-- Daily totals per variant of a conditional route. Clicks whose variant was
+-- not recorded are left out. Clicks on routes without conditional routing
+-- are kept under variant '' (one row per route and day), so that a route
+-- that gains rules later does not count its earlier clicks as not recorded.
 CREATE TABLE IF NOT EXISTS clicks_variants_daily (
     workspace_id String,
     route_id String,
@@ -86,7 +87,7 @@ SELECT
     sum(is_unique) AS unique_clicks,
     uniqCombinedState(ip) AS unique_ips
 FROM click_stream
-WHERE variant NOT IN ('', '_unrecorded')
+WHERE variant != '_unrecorded'
 GROUP BY workspace_id, route_id, owner_id, date, variant;
 
 -- Daily trackable clicks per variant: the conversion-rate denominators of

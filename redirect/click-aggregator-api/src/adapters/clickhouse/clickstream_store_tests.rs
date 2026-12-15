@@ -34,6 +34,12 @@ struct Clicks<'a> {
     is_bot: bool,
     dest: &'a str,
     browser: (&'a str, &'a str),
+    /// UTC hour of the day the clicks are made in
+    hour: u32,
+    /// Stored as given; "_unrecorded" is a click from before they were recorded
+    referrer: &'a str,
+    in_app: &'a str,
+    variant: &'a str,
 }
 
 impl Default for Clicks<'_> {
@@ -46,6 +52,10 @@ impl Default for Clicks<'_> {
             is_bot: false,
             dest: "https://a.example",
             browser: ("Chrome", "120"),
+            hour: 12,
+            referrer: "_unrecorded",
+            in_app: "_unrecorded",
+            variant: "_unrecorded",
         }
     }
 }
@@ -101,11 +111,13 @@ impl Db {
         let sql = format!(
             "INSERT INTO click_stream (id, owner_id, creator_id, route_id, workspace_id, created, dest, ip,
                 continent, country, location, os_family, os_version, user_agent_family, user_agent_version,
-                device_brand, device_family, device_model, session_first, session_clicks, is_unique, is_bot, is_trackable)
+                device_brand, device_family, device_model, session_first, session_clicks, is_unique, is_bot, is_trackable,
+                referrer_host, in_app, variant)
              SELECT toString(generateUUIDv4()), 'owner', 'creator', {{route:String}}, {{ws:String}},
-                toDateTime64({{day:String}}, 3) + INTERVAL 12 HOUR + toIntervalMillisecond(number),
+                toDateTime64({{day:String}}, 3, 'UTC') + toIntervalHour({{hour:UInt32}}) + toIntervalMillisecond(number),
                 {{dest:String}}, {ip}, 'EU', 'DE', 'Berlin', 'iOS', '17', {{browser:String}}, {{version:String}},
-                'Apple', 'iPhone', 'iPhone', toDateTime64(0, 3), 0, 0, {{bot:UInt8}}, 0
+                'Apple', 'iPhone', 'iPhone', toDateTime64(0, 3), 0, 0, {{bot:UInt8}}, 0,
+                {{referrer:String}}, {{in_app:String}}, {{variant:String}}
              FROM numbers({{n:UInt64}})",
             ip = c.ip
         );
@@ -120,6 +132,10 @@ impl Db {
                 ("version", c.browser.1.into()),
                 ("bot", u8::from(c.is_bot).to_string()),
                 ("n", c.n.to_string()),
+                ("hour", c.hour.to_string()),
+                ("referrer", c.referrer.into()),
+                ("in_app", c.in_app.into()),
+                ("variant", c.variant.into()),
             ],
         )
         .await;
@@ -127,7 +143,10 @@ impl Db {
 
     /// Merges every part of the aggregate tables, as background merges would.
     async fn merge(&self) {
-        for table in ["clicks_daily", "clicks_hourly", "clicks_browser_daily", "clicks_destinations_daily", "clicks_geo_daily"] {
+        for table in [
+            "clicks_daily", "clicks_hourly", "clicks_browser_daily", "clicks_destinations_daily", "clicks_geo_daily",
+            "clicks_sources_daily", "clicks_variants_daily",
+        ] {
             self.run(&format!("OPTIMIZE TABLE {table} FINAL"), &[]).await;
         }
     }
@@ -342,4 +361,95 @@ async fn daily_totals_survive_deleting_old_raw_clicks() {
     let date = day(days_ago).to_string();
     let daily = db.store.get_daily_stats(None, db.ws(), None, Some(&date), Some(&date)).await.unwrap();
     assert_eq!(daily.iter().map(|d| d.total_clicks).sum::<u64>(), 4);
+}
+
+/// Spec: Visitors shown beside clicks — a daily returning visitor.
+#[tokio::test]
+#[ignore]
+async fn summary_counts_a_daily_visitor_once() {
+    let db = Db::new();
+    for days_ago in 1..=7 {
+        db.clicks(Clicks { days_ago, ..Default::default() }).await;
+    }
+    let (from, to) = db.week();
+    let s = db.store.get_summary_stats(None, db.ws(), Some("r1"), Some(&from), Some(&to)).await.unwrap();
+    assert_eq!((s.total_clicks, s.visitors, s.bot_clicks, s.human_clicks), (7, 1, 0, 7));
+
+    let empty = db.store.get_summary_stats(None, Some("no-such-workspace"), None, None, None).await.unwrap();
+    assert_eq!((empty.total_clicks, empty.visitors), (0, 0));
+}
+
+/// Spec: Activity heatmap — time zone.
+#[tokio::test]
+#[ignore]
+async fn activity_is_counted_in_the_requested_time_zone() {
+    use chrono::Datelike;
+    let db = Db::new();
+    db.clicks(Clicks { n: 5, hour: 7, ..Default::default() }).await;
+    let (from, to) = db.week();
+    let weekday = day(3).weekday().number_from_monday() as u8;
+    let cells = |tz: &'static str| {
+        let (db, from, to) = (&db, from.clone(), to.clone());
+        async move {
+            db.store
+                .get_activity_stats(None, db.ws(), None, Some(&from), Some(&to), tz)
+                .await
+                .unwrap()
+                .map(|cells| cells.iter().map(|c| (c.weekday, c.hour, c.total_clicks)).collect::<Vec<_>>())
+        }
+    };
+    assert_eq!(cells("UTC").await, Some(vec![(weekday, 7, 5)]));
+    // +9, no daylight saving
+    assert_eq!(cells("Asia/Tokyo").await, Some(vec![(weekday, 16, 5)]));
+    // +5:30: the 07:00 UTC hour starts at 12:30
+    assert_eq!(cells("Asia/Kolkata").await, Some(vec![(weekday, 12, 5)]));
+    assert_eq!(cells("Nowhere/Fake").await, None);
+}
+
+/// Spec: Clicks by source — two sources; Source data begins at its launch.
+#[tokio::test]
+#[ignore]
+async fn sources_split_recorded_clicks_and_count_older_ones_as_not_recorded() {
+    let db = Db::new();
+    db.clicks(Clicks { n: 70, referrer: "news.example.com", in_app: "", ..Default::default() }).await;
+    db.clicks(Clicks { n: 30, referrer: "", in_app: "", ..Default::default() }).await;
+    // An in-app browser wins over its referrer
+    db.clicks(Clicks { n: 5, referrer: "l.instagram.com", in_app: "instagram", ..Default::default() }).await;
+    // Made before sources were recorded
+    db.clicks(Clicks { n: 40, days_ago: 6, ..Default::default() }).await;
+    let (from, to) = db.week();
+
+    let read = || db.store.get_sources_stats(None, db.ws(), None, Some(&from), Some(&to), None);
+    let before = read().await.unwrap();
+    db.merge().await;
+    let after = read().await.unwrap();
+    for s in [before, after] {
+        let rows: Vec<_> = s.sources.iter().map(|r| (r.source.as_str(), r.total_clicks)).collect();
+        assert_eq!(rows, [("news.example.com", 70), ("_direct", 30), ("app:instagram", 5)]);
+        assert_eq!((s.recorded_clicks, s.not_recorded), (105, 40));
+        assert!(s.recorded_since.is_some());
+    }
+
+    let top = db.store.get_sources_stats(None, db.ws(), None, Some(&from), Some(&to), Some(1)).await.unwrap();
+    assert_eq!(top.sources.len(), 1);
+    assert_eq!(top.recorded_clicks, 105, "the total covers the sources not listed");
+}
+
+/// Spec: Clicks by variant — uneven split; Variant data begins at its launch.
+#[tokio::test]
+#[ignore]
+async fn variants_split_a_route_and_keep_plain_and_older_clicks_apart() {
+    let db = Db::new();
+    db.clicks(Clicks { n: 600, variant: "cond-0", ..Default::default() }).await;
+    db.clicks(Clicks { n: 400, variant: "_default", ..Default::default() }).await;
+    // Before the route had rules, and before variants were recorded
+    db.clicks(Clicks { n: 50, variant: "", days_ago: 5, ..Default::default() }).await;
+    db.clicks(Clicks { n: 20, days_ago: 6, ..Default::default() }).await;
+    let (from, to) = db.week();
+
+    let v = db.store.get_variants_stats(None, db.ws(), Some("r1"), Some(&from), Some(&to)).await.unwrap();
+    let rows: Vec<_> = v.variants.iter().map(|r| (r.variant.as_str(), r.total_clicks)).collect();
+    assert_eq!(rows, [("cond-0", 600), ("_default", 400)]);
+    assert_eq!((v.no_variant, v.not_recorded), (50, 20));
+    assert!(v.recorded_since.is_some());
 }

@@ -113,6 +113,8 @@ The router adds `referrer_host: Option<String>` and `variant: Option<String>` to
   - It joins `conversion_events` grouped by `variant` with `trackable_clicks_variant_daily`.
   - It uses the existing rate, incomplete-date and currency logic.
   - Refunds go through `conversion_refunds`, which gains `original_variant`.
+  - `trackable_clicks_variant_daily` keeps routes and days only. With a country, device or browser segment set, variant rows still show conversions and revenue, but no clicks or rate rather than a wrong rate.
+- `clicks_variants_daily` also keeps plain-route clicks under variant `''`. A route that gains rules later then reports its earlier clicks as "no variant" (`no_variant`), not as not recorded.
 - `api/` adds matching proxy routes behind the existing analytics access checks. Nothing new is gated by plan.
 
 ### D10. The attributor copies the variant

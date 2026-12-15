@@ -25,10 +25,10 @@
 
 ## 5. Stats API (click-aggregator-api)
 
-- [ ] 5.1 Add `GET /v1/stats/summary`, with clicks, sessions and visitors via `uniqCombinedMerge` over the period (design D7). Verify with a `clickstream_store_tests` case: one IP clicking on 7 days gives visitors = 1 and clicks = 7.
-- [ ] 5.2 Add `GET /v1/stats/activity?tz=` returning weekday and hour cells; an unknown `tz` gives 400 (design D8). Verify with tests: a 07:00 UTC click lands in hour 9 for `Europe/Kyiv` in winter, and `tz=Nowhere/Fake` is rejected.
-- [ ] 5.3 Add `GET /v1/stats/sources` and `GET /v1/stats/variants`, returning rows, `not_recorded` and `recorded_since` (design D6, D9). Verify with tests for the spec scenarios: two sources, an uneven 60/40 split, and a period spanning the launch counting older clicks as not recorded.
-- [ ] 5.4 Add the `variants` conversion stats kind, using the existing rate, incomplete-date, currency and refund rules (design D9). Verify with a `conversion_stats_store_tests` case: 25/500 versus 40/500 gives 5% and 8%, and a refund lowers only its own variant's revenue.
+- [x] 5.1 Add `GET /v1/stats/summary`, with clicks, sessions and visitors via `uniqCombinedMerge` over the period (design D7). Verify with a `clickstream_store_tests` case: one IP clicking on 7 days gives visitors = 1 and clicks = 7.
+- [x] 5.2 Add `GET /v1/stats/activity?tz=` returning weekday and hour cells; an unknown `tz` gives 400 (design D8). Verify with tests: a 07:00 UTC click lands in hour 9 for `Europe/Kyiv` in winter, and `tz=Nowhere/Fake` is rejected.
+- [x] 5.3 Add `GET /v1/stats/sources` and `GET /v1/stats/variants`, returning rows, `not_recorded` and `recorded_since` (design D6, D9). Verify with tests for the spec scenarios: two sources, an uneven 60/40 split, and a period spanning the launch counting older clicks as not recorded.
+- [x] 5.4 Add the `variants` conversion stats kind, using the existing rate, incomplete-date, currency and refund rules (design D9). Verify with a `conversion_stats_store_tests` case: 25/500 versus 40/500 gives 5% and 8%, and a refund lowers only its own variant's revenue.
 
 ## 6. API proxy (api/)
 
