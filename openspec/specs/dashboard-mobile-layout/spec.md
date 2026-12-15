@@ -107,13 +107,13 @@ Dashboard charts SHALL fit within their cards at viewport widths down to 360px, 
 
 #### Scenario: Distribution charts on a phone
 - **GIVEN** a viewport 360px wide
-- **WHEN** the Devices, Browsers, and Traffic Type cards render
-- **THEN** each chart, its slice labels, and its legend are fully visible inside its card
+- **WHEN** the Devices, Browsers and Traffic Sources cards render
+- **THEN** each list's icons, names, bars and figures are fully visible inside its card
 
 #### Scenario: Dashboard header controls on a phone
 - **GIVEN** a viewport 360px wide
 - **WHEN** the Dashboard page loads
-- **THEN** the page header, period controls, and stat tiles are fully visible without overlapping or overflowing
+- **THEN** the page header, period controls, stat tiles and any Needs Attention strip are fully visible without overlapping or overflowing
 
 ### Requirement: Routes views are addressable by URL
 Each Routes page view SHALL have its own URL: `/routes` for the list, `/routes/new` for creating a route, `/routes/:id` for a route's analytics, `/routes/:id/edit` for editing it, and `/routes/:id/qr` for its QR designer. Browser back and forward navigation SHALL move between these views.
