@@ -93,26 +93,20 @@ services:
       - shortas-net
 
   clickhouse:
-    image: clickhouse/clickhouse-server:latest
+    # Pinned LTS: storage and setting defaults change between releases.
+    image: clickhouse/clickhouse-server:26.8.65.19
     container_name: shortas-clickhouse
     restart: unless-stopped
     environment:
       CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
-      S3_ACCESS_KEY: ${S3_ACCESS_KEY}
-      S3_SECRET_KEY: ${S3_SECRET_KEY}
-    # Migration 001 creates click_stream with SETTINGS storage_policy =
-    # 's3_main' — that policy only exists if this storage.xml is in place
-    # before clickhouse-server starts, so render it from the template
-    # (real credentials, not baked in) before exec'ing the image's own
-    # entrypoint.
-    entrypoint: ["sh", "-c"]
-    command:
-      - |
-        sed "s|__S3_ACCESS_KEY__|${S3_ACCESS_KEY}|g; s|__S3_SECRET_KEY__|${S3_SECRET_KEY}|g" /tmp/storage.xml.template > /etc/clickhouse-server/config.d/storage.xml
-        exec /entrypoint.sh
+      CLICKHOUSE_MAX_MEMORY_BYTES: "2147483648"
+    # Everything runs on this VM, so ClickHouse gets 2 GiB plus headroom.
+    mem_limit: 2560m
+    # No published ports: only services on shortas-net reach it.
     volumes:
       - clickhouse_data:/var/lib/clickhouse
-      - ./clickhouse/storage.xml.template:/tmp/storage.xml.template:ro
+      - ./clickhouse/storage.xml:/etc/clickhouse-server/config.d/storage.xml:ro
+      - ../../redirect/clickhouse/config.d/tuning.xml:/etc/clickhouse-server/config.d/tuning.xml:ro
     healthcheck:
       test: ["CMD-SHELL", "wget --no-verbose --tries=1 -O /dev/null http://localhost:8123/ping || exit 1"]
       interval: 5s
@@ -228,7 +222,6 @@ services:
         create_bucket() { aws s3api head-bucket --bucket \"\$1\" >/dev/null 2>&1 || aws s3 mb \"s3://\$1\"; }
         create_bucket ${S3_ROUTE_IMAGES_BUCKET}
         create_bucket loki
-        create_bucket clickhouse
         printf '%s' '{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":\"*\",\"Action\":\"s3:GetObject\",\"Resource\":\"arn:aws:s3:::${S3_ROUTE_IMAGES_BUCKET}/*\"}]}' > /tmp/policy.json
         aws s3api put-bucket-policy --bucket ${S3_ROUTE_IMAGES_BUCKET} --policy file:///tmp/policy.json
         printf '%s' '{\"CORSRules\":[{\"AllowedHeaders\":[\"*\"],\"AllowedMethods\":[\"GET\",\"PUT\",\"POST\",\"DELETE\"],\"AllowedOrigins\":[\"*\"],\"ExposeHeaders\":[\"ETag\",\"Content-Length\",\"Content-Type\"]}]}' > /tmp/cors.json

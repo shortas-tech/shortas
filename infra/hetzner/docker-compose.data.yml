@@ -80,31 +80,33 @@ services:
       - shortas-net
 
   clickhouse:
-    image: clickhouse/clickhouse-server:latest
+    # Pinned LTS: storage and setting defaults change between releases.
+    image: clickhouse/clickhouse-server:26.8.65.19
     container_name: shortas-clickhouse
     restart: unless-stopped
     environment:
       CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
-      S3_ENDPOINT: ${S3_ENDPOINT}
-      S3_ACCESS_KEY: ${S3_ACCESS_KEY}
-      S3_SECRET_KEY: ${S3_SECRET_KEY}
-      S3_BUCKET: ${S3_ROUTE_IMAGES_BUCKET}
-    # Migrations 001-004 all create tables/views with
-    # SETTINGS storage_policy = 's3_main' — that policy only exists if this
-    # storage.xml is in place before clickhouse-server starts, so render it
-    # from the template (real credentials, not baked in) before exec'ing
-    # the image's own entrypoint.
+      CLICKHOUSE_MAX_MEMORY_BYTES: "4294967296"
+    # 4 GiB for queries and merges plus headroom; the node also runs Mongo,
+    # two Postgres instances, Elasticsearch, Redis and RabbitMQ.
+    mem_limit: 5g
+    # Migrations create click_stream with storage_policy = 'tiered', which
+    # only exists once storage.xml is in place, so render it from the
+    # template (real credentials, not baked in) before exec'ing the image's
+    # own entrypoint.
     entrypoint: ["sh", "-c"]
     command:
       - |
-        sed "s|__S3_ENDPOINT__|${S3_ENDPOINT}|g; s|__S3_BUCKET__|${S3_ROUTE_IMAGES_BUCKET}|g; s|__S3_ACCESS_KEY__|${S3_ACCESS_KEY}|g; s|__S3_SECRET_KEY__|${S3_SECRET_KEY}|g" /tmp/storage.xml.template > /etc/clickhouse-server/config.d/storage.xml
+        sed "s|__S3_ENDPOINT__|${S3_ENDPOINT}|g; s|__CH_COLD_BUCKET__|${CH_COLD_BUCKET}|g; s|__CH_COLD_ACCESS_KEY__|${CH_COLD_ACCESS_KEY}|g; s|__CH_COLD_SECRET_KEY__|${CH_COLD_SECRET_KEY}|g" /tmp/storage.xml.template > /etc/clickhouse-server/config.d/storage.xml
         exec /entrypoint.sh
+    # HTTP only, and only on the private network the app nodes use. The
+    # native port stays inside the container (docker exec clickhouse-client).
     ports:
-      - "8123:8123"
-      - "9000:9000"
+      - "${DATA_NODE_IP}:8123:8123"
     volumes:
       - clickhouse_data:/var/lib/clickhouse
       - ./clickhouse/storage.xml.template:/tmp/storage.xml.template:ro
+      - ../../redirect/clickhouse/config.d/tuning.xml:/etc/clickhouse-server/config.d/tuning.xml:ro
     healthcheck:
       test: ["CMD-SHELL", "wget --no-verbose --tries=1 -O /dev/null http://localhost:8123/ping || exit 1"]
       interval: 5s

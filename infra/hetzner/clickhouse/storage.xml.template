@@ -1,22 +1,45 @@
+<!--
+  Hetzner storage. Migrations name the policy 'tiered' and its volume 'cold'.
+  New parts are written to the local volume ('hot'); click_stream's TTL moves
+  data older than 30 days to 'cold', which is S3 behind a 10 GiB local cache.
+
+  s3_cold is a plain s3 disk: its part metadata stays under
+  /var/lib/clickhouse/disks/s3_cold/ on the local volume, so the bucket alone
+  cannot be re-attached. Nightly backups cover losing the node.
+  (A plain_rewritable disk was tested and refuses every ALTER on the table.)
+
+  The bucket is private and holds only this data: not the public route-images
+  bucket, and not the backup bucket.
+-->
 <clickhouse>
     <storage_configuration>
         <disks>
-            <s3>
+            <s3_cold>
                 <type>s3</type>
-                <endpoint>__S3_ENDPOINT__/__S3_BUCKET__/clickhouse-data/</endpoint>
-                <access_key_id>__S3_ACCESS_KEY__</access_key_id>
-                <secret_access_key>__S3_SECRET_KEY__</secret_access_key>
-                <metadata_path>/var/lib/clickhouse/disks/s3/</metadata_path>
-            </s3>
+                <endpoint>__S3_ENDPOINT__/__CH_COLD_BUCKET__/clickhouse/</endpoint>
+                <access_key_id>__CH_COLD_ACCESS_KEY__</access_key_id>
+                <secret_access_key>__CH_COLD_SECRET_KEY__</secret_access_key>
+                <metadata_path>/var/lib/clickhouse/disks/s3_cold/</metadata_path>
+            </s3_cold>
+            <s3_cache>
+                <type>cache</type>
+                <disk>s3_cold</disk>
+                <path>/var/lib/clickhouse/disks/s3_cache/</path>
+                <max_size>10Gi</max_size>
+            </s3_cache>
         </disks>
         <policies>
-            <s3_main>
+            <tiered>
                 <volumes>
-                    <main>
-                        <disk>s3</disk>
-                    </main>
+                    <hot>
+                        <disk>default</disk>
+                    </hot>
+                    <cold>
+                        <disk>s3_cache</disk>
+                        <perform_ttl_move_on_insert>0</perform_ttl_move_on_insert>
+                    </cold>
                 </volumes>
-            </s3_main>
+            </tiered>
         </policies>
     </storage_configuration>
 </clickhouse>

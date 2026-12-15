@@ -14,6 +14,7 @@ Compared with the local stack, this tier:
 - pulls prebuilt images from GHCR instead of building them on the box;
 - runs one Postgres for both the API and Keycloak (`postgres-init/`);
 - keeps object storage on the box (RustFS behind `minio-nginx`);
+- keeps all ClickHouse data on the VM's disk: its `tiered` policy has two local volumes, and it does not use RustFS;
 - drops Vault, Mongo Express and MailHog;
 - puts Prometheus, Grafana and Loki behind the `observability` profile, off by default.
 
@@ -134,6 +135,13 @@ On every start, the one-shot `keycloak-realm-setup` container points the dashboa
 
 - `https://auth.yourdomain.com`: Keycloak admin, using `KEYCLOAK_ADMIN_USER` / `KEYCLOAK_ADMIN_PASSWORD`
 - `https://dashboard.yourdomain.com`: register an account (registration is open)
+
+## ClickHouse
+
+- **Version:** pinned to an LTS patch tag in `docker-compose.yml`.
+- **Storage** (`clickhouse/storage.xml`): data stays on this VM's disk. Raw clicks move to a second local directory after 30 days and are deleted after 13 months. The policy keeps the same `tiered` name and `cold` volume as the multi-node stack, so the same migrations run on both.
+- **Memory:** ClickHouse is capped at 2 GiB (`CLICKHOUSE_MAX_MEMORY_BYTES`), with the container limited to 2.5 GiB, because everything else runs on this VM too. Caches and system-log settings are in `redirect/clickhouse/config.d/tuning.xml`.
+- **Network:** ClickHouse publishes no ports. Reach it from inside the Docker network, as in [Test data](#test-data).
 
 ## Before going live
 

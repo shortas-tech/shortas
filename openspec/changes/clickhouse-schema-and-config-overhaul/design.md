@@ -127,6 +127,7 @@ Migrations always say `storage_policy = 'tiered'` and `TO VOLUME 'cold'`. Each e
 ```
 
 - **Hetzner:** `s3_cache` is a `type=cache` disk, up to 10 GiB on the local volume, in front of the `s3_cold` disk. Old partitions that are read again stay local. The cold volume sets `perform_ttl_move_on_insert = 0`, so a late click past the 30-day TTL is written locally and moved later instead of slowing the insert.
+- **The cold bucket is private and dedicated.** `CH_COLD_BUCKET`, with its own credentials, separate from the public route-images bucket (raw clicks hold visitor IPs) and from the D11 backup bucket (a backup must not share a bucket with the data it protects). Before this change, ClickHouse wrote under a prefix of the route-images bucket.
 - **`s3_cold` is a plain `type=s3` disk (decided by the test in tasks group 1, on ClickHouse 26.8.65.19).** Its part metadata stays on the local volume, so cold data is readable only through that volume or a backup (D11).
   - **Rejected: `plain_rewritable`.** With a cold volume of that type, ClickHouse refused every `ALTER` on the table except settings and comments: `ADD COLUMN`, `MODIFY TTL`, `MODIFY COLUMN`, `DROP COLUMN`, `ADD INDEX` and `ALTER DELETE` all failed with code 344 ("immutable disk"). Only `DROP PARTITION` and `OPTIMIZE` worked. TTL moves to it did work. `click_stream` has already needed an `ADD COLUMN` (`is_trackable`), so a schema that can't change is not acceptable.
   - **Confirmed on the plain S3 disk:**
@@ -151,8 +152,8 @@ Migrations always say `storage_policy = 'tiered'` and `TO VOLUME 'cold'`. Each e
 - **Concurrency:** `max_concurrent_queries` 50. Background merge pool left at defaults for 4 vCPU.
 - **System logs:**
   - `query_log`, `part_log`, `metric_log` and `error_log` get `TTL event_date + INTERVAL 7 DAY`
-  - `trace_log`, `text_log`, `asynchronous_metric_log`, `opentelemetry_span_log`, `processors_profile_log`, `session_log` and `query_views_log` are removed with `remove="1"`
-- **Ports:** native TCP (9000) is disabled with `<tcp_port remove="1"/>`; every client uses HTTP. In Hetzner compose, `8123` is published as `${DATA_NODE_IP}:8123:8123`. In the budget stack, it is not published at all.
+  - `trace_log`, `text_log`, `asynchronous_metric_log`, `opentelemetry_span_log`, `processors_profile_log`, `session_log`, `query_views_log`, `query_thread_log`, `latency_log`, `query_metric_log`, `blob_storage_log` and `background_schedule_pool_log` are removed with `remove="1"`. `blob_storage_log` would log every S3 object operation of the cold tier. `backup_log` stays for D11.
+- **Ports:** every service uses HTTP (8123). Native TCP (9000) still listens inside the container, so `docker exec ... clickhouse-client` keeps working for debugging, but it is published in no environment. In Hetzner compose, `8123` is published as `${DATA_NODE_IP}:8123:8123`. In the budget stack, it is not published at all.
 
 ### D9. Version pin
 All compose files use `clickhouse/clickhouse-server:<LTS>` with an exact patch tag (the newest LTS at implementation time, e.g. `26.8.x`, and never below 25.4, which D7 needs). The AWS `user_data.sh` installs the same version.

@@ -20,7 +20,8 @@ A four-node layout with a redundant app tier, about €220–250 a month. It is 
    +   data-node (+ Volume): Mongo, Postgres x2, ClickHouse, Redis,
                              Elasticsearch, RabbitMQ, Fluvio, safe-browsing
 
- Hetzner Object Storage: route images, notification templates, Loki chunks
+ Hetzner Object Storage: route images, notification templates, Loki chunks;
+                         ClickHouse cold data (a private bucket of its own)
 ```
 
 **Singletons.** Click Tracker, Click Aggregator and Conversion Attributor use named Fluvio consumers on single-partition topics, and two copies would double-process or lose offsets. Two copies of Cert Bot would race on issuance and burn through ACME rate limits. Everything else is stateless or a RabbitMQ competing consumer, so it is safe to run on both app nodes.
@@ -35,7 +36,9 @@ A four-node layout with a redundant app tier, about €220–250 a month. It is 
    ```
 
 3. **Volume** (e.g. 300 GB) on the data node, mounted at e.g. `/mnt/shortas-data`. The compose file uses named Docker volumes. Either move Docker's data-root onto the volume, or bind-mount the stateful volumes in `docker-compose.data.yml` under it.
-4. **Object Storage**: create a bucket and credentials in the same region.
+4. **Object Storage**, in the same region:
+   - a bucket for route images and its credentials (`S3_*` in `.env.app`);
+   - a **private** bucket for ClickHouse's cold data, ideally with credentials that reach only that bucket (`CH_COLD_*` in `.env.data`). Raw clicks hold visitor IPs, so never point this at the route-images bucket, which is public.
 5. **Load balancers** (two LB11, TCP passthrough, targets are both app nodes on their private IPs):
    - **click**: 443→4433 and 80→5800, health check on 5800.
    - **app**: 443→443 and 80→80, health check on 80. Caddy terminates TLS behind it.
@@ -91,6 +94,19 @@ When moving to this version, bump `IMAGE_TAG` and deploy in this order:
 3. `./deploy.sh app` on each app node in turn, which updates Click Router.
 
 Each reader continues from the position its consumer committed before, and topics and tables are unchanged. To roll back one service, set `IMAGE_TAG` back and redeploy only that service.
+
+## ClickHouse
+
+- **Version:** pinned to an LTS patch tag in `docker-compose.data.yml`. Upgrade deliberately, one LTS at a time, after a backup.
+- **Storage** (`clickhouse/storage.xml.template`, rendered at start):
+  - new data goes to the data node's volume
+  - raw clicks older than 30 days move to the cold bucket, read through a 10 GiB cache on the volume
+  - clicks are deleted after 13 months
+  - the aggregated stats and conversion tables stay on the volume
+- **Metadata stays on the volume.** The cold bucket on its own can't be read back, because the metadata that maps it to tables lives on the volume. Losing the volume means restoring from backup (see Backups).
+- **Size the volume for the whole database, not 30 days.** A restore writes every part to the volume before old data moves back to the bucket.
+- **Memory:** ClickHouse is capped at 4 GiB (`CLICKHOUSE_MAX_MEMORY_BYTES`), with the container limited to 5 GiB, because it shares the node with the other databases. `redirect/clickhouse/config.d/tuning.xml` holds the caches and system-log settings shared by every environment.
+- **Network:** only the HTTP port (8123) is published, and only on `DATA_NODE_IP`, the data node's private address. The native port isn't published.
 
 ## Before going live
 
