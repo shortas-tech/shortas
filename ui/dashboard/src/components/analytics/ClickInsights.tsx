@@ -10,6 +10,7 @@ import {
   LucideIcon,
   MessageCircle,
   MessagesSquare,
+  Monitor,
   Music2,
   Navigation,
   Pin,
@@ -28,6 +29,7 @@ import {
   VariantsStatsDto,
 } from '../../services/api';
 import { formatRate, periodDates, shortDate } from '../conversions/analyticsFormat';
+import { browserIcon, UserAgentIcon } from '../UserAgentIcons';
 import './ClickInsights.css';
 
 /** The periods the Dashboard and route analytics offer. */
@@ -239,18 +241,36 @@ export function sourceLabel(source: string): { label: string; icon: LucideIcon; 
   return { label: source, icon: Link2, inApp: false };
 }
 
-export interface SourceRow {
+/** An icon a bar list can draw: lucide's, or the user-agent marks. */
+export type BarIcon = LucideIcon | UserAgentIcon;
+
+/** One row of a bar list. */
+export interface BarRow {
   key: string;
   label: string;
-  icon: LucideIcon;
+  icon: BarIcon;
   clicks: number;
-  /** Other and Not recorded, drawn apart from the sources. */
-  group?: 'other' | 'not-recorded';
+  /** Other, drawn apart from the named entries. */
+  group?: 'other';
   note?: string;
 }
 
-/** The ten largest sources, then Other, Direct and Not recorded, each only when it has clicks. */
-export function sourceRows(stats: SourcesStatsDto, top = 10): SourceRow[] {
+export type SourceRow = BarRow;
+
+/** Sources shown until the list is expanded, and when it is. */
+export const SOURCES_COLLAPSED = 5;
+export const SOURCES_EXPANDED = 10;
+
+/** Named sources, Direct not counted. */
+export const namedSourceCount = (stats: SourcesStatsDto): number =>
+  stats.sources.filter((s) => s.source !== DIRECT).length;
+
+/**
+ * The `top` largest sources, then Direct, then Other with every remaining
+ * recorded click, each only when it has clicks. Clicks from before sources
+ * were recorded are not a row: see `stats.not_recorded`.
+ */
+export function sourceRows(stats: SourcesStatsDto, top = SOURCES_EXPANDED): SourceRow[] {
   const named = stats.sources.filter((s) => s.source !== DIRECT);
   const direct = stats.sources.find((s) => s.source === DIRECT)?.total_clicks ?? 0;
   const listed = named.slice(0, top);
@@ -258,19 +278,16 @@ export function sourceRows(stats: SourcesStatsDto, top = 10): SourceRow[] {
     const { label, icon, inApp } = sourceLabel(s.source);
     return { key: s.source, label, icon, clicks: s.total_clicks, note: inApp ? 'in-app browser' : undefined };
   });
-  const other = stats.recorded_clicks - direct - listed.reduce((sum, s) => sum + s.total_clicks, 0);
-  if (other > 0) rows.push({ key: '_other', label: 'Other', icon: Globe, clicks: other, group: 'other' });
   if (direct > 0) {
     const { label, icon } = sourceLabel(DIRECT);
     rows.push({ key: DIRECT, label, icon, clicks: direct });
   }
-  if (stats.not_recorded > 0) {
-    rows.push({ key: '_not_recorded', label: 'Not recorded', icon: Globe, clicks: stats.not_recorded, group: 'not-recorded' });
-  }
+  const other = stats.recorded_clicks - direct - listed.reduce((sum, s) => sum + s.total_clicks, 0);
+  if (other > 0) rows.push({ key: '_other', label: 'Other', icon: Globe, clicks: other, group: 'other' });
   return rows;
 }
 
-const BarList: React.FC<{ rows: SourceRow[]; label: string }> = ({ rows, label }) => {
+export const BarList: React.FC<{ rows: BarRow[]; label: string }> = ({ rows, label }) => {
   const total = rows.reduce((sum, r) => sum + r.clicks, 0);
   const max = Math.max(1, ...rows.map((r) => r.clicks));
   return (
@@ -280,7 +297,7 @@ const BarList: React.FC<{ rows: SourceRow[]; label: string }> = ({ rows, label }
         const pct = total > 0 ? (r.clicks / total) * 100 : 0;
         return (
           <div key={r.key} className={`ci-bar-row${r.group ? ` ci-${r.group}` : ''}`} role="listitem">
-            <Icon size={14} aria-hidden="true" className="ci-bar-icon" />
+            <span className="ci-bar-icon" aria-hidden="true"><Icon size={14} /></span>
             <span className="ci-bar-name" title={r.label}>
               {r.label}
               {r.note && <span className="ci-bar-note"> · {r.note}</span>}
@@ -302,18 +319,22 @@ export const TrafficSources: React.FC<{ scope: StatsScope; range: StatsRange; re
   range,
   refreshKey,
 }) => {
-  // All sources up to the server's cap, so Direct is listed even when small.
+  // All sources up to the server's cap, so Direct and Other are exact.
   const { data, failed, loading } = useLoad(
     () => apiService.clickstream.getSourcesStats({ ...scopeParams(scope, range), limit: 100 }),
     [scope.workspaceId, scope.routeId, range, refreshKey]
   );
-  const rows = data ? sourceRows(data) : [];
-  const since = data?.recorded_since && data.not_recorded > 0 ? data.recorded_since : null;
+  const [expanded, setExpanded] = useState(false);
+  useEffect(() => setExpanded(false), [scope.workspaceId, scope.routeId, range]);
+
+  const expandable = !!data && namedSourceCount(data) > SOURCES_COLLAPSED;
+  const rows = data ? sourceRows(data, expanded ? SOURCES_EXPANDED : SOURCES_COLLAPSED) : [];
+  const notRecorded = data?.not_recorded ?? 0;
   return (
     <Card
       icon={Share2}
       title="Traffic Sources"
-      desc={since ? `Where clicks came from. Sources are recorded since ${shortDate(since)}.` : 'Where clicks came from'}
+      desc="Where clicks came from"
       label="Traffic sources"
       busy={loading && !!data}
     >
@@ -321,14 +342,82 @@ export const TrafficSources: React.FC<{ scope: StatsScope; range: StatsRange; re
         <Unavailable what="Traffic sources" />
       ) : !data ? (
         <div className="ci-loading">Loading…</div>
-      ) : rows.length === 0 ? (
+      ) : rows.length === 0 && notRecorded === 0 ? (
         <Empty icon={Share2} text="No clicks in this period" />
       ) : (
-        <BarList rows={rows} label="Traffic sources" />
+        <>
+          {rows.length > 0 && <BarList rows={rows} label="Traffic sources" />}
+          {expandable && (
+            <button type="button" className="ci-more" aria-expanded={expanded} onClick={() => setExpanded((e) => !e)}>
+              {expanded ? 'Show fewer' : 'Show all'}
+            </button>
+          )}
+          {notRecorded > 0 && (
+            <p className="ci-footnote">
+              {notRecorded.toLocaleString()} {notRecorded === 1 ? 'click has' : 'clicks have'} no recorded source
+              {data.recorded_since ? `, from before ${shortDate(data.recorded_since)}` : ''}.
+            </p>
+          )}
+        </>
       )}
     </Card>
   );
 };
+
+// ---------------------------------------------------------------------------
+// Devices and browsers
+// ---------------------------------------------------------------------------
+
+/** A breakdown the page has already loaded, as a card with a bar list, largest first. */
+const BreakdownBars: React.FC<{
+  icon: LucideIcon;
+  title: string;
+  desc: string;
+  rows: BarRow[] | null;
+  busy?: boolean;
+}> = ({ icon, title, desc, rows, busy }) => {
+  const sorted = rows ? [...rows].filter((r) => r.clicks > 0).sort((a, b) => b.clicks - a.clicks) : null;
+  return (
+    <Card icon={icon} title={title} desc={desc} label={title} busy={busy}>
+      {!sorted ? (
+        <div className="ci-loading">Loading…</div>
+      ) : sorted.length === 0 ? (
+        <Empty icon={icon} text="No clicks in this period" />
+      ) : (
+        <BarList rows={sorted} label={title} />
+      )}
+    </Card>
+  );
+};
+
+/** Clicks per device, each row with its icon. `null` while loading. */
+export const DeviceBars: React.FC<{
+  devices: { label: string; clicks: number; icon: BarIcon }[] | null;
+  desc?: string;
+  busy?: boolean;
+}> = ({ devices, desc = 'By device type', busy }) => (
+  <BreakdownBars
+    icon={Monitor}
+    title="Devices"
+    desc={desc}
+    busy={busy}
+    rows={devices?.map((d) => ({ key: d.label, label: d.label, icon: d.icon, clicks: d.clicks })) ?? null}
+  />
+);
+
+/** Clicks per browser, each with its browser's mark. `null` while loading. */
+export const BrowserBars: React.FC<{ browsers: { browser: string; clicks: number }[] | null; busy?: boolean }> = ({
+  browsers,
+  busy,
+}) => (
+  <BreakdownBars
+    icon={Globe}
+    title="Browsers"
+    desc="By browser"
+    busy={busy}
+    rows={browsers?.map((b) => ({ key: b.browser, label: b.browser, icon: browserIcon(b.browser), clicks: b.clicks })) ?? null}
+  />
+);
 
 // ---------------------------------------------------------------------------
 // Top destinations

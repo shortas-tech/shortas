@@ -1743,6 +1743,16 @@ select.rf-select,
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
+/* A card whose partner isn't shown takes the whole row; a row with neither
+   takes no space. Absent cards render nothing, so these match. */
+.section-row.two-cols > :only-child {
+  grid-column: 1 / -1;
+}
+
+.section-row:empty {
+  display: none;
+}
+
 @media (max-width: 1100px) {
   .section-row.two-cols,
   .section-row.three-cols {

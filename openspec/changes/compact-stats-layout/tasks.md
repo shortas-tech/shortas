@@ -3,8 +3,8 @@
 ## 1. Shared pieces
 
 - [ ] 1.1 Add `.section-row.two-cols > :only-child { grid-column: 1 / -1 }` and `.section-row:empty { display: none }` to `DesignSystem.css`. Verify: a component test renders a two-column row with one child and checks that the class rules are present, and the single-destination route test sees no empty row.
-- [ ] 1.2 Make `TrafficSources` compact: five largest plus Direct and Other, "Show all"/"Show fewer" when there are more than five named sources, reset on scope or period change, and the not-recorded clicks as a footnote line. Verify: `ClickInsights.test.tsx` cases for 25 sources (collapsed, expanded), 3 sources (no control) and 40 not-recorded clicks (footnote, no bar).
-- [ ] 1.3 Export `BarList` and add `DeviceBars` and `BrowserBars` cards built on it, with device-type and browser icons. Verify: tests that iPhone and Pixel clicks add up to one Mobile row with the mobile icon, and that browsers are listed largest first.
+- [x] 1.2 Make `TrafficSources` compact: five largest plus Direct and Other, "Show all"/"Show fewer" when there are more than five named sources, reset on scope or period change, and the not-recorded clicks as a footnote line. Verify: `ClickInsights.test.tsx` cases for 25 sources (collapsed, expanded), 3 sources (no control) and 40 not-recorded clicks (footnote, no bar).
+- [x] 1.3 Export `BarList` and add `DeviceBars` and `BrowserBars` cards built on it, with device-type and browser icons. Verify: tests that iPhone and Pixel clicks add up to one Mobile row with the mobile icon, and that browsers are listed largest first.
 
 ## 2. Conversions take space only with content
 
