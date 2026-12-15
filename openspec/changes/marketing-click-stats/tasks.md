@@ -45,11 +45,11 @@
 ## 8. Dashboard: sources and variants
 
 - [x] 8.1 Add the Traffic Sources chart to the Dashboard and route analytics: top 10 plus Other, Direct, Not recorded, and a "since <date>" note. In-app slugs get labels and bundled icons, with no third-party requests. Verify on the local stack with seeded clicks from 12 sources and some pre-launch clicks.
-- [ ] 8.2 Add the Variants section to route analytics, only for routes with conditional routing. It labels each key with its branch's destination from the route's policy, `_default` with the route's destination, and unknown keys as "Removed branch", and it adds conversions and rate when the workspace tracks conversions. Verify on the local stack with a `rnd` split route and a plain route.
+- [x] 8.2 Add the Variants section to route analytics, only for routes with conditional routing. It labels each key with its branch's destination from the route's policy, `_default` with the route's destination, and unknown keys as "Removed branch", and it adds conversions and rate when the workspace tracks conversions. Verify on the local stack with a `rnd` split route and a plain route.
 
 ## 9. End-to-end check
 
-- [ ] 9.1 On the local stack, send clicks with and without a Referer, from an Instagram user agent, and through a `rnd` split route, then attribute a conversion to one variant. Verify that the dashboard's sources, variants, per-variant conversion rate, visitors and heatmap match the clicks sent.
+- [x] 9.1 On the local stack, send clicks with and without a Referer, from an Instagram user agent, and through a `rnd` split route, then attribute a conversion to one variant. Verify that the dashboard's sources, variants, per-variant conversion rate, visitors and heatmap match the clicks sent.
 - [x] 9.2 Check rollout order with mixed versions: run the new aggregator against the old router. Verify that the clicks it stores show as not recorded, not as direct or default.
 
 ## Workflow follow-up
