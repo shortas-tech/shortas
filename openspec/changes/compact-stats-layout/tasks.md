@@ -43,4 +43,4 @@
 ## 5. Checks
 
 - [x] 5.1 Run the dashboard checks. Verify: `npx tsc --noEmit` exits 0, and `CI=true npx react-scripts test --watchAll=false` passes.
-- [ ] 5.2 Look at both pages on the local stack at desktop width and at 360px, with and without conversions. Verify: no empty card or half-empty row, the order matches the spec, and lists stay inside their cards on the phone width (screenshots or a description in the PR).
+- [x] 5.2 Look at both pages on the local stack at desktop width and at 360px, with and without conversions. Verify: no empty card or half-empty row, the order matches the spec, and lists stay inside their cards on the phone width (screenshots or a description in the PR).
