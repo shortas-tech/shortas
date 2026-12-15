@@ -53,6 +53,7 @@ resource "aws_instance" "clickhouse" {
     data_volume_device  = "/dev/xvdf"
     s3_backup_bucket    = var.s3_backup_bucket
     region              = var.region
+    allowed_cidr        = var.allowed_cidr
   }))
 
   monitoring = var.enable_detailed_monitoring

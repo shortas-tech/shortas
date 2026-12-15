@@ -48,9 +48,14 @@ variable "key_name" {
 }
 
 variable "clickhouse_version" {
-  description = "ClickHouse version to install"
+  description = "ClickHouse version to install: the same LTS patch release as the compose files"
   type        = string
-  default     = "latest"
+  default     = "26.8.65.19"
+}
+
+variable "allowed_cidr" {
+  description = "Network allowed to connect as the default user, normally the VPC's CIDR"
+  type        = string
 }
 
 variable "clickhouse_password" {

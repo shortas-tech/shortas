@@ -45,12 +45,12 @@
 
 ## 6. Conversion attributor (design D2, D5)
 
-- [ ] 6.1 Update `conversion-attributor` (`store.rs` and `store_tests.rs`) for the new column types and table names (`click_stream_daily_mv` → `clicks_daily`), keeping the `id IN ?` click lookup. Verify: `cargo test -p conversion-attributor` passes, including the click-lookup test (spec: Clicks can be found by click ID).
-- [ ] 6.2 Confirm that the click lookup uses the bloom-filter index. Verify: `EXPLAIN indexes = 1 SELECT ... FROM click_stream WHERE id IN (...)` shows `idx_id` dropping granules on a table with at least 1M sample rows.
+- [x] 6.1 Update `conversion-attributor` (`store.rs` and `store_tests.rs`) for the new column types and table names (`click_stream_daily_mv` → `clicks_daily`), keeping the `id IN ?` click lookup. Verify: `cargo test -p conversion-attributor` passes, including the click-lookup test (spec: Clicks can be found by click ID).
+- [x] 6.2 Confirm that the click lookup uses the bloom-filter index. Verify: `EXPLAIN indexes = 1 SELECT ... FROM click_stream WHERE id IN (...)` shows `idx_id` dropping granules on a table with at least 1M sample rows.
 
 ## 7. AWS module (design D9, D10)
 
-- [ ] 7.1 In `infra/aws/terraform/modules/clickhouse/user_data.sh`:
+- [x] 7.1 In `infra/aws/terraform/modules/clickhouse/user_data.sh`:
   - install the pinned version
   - drop the inline `clicks` / `clicks_hourly` DDL and the 8 GiB / 5 GiB cache settings
   - write `tuning.xml` and a local-only `tiered` storage policy

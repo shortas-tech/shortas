@@ -10,8 +10,8 @@ yum install -y yum-utils device-mapper-persistent-data lvm2
 # Add ClickHouse repository
 yum-config-manager --add-repo https://packages.clickhouse.com/rpm/clickhouse.repo
 
-# Install ClickHouse
-yum install -y clickhouse-server clickhouse-client
+# Install ClickHouse, pinned: storage and setting defaults change between releases.
+yum install -y clickhouse-server-${clickhouse_version} clickhouse-client-${clickhouse_version}
 
 # Wait for data volume to be attached
 while [ ! -e ${data_volume_device} ]; do
@@ -46,15 +46,8 @@ cat > /etc/clickhouse-server/config.d/custom.xml <<EOF
 
     <http_port>8123</http_port>
     <tcp_port>9000</tcp_port>
-
     <listen_host>0.0.0.0</listen_host>
-
-    <max_connections>4096</max_connections>
     <keep_alive_timeout>3</keep_alive_timeout>
-    <max_concurrent_queries>100</max_concurrent_queries>
-
-    <uncompressed_cache_size>8589934592</uncompressed_cache_size>
-    <mark_cache_size>5368709120</mark_cache_size>
 
     <path>/var/lib/clickhouse/</path>
     <tmp_path>/var/lib/clickhouse/tmp/</tmp_path>
@@ -66,14 +59,96 @@ cat > /etc/clickhouse-server/config.d/custom.xml <<EOF
 </clickhouse>
 EOF
 
-# Configure users with password
+# The same tuning as redirect/clickhouse/config.d/tuning.xml, except memory:
+# this instance runs ClickHouse alone, so it may use most of its RAM.
+cat > /etc/clickhouse-server/config.d/tuning.xml <<EOF
+<clickhouse>
+    <max_server_memory_usage_to_ram_ratio>0.8</max_server_memory_usage_to_ram_ratio>
+    <max_concurrent_queries>50</max_concurrent_queries>
+
+    <mark_cache_size>536870912</mark_cache_size>
+    <index_mark_cache_size>134217728</index_mark_cache_size>
+    <uncompressed_cache_size>0</uncompressed_cache_size>
+
+    <query_log>
+        <database>system</database>
+        <table>query_log</table>
+        <ttl>event_date + INTERVAL 7 DAY DELETE</ttl>
+        <flush_interval_milliseconds>7500</flush_interval_milliseconds>
+    </query_log>
+    <part_log>
+        <database>system</database>
+        <table>part_log</table>
+        <ttl>event_date + INTERVAL 7 DAY DELETE</ttl>
+        <flush_interval_milliseconds>7500</flush_interval_milliseconds>
+    </part_log>
+    <metric_log>
+        <database>system</database>
+        <table>metric_log</table>
+        <ttl>event_date + INTERVAL 7 DAY DELETE</ttl>
+        <flush_interval_milliseconds>7500</flush_interval_milliseconds>
+        <collect_interval_milliseconds>10000</collect_interval_milliseconds>
+    </metric_log>
+    <error_log>
+        <database>system</database>
+        <table>error_log</table>
+        <ttl>event_date + INTERVAL 7 DAY DELETE</ttl>
+        <flush_interval_milliseconds>7500</flush_interval_milliseconds>
+    </error_log>
+
+    <trace_log remove="1"/>
+    <text_log remove="1"/>
+    <asynchronous_metric_log remove="1"/>
+    <opentelemetry_span_log remove="1"/>
+    <processors_profile_log remove="1"/>
+    <session_log remove="1"/>
+    <query_views_log remove="1"/>
+    <query_thread_log remove="1"/>
+    <latency_log remove="1"/>
+    <query_metric_log remove="1"/>
+    <blob_storage_log remove="1"/>
+    <background_schedule_pool_log remove="1"/>
+</clickhouse>
+EOF
+
+# Migrations name the policy 'tiered' and its volume 'cold'. Here both are
+# directories on the data volume; backups go to S3.
+mkdir -p /var/lib/clickhouse/cold
+chown clickhouse:clickhouse /var/lib/clickhouse/cold
+cat > /etc/clickhouse-server/config.d/storage.xml <<EOF
+<clickhouse>
+    <storage_configuration>
+        <disks>
+            <cold_local>
+                <type>local</type>
+                <path>/var/lib/clickhouse/cold/</path>
+            </cold_local>
+        </disks>
+        <policies>
+            <tiered>
+                <volumes>
+                    <hot><disk>default</disk></hot>
+                    <cold>
+                        <disk>cold_local</disk>
+                        <perform_ttl_move_on_insert>0</perform_ttl_move_on_insert>
+                    </cold>
+                </volumes>
+            </tiered>
+        </policies>
+    </storage_configuration>
+</clickhouse>
+EOF
+
+# The default user, reachable only from inside the VPC
 cat > /etc/clickhouse-server/users.d/custom.xml <<EOF
 <clickhouse>
     <users>
         <default>
             <password>${clickhouse_password}</password>
             <networks>
-                <ip>::/0</ip>
+                <ip>${allowed_cidr}</ip>
+                <ip>127.0.0.1</ip>
+                <ip>::1</ip>
             </networks>
             <profile>default</profile>
             <quota>default</quota>
@@ -83,51 +158,10 @@ cat > /etc/clickhouse-server/users.d/custom.xml <<EOF
 </clickhouse>
 EOF
 
-# Start ClickHouse
+# Start ClickHouse. The schema comes from
+# redirect/click-aggregator-api/migrations (apply_migrations.sh), not from here.
 systemctl enable clickhouse-server
 systemctl start clickhouse-server
-
-# Wait for ClickHouse to start
-sleep 10
-
-# Create database and tables
-clickhouse-client --password="${clickhouse_password}" --query="CREATE DATABASE IF NOT EXISTS shortas"
-
-# Create clicks table for analytics
-clickhouse-client --password="${clickhouse_password}" --query="
-CREATE TABLE IF NOT EXISTS shortas.clicks (
-    timestamp DateTime,
-    link_id String,
-    owner_id String,
-    hostname String,
-    country String,
-    device_type String,
-    browser String,
-    os String,
-    referrer String,
-    is_bot UInt8,
-    response_time_ms UInt32
-) ENGINE = MergeTree()
-PARTITION BY toYYYYMM(timestamp)
-ORDER BY (owner_id, link_id, timestamp)
-TTL timestamp + INTERVAL 365 DAY
-"
-
-# Create aggregated stats table
-clickhouse-client --password="${clickhouse_password}" --query="
-CREATE TABLE IF NOT EXISTS shortas.clicks_hourly (
-    hour DateTime,
-    link_id String,
-    owner_id String,
-    hostname String,
-    country String,
-    device_type String,
-    clicks UInt64,
-    unique_clicks UInt64
-) ENGINE = SummingMergeTree()
-PARTITION BY toYYYYMM(hour)
-ORDER BY (owner_id, link_id, hour, country, device_type)
-"
 
 # Install CloudWatch agent for metrics
 yum install -y amazon-cloudwatch-agent

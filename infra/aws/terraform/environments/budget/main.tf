@@ -253,6 +253,7 @@ module "clickhouse" {
   instance_type         = "t3.small" # Smaller than dev - demo data volumes only
   data_volume_size      = 20
   clickhouse_password   = random_password.clickhouse.result
+  allowed_cidr          = module.vpc.vpc_cidr
   s3_backup_bucket      = module.s3.clickhouse_backups_bucket_name
 }
 
