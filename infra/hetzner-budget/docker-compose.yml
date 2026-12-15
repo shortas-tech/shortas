@@ -93,26 +93,20 @@ services:
       - shortas-net
 
   clickhouse:
-    image: clickhouse/clickhouse-server:latest
+    # Pinned LTS: storage and setting defaults change between releases.
+    image: clickhouse/clickhouse-server:26.8.65.19
     container_name: shortas-clickhouse
     restart: unless-stopped
     environment:
       CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
-      S3_ACCESS_KEY: ${S3_ACCESS_KEY}
-      S3_SECRET_KEY: ${S3_SECRET_KEY}
-    # Migration 001 creates click_stream with SETTINGS storage_policy =
-    # 's3_main' — that policy only exists if this storage.xml is in place
-    # before clickhouse-server starts, so render it from the template
-    # (real credentials, not baked in) before exec'ing the image's own
-    # entrypoint.
-    entrypoint: ["sh", "-c"]
-    command:
-      - |
-        sed "s|__S3_ACCESS_KEY__|${S3_ACCESS_KEY}|g; s|__S3_SECRET_KEY__|${S3_SECRET_KEY}|g" /tmp/storage.xml.template > /etc/clickhouse-server/config.d/storage.xml
-        exec /entrypoint.sh
+      CLICKHOUSE_MAX_MEMORY_BYTES: "2147483648"
+    # Everything runs on this VM, so ClickHouse gets 2 GiB plus headroom.
+    mem_limit: 2560m
+    # No published ports: only services on shortas-net reach it.
     volumes:
       - clickhouse_data:/var/lib/clickhouse
-      - ./clickhouse/storage.xml.template:/tmp/storage.xml.template:ro
+      - ./clickhouse/storage.xml:/etc/clickhouse-server/config.d/storage.xml:ro
+      - ../../redirect/clickhouse/config.d/tuning.xml:/etc/clickhouse-server/config.d/tuning.xml:ro
     healthcheck:
       test: ["CMD-SHELL", "wget --no-verbose --tries=1 -O /dev/null http://localhost:8123/ping || exit 1"]
       interval: 5s
@@ -147,8 +141,46 @@ services:
           curl -s "http://clickhouse:8123/ping" | grep -q "Ok" && break
           echo "Attempt $$i: ClickHouse not ready, retrying in 3s..."; sleep 3
         done
-        curl -s "http://clickhouse:8123/?user=default&password=${CLICKHOUSE_PASSWORD}" --data-binary "CREATE DATABASE IF NOT EXISTS shortas"
         cd /app/scripts && bash apply_migrations.sh
+    networks:
+      - shortas-net
+
+  # Nightly backup of the analytics database to its own Object Storage
+  # bucket: a weekly full on Sunday, incrementals on other nights, 4 weekly
+  # chains kept (see the README's ClickHouse backups section). Run it once:
+  #   docker compose run --rm clickhouse-backup bash /scripts/backup_clickhouse.sh
+  clickhouse-backup:
+    image: alpine:3.20
+    container_name: shortas-clickhouse-backup
+    restart: unless-stopped
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+    environment:
+      CLICKHOUSE_HOST: clickhouse
+      CLICKHOUSE_PORT: "8123"
+      CLICKHOUSE_USER: default
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
+      CLICKHOUSE_DATABASE: shortas
+      CH_BACKUP_ENDPOINT: ${CH_BACKUP_ENDPOINT:-}
+      CH_BACKUP_BUCKET: ${CH_BACKUP_BUCKET:-}
+      CH_BACKUP_ACCESS_KEY: ${CH_BACKUP_ACCESS_KEY:-}
+      CH_BACKUP_SECRET_KEY: ${CH_BACKUP_SECRET_KEY:-}
+    volumes:
+      - ../../redirect/click-aggregator-api/scripts:/scripts:ro
+    # Install the tools, then run the command: crond by default, or whatever
+    # `docker compose run` passes.
+    entrypoint: ["sh", "-c", "apk add --no-cache -q bash curl aws-cli >/dev/null && exec \"$$@\"", "--"]
+    # crond starts jobs with an empty environment, so the job reads this
+    # container's environment from a root-only file. 02:30 UTC nightly.
+    command:
+      - sh
+      - -c
+      - |
+        umask 077
+        export -p > /etc/clickhouse-backup.env
+        echo '30 2 * * * . /etc/clickhouse-backup.env && bash /scripts/backup_clickhouse.sh > /proc/1/fd/1 2>&1' > /etc/crontabs/root
+        exec crond -f -l 8
     networks:
       - shortas-net
 
@@ -228,7 +260,6 @@ services:
         create_bucket() { aws s3api head-bucket --bucket \"\$1\" >/dev/null 2>&1 || aws s3 mb \"s3://\$1\"; }
         create_bucket ${S3_ROUTE_IMAGES_BUCKET}
         create_bucket loki
-        create_bucket clickhouse
         printf '%s' '{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":\"*\",\"Action\":\"s3:GetObject\",\"Resource\":\"arn:aws:s3:::${S3_ROUTE_IMAGES_BUCKET}/*\"}]}' > /tmp/policy.json
         aws s3api put-bucket-policy --bucket ${S3_ROUTE_IMAGES_BUCKET} --policy file:///tmp/policy.json
         printf '%s' '{\"CORSRules\":[{\"AllowedHeaders\":[\"*\"],\"AllowedMethods\":[\"GET\",\"PUT\",\"POST\",\"DELETE\"],\"AllowedOrigins\":[\"*\"],\"ExposeHeaders\":[\"ETag\",\"Content-Length\",\"Content-Type\"]}]}' > /tmp/cors.json

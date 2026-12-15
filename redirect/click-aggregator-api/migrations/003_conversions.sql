@@ -1,6 +1,10 @@
--- Conversion events. Read with FINAL: rows with equal keys replace each other.
--- Not partitioned, because rows are only replaced within a partition.
+-- Conversion events and the bookkeeping around them. These tables are small
+-- and read often, so they stay on the default (local) storage.
 
+-- Conversion events. Read with FINAL: rows with equal keys replace each other.
+-- Not partitioned, because rows are only replaced within a partition. Stats
+-- filter by when the event happened or when its click was made; the minmax
+-- indexes let those reads skip granules outside the period.
 CREATE TABLE IF NOT EXISTS conversion_events (
     workspace_id String,
     conversion_id String,
@@ -29,15 +33,23 @@ CREATE TABLE IF NOT EXISTS conversion_events (
     -- From the click, when attributed
     click_at DateTime64(3, 'UTC'),
     route_id String,
-    country String,
-    device_family String,
-    os_family String,
-    user_agent_family String
+    country LowCardinality(String),
+    device_family LowCardinality(String),
+    os_family LowCardinality(String),
+    user_agent_family LowCardinality(String),
+    INDEX idx_occurred toDate(occurred_at) TYPE minmax GRANULARITY 1,
+    INDEX idx_click toDate(click_at) TYPE minmax GRANULARITY 1
 ) ENGINE = ReplacingMergeTree(version)
-ORDER BY (workspace_id, conversion_id, dedupe_key)
-SETTINGS storage_policy = 's3_main';
+ORDER BY (workspace_id, conversion_id, dedupe_key);
 
--- Events waiting for their click. Resolved rows only hide the waiting ones.
+-- Events waiting for their click. conversion_pending.resolved, the highest of
+-- which wins:
+--   0  waiting for its click
+--   1  late: counted as unattributed, still re-checked
+--   2  done
+-- Sorted by id alone: the attributor pages through every workspace's pending
+-- events by id. Late rows normally end after 72 hours; their TTL is only a
+-- safety net.
 CREATE TABLE IF NOT EXISTS conversion_pending (
     id String,
     workspace_id String,
@@ -47,9 +59,10 @@ CREATE TABLE IF NOT EXISTS conversion_pending (
     inserted_at DateTime64(3, 'UTC')
 ) ENGINE = ReplacingMergeTree(resolved)
 ORDER BY id
-TTL toDateTime(inserted_at) + INTERVAL 1 DAY DELETE WHERE resolved = 1
-SETTINGS storage_policy = 's3_main';
+TTL toDateTime(inserted_at) + INTERVAL 1 DAY DELETE WHERE resolved = 2,
+    toDateTime(inserted_at) + INTERVAL 4 DAY DELETE WHERE resolved = 1;
 
+-- Events refused at ingestion, kept for the log for 30 days.
 CREATE TABLE IF NOT EXISTS conversion_rejected (
     workspace_id String,
     conversion_id String,
@@ -70,8 +83,7 @@ CREATE TABLE IF NOT EXISTS conversion_rejected (
     received_at DateTime64(3, 'UTC')
 ) ENGINE = ReplacingMergeTree
 ORDER BY (workspace_id, conversion_id, id)
-TTL toDateTime(received_at) + INTERVAL 30 DAY
-SETTINGS storage_policy = 's3_main';
+TTL toDateTime(received_at) + INTERVAL 30 DAY;
 
 -- Refunds with the part of each that reduces revenue. Worked out on reading,
 -- so the result does not depend on the order of arrival.

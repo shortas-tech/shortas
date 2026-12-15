@@ -41,17 +41,21 @@ services:
       - shortas-net
 
   clickhouse:
-    image: clickhouse/clickhouse-server:latest
+    # Pinned LTS: storage and setting defaults change between releases.
+    image: clickhouse/clickhouse-server:26.8.65.19
     container_name: shortas-clickhouse
     restart: unless-stopped
+    # Only HTTP is published; the native port stays inside the container.
     ports:
       - "8123:8123"
-      - "9000:9000"
     environment:
       CLICKHOUSE_PASSWORD: clickhouse
+      CLICKHOUSE_MAX_MEMORY_BYTES: "2147483648"
+    mem_limit: 2560m
     volumes:
       - clickhouse_data:/var/lib/clickhouse
       - ./clickhouse/config.d/storage.xml:/etc/clickhouse-server/config.d/storage.xml:ro
+      - ./clickhouse/config.d/tuning.xml:/etc/clickhouse-server/config.d/tuning.xml:ro
     healthcheck:
       test: ["CMD-SHELL", "wget --no-verbose --tries=1 -O /dev/null http://localhost:8123/ping || exit 1"]
       interval: 5s
@@ -310,8 +314,6 @@ services:
           echo "ClickHouse failed to become ready after 10 attempts"
           exit 1
         fi
-        echo "Creating database if not exists..."
-        curl -s "http://clickhouse:8123/?user=default&password=clickhouse" --data-binary "CREATE DATABASE IF NOT EXISTS shortas"
         echo "Running migrations..."
         cd /app/scripts && bash apply_migrations.sh
     networks:

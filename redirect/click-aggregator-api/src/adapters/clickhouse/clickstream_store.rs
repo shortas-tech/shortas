@@ -152,17 +152,190 @@ struct CountRow {
     count: u64,
 }
 
-/// Escape a value before interpolating it into a ClickHouse string literal.
-/// This HTTP interface doesn't support real parameter binding, so this is a
-/// defense-in-depth escape (doubles backslashes and single quotes) applied
-/// to every user-supplied value before it's placed inside `'...'`.
-fn escape_sql_string(value: &str) -> String {
-    value.replace('\\', "\\\\").replace('\'', "\\'")
+/// One query's filters. Values travel as ClickHouse query parameters
+/// (`{name:Type}` in the SQL, `param_name` in the request), never as SQL
+/// text, so they need no escaping and can't change the query.
+#[derive(Default)]
+struct Filter {
+    conditions: Vec<String>,
+    params: Vec<(String, String)>,
 }
 
-/// SQL for clicks per route over `click_stream_route_performance_mv`, most
-/// clicked first. With `route_ids`, only those routes are counted and the
-/// limit is the number of ids, so every one of them that has clicks is returned.
+impl Filter {
+    /// `column = value`, when there is a value.
+    fn equals(&mut self, column: &str, value: Option<&str>) -> &mut Self {
+        if let Some(value) = value {
+            self.conditions.push(format!("{column} = {{{column}:String}}"));
+            self.params.push((column.to_string(), value.to_string()));
+        }
+        self
+    }
+
+    /// `route_id` is one of `ids`. An empty list matches nothing, not everything.
+    fn route_ids(&mut self, ids: Option<&[String]>) -> &mut Self {
+        if let Some(ids) = ids {
+            if ids.is_empty() {
+                self.conditions.push("0".to_string());
+            } else {
+                self.conditions.push("route_id IN {route_ids:Array(String)}".to_string());
+                self.params.push(("route_ids".to_string(), array_param(ids)));
+            }
+        }
+        self
+    }
+
+    /// `column` from `from` to `to`, both included. Each bound is a date or a
+    /// date and time in any common format (`2026-12-01`, `2026-12-01 10:00:00`,
+    /// `2026-12-01T10:00:00Z`). With `as_date`, a bound is cut to its day.
+    fn period(&mut self, column: &str, as_date: bool, from: Option<&str>, to: Option<&str>) -> &mut Self {
+        for (name, op, value) in [("from", ">=", from), ("to", "<=", to)] {
+            if let Some(value) = value {
+                let bound = format!("parseDateTimeBestEffort({{{name}:String}})");
+                let bound = if as_date { format!("toDate({bound})") } else { bound };
+                self.conditions.push(format!("{column} {op} {bound}"));
+                self.params.push((name.to_string(), value.to_string()));
+            }
+        }
+        self
+    }
+
+    /// `created` within the query's period, to the millisecond.
+    fn created(&mut self, from: Option<&DateTime<Utc>>, to: Option<&DateTime<Utc>>) -> &mut Self {
+        for (name, op, value) in [("created_from", ">=", from), ("created_to", "<=", to)] {
+            if let Some(value) = value {
+                self.conditions.push(format!("created {op} {{{name}:DateTime64(3)}}"));
+                self.params.push((name.to_string(), value.format("%Y-%m-%d %H:%M:%S%.3f").to_string()));
+            }
+        }
+        self
+    }
+
+    fn where_clause(&self) -> String {
+        if self.conditions.is_empty() {
+            String::new()
+        } else {
+            format!("WHERE {}", self.conditions.join(" AND "))
+        }
+    }
+}
+
+/// `ids` as a ClickHouse `Array(String)` parameter value: `['a','b\'c']`.
+/// The quoting is the parameter's text format, parsed as data, not SQL.
+fn array_param(ids: &[String]) -> String {
+    let quoted: Vec<String> = ids
+        .iter()
+        .map(|id| format!("'{}'", id.replace('\\', "\\\\").replace('\'', "\\'")))
+        .collect();
+    format!("[{}]", quoted.join(","))
+}
+
+/// A query and its parameters.
+struct Sql {
+    text: String,
+    params: Vec<(String, String)>,
+}
+
+impl Sql {
+    fn new(text: String, filter: Filter) -> Self {
+        Self { text, params: filter.params }
+    }
+}
+
+/// Filters on the aggregate tables: owner, workspace and one route.
+fn stats_filter(owner_id: Option<&str>, workspace_id: Option<&str>, route_id: Option<&str>) -> Filter {
+    let mut filter = Filter::default();
+    filter
+        .equals("owner_id", owner_id)
+        .equals("workspace_id", workspace_id)
+        .equals("route_id", route_id);
+    filter
+}
+
+/// Clicks per day, newest first.
+///
+/// In these queries an output alias such as `total_clicks` hides the stored
+/// column of the same name, so a column used again inside another aggregate
+/// is named with its table: `sum(clicks_daily.total_clicks)`.
+fn daily_sql(owner_id: Option<&str>, workspace_id: Option<&str>, route_id: Option<&str>, from_date: Option<&str>, to_date: Option<&str>) -> Sql {
+    let mut filter = stats_filter(owner_id, workspace_id, route_id);
+    filter.period("date", true, from_date, to_date);
+    Sql::new(
+        format!(
+            "SELECT date, sum(total_clicks) AS total_clicks, sum(unique_clicks) AS unique_clicks, \
+             sum(bot_clicks) AS bot_clicks, sum(clicks_daily.total_clicks) - sum(clicks_daily.bot_clicks) AS human_clicks, \
+             uniqCombinedMerge(unique_ips) AS unique_ips \
+             FROM clicks_daily {} GROUP BY date ORDER BY date DESC FORMAT JSONEachRow",
+            filter.where_clause()
+        ),
+        filter,
+    )
+}
+
+/// Clicks per hour, newest first.
+fn hourly_sql(owner_id: Option<&str>, workspace_id: Option<&str>, route_id: Option<&str>, from_hour: Option<&str>, to_hour: Option<&str>) -> Sql {
+    let mut filter = stats_filter(owner_id, workspace_id, route_id);
+    filter.period("hour", false, from_hour, to_hour);
+    Sql::new(
+        format!(
+            "SELECT hour, sum(total_clicks) AS total_clicks, sum(unique_clicks) AS unique_clicks, \
+             sumIf(clicks_hourly.total_clicks, is_bot = 1) AS bot_clicks, sumIf(clicks_hourly.total_clicks, is_bot = 0) AS human_clicks, \
+             uniqCombinedMerge(unique_ips) AS unique_ips \
+             FROM clicks_hourly {} GROUP BY hour ORDER BY hour DESC FORMAT JSONEachRow",
+            filter.where_clause()
+        ),
+        filter,
+    )
+}
+
+/// Clicks per location, most first.
+fn geographic_sql(owner_id: Option<&str>, workspace_id: Option<&str>, route_id: Option<&str>, from_date: Option<&str>, to_date: Option<&str>) -> Sql {
+    let mut filter = stats_filter(owner_id, workspace_id, route_id);
+    filter.period("date", true, from_date, to_date);
+    Sql::new(
+        format!(
+            "SELECT country, continent, location, sum(total_clicks) AS total_clicks, \
+             sum(unique_clicks) AS unique_clicks, uniqCombinedMerge(unique_ips) AS unique_ips \
+             FROM clicks_geo_daily {} \
+             GROUP BY country, continent, location ORDER BY total_clicks DESC LIMIT 100 FORMAT JSONEachRow",
+            filter.where_clause()
+        ),
+        filter,
+    )
+}
+
+/// Clicks per device family and OS, most first.
+fn device_sql(owner_id: Option<&str>, workspace_id: Option<&str>, route_id: Option<&str>, from_date: Option<&str>, to_date: Option<&str>) -> Sql {
+    let mut filter = stats_filter(owner_id, workspace_id, route_id);
+    filter.period("date", true, from_date, to_date);
+    Sql::new(
+        format!(
+            "SELECT device_family, os_family, sum(total_clicks) AS total_clicks, sum(unique_clicks) AS unique_clicks \
+             FROM clicks_device_daily {} \
+             GROUP BY device_family, os_family ORDER BY total_clicks DESC LIMIT 100 FORMAT JSONEachRow",
+            filter.where_clause()
+        ),
+        filter,
+    )
+}
+
+/// Clicks per browser and version, most first.
+fn browser_sql(owner_id: Option<&str>, workspace_id: Option<&str>, route_id: Option<&str>, from_date: Option<&str>, to_date: Option<&str>) -> Sql {
+    let mut filter = stats_filter(owner_id, workspace_id, route_id);
+    filter.period("date", true, from_date, to_date);
+    Sql::new(
+        format!(
+            "SELECT user_agent_family, user_agent_version, sum(total_clicks) AS total_clicks, sum(unique_clicks) AS unique_clicks \
+             FROM clicks_browser_daily {} \
+             GROUP BY user_agent_family, user_agent_version ORDER BY total_clicks DESC LIMIT 100 FORMAT JSONEachRow",
+            filter.where_clause()
+        ),
+        filter,
+    )
+}
+
+/// Clicks per route, most clicked first. With `route_ids`, only those routes
+/// are counted and the limit is the number of ids, so every one of them that
+/// has clicks is returned.
 fn route_performance_sql(
     owner_id: Option<&str>,
     workspace_id: Option<&str>,
@@ -170,49 +343,117 @@ fn route_performance_sql(
     from_date: Option<&str>,
     to_date: Option<&str>,
     limit: Option<u32>,
-) -> String {
-    let mut conditions = Vec::new();
-    if let Some(oid) = owner_id {
-        conditions.push(format!("owner_id = '{}'", escape_sql_string(oid)));
-    }
-    if let Some(wid) = workspace_id {
-        conditions.push(format!("workspace_id = '{}'", escape_sql_string(wid)));
-    }
-    if let Some(ids) = route_ids {
-        let list = ids
-            .iter()
-            .map(|id| format!("'{}'", escape_sql_string(id)))
-            .collect::<Vec<_>>()
-            .join(", ");
-        // An empty list matches nothing rather than everything.
-        conditions.push(if list.is_empty() { "0".to_string() } else { format!("route_id IN ({list})") });
-    }
-    if let Some(fd) = from_date {
-        conditions.push(format!("date >= '{}'", escape_sql_string(fd)));
-    }
-    if let Some(td) = to_date {
-        conditions.push(format!("date <= '{}'", escape_sql_string(td)));
-    }
-
-    let where_clause = if conditions.is_empty() {
-        String::new()
-    } else {
-        format!("WHERE {}", conditions.join(" AND "))
-    };
-
-    let limit_clause = match route_ids {
+) -> Sql {
+    let mut filter = stats_filter(owner_id, workspace_id, None);
+    filter.route_ids(route_ids).period("date", true, from_date, to_date);
+    let limit = match route_ids {
         Some(ids) => ids.len().max(1) as u32,
         None => limit.unwrap_or(50),
     };
-
-    format!(
-        "SELECT route_id, sum(total_clicks) as total_clicks, sum(unique_visitors) as unique_visitors, \
-         sum(bot_clicks) as bot_clicks, sum(human_clicks) as human_clicks, \
-         sum(countries_reached) as countries_reached, sum(device_types) as device_types \
-         FROM click_stream_route_performance_mv {} \
-         GROUP BY route_id ORDER BY total_clicks DESC LIMIT {} FORMAT JSONEachRow",
-        where_clause, limit_clause
+    Sql::new(
+        format!(
+            "SELECT route_id, sum(total_clicks) AS total_clicks, sum(unique_clicks) AS unique_visitors, \
+             sum(bot_clicks) AS bot_clicks, sum(clicks_daily.total_clicks) - sum(clicks_daily.bot_clicks) AS human_clicks, \
+             uniqCombinedMerge(countries) AS countries_reached, uniqCombinedMerge(device_types) AS device_types \
+             FROM clicks_daily {} \
+             GROUP BY route_id ORDER BY total_clicks DESC LIMIT {} FORMAT JSONEachRow",
+            filter.where_clause(),
+            limit
+        ),
+        filter,
     )
+}
+
+/// Clicks per destination, most first.
+fn top_destinations_sql(owner_id: Option<&str>, workspace_id: Option<&str>, route_id: Option<&str>, from_date: Option<&str>, to_date: Option<&str>, limit: Option<u32>) -> Sql {
+    let mut filter = stats_filter(owner_id, workspace_id, route_id);
+    filter.period("date", true, from_date, to_date);
+    Sql::new(
+        format!(
+            "SELECT dest, sum(total_clicks) AS total_clicks, sum(unique_clicks) AS unique_visitors \
+             FROM clicks_destinations_daily {} \
+             GROUP BY dest ORDER BY total_clicks DESC LIMIT {} FORMAT JSONEachRow",
+            filter.where_clause(),
+            limit.unwrap_or(20)
+        ),
+        filter,
+    )
+}
+
+/// Bot and human clicks.
+fn traffic_type_sql(owner_id: Option<&str>, workspace_id: Option<&str>, route_id: Option<&str>, from_hour: Option<&str>, to_hour: Option<&str>) -> Sql {
+    let mut filter = stats_filter(owner_id, workspace_id, route_id);
+    filter.period("hour", false, from_hour, to_hour);
+    Sql::new(
+        format!(
+            "SELECT is_bot, sum(total_clicks) AS total_clicks, uniqCombinedMerge(unique_ips) AS unique_ips \
+             FROM clicks_hourly {} \
+             GROUP BY is_bot ORDER BY is_bot FORMAT JSONEachRow",
+            filter.where_clause()
+        ),
+        filter,
+    )
+}
+
+/// Filters on raw clicks.
+fn clickstream_filter(query: &ClickStreamQuery) -> Filter {
+    let mut filter = Filter::default();
+    filter
+        .equals("owner_id", query.owner_id.as_deref())
+        .equals("creator_id", query.creator_id.as_deref())
+        .equals("route_id", query.route_id.as_deref())
+        .equals("workspace_id", query.workspace_id.as_deref())
+        .created(query.created_from.as_ref(), query.created_to.as_ref());
+    filter
+}
+
+/// One page of raw clicks, newest first.
+fn clickstream_sql(query: &ClickStreamQuery, limit: u32, offset: u32) -> Sql {
+    let filter = clickstream_filter(query);
+    Sql::new(
+        format!(
+            "SELECT id, owner_id, creator_id, route_id, workspace_id, created, dest, ip, \
+             continent, country, location, os_family, os_version, user_agent_family, \
+             user_agent_version, device_brand, device_family, device_model, \
+             session_first, session_clicks, is_unique, is_bot \
+             FROM click_stream {} ORDER BY created DESC, id DESC LIMIT {} OFFSET {} FORMAT JSONEachRow",
+            filter.where_clause(),
+            limit,
+            offset
+        ),
+        filter,
+    )
+}
+
+/// How many raw clicks match the query's filters.
+fn clickstream_count_sql(query: &ClickStreamQuery) -> Sql {
+    let filter = clickstream_filter(query);
+    Sql::new(
+        format!("SELECT count() AS count FROM click_stream {} FORMAT JSONEachRow", filter.where_clause()),
+        filter,
+    )
+}
+
+/// The rows of a JSONEachRow response that parse as `T`.
+fn parse_rows<T: for<'de> Deserialize<'de>>(text: &str) -> Vec<T> {
+    let mut errors = 0;
+    let rows = text
+        .lines()
+        .filter_map(|line| match serde_json::from_str::<T>(line) {
+            Ok(row) => Some(row),
+            Err(e) => {
+                if errors < 3 {
+                    error!("Failed to parse a ClickHouse row: {e}. Line: {line}");
+                }
+                errors += 1;
+                None
+            }
+        })
+        .collect();
+    if errors > 0 {
+        warn!("Total parse errors: {errors}");
+    }
+    rows
 }
 
 /// ClickHouse implementation of ClickStreamStore
@@ -237,39 +478,35 @@ impl ClickHouseClickStreamStore {
         })
     }
 
-    /// Build WHERE clause from query filters
-    fn build_where_clause(&self, query: &ClickStreamQuery) -> String {
-        let mut conditions = Vec::new();
-
-        if let Some(owner_id) = &query.owner_id {
-            conditions.push(format!("owner_id = '{}'", escape_sql_string(owner_id)));
+    /// Runs `sql` and returns the response body. Credentials go in headers,
+    /// so they never appear in a URL or in ClickHouse's query log. A failed
+    /// query is an error, not an empty result.
+    async fn fetch(&self, sql: &Sql) -> Result<String> {
+        let mut query: Vec<(String, &str)> = vec![
+            ("database".to_string(), &self.database),
+            ("query".to_string(), &sql.text),
+        ];
+        for (name, value) in &sql.params {
+            query.push((format!("param_{name}"), value));
         }
-
-        if let Some(creator_id) = &query.creator_id {
-            conditions.push(format!("creator_id = '{}'", escape_sql_string(creator_id)));
+        let response = self
+            .http_client
+            .get(&self.url)
+            .header("X-ClickHouse-User", &self.user)
+            .header("X-ClickHouse-Key", &self.password)
+            .query(&query)
+            .send()
+            .await?;
+        let status = response.status();
+        let text = response.text().await?;
+        if !status.is_success() {
+            anyhow::bail!("ClickHouse query failed ({status}): {}", text.trim());
         }
+        Ok(text)
+    }
 
-        if let Some(route_id) = &query.route_id {
-            conditions.push(format!("route_id = '{}'", escape_sql_string(route_id)));
-        }
-
-        if let Some(workspace_id) = &query.workspace_id {
-            conditions.push(format!("workspace_id = '{}'", escape_sql_string(workspace_id)));
-        }
-
-        if let Some(created_from) = &query.created_from {
-            conditions.push(format!("created >= '{}'", created_from.format("%Y-%m-%d %H:%M:%S")));
-        }
-
-        if let Some(created_to) = &query.created_to {
-            conditions.push(format!("created <= '{}'", created_to.format("%Y-%m-%d %H:%M:%S")));
-        }
-
-        if conditions.is_empty() {
-            String::new()
-        } else {
-            format!("WHERE {}", conditions.join(" AND "))
-        }
+    async fn rows<T: for<'de> Deserialize<'de>>(&self, sql: &Sql) -> Result<Vec<T>> {
+        Ok(parse_rows(&self.fetch(sql).await?))
     }
 
     /// Convert ClickStreamRow to ClickStreamItem
@@ -310,62 +547,11 @@ impl ClickHouseClickStreamStore {
 #[async_trait]
 impl ClickStreamStore for ClickHouseClickStreamStore {
     async fn query_clickstream(&self, query: &ClickStreamQuery) -> Result<ClickStreamResponse> {
-        let where_clause = self.build_where_clause(query);
         let limit = query.limit.unwrap_or(100);
         let offset = query.offset.unwrap_or(0);
 
-        let sql = format!(
-            "SELECT id, owner_id, creator_id, route_id, workspace_id, created, dest, ip, \
-             continent, country, location, os_family, os_version, user_agent_family, \
-             user_agent_version, device_brand, device_family, device_model, \
-             session_first, session_clicks, is_unique, is_bot \
-             FROM click_stream {} ORDER BY id DESC LIMIT {} OFFSET {} FORMAT JSONEachRow",
-            where_clause, limit, offset
-        );
-
-        let response = self.http_client
-            .get(&self.url)
-            .query(&[
-                ("user", &self.user),
-                ("password", &self.password),
-                ("database", &self.database),
-                ("query", &sql),
-            ])
-            .send()
-            .await?;
-
-        let text = response.text().await?;
-        
-        // Debug logging
-        let line_count = text.lines().count();
-        debug!("ClickHouse returned {} lines", line_count);
-        if line_count > 0 && line_count <= 3 {
-            debug!("First line sample: {}", text.lines().next().unwrap_or(""));
-        }
-        
-        let mut parse_errors = 0;
-        let items: Vec<ClickStreamItem> = text
-            .lines()
-            .filter_map(|line| {
-                match serde_json::from_str::<ClickStreamRow>(line) {
-                    Ok(row) => Some(row),
-                    Err(e) => {
-                        if parse_errors < 3 {
-                            error!("Failed to parse ClickStream row: {}", e);
-                            error!("Line content: {}", line);
-                        }
-                        parse_errors += 1;
-                        None
-                    }
-                }
-            })
-            .map(Self::row_to_item)
-            .collect();
-        
-        if parse_errors > 0 {
-            warn!("Total parse errors: {}", parse_errors);
-        }
-
+        let rows: Vec<ClickStreamRow> = self.rows(&clickstream_sql(query, limit, offset)).await?;
+        let items: Vec<ClickStreamItem> = rows.into_iter().map(Self::row_to_item).collect();
         debug!("Successfully parsed {} items", items.len());
 
         let total = self.count_clickstream(query).await?;
@@ -381,181 +567,47 @@ impl ClickStreamStore for ClickHouseClickStreamStore {
     }
 
     async fn count_clickstream(&self, query: &ClickStreamQuery) -> Result<u64> {
-        let where_clause = self.build_where_clause(query);
-
-        let sql = format!(
-            "SELECT COUNT(*) as count FROM click_stream {} FORMAT JSONEachRow",
-            where_clause
-        );
-
-        let response = self.http_client
-            .get(&self.url)
-            .query(&[
-                ("user", &self.user),
-                ("password", &self.password),
-                ("database", &self.database),
-                ("query", &sql),
-            ])
-            .send()
-            .await?;
-
-        let text = response.text().await?;
+        let text = self.fetch(&clickstream_count_sql(query)).await?;
         let result: CountRow = serde_json::from_str(text.lines().next().unwrap_or("{\"count\":0}"))?;
         Ok(result.count)
     }
 
     async fn get_daily_stats(&self, owner_id: Option<&str>, workspace_id: Option<&str>, route_id: Option<&str>, from_date: Option<&str>, to_date: Option<&str>) -> Result<Vec<crate::dto::clickstream_dto::DailyStatsDto>> {
-        use crate::dto::clickstream_dto::DailyStatsDto;
-
-        let mut conditions = Vec::new();
-        if let Some(oid) = owner_id {
-            conditions.push(format!("owner_id = '{}'", escape_sql_string(oid)));
-        }
-        if let Some(wid) = workspace_id {
-            conditions.push(format!("workspace_id = '{}'", escape_sql_string(wid)));
-        }
-        if let Some(rid) = route_id {
-            conditions.push(format!("route_id = '{}'", escape_sql_string(rid)));
-        }
-        if let Some(fd) = from_date {
-            conditions.push(format!("date >= '{}'", escape_sql_string(fd)));
-        }
-        if let Some(td) = to_date {
-            conditions.push(format!("date <= '{}'", escape_sql_string(td)));
-        }
-
-        let where_clause = if conditions.is_empty() {
-            String::new()
-        } else {
-            format!("WHERE {}", conditions.join(" AND "))
-        };
-
-        let sql = format!(
-            "SELECT toString(date) as date, sum(total_clicks) as total_clicks, sum(unique_clicks) as unique_clicks, \
-             sum(bot_clicks) as bot_clicks, sum(human_clicks) as human_clicks, sum(unique_ips) as unique_ips \
-             FROM click_stream_daily_mv {} GROUP BY date ORDER BY date DESC FORMAT JSONEachRow",
-            where_clause
-        );
-
-        let response = self.http_client
-            .get(&self.url)
-            .query(&[
-                ("user", &self.user),
-                ("password", &self.password),
-                ("database", &self.database),
-                ("query", &sql),
-            ])
-            .send()
-            .await?;
-
-        let text = response.text().await?;
-        let stats: Vec<DailyStatsDto> = text
-            .lines()
-            .filter_map(|line| serde_json::from_str(line).ok())
-            .collect();
-
-        Ok(stats)
+        self.rows(&daily_sql(owner_id, workspace_id, route_id, from_date, to_date)).await
     }
 
     async fn get_hourly_stats(&self, owner_id: Option<&str>, workspace_id: Option<&str>, route_id: Option<&str>, from_hour: Option<&str>, to_hour: Option<&str>) -> Result<Vec<crate::dto::clickstream_dto::HourlyStatsDto>> {
         use crate::dto::clickstream_dto::HourlyStatsDto;
 
-        let mut conditions = Vec::new();
-        if let Some(oid) = owner_id {
-            conditions.push(format!("owner_id = '{}'", escape_sql_string(oid)));
-        }
-        if let Some(wid) = workspace_id {
-            conditions.push(format!("workspace_id = '{}'", escape_sql_string(wid)));
-        }
-        if let Some(rid) = route_id {
-            conditions.push(format!("route_id = '{}'", escape_sql_string(rid)));
-        }
-        if let Some(fh) = from_hour {
-            conditions.push(format!("hour >= '{}'", escape_sql_string(fh)));
-        }
-        if let Some(th) = to_hour {
-            conditions.push(format!("hour <= '{}'", escape_sql_string(th)));
+        /// ClickHouse writes `hour` as `YYYY-MM-DD HH:MM:SS`, which
+        /// `DateTime<Utc>` does not parse on its own.
+        #[derive(Deserialize)]
+        struct HourlyRow {
+            #[serde(with = "clickhouse_datetime_format")]
+            hour: DateTime<Utc>,
+            total_clicks: u64,
+            unique_clicks: u64,
+            bot_clicks: u64,
+            human_clicks: u64,
+            unique_ips: u64,
         }
 
-        let where_clause = if conditions.is_empty() {
-            String::new()
-        } else {
-            format!("WHERE {}", conditions.join(" AND "))
-        };
-
-        let sql = format!(
-            "SELECT hour, sum(total_clicks) as total_clicks, sum(unique_clicks) as unique_clicks, \
-             sum(bot_clicks) as bot_clicks, sum(human_clicks) as human_clicks, sum(unique_ips) as unique_ips \
-             FROM click_stream_hourly_mv {} GROUP BY hour ORDER BY hour DESC FORMAT JSONEachRow",
-            where_clause
-        );
-
-        let response = self.http_client
-            .get(&self.url)
-            .query(&[
-                ("user", &self.user),
-                ("password", &self.password),
-                ("database", &self.database),
-                ("query", &sql),
-            ])
-            .send()
-            .await?;
-
-        let text = response.text().await?;
-        let stats: Vec<HourlyStatsDto> = text
-            .lines()
-            .filter_map(|line| serde_json::from_str(line).ok())
-            .collect();
-
-        Ok(stats)
+        let rows: Vec<HourlyRow> = self.rows(&hourly_sql(owner_id, workspace_id, route_id, from_hour, to_hour)).await?;
+        Ok(rows
+            .into_iter()
+            .map(|row| HourlyStatsDto {
+                hour: row.hour,
+                total_clicks: row.total_clicks,
+                unique_clicks: row.unique_clicks,
+                bot_clicks: row.bot_clicks,
+                human_clicks: row.human_clicks,
+                unique_ips: row.unique_ips,
+            })
+            .collect())
     }
 
     async fn get_geographic_stats(&self, owner_id: Option<&str>, workspace_id: Option<&str>, route_id: Option<&str>, from_date: Option<&str>, to_date: Option<&str>) -> Result<Vec<crate::dto::clickstream_dto::GeographicStatsDto>> {
         use crate::dto::clickstream_dto::GeographicStatsDto;
-
-        let mut conditions = Vec::new();
-        if let Some(oid) = owner_id {
-            conditions.push(format!("owner_id = '{}'", escape_sql_string(oid)));
-        }
-        if let Some(wid) = workspace_id {
-            conditions.push(format!("workspace_id = '{}'", escape_sql_string(wid)));
-        }
-        if let Some(rid) = route_id {
-            conditions.push(format!("route_id = '{}'", escape_sql_string(rid)));
-        }
-        if let Some(fd) = from_date {
-            conditions.push(format!("date >= '{}'", escape_sql_string(fd)));
-        }
-        if let Some(td) = to_date {
-            conditions.push(format!("date <= '{}'", escape_sql_string(td)));
-        }
-
-        let where_clause = if conditions.is_empty() {
-            String::new()
-        } else {
-            format!("WHERE {}", conditions.join(" AND "))
-        };
-
-        let sql = format!(
-            "SELECT country, continent, location, sum(total_clicks) as total_clicks, \
-             sum(unique_clicks) as unique_clicks, sum(unique_ips) as unique_ips \
-             FROM click_stream_geographic_mv {} \
-             GROUP BY country, continent, location ORDER BY total_clicks DESC LIMIT 100 FORMAT JSONEachRow",
-            where_clause
-        );
-
-        let response = self.http_client
-            .get(&self.url)
-            .query(&[
-                ("user", &self.user),
-                ("password", &self.password),
-                ("database", &self.database),
-                ("query", &sql),
-            ])
-            .send()
-            .await?;
-
-        let text = response.text().await?;
 
         #[derive(Deserialize)]
         struct GeoRow {
@@ -567,9 +619,9 @@ impl ClickStreamStore for ClickHouseClickStreamStore {
             unique_ips: u64,
         }
 
-        let stats: Vec<GeographicStatsDto> = text
-            .lines()
-            .filter_map(|line| serde_json::from_str::<GeoRow>(line).ok())
+        let rows: Vec<GeoRow> = self.rows(&geographic_sql(owner_id, workspace_id, route_id, from_date, to_date)).await?;
+        Ok(rows
+            .into_iter()
             .map(|row| GeographicStatsDto {
                 country: row.country,
                 continent: row.continent,
@@ -578,109 +630,15 @@ impl ClickStreamStore for ClickHouseClickStreamStore {
                 unique_clicks: row.unique_clicks,
                 unique_ips: row.unique_ips,
             })
-            .collect();
-
-        Ok(stats)
+            .collect())
     }
 
     async fn get_device_stats(&self, owner_id: Option<&str>, workspace_id: Option<&str>, route_id: Option<&str>, from_date: Option<&str>, to_date: Option<&str>) -> Result<Vec<crate::dto::clickstream_dto::DeviceStatsDto>> {
-        use crate::dto::clickstream_dto::DeviceStatsDto;
-
-        let mut conditions = Vec::new();
-        if let Some(oid) = owner_id {
-            conditions.push(format!("owner_id = '{}'", escape_sql_string(oid)));
-        }
-        if let Some(wid) = workspace_id {
-            conditions.push(format!("workspace_id = '{}'", escape_sql_string(wid)));
-        }
-        if let Some(rid) = route_id {
-            conditions.push(format!("route_id = '{}'", escape_sql_string(rid)));
-        }
-        if let Some(fd) = from_date {
-            conditions.push(format!("date >= '{}'", escape_sql_string(fd)));
-        }
-        if let Some(td) = to_date {
-            conditions.push(format!("date <= '{}'", escape_sql_string(td)));
-        }
-
-        let where_clause = if conditions.is_empty() {
-            String::new()
-        } else {
-            format!("WHERE {}", conditions.join(" AND "))
-        };
-
-        let sql = format!(
-            "SELECT device_family, os_family, sum(total_clicks) as total_clicks, sum(unique_clicks) as unique_clicks \
-             FROM click_stream_device_mv {} \
-             GROUP BY device_family, os_family ORDER BY total_clicks DESC LIMIT 100 FORMAT JSONEachRow",
-            where_clause
-        );
-
-        let response = self.http_client
-            .get(&self.url)
-            .query(&[
-                ("user", &self.user),
-                ("password", &self.password),
-                ("database", &self.database),
-                ("query", &sql),
-            ])
-            .send()
-            .await?;
-
-        let text = response.text().await?;
-        let stats: Vec<DeviceStatsDto> = text
-            .lines()
-            .filter_map(|line| serde_json::from_str(line).ok())
-            .collect();
-
-        Ok(stats)
+        self.rows(&device_sql(owner_id, workspace_id, route_id, from_date, to_date)).await
     }
 
     async fn get_browser_stats(&self, owner_id: Option<&str>, workspace_id: Option<&str>, route_id: Option<&str>, from_date: Option<&str>, to_date: Option<&str>) -> Result<Vec<crate::dto::clickstream_dto::BrowserStatsDto>> {
         use crate::dto::clickstream_dto::BrowserStatsDto;
-
-        let mut conditions = Vec::new();
-        if let Some(oid) = owner_id {
-            conditions.push(format!("owner_id = '{}'", escape_sql_string(oid)));
-        }
-        if let Some(wid) = workspace_id {
-            conditions.push(format!("workspace_id = '{}'", escape_sql_string(wid)));
-        }
-        if let Some(rid) = route_id {
-            conditions.push(format!("route_id = '{}'", escape_sql_string(rid)));
-        }
-        if let Some(fd) = from_date {
-            conditions.push(format!("date >= '{}'", escape_sql_string(fd)));
-        }
-        if let Some(td) = to_date {
-            conditions.push(format!("date <= '{}'", escape_sql_string(td)));
-        }
-
-        let where_clause = if conditions.is_empty() {
-            String::new()
-        } else {
-            format!("WHERE {}", conditions.join(" AND "))
-        };
-
-        let sql = format!(
-            "SELECT user_agent_family, user_agent_version, sum(total_clicks) as total_clicks, sum(unique_clicks) as unique_clicks \
-             FROM click_stream_browser_mv {} \
-             GROUP BY user_agent_family, user_agent_version ORDER BY total_clicks DESC LIMIT 100 FORMAT JSONEachRow",
-            where_clause
-        );
-
-        let response = self.http_client
-            .get(&self.url)
-            .query(&[
-                ("user", &self.user),
-                ("password", &self.password),
-                ("database", &self.database),
-                ("query", &sql),
-            ])
-            .send()
-            .await?;
-
-        let text = response.text().await?;
 
         #[derive(Deserialize)]
         struct BrowserRow {
@@ -690,145 +648,28 @@ impl ClickStreamStore for ClickHouseClickStreamStore {
             unique_clicks: u64,
         }
 
-        let stats: Vec<BrowserStatsDto> = text
-            .lines()
-            .filter_map(|line| serde_json::from_str::<BrowserRow>(line).ok())
+        let rows: Vec<BrowserRow> = self.rows(&browser_sql(owner_id, workspace_id, route_id, from_date, to_date)).await?;
+        Ok(rows
+            .into_iter()
             .map(|row| BrowserStatsDto {
                 user_agent_family: row.user_agent_family,
                 user_agent_version: row.user_agent_version,
                 total_clicks: row.total_clicks,
                 unique_clicks: row.unique_clicks,
             })
-            .collect();
-
-        Ok(stats)
+            .collect())
     }
 
     async fn get_route_performance(&self, owner_id: Option<&str>, workspace_id: Option<&str>, route_ids: Option<&[String]>, from_date: Option<&str>, to_date: Option<&str>, limit: Option<u32>) -> Result<Vec<crate::dto::clickstream_dto::RoutePerformanceDto>> {
-        use crate::dto::clickstream_dto::RoutePerformanceDto;
-
-        let sql = route_performance_sql(owner_id, workspace_id, route_ids, from_date, to_date, limit);
-
-        let response = self.http_client
-            .get(&self.url)
-            .query(&[
-                ("user", &self.user),
-                ("password", &self.password),
-                ("database", &self.database),
-                ("query", &sql),
-            ])
-            .send()
-            .await?;
-
-        let text = response.text().await?;
-        let stats: Vec<RoutePerformanceDto> = text
-            .lines()
-            .filter_map(|line| serde_json::from_str(line).ok())
-            .collect();
-
-        Ok(stats)
+        self.rows(&route_performance_sql(owner_id, workspace_id, route_ids, from_date, to_date, limit)).await
     }
 
     async fn get_top_destinations(&self, owner_id: Option<&str>, workspace_id: Option<&str>, route_id: Option<&str>, from_date: Option<&str>, to_date: Option<&str>, limit: Option<u32>) -> Result<Vec<crate::dto::clickstream_dto::TopDestinationDto>> {
-        use crate::dto::clickstream_dto::TopDestinationDto;
-
-        let mut conditions = Vec::new();
-        if let Some(oid) = owner_id {
-            conditions.push(format!("owner_id = '{}'", escape_sql_string(oid)));
-        }
-        if let Some(wid) = workspace_id {
-            conditions.push(format!("workspace_id = '{}'", escape_sql_string(wid)));
-        }
-        if let Some(rid) = route_id {
-            conditions.push(format!("route_id = '{}'", escape_sql_string(rid)));
-        }
-        if let Some(fd) = from_date {
-            conditions.push(format!("date >= '{}'", escape_sql_string(fd)));
-        }
-        if let Some(td) = to_date {
-            conditions.push(format!("date <= '{}'", escape_sql_string(td)));
-        }
-
-        let where_clause = if conditions.is_empty() {
-            String::new()
-        } else {
-            format!("WHERE {}", conditions.join(" AND "))
-        };
-
-        let limit_clause = limit.unwrap_or(20);
-
-        let sql = format!(
-            "SELECT dest, sum(total_clicks) as total_clicks, sum(unique_visitors) as unique_visitors \
-             FROM click_stream_top_destinations_mv {} \
-             GROUP BY dest ORDER BY total_clicks DESC LIMIT {} FORMAT JSONEachRow",
-            where_clause, limit_clause
-        );
-
-        let response = self.http_client
-            .get(&self.url)
-            .query(&[
-                ("user", &self.user),
-                ("password", &self.password),
-                ("database", &self.database),
-                ("query", &sql),
-            ])
-            .send()
-            .await?;
-
-        let text = response.text().await?;
-        let stats: Vec<TopDestinationDto> = text
-            .lines()
-            .filter_map(|line| serde_json::from_str(line).ok())
-            .collect();
-
-        Ok(stats)
+        self.rows(&top_destinations_sql(owner_id, workspace_id, route_id, from_date, to_date, limit)).await
     }
 
     async fn get_traffic_type_stats(&self, owner_id: Option<&str>, workspace_id: Option<&str>, route_id: Option<&str>, from_hour: Option<&str>, to_hour: Option<&str>) -> Result<Vec<crate::dto::clickstream_dto::TrafficTypeStatsDto>> {
         use crate::dto::clickstream_dto::TrafficTypeStatsDto;
-
-        let mut conditions = Vec::new();
-        if let Some(oid) = owner_id {
-            conditions.push(format!("owner_id = '{}'", escape_sql_string(oid)));
-        }
-        if let Some(wid) = workspace_id {
-            conditions.push(format!("workspace_id = '{}'", escape_sql_string(wid)));
-        }
-        if let Some(rid) = route_id {
-            conditions.push(format!("route_id = '{}'", escape_sql_string(rid)));
-        }
-        if let Some(fh) = from_hour {
-            conditions.push(format!("hour >= '{}'", escape_sql_string(fh)));
-        }
-        if let Some(th) = to_hour {
-            conditions.push(format!("hour <= '{}'", escape_sql_string(th)));
-        }
-
-        let where_clause = if conditions.is_empty() {
-            String::new()
-        } else {
-            format!("WHERE {}", conditions.join(" AND "))
-        };
-
-        let sql = format!(
-            "SELECT is_bot, sum(total_clicks) as total_clicks, sum(unique_ips) as unique_ips \
-             FROM click_stream_traffic_type_mv {} \
-             GROUP BY is_bot ORDER BY is_bot FORMAT JSONEachRow",
-            where_clause
-        );
-
-        let response = self.http_client
-            .get(&self.url)
-            .query(&[
-                ("user", &self.user),
-                ("password", &self.password),
-                ("database", &self.database),
-                ("query", &sql),
-            ])
-            .send()
-            .await?;
-
-        let text = response.text().await?;
 
         #[derive(Deserialize)]
         struct TrafficRow {
@@ -838,17 +679,15 @@ impl ClickStreamStore for ClickHouseClickStreamStore {
             unique_ips: u64,
         }
 
-        let stats: Vec<TrafficTypeStatsDto> = text
-            .lines()
-            .filter_map(|line| serde_json::from_str::<TrafficRow>(line).ok())
+        let rows: Vec<TrafficRow> = self.rows(&traffic_type_sql(owner_id, workspace_id, route_id, from_hour, to_hour)).await?;
+        Ok(rows
+            .into_iter()
             .map(|row| TrafficTypeStatsDto {
                 is_bot: row.is_bot,
                 total_clicks: row.total_clicks,
                 unique_ips: row.unique_ips,
             })
-            .collect();
-
-        Ok(stats)
+            .collect())
     }
 }
 
@@ -857,82 +696,113 @@ mod tests {
     use super::*;
     use crate::model::clickstream::ClickStreamQuery;
 
-    // --- pure helpers (no HTTP) ---
+    // --- SQL builders (no HTTP) ---
+
+    fn param<'a>(sql: &'a Sql, name: &str) -> Option<&'a str> {
+        sql.params.iter().find(|(n, _)| n == name).map(|(_, v)| v.as_str())
+    }
 
     #[test]
-    fn route_performance_sql_filters_by_escaped_route_ids() {
+    fn filter_values_are_parameters_not_sql() {
+        let hostile = "x' OR '1'='1";
+        let sql = daily_sql(Some(hostile), Some("ws-1"), Some("r1"), Some("2026-12-01"), Some("2026-12-31"));
+        assert!(sql.text.contains("owner_id = {owner_id:String}"), "{}", sql.text);
+        assert!(sql.text.contains("workspace_id = {workspace_id:String}"), "{}", sql.text);
+        assert!(sql.text.contains("route_id = {route_id:String}"), "{}", sql.text);
+        assert!(sql.text.contains("date >= toDate(parseDateTimeBestEffort({from:String}))"), "{}", sql.text);
+        assert!(sql.text.contains("date <= toDate(parseDateTimeBestEffort({to:String}))"), "{}", sql.text);
+        for value in [hostile, "ws-1", "r1", "2026-12-01", "2026-12-31"] {
+            assert!(!sql.text.contains(value), "{value} leaked into the SQL: {}", sql.text);
+        }
+        assert_eq!(param(&sql, "owner_id"), Some(hostile));
+        assert_eq!(param(&sql, "from"), Some("2026-12-01"));
+    }
+
+    #[test]
+    fn every_stats_query_reads_its_aggregate_table() {
+        let f = |s: Sql| s.text;
+        let w = Some("ws-1");
+        assert!(f(daily_sql(None, w, None, None, None)).contains("FROM clicks_daily "));
+        assert!(f(hourly_sql(None, w, None, None, None)).contains("FROM clicks_hourly "));
+        assert!(f(geographic_sql(None, w, None, None, None)).contains("FROM clicks_geo_daily "));
+        assert!(f(device_sql(None, w, None, None, None)).contains("FROM clicks_device_daily "));
+        assert!(f(browser_sql(None, w, None, None, None)).contains("FROM clicks_browser_daily "));
+        assert!(f(route_performance_sql(None, w, None, None, None, None)).contains("FROM clicks_daily "));
+        assert!(f(top_destinations_sql(None, w, None, None, None, None)).contains("FROM clicks_destinations_daily "));
+        assert!(f(traffic_type_sql(None, w, None, None, None)).contains("FROM clicks_hourly "));
+    }
+
+    #[test]
+    fn distinct_counts_are_merged_not_added() {
+        for sql in [
+            daily_sql(None, None, None, None, None).text,
+            hourly_sql(None, None, None, None, None).text,
+            geographic_sql(None, None, None, None, None).text,
+            traffic_type_sql(None, None, None, None, None).text,
+        ] {
+            assert!(sql.contains("uniqCombinedMerge(unique_ips) AS unique_ips"), "{sql}");
+            assert!(!sql.contains("sum(unique_ips)"), "{sql}");
+        }
+        let sql = route_performance_sql(None, None, None, None, None, None).text;
+        assert!(sql.contains("uniqCombinedMerge(countries) AS countries_reached"), "{sql}");
+        assert!(sql.contains("uniqCombinedMerge(device_types) AS device_types"), "{sql}");
+    }
+
+    #[test]
+    fn hours_compare_as_times() {
+        let sql = hourly_sql(None, Some("ws-1"), None, Some("2026-12-14T10:00:00Z"), None);
+        assert!(sql.text.contains("hour >= parseDateTimeBestEffort({from:String})"), "{}", sql.text);
+        assert_eq!(param(&sql, "from"), Some("2026-12-14T10:00:00Z"));
+    }
+
+    #[test]
+    fn route_performance_sql_filters_by_route_ids() {
         let ids = vec!["r1".to_string(), "r'2".to_string()];
         let sql = route_performance_sql(None, Some("ws-1"), Some(&ids), Some("2026-12-01"), None, Some(5));
-        assert!(sql.contains("workspace_id = 'ws-1'"), "{sql}");
-        assert!(sql.contains("route_id IN ('r1', 'r\\'2')"), "{sql}");
-        assert!(sql.contains("date >= '2026-12-01'"), "{sql}");
-        assert!(sql.contains("LIMIT 2 "), "the limit is the number of ids: {sql}");
+        assert!(sql.text.contains("route_id IN {route_ids:Array(String)}"), "{}", sql.text);
+        assert_eq!(param(&sql, "route_ids"), Some(r"['r1','r\'2']"));
+        assert!(sql.text.contains("LIMIT 2 "), "the limit is the number of ids: {}", sql.text);
     }
 
     #[test]
     fn route_performance_sql_with_no_ids_matches_nothing() {
         let sql = route_performance_sql(None, Some("ws-1"), Some(&[]), None, None, None);
-        assert!(sql.contains("AND 0 "), "{sql}");
-        assert!(sql.contains("LIMIT 1 "), "{sql}");
+        assert!(sql.text.contains("AND 0 "), "{}", sql.text);
+        assert!(sql.text.contains("LIMIT 1 "), "{}", sql.text);
+        assert_eq!(param(&sql, "route_ids"), None);
     }
 
     #[test]
     fn route_performance_sql_without_ids_keeps_its_limit() {
         let sql = route_performance_sql(None, Some("ws-1"), None, None, None, None);
-        assert!(!sql.contains("route_id IN"), "{sql}");
-        assert!(sql.contains("LIMIT 50 "), "{sql}");
+        assert!(!sql.text.contains("route_id IN"), "{}", sql.text);
+        assert!(sql.text.contains("LIMIT 50 "), "{}", sql.text);
         let sql = route_performance_sql(None, None, None, None, None, Some(7));
-        assert!(sql.contains("LIMIT 7 "), "{sql}");
+        assert!(sql.text.contains("LIMIT 7 "), "{}", sql.text);
     }
 
     #[test]
-    fn test_escape_sql_string_escapes_quotes_and_backslashes() {
-        assert_eq!(escape_sql_string("O'Brien"), "O\\'Brien");
-        assert_eq!(escape_sql_string(r"back\slash"), r"back\\slash");
-        assert_eq!(escape_sql_string("plain"), "plain");
+    fn array_param_escapes_quotes_and_backslashes() {
+        assert_eq!(array_param(&["a".into(), r"b\c".into(), "d'e".into()]), r"['a','b\\c','d\'e']");
     }
 
     #[test]
-    fn test_escape_sql_string_neutralizes_injection_attempt() {
-        // A naive `owner_id = '{value}'` with this input would close the
-        // string literal early and append arbitrary SQL; escaping must
-        // prevent that.
-        let malicious = "x' OR '1'='1";
-        let escaped = escape_sql_string(malicious);
-        assert_eq!(escaped, "x\\' OR \\'1\\'=\\'1");
-        assert!(!escaped.contains("' OR '"));
-    }
-
-    fn store() -> ClickHouseClickStreamStore {
-        ClickHouseClickStreamStore::new("http://localhost:8123", "user", "pass", "db").unwrap()
-    }
-
-    #[test]
-    fn test_build_where_clause_empty_when_no_filters() {
-        let store = store();
-        let query = ClickStreamQuery::default();
-        assert_eq!(store.build_where_clause(&query), "");
-    }
-
-    #[test]
-    fn test_build_where_clause_combines_filters_with_and() {
-        let store = store();
+    fn clickstream_sql_lists_newest_first_with_parameters() {
         let mut query = ClickStreamQuery::default();
-        query.owner_id = Some("owner-1".to_string());
-        query.route_id = Some("route-1".to_string());
-
-        let clause = store.build_where_clause(&query);
-        assert_eq!(clause, "WHERE owner_id = 'owner-1' AND route_id = 'route-1'");
+        query.workspace_id = Some("ws-1".to_string());
+        query.created_from = Some(DateTime::parse_from_rfc3339("2026-12-01T00:00:00Z").unwrap().with_timezone(&Utc));
+        let sql = clickstream_sql(&query, 50, 100);
+        assert!(sql.text.contains("ORDER BY created DESC, id DESC LIMIT 50 OFFSET 100"), "{}", sql.text);
+        assert!(sql.text.contains("created >= {created_from:DateTime64(3)}"), "{}", sql.text);
+        assert_eq!(param(&sql, "created_from"), Some("2026-12-01 00:00:00.000"));
+        assert!(!sql.text.contains("ws-1"), "{}", sql.text);
     }
 
     #[test]
-    fn test_build_where_clause_escapes_filter_values() {
-        let store = store();
-        let mut query = ClickStreamQuery::default();
-        query.owner_id = Some("x' OR '1'='1".to_string());
-
-        let clause = store.build_where_clause(&query);
-        assert!(!clause.contains("' OR '"), "owner_id filter must be escaped: {clause}");
+    fn clickstream_filters_are_empty_without_values() {
+        let sql = clickstream_count_sql(&ClickStreamQuery::default());
+        assert!(!sql.text.contains("WHERE"), "{}", sql.text);
+        assert!(sql.params.is_empty());
     }
 
     #[test]
@@ -973,7 +843,7 @@ mod tests {
 
     // --- HTTP behavior against a mock ClickHouse server ---
 
-    /// Distinguishes the row-fetching query from the COUNT(*) query, since
+    /// Distinguishes the row-fetching query from the COUNT query, since
     /// both hit the exact same URL with different `query` params.
     struct QueryContains(&'static str);
     impl wiremock::Match for QueryContains {
@@ -996,7 +866,7 @@ mod tests {
         let row = r#"{"id":"1","owner_id":"o1","creator_id":"c1","route_id":"r1","workspace_id":"w1","created":"2024-01-01 00:00:00.000","dest":"https://example.com","ip":"1.2.3.4","continent":null,"country":"US","location":null,"os_family":null,"os_version":null,"user_agent_family":null,"user_agent_version":null,"device_brand":null,"device_family":null,"device_model":null,"session_first":null,"session_clicks":null,"is_unique":1,"is_bot":0}"#;
 
         wiremock::Mock::given(wiremock::matchers::method("GET"))
-            .and(QueryContains("COUNT"))
+            .and(QueryContains("count()"))
             .respond_with(wiremock::ResponseTemplate::new(200).set_body_string("{\"count\":5}\n"))
             .mount(&server)
             .await;
@@ -1023,7 +893,7 @@ mod tests {
         let server = wiremock::MockServer::start().await;
 
         wiremock::Mock::given(wiremock::matchers::method("GET"))
-            .and(QueryContains("COUNT"))
+            .and(QueryContains("count()"))
             .respond_with(wiremock::ResponseTemplate::new(200).set_body_string("{\"count\":0}\n"))
             .mount(&server)
             .await;
@@ -1050,5 +920,52 @@ mod tests {
         let store = test_store(server.uri());
         let count = store.count_clickstream(&ClickStreamQuery::default()).await.unwrap();
         assert_eq!(count, 42);
+    }
+
+    #[tokio::test]
+    async fn credentials_go_in_headers_and_values_in_parameters() {
+        let server = wiremock::MockServer::start().await;
+        wiremock::Mock::given(wiremock::matchers::method("GET"))
+            .and(wiremock::matchers::header("X-ClickHouse-User", "user"))
+            .and(wiremock::matchers::header("X-ClickHouse-Key", "pass"))
+            .and(wiremock::matchers::query_param("param_workspace_id", "ws-1"))
+            .respond_with(wiremock::ResponseTemplate::new(200).set_body_string(""))
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        let store = test_store(server.uri());
+        store.get_daily_stats(None, Some("ws-1"), None, None, None).await.unwrap();
+        let requests = server.received_requests().await.unwrap();
+        assert!(requests.iter().all(|r| !r.url.query().unwrap_or("").contains("password")));
+    }
+
+    #[tokio::test]
+    async fn a_failed_query_is_an_error_not_an_empty_result() {
+        let server = wiremock::MockServer::start().await;
+        wiremock::Mock::given(wiremock::matchers::method("GET"))
+            .respond_with(wiremock::ResponseTemplate::new(404).set_body_string("Code: 60. DB::Exception: Unknown table"))
+            .mount(&server)
+            .await;
+
+        let store = test_store(server.uri());
+        let error = store.get_daily_stats(None, Some("ws-1"), None, None, None).await.unwrap_err();
+        assert!(error.to_string().contains("Unknown table"), "{error}");
+    }
+
+    #[tokio::test]
+    async fn hourly_rows_parse_clickhouse_times() {
+        let server = wiremock::MockServer::start().await;
+        let row = r#"{"hour":"2026-12-15 08:00:00","total_clicks":3,"unique_clicks":1,"bot_clicks":1,"human_clicks":2,"unique_ips":2}"#;
+        wiremock::Mock::given(wiremock::matchers::method("GET"))
+            .respond_with(wiremock::ResponseTemplate::new(200).set_body_string(format!("{row}\n")))
+            .mount(&server)
+            .await;
+
+        let store = test_store(server.uri());
+        let stats = store.get_hourly_stats(None, Some("ws-1"), None, None, None).await.unwrap();
+        assert_eq!(stats.len(), 1);
+        assert_eq!(stats[0].hour.to_rfc3339(), "2026-12-15T08:00:00+00:00");
+        assert_eq!(stats[0].human_clicks, 2);
     }
 }

@@ -138,7 +138,7 @@ impl Dim {
         }
     }
 
-    /// On `trackable_clicks_daily_mv`; `None` when clicks have no such value.
+    /// On `trackable_clicks_daily`; `None` when clicks have no such value.
     fn clicks(self) -> Option<&'static str> {
         Some(match self {
             Dim::None => "''",
@@ -245,7 +245,7 @@ fn cohort_revenue_sql(dim: Dim) -> String {
 fn clicks_sql(key: &str) -> String {
     format!(
         "SELECT {key} AS key, sum(clicks) AS clicks
-         FROM trackable_clicks_daily_mv
+         FROM trackable_clicks_daily
          WHERE workspace_id = {{workspace_id:String}} AND date BETWEEN {{from:Date}} AND {{to:Date}}
              AND {seg}
          GROUP BY key",

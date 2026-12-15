@@ -1,82 +1,67 @@
 #!/bin/bash
 
-# Apply ClickHouse migrations in order
+# Apply ClickHouse migrations in order: every NNN_*.sql file in ../migrations.
+# Statements use IF NOT EXISTS, so running this again changes nothing.
+#
+# Credentials go in HTTP headers, never in the URL, so they don't show up in
+# process lists, proxies or ClickHouse's own logs.
 
-set -e
+set -euo pipefail
 
-# Configuration
 CLICKHOUSE_HOST="${CLICKHOUSE_HOST:-localhost}"
 CLICKHOUSE_PORT="${CLICKHOUSE_PORT:-8123}"
 CLICKHOUSE_USER="${CLICKHOUSE_USER:-default}"
 CLICKHOUSE_PASSWORD="${CLICKHOUSE_PASSWORD:-clickhouse}"
 CLICKHOUSE_DATABASE="${CLICKHOUSE_DATABASE:-shortas}"
 
-# Colors
 RED='\033[0;31m'
 GREEN='\033[0;32m'
-YELLOW='\033[1;33m'
 BLUE='\033[0;34m'
 NC='\033[0m'
 
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 MIGRATION_DIR="${SCRIPT_DIR}/../migrations"
 
-# Function to execute query
+# Runs one statement. Pass a database name as $2 to run it in that database.
+# -f is required: ClickHouse returns errors as an HTTP error status with the
+# message in the body, and without -f curl would exit 0 anyway.
 execute_query() {
-    local query="$1"
-    # -f/--fail is required: ClickHouse's HTTP interface returns the error
-    # text as a normal 200/4xx response BODY (e.g. "Code: 60 UNKNOWN_TABLE"),
-    # not as a curl-level failure — without -f, curl exits 0 as long as it
-    # reached the server at all, so every "if ! execute_query" check below
-    # silently passed even when the statement itself failed.
-    if [ -n "$CLICKHOUSE_PASSWORD" ]; then
-        curl -sSf "${CLICKHOUSE_HOST}:${CLICKHOUSE_PORT}/?database=${CLICKHOUSE_DATABASE}&user=${CLICKHOUSE_USER}&password=${CLICKHOUSE_PASSWORD}" \
-            --data-binary "$query"
-    else
-        curl -sSf "${CLICKHOUSE_HOST}:${CLICKHOUSE_PORT}/?database=${CLICKHOUSE_DATABASE}&user=${CLICKHOUSE_USER}" \
-            --data-binary "$query"
-    fi
+    local query="$1" database="${2:-}"
+    local url="http://${CLICKHOUSE_HOST}:${CLICKHOUSE_PORT}/"
+    [ -n "$database" ] && url="${url}?database=${database}"
+    curl -sSf "$url" \
+        -H "X-ClickHouse-User: ${CLICKHOUSE_USER}" \
+        -H "X-ClickHouse-Key: ${CLICKHOUSE_PASSWORD}" \
+        --data-binary "$query"
 }
 
-# Function to execute file with multiple statements
+# Runs each statement of a file; statements end with a line ending in ';'.
 execute_file_statements() {
-    local file="$1"
-    local description="$2"
+    local file="$1" current_statement="" statement_count=0 line
 
-    # Read the file and split by CREATE statements
-    local current_statement=""
-    local statement_count=0
-
-    while IFS= read -r line; do
-        # Skip empty lines and comment-only lines at the start
+    while IFS= read -r line || [ -n "$line" ]; do
+        # Skip blank and comment-only lines between statements
         if [ -z "$current_statement" ]; then
             if [[ "$line" =~ ^[[:space:]]*$ ]] || [[ "$line" =~ ^[[:space:]]*--.*$ ]]; then
                 continue
             fi
         fi
-
         current_statement="${current_statement}${line}"$'\n'
-
-        # Check if this line ends with a semicolon (end of statement)
         if [[ "$line" =~ \;[[:space:]]*$ ]]; then
-            # Execute the statement
-            if [ -n "$current_statement" ]; then
-                statement_count=$((statement_count + 1))
-                echo "  Executing statement ${statement_count}..."
-                if ! execute_query "$current_statement"; then
-                    echo -e "${RED}✗ Failed to execute statement ${statement_count}${NC}"
-                    return 1
-                fi
+            statement_count=$((statement_count + 1))
+            echo "  Executing statement ${statement_count}..."
+            if ! execute_query "$current_statement" "$CLICKHOUSE_DATABASE"; then
+                echo -e "${RED}✗ Failed to execute statement ${statement_count}${NC}"
+                return 1
             fi
             current_statement=""
         fi
     done < "$file"
 
-    # Execute any remaining statement
-    if [ -n "$current_statement" ]; then
+    if [[ "$current_statement" =~ [^[:space:]] ]]; then
         statement_count=$((statement_count + 1))
         echo "  Executing statement ${statement_count}..."
-        if ! execute_query "$current_statement"; then
+        if ! execute_query "$current_statement" "$CLICKHOUSE_DATABASE"; then
             echo -e "${RED}✗ Failed to execute statement ${statement_count}${NC}"
             return 1
         fi
@@ -94,66 +79,36 @@ echo "Time: $(date)"
 echo "========================================"
 echo ""
 
-# Apply migration 001
-echo -e "${BLUE}Applying migration 001: Create click_stream table...${NC}"
-if execute_file_statements "${MIGRATION_DIR}/001_create_click_stream_table.sql" "Create click_stream table"; then
-    echo -e "${GREEN}✓ Migration 001 applied${NC}"
-else
-    echo -e "${RED}✗ Migration 001 failed${NC}"
-    exit 1
-fi
-echo ""
+execute_query "CREATE DATABASE IF NOT EXISTS ${CLICKHOUSE_DATABASE}"
 
-# Apply migration 002
-echo -e "${BLUE}Applying migration 002: Create materialized views...${NC}"
-if execute_file_statements "${MIGRATION_DIR}/002_create_materialized_views.sql" "Create materialized views"; then
-    echo -e "${GREEN}✓ Migration 002 applied${NC}"
-else
-    echo -e "${RED}✗ Migration 002 failed${NC}"
-    exit 1
-fi
-echo ""
-
-# Apply migration 003
-echo -e "${BLUE}Applying migration 003: Remove old conversion tables...${NC}"
-if execute_file_statements "${MIGRATION_DIR}/003_drop_old_conversions.sql" "Remove old conversion tables"; then
-    echo -e "${GREEN}✓ Migration 003 applied${NC}"
-else
-    echo -e "${RED}✗ Migration 003 failed${NC}"
-    exit 1
-fi
-echo ""
-
-# Apply migration 005
-echo -e "${BLUE}Applying migration 005: Trackable clicks...${NC}"
-if execute_file_statements "${MIGRATION_DIR}/005_trackable_clicks.sql" "Trackable clicks"; then
-    echo -e "${GREEN}✓ Migration 005 applied${NC}"
-else
-    echo -e "${RED}✗ Migration 005 failed${NC}"
-    exit 1
-fi
-echo ""
-
-# Apply migration 006
-echo -e "${BLUE}Applying migration 006: Conversion events...${NC}"
-if execute_file_statements "${MIGRATION_DIR}/006_conversion_events.sql" "Conversion events"; then
-    echo -e "${GREEN}✓ Migration 006 applied${NC}"
-else
-    echo -e "${RED}✗ Migration 006 failed${NC}"
+# A click_stream from the old migrations is sorted by id. IF NOT EXISTS would
+# keep it, and the new views and code would then fail against it.
+sorting_key=$(execute_query "SELECT sorting_key FROM system.tables WHERE database = '${CLICKHOUSE_DATABASE}' AND name = 'click_stream' FORMAT TSVRaw")
+if [ -n "$sorting_key" ] && [ "$sorting_key" != "workspace_id, route_id, created" ]; then
+    echo -e "${RED}✗ ${CLICKHOUSE_DATABASE}.click_stream has the old layout (sorted by: ${sorting_key}).${NC}"
+    echo "  The ClickHouse schema was replaced. Drop the database and run this again:"
+    echo "    CLICKHOUSE_PASSWORD=... bash ${SCRIPT_DIR}/reset_clickhouse.sh"
     exit 1
 fi
 
-# Apply migration 007
-echo -e "${BLUE}Applying migration 007: Late conversion re-checks...${NC}"
-if execute_file_statements "${MIGRATION_DIR}/007_conversion_late.sql" "Late conversion re-checks"; then
-    echo -e "${GREEN}✓ Migration 007 applied${NC}"
-else
-    echo -e "${RED}✗ Migration 007 failed${NC}"
+shopt -s nullglob
+migrations=("${MIGRATION_DIR}"/[0-9][0-9][0-9]_*.sql)
+if [ ${#migrations[@]} -eq 0 ]; then
+    echo -e "${RED}✗ No migrations found in ${MIGRATION_DIR}${NC}"
     exit 1
 fi
-echo ""
+
+for file in "${migrations[@]}"; do
+    name="$(basename "$file")"
+    echo -e "${BLUE}Applying migration ${name}...${NC}"
+    if ! execute_file_statements "$file"; then
+        echo -e "${RED}✗ Migration ${name} failed${NC}"
+        exit 1
+    fi
+    echo -e "${GREEN}✓ Migration ${name} applied${NC}"
+    echo ""
+done
 
 echo "========================================"
 echo -e "${GREEN}All migrations applied successfully!${NC}"
 echo "========================================"
-echo ""

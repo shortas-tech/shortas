@@ -1,22 +1,28 @@
+<!--
+  Local development storage. Migrations name the policy 'tiered' and its
+  volume 'cold'; here both volumes are local directories, so the same
+  migrations run as on Hetzner, where 'cold' is S3.
+-->
 <clickhouse>
     <storage_configuration>
         <disks>
-            <s3>
-                <type>s3</type>
-                <endpoint>http://minio:9000/clickhouse/data/</endpoint>
-                <access_key_id>minioadmin</access_key_id>
-                <secret_access_key>minioadmin</secret_access_key>
-                <metadata_path>/var/lib/clickhouse/disks/s3/</metadata_path>
-            </s3>
+            <cold_local>
+                <type>local</type>
+                <path>/var/lib/clickhouse/cold/</path>
+            </cold_local>
         </disks>
         <policies>
-            <s3_main>
+            <tiered>
                 <volumes>
-                    <main>
-                        <disk>s3</disk>
-                    </main>
+                    <hot>
+                        <disk>default</disk>
+                    </hot>
+                    <cold>
+                        <disk>cold_local</disk>
+                        <perform_ttl_move_on_insert>0</perform_ttl_move_on_insert>
+                    </cold>
                 </volumes>
-            </s3_main>
+            </tiered>
         </policies>
     </storage_configuration>
 </clickhouse>

@@ -265,6 +265,7 @@ module "clickhouse" {
   data_volume_size           = 500
   data_volume_type           = "gp3"
   clickhouse_password        = random_password.clickhouse.result
+  allowed_cidr               = module.vpc.vpc_cidr
   s3_backup_bucket           = module.s3.clickhouse_backups_bucket_name
   enable_detailed_monitoring = true
   enable_cloudwatch_alarms   = true

@@ -14,6 +14,7 @@ Compared with the local stack, this tier:
 - pulls prebuilt images from GHCR instead of building them on the box;
 - runs one Postgres for both the API and Keycloak (`postgres-init/`);
 - keeps object storage on the box (RustFS behind `minio-nginx`);
+- keeps all ClickHouse data on the VM's disk: its `tiered` policy has two local volumes, and it does not use RustFS;
 - drops Vault, Mongo Express and MailHog;
 - puts Prometheus, Grafana and Loki behind the `observability` profile, off by default.
 
@@ -110,7 +111,7 @@ cp .env.example .env
 nano .env
 ```
 
-Replace every `changeme-*` with output from `openssl rand -hex 24`. Then fill in the hostnames, `PRIMARY_IP`, `SHORTLINK_IP`, `DOMAIN_ALLOWED_IPV4`, SMTP settings, `ACME_ACCOUNT_EMAIL` and your own `GSB_API_KEY`. Keep `IMAGE_TAG=latest`.
+Replace every `changeme-*` with output from `openssl rand -hex 24`. Create a private Hetzner Object Storage bucket for ClickHouse backups and put its endpoint, name and keys in `CH_BACKUP_*` (see [ClickHouse backups](#clickhouse-backups)). Then fill in the hostnames, `PRIMARY_IP`, `SHORTLINK_IP`, `DOMAIN_ALLOWED_IPV4`, SMTP settings, `ACME_ACCOUNT_EMAIL` and your own `GSB_API_KEY`. Keep `IMAGE_TAG=latest`.
 
 `DOMAIN_TXT_SECRET` must stay the same across redeploys, including ones that start from empty databases. The TXT record a custom domain needs is derived from it, the domain name and the owner's email, so with the same secret a re-added domain keeps its record and DNS needs no change. Generate it once and keep it with your other secrets.
 
@@ -134,6 +135,48 @@ On every start, the one-shot `keycloak-realm-setup` container points the dashboa
 
 - `https://auth.yourdomain.com`: Keycloak admin, using `KEYCLOAK_ADMIN_USER` / `KEYCLOAK_ADMIN_PASSWORD`
 - `https://dashboard.yourdomain.com`: register an account (registration is open)
+
+## ClickHouse
+
+- **Version:** pinned to an LTS patch tag in `docker-compose.yml`.
+- **Storage** (`clickhouse/storage.xml`): data stays on this VM's disk. Raw clicks move to a second local directory after 30 days and are deleted after 13 months. The policy keeps the same `tiered` name and `cold` volume as the multi-node stack, so the same migrations run on both.
+- **Memory:** ClickHouse is capped at 2 GiB (`CLICKHOUSE_MAX_MEMORY_BYTES`), with the container limited to 2.5 GiB, because everything else runs on this VM too. Caches and system-log settings are in `redirect/clickhouse/config.d/tuning.xml`.
+- **Network:** ClickHouse publishes no ports. Reach it from inside the Docker network, as in [Test data](#test-data).
+
+### ClickHouse backups
+
+The `clickhouse-backup` service backs up the `shortas` database every night at 02:30 UTC, using ClickHouse's own `BACKUP` (`redirect/click-aggregator-api/scripts/backup_clickhouse.sh`). It writes to a Hetzner Object Storage bucket, never this VM's RustFS, because a backup on the same server is lost together with it.
+
+- **Weekly chains.** Sunday's run makes a full backup under `clickhouse/<YYYYMMDD>/full`. Other nights add a small incremental (`incr-<time>`) on top of the newest backup in that chain.
+- **4 chains are kept.** Older chains are deleted whole, because an incremental is useless without the backups before it.
+- **Moves pause during the backup.** Moving data to the cold volume could otherwise remove a part the backup is still reading. The script always starts moves again, even when the backup fails.
+- **Settings** (`CH_BACKUP_*` in the env file): `CH_BACKUP_ENDPOINT`, `CH_BACKUP_BUCKET`, `CH_BACKUP_ACCESS_KEY`, `CH_BACKUP_SECRET_KEY`. Use a private bucket with keys that reach only it. ClickHouse shows the secret key as `[HIDDEN]` in its logs, except in a query it can't parse, which `system.query_log` keeps for 7 days.
+- **Logs:** `docker compose logs clickhouse-backup`.
+
+Run a backup now (`BACKUP_FULL=1` starts a new chain):
+
+```bash
+docker compose run --rm clickhouse-backup bash /scripts/backup_clickhouse.sh
+docker compose run --rm clickhouse-backup -e BACKUP_FULL=1 bash /scripts/backup_clickhouse.sh
+```
+
+**Restore check, after each Sunday full.** Restore the newest backup into `shortas_restore_check` next to the live database. The check then compares the row counts of every table, which match apart from clicks that arrived after the backup. Drop the copy afterwards, and leave room on the disk for it while it exists:
+
+```bash
+docker compose run --rm clickhouse-backup bash /scripts/restore_clickhouse.sh
+docker compose run --rm clickhouse-backup bash /scripts/restore_clickhouse.sh 20261213/full   # a given backup
+docker compose exec clickhouse clickhouse-client --password "$CLICKHOUSE_PASSWORD" \
+  --query "DROP DATABASE shortas_restore_check SYNC"
+```
+
+**Replacing a lost database:** start the stack with an empty ClickHouse volume, stop the services that write clicks (`click-aggregator`, `conversion-attributor`), then restore into `shortas` itself:
+
+```bash
+docker compose exec clickhouse clickhouse-client --password "$CLICKHOUSE_PASSWORD" --query "DROP DATABASE shortas SYNC"
+docker compose run --rm clickhouse-backup -e RESTORE_DATABASE=shortas bash /scripts/restore_clickhouse.sh
+```
+
+Every restored part lands on the local volume first; data older than 30 days moves back to the cold volume afterwards.
 
 ## Before going live
 
