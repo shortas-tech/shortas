@@ -68,7 +68,7 @@
 
 ## 9. Integration check
 
-- [ ] 9.1 On a fresh local stack (`reset_clickhouse.sh`, then `apply_migrations.sh`), generate clicks through the router and open the dashboard's route detail and stats pages. Verify: every chart loads, its numbers match `SELECT count() FROM click_stream` for the same filters, and no ClickHouse query in `system.query_log` for those pages reads more than the matching rows of `click_stream` (`read_rows` check).
+- [x] 9.1 On a fresh local stack (`reset_clickhouse.sh`, then `apply_migrations.sh`), generate clicks through the router and open the dashboard's route detail and stats pages. Verify: every chart loads, its numbers match `SELECT count() FROM click_stream` for the same filters, and no ClickHouse query in `system.query_log` for those pages reads more than the matching rows of `click_stream` (`read_rows` check).
 
 ## Workflow follow-up
 
