@@ -1,0 +1,80 @@
+# Spec Delta
+
+## Purpose
+
+Defines what the click statistics report for a workspace or link (totals, unique counts, breakdowns by dimension and over time), how accurate those numbers are, and how long raw click history is kept.
+
+## ADDED Requirements
+
+### Requirement: Click totals are exact
+Total, unique-visitor (clicks the router flagged as a first visit), bot and human click counts SHALL equal the number of stored clicks that match the query's workspace, route and period. They SHALL NOT depend on how clicks were batched when stored or on when storage parts were merged.
+
+#### Scenario: Totals over many batches
+- **WHEN** 10,000 clicks on one route are stored in 50 separate batches
+- **THEN** the route's total clicks for that day is 10,000, before and after storage merges
+
+#### Scenario: Bot and human split
+- **WHEN** a route receives 300 clicks, 40 of them flagged as bots
+- **THEN** its bot clicks are 40 and its human clicks are 260
+
+### Requirement: Unique counts are not inflated
+Unique IPs, countries reached and device types SHALL count each distinct value once across the whole queried period, however many hours, days or batches it spans. They MAY be approximate, with an error of no more than 2%.
+
+#### Scenario: Same visitor on several days
+- **WHEN** one IP clicks a route once a day for 7 days
+- **THEN** the route's unique IPs for that week is 1
+
+#### Scenario: Same visitor across batches
+- **WHEN** one IP clicks a route 20 times and the clicks are stored in 20 separate batches
+- **THEN** the route's unique IPs for that day is 1
+
+#### Scenario: Large audience
+- **WHEN** 100,000 distinct IPs click a route in one month
+- **THEN** the reported unique IPs is between 98,000 and 102,000
+
+### Requirement: Breakdowns keep every dimension value
+A breakdown by browser and version, device and operating system, destination, or country and location SHALL report each value combination of its clicks separately, with that combination's own counts. Values SHALL NOT be merged into one another over time.
+
+#### Scenario: Browser versions stay separate
+- **WHEN** a route receives 30 clicks from Chrome 120 and 20 from Chrome 121 on the same day
+- **THEN** the browser breakdown shows Chrome 120 with 30 clicks and Chrome 121 with 20 clicks, before and after storage merges
+
+#### Scenario: Destinations stay separate
+- **WHEN** a route sends 10 clicks to destination A and 5 to destination B on the same day
+- **THEN** the destination breakdown shows A with 10 clicks and B with 5 clicks
+
+### Requirement: Statistics filter by workspace, route and period
+Every click statistic SHALL be filterable by workspace, by one or more routes, and by a date or time period. It SHALL include only clicks matching all given filters.
+
+#### Scenario: Workspace filter
+- **WHEN** statistics are requested for workspace W over a month
+- **THEN** only clicks on routes of workspace W in that month are counted
+
+#### Scenario: Several routes
+- **WHEN** per-route statistics are requested for routes R1 and R2
+- **THEN** each of R1 and R2 that has clicks in the period is returned with its own counts, and no other route is
+
+### Requirement: Raw clicks are listed newest first
+The click list SHALL return a route's or workspace's individual clicks ordered from newest to oldest, page by page, with a total count matching the same filters.
+
+#### Scenario: Paging through clicks
+- **WHEN** a workspace has 120 clicks and the list is requested 50 at a time
+- **THEN** the first page holds the 50 newest clicks, the third page the 20 oldest, and the total is 120
+
+### Requirement: Raw click history is kept for 13 months
+Individual clicks SHALL be kept for at least 13 months after they were made, and MAY then be deleted. Aggregated statistics SHALL remain available after the raw clicks behind them are deleted.
+
+#### Scenario: Year-over-year comparison
+- **WHEN** a user lists a route's clicks from 12 months ago
+- **THEN** those clicks are returned
+
+#### Scenario: Old totals survive
+- **WHEN** a route's raw clicks from 14 months ago have been deleted
+- **THEN** its daily totals for that month are still reported
+
+### Requirement: Clicks can be found by click ID
+Given the click ID that was added to a destination, the system SHALL find that click's workspace, route, time and dimensions for conversion attribution.
+
+#### Scenario: Attribution lookup
+- **WHEN** a conversion arrives carrying the click ID of a click made 3 days earlier
+- **THEN** the click is found and its route, country, device, OS and browser are attributed to the conversion
