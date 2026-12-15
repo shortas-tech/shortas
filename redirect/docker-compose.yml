@@ -314,8 +314,6 @@ services:
           echo "ClickHouse failed to become ready after 10 attempts"
           exit 1
         fi
-        echo "Creating database if not exists..."
-        curl -s "http://clickhouse:8123/?user=default&password=clickhouse" --data-binary "CREATE DATABASE IF NOT EXISTS shortas"
         echo "Running migrations..."
         cd /app/scripts && bash apply_migrations.sh
     networks:

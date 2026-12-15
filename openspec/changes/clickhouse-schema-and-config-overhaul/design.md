@@ -103,7 +103,7 @@ Notes on the table:
 - **`conversion_events`:**
   - keeps `ORDER BY (workspace_id, conversion_id, dedupe_key)`, not partitioned (rows are replaced only within a partition)
   - adds `INDEX idx_occurred toDate(occurred_at) TYPE minmax` and the same for `click_at`, because stats filter by those periods under `FINAL`
-- **`conversion_pending`:** `ORDER BY (workspace_id, id)`. The log reads it by workspace with `FINAL`. The attributor reads it unfiltered by workspace (`store.rs`), which is unchanged because it scans pending rows anyway.
+- **`conversion_pending`:** keeps `ORDER BY id`. The attributor pages through every workspace's pending rows with `WHERE resolved = ? AND id > ? ORDER BY id LIMIT ?`, which reads in key order only when `id` leads the key. Sorting by `(workspace_id, id)` would turn each page of that loop into a full scan and sort, to speed up the conversion log's occasional read of a table that holds a few days of rows.
 - **`conversion_rejected`:** unchanged except `LowCardinality`.
 - **`conversion_refunds`:** the parameterised view is recreated as is.
 - **Storage:** all conversion tables use the default (local) policy. They are small and hot.

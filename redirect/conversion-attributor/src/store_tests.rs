@@ -213,7 +213,7 @@ async fn events_take_their_dimensions_from_the_click_and_are_not_clicks() {
     let db = Db::new();
     db.my_click("a").await;
     let clicks = "SELECT toString(count()) FROM click_stream WHERE workspace_id = ?";
-    let daily = "SELECT toString(sum(total_clicks)) FROM click_stream_daily_mv WHERE workspace_id = ?";
+    let daily = "SELECT toString(sum(total_clicks)) FROM clicks_daily WHERE workspace_id = ?";
     let before = (db.one(clicks).await, db.one(daily).await);
     let e = db.event("a");
     // Decided when read: the click is already stored.

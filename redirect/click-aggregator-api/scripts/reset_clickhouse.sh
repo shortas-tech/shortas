@@ -1,109 +1,64 @@
 #!/bin/bash
 
-# Reset ClickHouse - Drop all tables and views
-# This script removes all click_stream tables and materialized views
+# Reset ClickHouse: drop the whole analytics database and create it empty.
+# Every click, stat and conversion in it is lost. Run apply_migrations.sh
+# afterwards to create the tables again.
+#
+#   CLICKHOUSE_PASSWORD=... bash reset_clickhouse.sh         # asks first
+#   CLICKHOUSE_PASSWORD=... bash reset_clickhouse.sh --yes   # no question
+#
+# Credentials go in HTTP headers, never in the URL.
 
-set -e
+set -euo pipefail
 
-# Configuration
 CLICKHOUSE_HOST="${CLICKHOUSE_HOST:-localhost}"
 CLICKHOUSE_PORT="${CLICKHOUSE_PORT:-8123}"
 CLICKHOUSE_USER="${CLICKHOUSE_USER:-default}"
 CLICKHOUSE_PASSWORD="${CLICKHOUSE_PASSWORD:-}"
 CLICKHOUSE_DATABASE="${CLICKHOUSE_DATABASE:-shortas}"
 
-# Colors
 RED='\033[0;31m'
 GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
-BLUE='\033[0;34m'
 NC='\033[0m'
 
-# Function to execute query
 execute_query() {
-    local query="$1"
-    if [ -n "$CLICKHOUSE_PASSWORD" ]; then
-        curl -sS "${CLICKHOUSE_HOST}:${CLICKHOUSE_PORT}/?database=${CLICKHOUSE_DATABASE}&user=${CLICKHOUSE_USER}&password=${CLICKHOUSE_PASSWORD}" \
-            --data-binary "$query"
-    else
-        curl -sS "${CLICKHOUSE_HOST}:${CLICKHOUSE_PORT}/?database=${CLICKHOUSE_DATABASE}&user=${CLICKHOUSE_USER}" \
-            --data-binary "$query"
-    fi
+    curl -sSf "http://${CLICKHOUSE_HOST}:${CLICKHOUSE_PORT}/" \
+        -H "X-ClickHouse-User: ${CLICKHOUSE_USER}" \
+        -H "X-ClickHouse-Key: ${CLICKHOUSE_PASSWORD}" \
+        --data-binary "$1"
 }
 
+if ! [[ "$CLICKHOUSE_DATABASE" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
+    echo -e "${RED}✗ Not a database name: ${CLICKHOUSE_DATABASE}${NC}"
+    exit 1
+fi
+
 echo "========================================"
-echo "ClickHouse Reset Script"
+echo "ClickHouse Reset"
 echo "========================================"
 echo "Host: ${CLICKHOUSE_HOST}:${CLICKHOUSE_PORT}"
 echo "Database: ${CLICKHOUSE_DATABASE}"
-echo "Time: $(date)"
 echo "========================================"
+
+tables=$(execute_query "SELECT count() FROM system.tables WHERE database = '${CLICKHOUSE_DATABASE}' FORMAT TSVRaw")
+echo "Tables and views in ${CLICKHOUSE_DATABASE}: ${tables}"
 echo ""
 
-echo -e "${YELLOW}WARNING: This will drop ALL click_stream tables and views!${NC}"
-echo ""
-read -p "Are you sure you want to continue? (yes/no): " confirm
-
-if [ "$confirm" != "yes" ]; then
-    echo "Reset cancelled"
-    exit 0
+if [ "${1:-}" != "--yes" ]; then
+    echo -e "${YELLOW}WARNING: this drops ${CLICKHOUSE_DATABASE} and everything in it.${NC}"
+    read -r -p "Type the database name to continue: " confirm
+    if [ "$confirm" != "$CLICKHOUSE_DATABASE" ]; then
+        echo "Reset cancelled"
+        exit 0
+    fi
 fi
-echo ""
 
-# Drop all materialized views
-echo -e "${BLUE}Step 1: Dropping materialized views...${NC}"
-views=(
-    "click_stream_hourly_mv"
-    "click_stream_daily_mv"
-    "click_stream_geographic_mv"
-    "click_stream_device_mv"
-    "click_stream_browser_mv"
-    "click_stream_route_performance_mv"
-    "click_stream_owner_workspace_mv"
-    "click_stream_realtime_mv"
-    "click_stream_top_destinations_mv"
-    "click_stream_traffic_type_mv"
-    "click_stream_session_mv"
-    "click_stream_recent_activity_mv"
-)
+# SYNC waits until the tables' data is gone, so the database can be created
+# again straight away.
+execute_query "DROP DATABASE IF EXISTS ${CLICKHOUSE_DATABASE} SYNC"
+execute_query "CREATE DATABASE ${CLICKHOUSE_DATABASE}"
 
-for view in "${views[@]}"; do
-    echo "  Dropping ${view}..."
-    execute_query "DROP VIEW IF EXISTS ${view}" > /dev/null 2>&1 || echo "    (view doesn't exist)"
-done
-echo -e "${GREEN}✓ Views dropped${NC}"
+echo -e "${GREEN}✓ ${CLICKHOUSE_DATABASE} dropped and created empty${NC}"
 echo ""
-
-# Drop backup table if exists
-echo -e "${BLUE}Step 2: Dropping backup tables...${NC}"
-execute_query "DROP TABLE IF EXISTS click_stream_old" > /dev/null 2>&1
-execute_query "DROP TABLE IF EXISTS click_stream_new" > /dev/null 2>&1
-echo -e "${GREEN}✓ Backup tables dropped${NC}"
-echo ""
-
-# Drop main table
-echo -e "${BLUE}Step 3: Dropping main click_stream table...${NC}"
-execute_query "DROP TABLE IF EXISTS click_stream" > /dev/null 2>&1
-echo -e "${GREEN}✓ Main table dropped${NC}"
-echo ""
-
-# Verify cleanup
-echo -e "${BLUE}Step 4: Verifying cleanup...${NC}"
-tables=$(execute_query "SELECT name FROM system.tables WHERE database = '${CLICKHOUSE_DATABASE}' AND name LIKE 'click_stream%' FORMAT TabSeparated")
-if [ -z "$tables" ]; then
-    echo -e "${GREEN}✓ All click_stream tables and views removed${NC}"
-else
-    echo -e "${YELLOW}Warning: Some tables still exist:${NC}"
-    echo "$tables"
-fi
-echo ""
-
-echo "========================================"
-echo -e "${GREEN}Reset Complete!${NC}"
-echo "========================================"
-echo ""
-echo "Next steps:"
-echo "  1. Create fresh migrations"
-echo "  2. Apply initial schema"
-echo "  3. Create materialized views"
-echo ""
+echo "Next: bash $(dirname "$0")/apply_migrations.sh"

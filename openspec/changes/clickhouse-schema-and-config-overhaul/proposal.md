@@ -24,7 +24,7 @@ There is no production deployment yet, so the schema can be rewritten from scrat
   - Views are keyed by workspace first, then route.
 - Remove the four views nothing reads (`owner_workspace`, `realtime`, `session`, `recent_activity`). Fold `route_performance` into the daily view and `traffic_type` into the hourly view, which have the same keys. The 13 views become 7.
 - Conversion tables:
-  - `conversion_pending` sorted by `(workspace_id, id)`
+  - `conversion_pending` keeps its sort by `id`, which the attributor pages through (see design D5)
   - `conversion_events` gets minmax indexes on `occurred_at` and `click_at`
 - Stats API (`click-aggregator-api`):
   - reads aggregate states with `-Merge` functions

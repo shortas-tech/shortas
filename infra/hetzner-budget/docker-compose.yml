@@ -141,7 +141,6 @@ services:
           curl -s "http://clickhouse:8123/ping" | grep -q "Ok" && break
           echo "Attempt $$i: ClickHouse not ready, retrying in 3s..."; sleep 3
         done
-        curl -s "http://clickhouse:8123/?user=default&password=${CLICKHOUSE_PASSWORD}" --data-binary "CREATE DATABASE IF NOT EXISTS shortas"
         cd /app/scripts && bash apply_migrations.sh
     networks:
       - shortas-net
