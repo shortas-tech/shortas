@@ -127,15 +127,13 @@ Migrations always say `storage_policy = 'tiered'` and `TO VOLUME 'cold'`. Each e
 ```
 
 - **Hetzner:** `s3_cache` is a `type=cache` disk, up to 10 GiB on the local volume, in front of the `s3_cold` disk. Old partitions that are read again stay local. The cold volume sets `perform_ttl_move_on_insert = 0`, so a late click past the 30-day TTL is written locally and moved later instead of slowing the insert.
-- **`s3_cold` keeps its metadata in S3, if the test passes.** Preferred: `type=object_storage, object_storage_type=s3, metadata_type=plain_rewritable`. Part files and their metadata then live under readable paths in the bucket, and a new server running the same migrations can re-attach cold partitions after the data node is lost. A plain `s3` disk keeps that metadata on the local volume, so losing the volume leaves only unreadable objects in the bucket.
-
-  It's adopted only if a test on the pinned version (tasks group 1) shows that a table whose policy mixes a local and a `plain_rewritable` disk can:
-  - move parts by TTL to the cold volume
-  - take `ALTER TABLE ... ADD COLUMN`, `MODIFY TTL` and `DROP PARTITION`
-  - be backed up while a move runs
-  - be re-attached from the bucket on a fresh server
-
-  One report says `plain_rewritable` tables refuse every ALTER except settings and comments (error 344). Partition commands on policies with disks that have no hard links need 25.4 or later. If any check fails, `s3_cold` is a plain `type=s3` disk and backups (D11) alone cover node loss. Migrations don't change either way, because they name only the policy and volume.
+- **`s3_cold` is a plain `type=s3` disk (decided by the test in tasks group 1, on ClickHouse 26.8.65.19).** Its part metadata stays on the local volume, so cold data is readable only through that volume or a backup (D11).
+  - **Rejected: `plain_rewritable`.** With a cold volume of that type, ClickHouse refused every `ALTER` on the table except settings and comments: `ADD COLUMN`, `MODIFY TTL`, `MODIFY COLUMN`, `DROP COLUMN`, `ADD INDEX` and `ALTER DELETE` all failed with code 344 ("immutable disk"). Only `DROP PARTITION` and `OPTIMIZE` worked. TTL moves to it did work. `click_stream` has already needed an `ADD COLUMN` (`is_trackable`), so a schema that can't change is not acceptable.
+  - **Confirmed on the plain S3 disk:**
+    - every one of those ALTERs succeeds
+    - a `BACKUP` to S3 taken while partitions were moving to cold succeeded
+    - restoring it on a brand-new server gave identical row counts and sums
+  - **Restore goes to the hot volume.** Restored parts all land on the local hot volume, and TTL moves send them back to cold later, so a restore needs local disk for the whole database (see Risks).
 - **Hetzner budget and local dev:** `cold_local` is a second local directory, so the same migration runs everywhere. ClickHouse stops using MinIO. MinIO itself stays, because the API stores route images there; only the `clickhouse` bucket and ClickHouse's S3 settings go.
 - **Alternatives:**
   - Env-specific migrations. Rejected: drift.
@@ -188,7 +186,7 @@ All compose files use `clickhouse/clickhouse-server:<LTS>` with an exact patch t
 - **[Bloom filter false positives]** A lookup may read a few extra granules. At 0.001 false-positive rate, the cost is negligible next to today's full scan.
 - **[Owner-only filters scan]** Queries filtered by `owner_id` without a workspace can't use the key prefix. If the API still makes such calls, they should pass the workspace; see Open Questions.
 - **[2 s batch window]** Clicks show up in stats up to about 2 s later than today. Still within `click-recording`'s "few seconds".
-- **[`plain_rewritable` could block future schema changes]** If the D7 test misses a case, a later `ALTER` on `click_stream` could be refused. Mitigation: the test covers ADD COLUMN, MODIFY TTL and DROP PARTITION, and the fallback (a plain S3 disk) needs only a config change before any data exists.
+- **[A restore needs local disk for everything]** `RESTORE` puts every part on the hot volume before TTL moves send old data back to cold. Mitigation: size the data node's volume for the whole database, not just 30 days, and watch it in the restore check.
 - **[A backup chain depends on its full backup]** If a weekly full backup is corrupt, its incrementals are useless. Mitigation: the restore check runs against the newest chain after each full backup, and 4 chains are kept.
 - **[Cold reads on Hetzner hit S3]** Queries over raw clicks older than 30 days go to object storage. The 10 GiB cache covers repeat reads; the dashboards mostly read the local aggregate tables.
 - **[A smaller `mark_cache` could slow big scans]** It's tuned for this host size; raise it when ClickHouse gets its own node.

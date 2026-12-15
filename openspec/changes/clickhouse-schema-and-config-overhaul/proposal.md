@@ -35,7 +35,7 @@ There is no production deployment yet, so the schema can be rewritten from scrat
   - Pin a ClickHouse LTS version in every environment.
   - Add a shared server configuration file: memory and cache limits sized to the host, TTLs on system log tables, unused system logs turned off.
   - Storage per environment:
-    - Hetzner: new parts on local disk, data older than about 30 days moved to S3, with a cache in front of S3. The cold tier stores its metadata in S3 too (`s3_plain_rewritable`), so it survives losing the node, if a test on the pinned version shows it supports schema changes, TTL moves and re-attaching; otherwise it is a plain S3 disk.
+    - Hetzner: new parts on local disk, data older than about 30 days moved to S3, with a cache in front of S3. The cold tier is a plain S3 disk. A self-describing `plain_rewritable` disk was tested and rejected because it blocks schema changes (see design D7).
     - Hetzner budget and local dev: local disk only; ClickHouse no longer uses MinIO.
 - Backups: a nightly native `BACKUP` of the `shortas` database to an off-host S3 bucket in both Hetzner stacks (weekly full, daily incremental, 4 weeks kept), with a tested restore. AWS's existing daily backup becomes incremental too.
 - Hardening:

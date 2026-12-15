@@ -2,10 +2,10 @@
 
 ## 1. Cold-tier test (design D7, D9)
 
-- [ ] 1.1 Pin the ClickHouse LTS patch tag (25.4 or later). On a throwaway server with a local disk and a `plain_rewritable` S3 disk (MinIO is fine), create a table with policy `tiered` (hot local, cold `plain_rewritable`) and `TTL created + INTERVAL 1 MINUTE TO VOLUME 'cold'`. Insert rows and wait. Verify: `SELECT disk_name, count() FROM system.parts WHERE table = ... GROUP BY disk_name` shows parts on the cold disk.
-- [ ] 1.2 On that table run `ALTER TABLE ... ADD COLUMN`, `MODIFY TTL` and `DROP PARTITION` for a cold partition. Verify: each succeeds, and the new column reads with its default from cold parts.
-- [ ] 1.3 Start a `BACKUP` while a move runs, then start a fresh server with the same disk config, create the same table and re-attach the cold data from the bucket. Verify: the backup restores the same row count, and the re-attached cold partitions return their rows.
-- [ ] 1.4 Record the result in `design.md` D7: `s3_cold` is `plain_rewritable` if 1.1–1.3 all passed, otherwise a plain `type=s3` disk, with the failing check named. Verify: D7 states the choice and the version tested.
+- [x] 1.1 Pin the ClickHouse LTS patch tag (25.4 or later). On a throwaway server with a local disk and a `plain_rewritable` S3 disk (MinIO is fine), create a table with policy `tiered` (hot local, cold `plain_rewritable`) and `TTL created + INTERVAL 1 MINUTE TO VOLUME 'cold'`. Insert rows and wait. Verify: `SELECT disk_name, count() FROM system.parts WHERE table = ... GROUP BY disk_name` shows parts on the cold disk.
+- [x] 1.2 On that table run `ALTER TABLE ... ADD COLUMN`, `MODIFY TTL` and `DROP PARTITION` for a cold partition. Verify: each succeeds, and the new column reads with its default from cold parts.
+- [x] 1.3 Start a `BACKUP` while a move runs, then start a fresh server with the same disk config, create the same table and re-attach the cold data from the bucket. Verify: the backup restores the same row count, and the re-attached cold partitions return their rows.
+- [x] 1.4 Record the result in `design.md` D7: `s3_cold` is `plain_rewritable` if 1.1–1.3 all passed, otherwise a plain `type=s3` disk, with the failing check named. Verify: D7 states the choice and the version tested.
 
 ## 2. Server configuration and storage (design D7, D8, D9)
 
