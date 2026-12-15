@@ -17,7 +17,7 @@ use crate::domain::entities::{ApiError, Conversion, ConversionStatus, Result};
 use crate::domain::traits::ConversionStatsSource;
 
 /// Statistics a conversion has, as path segments.
-pub const STATS_KINDS: [&str; 9] = [
+pub const STATS_KINDS: [&str; 10] = [
     "summary",
     "timeseries",
     "funnel",
@@ -27,6 +27,7 @@ pub const STATS_KINDS: [&str; 9] = [
     "devices",
     "browsers",
     "sources",
+    "variants",
 ];
 
 /// Longest period, in days.

@@ -32,7 +32,7 @@
 
 ## 6. API proxy (api/)
 
-- [ ] 6.1 Add client methods and routes in `api/` for summary, activity, sources, variants and the variants conversion kind, behind the existing analytics access checks. Verify with wiremock tests in `click_aggregator.rs` that each call reaches the right path and query, and that paused-analytics workspaces get the same refusal as the other stats.
+- [x] 6.1 Add client methods and routes in `api/` for summary, activity, sources, variants and the variants conversion kind, behind the existing analytics access checks. Verify with wiremock tests in `click_aggregator.rs` that each call reaches the right path and query, and that paused-analytics workspaces get the same refusal as the other stats.
 
 ## 7. Dashboard: key figures and existing data
 

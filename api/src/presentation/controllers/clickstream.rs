@@ -15,6 +15,7 @@ use crate::infrastructure::http_clients::{
     BrowserDistribution, BrowserStats, ClickStats, DailyStats, DeviceDistribution, DeviceStats,
     GeoDistribution, GeographicStats, HourlyStats, RoutePerformance, TimeSeriesPoint,
     TopDestination, TopRoute, TrafficTypeStats,
+    ActivityCell, SourcesStats, StatsScope, SummaryStats, VariantsStats,
 };
 
 /// ClickStream event DTO for frontend (camelCase).
@@ -58,6 +59,72 @@ fn analytics_access(app_state: &AppState) -> AnalyticsAccess {
         app_state.workspace_repo.clone(),
         app_state.entitlement_service.clone(),
     )
+}
+
+/// The checked filters of a period statistics request.
+struct CheckedScope {
+    owner_id: Option<String>,
+    workspace_id: Option<String>,
+    route_id: Option<String>,
+    from_date: Option<NaiveDate>,
+    to_date: Option<NaiveDate>,
+}
+
+impl CheckedScope {
+    fn scope(&self) -> StatsScope<'_> {
+        StatsScope {
+            owner_id: self.owner_id.as_deref(),
+            workspace_id: self.workspace_id.as_deref(),
+            route_id: self.route_id.as_deref(),
+            from_date: self.from_date,
+            to_date: self.to_date,
+        }
+    }
+}
+
+/// Reads `workspaceId`, `routeId`, `fromDate` and `toDate`, and applies the
+/// same checks as the other statistics: workspace membership, route access
+/// and the analytics entitlement. Renders the error and returns `None` when
+/// a check fails.
+async fn checked_scope(req: &mut Request, app_state: &AppState, user_id: &str, res: &mut Response) -> Option<CheckedScope> {
+    let access = analytics_access(app_state);
+    let workspace_param: Option<String> = req.query("workspaceId");
+    let workspace_id = match access.validate_workspace_id(workspace_param.as_deref(), user_id).await {
+        Ok(wid) => wid,
+        Err(e) => {
+            render_error(res, e);
+            return None;
+        }
+    };
+    let route_id: Option<String> = req.query("routeId");
+    let date = |name: &str| req.query::<String>(name).and_then(|s| NaiveDate::parse_from_str(&s, "%Y-%m-%d").ok());
+    let (from_date, to_date) = (date("fromDate"), date("toDate"));
+    let owner_id = match access.resolve_owner_filter(user_id, route_id.as_deref(), &workspace_id).await {
+        Ok(owner) => owner.map(str::to_string),
+        Err(e) => {
+            render_error(res, e);
+            return None;
+        }
+    };
+    Some(CheckedScope { owner_id, workspace_id, route_id, from_date, to_date })
+}
+
+/// The app state and the caller, or `None` after rendering the error.
+fn state_and_user<'a>(depot: &'a Depot, res: &mut Response) -> Option<(&'a AppState, String)> {
+    let app_state = match depot.app_state() {
+        Ok(state) => state,
+        Err(e) => {
+            render_error(res, ApiError::internal(e.to_string()));
+            return None;
+        }
+    };
+    match depot.user_id() {
+        Ok(id) => Some((app_state, id)),
+        Err(e) => {
+            render_error(res, ApiError::unauthorized(e.to_string()));
+            None
+        }
+    }
 }
 
 /// Build clickstream controller router.
@@ -147,8 +214,112 @@ pub fn clickstream_controller() -> Router {
                     Router::with_path("traffic-types")
                         .get(get_traffic_type_stats)
                         .options(cors_preflight),
-                ),
+                )
+                .push(Router::with_path("summary").get(get_summary_stats).options(cors_preflight))
+                .push(Router::with_path("activity").get(get_activity_stats).options(cors_preflight))
+                .push(Router::with_path("sources").get(get_sources_stats).options(cors_preflight))
+                .push(Router::with_path("variants").get(get_variants_stats).options(cors_preflight)),
         )
+}
+
+/// Get the totals of a whole period.
+#[endpoint(
+    operation_id = "get_summary_stats",
+    summary = "Get period totals",
+    description = "Clicks, sessions (unique clicks), bot and human clicks, and visitors: distinct IPs counted once across the whole period",
+    tags("ClickStream"),
+    parameters(
+        ("workspaceId" = Option<String>, Query, description = "Filter by workspace ID (must be a workspace you belong to)"),
+        ("routeId" = Option<String>, Query, description = "Filter by route ID"),
+        ("fromDate" = Option<String>, Query, description = "Start date (YYYY-MM-DD)"),
+        ("toDate" = Option<String>, Query, description = "End date (YYYY-MM-DD)")
+    ),
+    responses((status_code = 200, description = "Period totals", body = SummaryStats))
+)]
+pub async fn get_summary_stats(req: &mut Request, depot: &mut Depot, res: &mut Response) {
+    let Some((app_state, user_id)) = state_and_user(depot, res) else { return };
+    let Some(checked) = checked_scope(req, app_state, &user_id, res).await else { return };
+    match app_state.click_aggregator.get_summary_stats(checked.scope()).await {
+        Ok(stats) => render_success(res, stats),
+        Err(e) => render_error(res, ApiError::external_service(e.to_string())),
+    }
+}
+
+/// Get clicks by weekday and hour of day.
+#[endpoint(
+    operation_id = "get_activity_stats",
+    summary = "Get clicks by weekday and hour",
+    description = "Clicks per weekday (1 = Monday) and hour of day, in the given time zone",
+    tags("ClickStream"),
+    parameters(
+        ("workspaceId" = Option<String>, Query, description = "Filter by workspace ID (must be a workspace you belong to)"),
+        ("routeId" = Option<String>, Query, description = "Filter by route ID"),
+        ("fromDate" = Option<String>, Query, description = "Start date (YYYY-MM-DD)"),
+        ("toDate" = Option<String>, Query, description = "End date (YYYY-MM-DD)"),
+        ("tz" = Option<String>, Query, description = "IANA time zone, such as Europe/Kyiv (default UTC)")
+    ),
+    responses(
+        (status_code = 200, description = "Clicks per weekday and hour", body = Vec<ActivityCell>),
+        (status_code = 400, description = "Unknown time zone")
+    )
+)]
+pub async fn get_activity_stats(req: &mut Request, depot: &mut Depot, res: &mut Response) {
+    let Some((app_state, user_id)) = state_and_user(depot, res) else { return };
+    let tz: String = req.query("tz").unwrap_or_else(|| "UTC".to_string());
+    let Some(checked) = checked_scope(req, app_state, &user_id, res).await else { return };
+    match app_state.click_aggregator.get_activity_stats(checked.scope(), &tz).await {
+        Ok(Some(cells)) => render_success(res, cells),
+        Ok(None) => render_error(res, ApiError::validation(format!("Unknown time zone: {tz}"))),
+        Err(e) => render_error(res, ApiError::external_service(e.to_string())),
+    }
+}
+
+/// Get clicks by traffic source.
+#[endpoint(
+    operation_id = "get_sources_stats",
+    summary = "Get clicks by traffic source",
+    description = "The largest traffic sources: app:<slug> for an in-app browser, _direct, or a referrer host. Clicks made before sources were recorded are counted apart.",
+    tags("ClickStream"),
+    parameters(
+        ("workspaceId" = Option<String>, Query, description = "Filter by workspace ID (must be a workspace you belong to)"),
+        ("routeId" = Option<String>, Query, description = "Filter by route ID"),
+        ("fromDate" = Option<String>, Query, description = "Start date (YYYY-MM-DD)"),
+        ("toDate" = Option<String>, Query, description = "End date (YYYY-MM-DD)"),
+        ("limit" = Option<u32>, Query, description = "Number of sources to list (default 10, at most 100)")
+    ),
+    responses((status_code = 200, description = "Clicks by traffic source", body = SourcesStats))
+)]
+pub async fn get_sources_stats(req: &mut Request, depot: &mut Depot, res: &mut Response) {
+    let Some((app_state, user_id)) = state_and_user(depot, res) else { return };
+    let limit: Option<u32> = req.query("limit");
+    let Some(checked) = checked_scope(req, app_state, &user_id, res).await else { return };
+    match app_state.click_aggregator.get_sources_stats(checked.scope(), limit).await {
+        Ok(stats) => render_success(res, stats),
+        Err(e) => render_error(res, ApiError::external_service(e.to_string())),
+    }
+}
+
+/// Get clicks by variant of conditional routes.
+#[endpoint(
+    operation_id = "get_variants_stats",
+    summary = "Get clicks by variant",
+    description = "Clicks per variant (the key of the rule that matched, or _default) of conditional routes",
+    tags("ClickStream"),
+    parameters(
+        ("workspaceId" = Option<String>, Query, description = "Filter by workspace ID (must be a workspace you belong to)"),
+        ("routeId" = Option<String>, Query, description = "Filter by route ID"),
+        ("fromDate" = Option<String>, Query, description = "Start date (YYYY-MM-DD)"),
+        ("toDate" = Option<String>, Query, description = "End date (YYYY-MM-DD)")
+    ),
+    responses((status_code = 200, description = "Clicks by variant", body = VariantsStats))
+)]
+pub async fn get_variants_stats(req: &mut Request, depot: &mut Depot, res: &mut Response) {
+    let Some((app_state, user_id)) = state_and_user(depot, res) else { return };
+    let Some(checked) = checked_scope(req, app_state, &user_id, res).await else { return };
+    match app_state.click_aggregator.get_variants_stats(checked.scope()).await {
+        Ok(stats) => render_success(res, stats),
+        Err(e) => render_error(res, ApiError::external_service(e.to_string())),
+    }
 }
 
 // ============================================================================
