@@ -19,4 +19,4 @@
 
 ## 4. Local-stack check
 
-- [ ] 4.1 Rebuild the router on the local stack and send clicks with a forged `X-Forwarded-For`. Verify: `click_stream` stores the real connection address and country for them. Then start the router with `APP__NETWORK__TRUSTED_PROXIES` set to the Docker network range and check that the forwarded address is used.
+- [x] 4.1 Rebuild the router on the local stack and send clicks with a forged `X-Forwarded-For`. Verify: `click_stream` stores the real connection address and country for them. Then start the router with `APP__NETWORK__TRUSTED_PROXIES` set to the Docker network range and check that the forwarded address is used.
