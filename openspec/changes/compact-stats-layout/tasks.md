@@ -8,13 +8,13 @@
 
 ## 2. Conversions take space only with content
 
-- [ ] 2.1 Move the requests into `useWorkspaceConversions` and `useRouteConversions` hooks. Add a `ConversionsStat` key-figure tile (count, revenue tiles per currency, 0 with a setup link). Make `ConversionsTile` and `RouteConversions` render `null` when the period has no conversions. Verify: tests for no conversions defined (one-line offer for managers, nothing for read-only members), defined but none in the period (tile 0, no card), and 12 conversions (tile 12, card listed).
-- [ ] 2.2 Route analytics: tile only when an active conversion covers the route, linking to setup at 0, and nothing when the route isn't tracked. Verify: `RoutesPage.test.tsx` cases for a covered route with none, an untracked route and a route with conversions.
+- [x] 2.1 Move the requests into `useWorkspaceConversions` and `useRouteConversions` hooks. Add a `ConversionsStat` key-figure tile (count, revenue tiles per currency, 0 with a setup link). Make `ConversionsTile` and `RouteConversions` render `null` when the period has no conversions. Verify: tests for no conversions defined (one-line offer for managers, nothing for read-only members), defined but none in the period (tile 0, no card), and 12 conversions (tile 12, card listed).
+- [x] 2.2 Route analytics: tile only when an active conversion covers the route, linking to setup at 0, and nothing when the route isn't tracked. Verify: `RoutesPage.test.tsx` cases for a covered route with none, an untracked route and a route with conversions.
 
 ## 3. Dashboard
 
-- [ ] 3.1 Replace the Needs Attention card with a strip under the key figures, shown only when something needs attention. Verify: `DashboardDevices.test.tsx` (or a new dashboard test) checks there's no strip when all clear, and that a blocked route is listed with a link to `/routes/:id`.
-- [ ] 3.2 Reorder the Dashboard:
+- [x] 3.1 Replace the Needs Attention card with a strip under the key figures, shown only when something needs attention. Verify: `DashboardDevices.test.tsx` (or a new dashboard test) checks there's no strip when all clear, and that a blocked route is listed with a link to `/routes/:id`.
+- [x] 3.2 Reorder the Dashboard:
   1. Key figures with the strip.
   2. Clicks Over Time.
   3. Top Performing Routes.
@@ -28,7 +28,7 @@
 
 ## 4. Route analytics
 
-- [ ] 4.1 Reorder route analytics:
+- [x] 4.1 Reorder route analytics:
   1. Key figures.
   2. Clicks Over Time.
   3. Variants.
@@ -42,5 +42,5 @@
 
 ## 5. Checks
 
-- [ ] 5.1 Run the dashboard checks. Verify: `npx tsc --noEmit` exits 0, and `CI=true npx react-scripts test --watchAll=false` passes.
+- [x] 5.1 Run the dashboard checks. Verify: `npx tsc --noEmit` exits 0, and `CI=true npx react-scripts test --watchAll=false` passes.
 - [ ] 5.2 Look at both pages on the local stack at desktop width and at 360px, with and without conversions. Verify: no empty card or half-empty row, the order matches the spec, and lists stay inside their cards on the phone width (screenshots or a description in the PR).

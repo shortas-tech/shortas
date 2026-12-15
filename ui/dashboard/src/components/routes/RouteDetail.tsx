@@ -21,9 +21,6 @@ import {
   ResponsiveContainer,
   AreaChart,
   Area,
-  PieChart,
-  Pie,
-  Cell,
   CartesianGrid
 } from 'recharts';
 import { apiService, RouteDto, WorkspaceDto } from '../../services/api';
@@ -33,22 +30,15 @@ import { displayDest, shortUrl } from './routeHelpers';
 import RefreshButton from '../RefreshButton';
 import WorldMap from '../WorldMap';
 import RouteConversions from '../conversions/RouteConversions';
-import { ActivityHeatmap, RouteVariants, TopDestinations, TrafficSources } from '../analytics/ClickInsights';
+import { RouteConversionStat } from '../conversions/ConversionStats';
+import { useRouteConversions } from '../conversions/useConversions';
+import { deviceTypeIcon } from '../UserAgentIcons';
+import { classifyDeviceType } from '../../utils/deviceType';
+import { ActivityHeatmap, BrowserBars, DeviceBars, RouteVariants, TopDestinations, TrafficSources } from '../analytics/ClickInsights';
 import { AnalyticsPausedPanel } from '../plans/PlanHints';
 import { AnalyticsPause } from '../../hooks/useAnalyticsPaused';
 
-const CHART_COLORS = [
-  'var(--primary-500)',
-  'var(--success-500)',
-  'var(--warning-500)',
-  'var(--error-500)',
-  'var(--primary-400)',
-  'var(--success-400)',
-  'var(--warning-400)',
-  'var(--primary-600)',
-];
 
-const TRAFFIC_COLORS = ['var(--success-500)', 'var(--error-500)'];
 
 const formatAxisNumber = (value: number): string => {
   if (value >= 1000000) return `${(value / 1000000).toFixed(1)}M`;
@@ -80,16 +70,6 @@ const CustomTooltip = ({ active, payload, label }: any) => {
   );
 };
 
-const PieLegend: React.FC<{ items: { name: string; color: string }[] }> = ({ items }) => (
-  <div className="rs-pie-legend">
-    {items.slice(0, 6).map((item, i) => (
-      <div key={i} className="rs-pie-legend-item">
-        <span className="rs-pie-legend-dot" style={{ backgroundColor: item.color }} />
-        <span className="rs-pie-legend-label">{item.name}</span>
-      </div>
-    ))}
-  </div>
-);
 
 interface RouteDetailProps {
   route: RouteDto;
@@ -167,15 +147,12 @@ const RouteDetail: React.FC<RouteDetailProps> = ({
 
       const fromDate = startDate.toISOString().split('T')[0];
       const toDate = endDate.toISOString().split('T')[0];
-      const fromHour = startDate.toISOString().replace('T', ' ').substring(0, 13);
-      const toHour = endDate.toISOString().replace('T', ' ').substring(0, 13);
 
-      const [dailyStats, geographicStats, deviceStats, browserStats, trafficStats, summary] = await Promise.all([
+      const [dailyStats, geographicStats, deviceStats, browserStats, summary] = await Promise.all([
         apiService.clickstream.getDailyStats({ routeId: route.id, fromDate, toDate }),
         apiService.clickstream.getGeographicStats({ routeId: route.id, fromDate, toDate }),
         apiService.clickstream.getDeviceStats({ routeId: route.id, fromDate, toDate }),
         apiService.clickstream.getBrowserStats({ routeId: route.id, fromDate, toDate }),
-        apiService.clickstream.getTrafficTypeStats({ routeId: route.id, fromHour, toHour }),
         apiService.clickstream.getSummaryStats({ routeId: route.id, fromDate, toDate }),
       ]);
 
@@ -187,8 +164,6 @@ const RouteDetail: React.FC<RouteDetailProps> = ({
         humanClicks: summary.human_clicks,
       };
 
-      const humanStat = trafficStats.find(stat => !stat.is_bot);
-      const botStat = trafficStats.find(stat => stat.is_bot);
 
       const analyticsData = {
         totalClicks: totals.totalClicks,
@@ -201,15 +176,12 @@ const RouteDetail: React.FC<RouteDetailProps> = ({
           clicks,
           percentage: totals.totalClicks > 0 ? Math.round((clicks / totals.totalClicks) * 100) : 0,
         })),
-        topBrowsers: clicksByBrowser(browserStats, 8),
+        topBrowsers: clicksByBrowser(browserStats, 8).map(({ name, clicks }) => ({ browser: name, clicks })),
         topDevices: deviceStats.slice(0, 8).map(stat => ({
-          device: `${stat.device_family} (${stat.os_family})`,
+          label: `${stat.device_family} (${stat.os_family})`,
           clicks: stat.total_clicks,
+          icon: deviceTypeIcon(classifyDeviceType({ os: stat.os_family, device: stat.device_family })),
         })),
-        trafficType: [
-          { name: 'Human', value: humanStat?.total_clicks || 0 },
-          { name: 'Bot', value: botStat?.total_clicks || 0 },
-        ],
         dailyClicks: dailyStats.map(stat => ({
           date: new Date(stat.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
           clicks: stat.total_clicks,
@@ -242,6 +214,7 @@ const RouteDetail: React.FC<RouteDetailProps> = ({
   }, [routeId, fetchAnalytics]);
 
   const insightScope = useMemo(() => ({ routeId }), [routeId]);
+  const conversions = useRouteConversions(currentWorkspaceId, routeId, timeRange);
 
   const humanRate = analytics && analytics.totalClicks > 0
     ? `${((analytics.humanClicks / analytics.totalClicks) * 100).toFixed(0)}%`
@@ -408,18 +381,8 @@ const RouteDetail: React.FC<RouteDetailProps> = ({
                 <div className="stats-label">{botRate ? `Bot (${botRate})` : 'Bot'}</div>
               </div>
             </div>
+            <RouteConversionStat conversions={conversions} />
           </div>
-
-          {currentWorkspaceId && selectedRoute.id && (
-            <div className="section">
-              <RouteConversions
-                workspaceId={currentWorkspaceId}
-                routeId={selectedRoute.id}
-                range={timeRange}
-                canManage={workspaces.find((w) => w.id === currentWorkspaceId)?.userRole !== 'Member'}
-              />
-            </div>
-          )}
 
           {/* Daily Clicks - Full Width Area Chart */}
           <div className="section">
@@ -479,31 +442,9 @@ const RouteDetail: React.FC<RouteDetailProps> = ({
             <RouteVariants route={selectedRoute} workspaceId={currentWorkspaceId} range={timeRange} refreshKey={refreshKey} />
           </div>
 
+          {/* Sources and countries */}
           <div className="section-row two-cols">
             <TrafficSources scope={insightScope} range={timeRange} refreshKey={refreshKey} />
-            <TopDestinations scope={insightScope} range={timeRange} refreshKey={refreshKey} onlyIfSeveral />
-          </div>
-
-          {timeRange !== '24h' && (
-            <div className="section">
-              <ActivityHeatmap scope={insightScope} range={timeRange} refreshKey={refreshKey} />
-            </div>
-          )}
-
-          {/* Geographic Section */}
-          <div className="section-row two-cols">
-            <div className="chart-card">
-              <div className="chart-header">
-                <h3 className="chart-title">
-                  <Globe size={16} />
-                  Geographic Distribution
-                </h3>
-                <p className="chart-desc">Hover to see details</p>
-              </div>
-              <div className="chart-body">
-                <WorldMap data={analytics.topCountries} height={300} />
-              </div>
-            </div>
             <div className="chart-card">
               <div className="chart-header">
                 <h3 className="chart-title">
@@ -544,157 +485,37 @@ const RouteDetail: React.FC<RouteDetailProps> = ({
             </div>
           </div>
 
-          {/* Distribution Section */}
-          <div className="section-row three-cols">
-            {/* Browser Distribution - Pie Chart */}
+          {/* Destinations and conversions; either takes the row alone, or neither shows */}
+          <div className="section-row two-cols">
+            <TopDestinations scope={insightScope} range={timeRange} refreshKey={refreshKey} onlyIfSeveral />
+            <RouteConversions conversions={conversions} range={timeRange} />
+          </div>
+
+          {/* Devices and browsers */}
+          <div className="section-row two-cols">
+            <DeviceBars desc="By device and system" devices={analytics.topDevices} />
+            <BrowserBars browsers={analytics.topBrowsers} />
+          </div>
+
+          {timeRange !== '24h' && (
+            <div className="section">
+              <ActivityHeatmap scope={insightScope} range={timeRange} refreshKey={refreshKey} />
+            </div>
+          )}
+
+          {/* Geographic Distribution */}
+          <div className="section">
             <div className="chart-card">
               <div className="chart-header">
                 <h3 className="chart-title">
                   <Globe size={16} />
-                  Browsers
+                  Geographic Distribution
                 </h3>
-                <p className="chart-desc">By browser</p>
+                <p className="chart-desc">Hover to see details</p>
               </div>
-              <div className="chart-body" style={{ height: '200px' }}>
-                {analytics.topBrowsers.length > 0 ? (
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie
-                        data={analytics.topBrowsers}
-                        cx="50%"
-                        cy="50%"
-                        outerRadius="70%"
-                        innerRadius="45%"
-                        dataKey="clicks"
-                        nameKey="name"
-                        paddingAngle={2}
-                        stroke="var(--bg-primary)"
-                        strokeWidth={2}
-                      >
-                        {analytics.topBrowsers.map((_: any, index: number) => (
-                          <Cell key={`cell-${index}`} fill={CHART_COLORS[index % CHART_COLORS.length]} />
-                        ))}
-                      </Pie>
-                      <Tooltip content={<CustomTooltip />} />
-                    </PieChart>
-                  </ResponsiveContainer>
-                ) : (
-                  <div className="empty-state">
-                    <div className="empty-state-icon">
-                      <Activity />
-                    </div>
-                    <p>No browser data</p>
-                  </div>
-                )}
+              <div className="chart-body">
+                <WorldMap data={analytics.topCountries} height={300} />
               </div>
-              {analytics.topBrowsers.length > 0 && (
-                <PieLegend
-                  items={analytics.topBrowsers.map((entry: any, i: number) => ({
-                    name: entry.name,
-                    color: CHART_COLORS[i % CHART_COLORS.length],
-                  }))}
-                />
-              )}
-            </div>
-
-            {/* Device Distribution - Pie Chart */}
-            <div className="chart-card">
-              <div className="chart-header">
-                <h3 className="chart-title">
-                  <Activity size={16} />
-                  Devices
-                </h3>
-                <p className="chart-desc">By device type</p>
-              </div>
-              <div className="chart-body" style={{ height: '200px' }}>
-                {analytics.topDevices.length > 0 ? (
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie
-                        data={analytics.topDevices}
-                        cx="50%"
-                        cy="50%"
-                        outerRadius="70%"
-                        innerRadius="45%"
-                        dataKey="clicks"
-                        nameKey="device"
-                        paddingAngle={2}
-                        stroke="var(--bg-primary)"
-                        strokeWidth={2}
-                      >
-                        {analytics.topDevices.map((_: any, index: number) => (
-                          <Cell key={`cell-${index}`} fill={CHART_COLORS[index % CHART_COLORS.length]} />
-                        ))}
-                      </Pie>
-                      <Tooltip content={<CustomTooltip />} />
-                    </PieChart>
-                  </ResponsiveContainer>
-                ) : (
-                  <div className="empty-state">
-                    <div className="empty-state-icon">
-                      <Activity />
-                    </div>
-                    <p>No device data</p>
-                  </div>
-                )}
-              </div>
-              {analytics.topDevices.length > 0 && (
-                <PieLegend
-                  items={analytics.topDevices.map((entry: any, i: number) => ({
-                    name: entry.device,
-                    color: CHART_COLORS[i % CHART_COLORS.length],
-                  }))}
-                />
-              )}
-            </div>
-
-            {/* Traffic Type - Pie Chart */}
-            <div className="chart-card">
-              <div className="chart-header">
-                <h3 className="chart-title">
-                  <Activity size={16} />
-                  Traffic Type
-                </h3>
-                <p className="chart-desc">Bot vs Human</p>
-              </div>
-              <div className="chart-body" style={{ height: '200px' }}>
-                {analytics.trafficType.some((t: any) => t.value > 0) ? (
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie
-                        data={analytics.trafficType}
-                        cx="50%"
-                        cy="50%"
-                        outerRadius="70%"
-                        innerRadius="45%"
-                        dataKey="value"
-                        paddingAngle={3}
-                        stroke="var(--bg-primary)"
-                        strokeWidth={2}
-                      >
-                        <Cell key="cell-0" fill={TRAFFIC_COLORS[0]} />
-                        <Cell key="cell-1" fill={TRAFFIC_COLORS[1]} />
-                      </Pie>
-                      <Tooltip content={<CustomTooltip />} />
-                    </PieChart>
-                  </ResponsiveContainer>
-                ) : (
-                  <div className="empty-state">
-                    <div className="empty-state-icon">
-                      <Activity />
-                    </div>
-                    <p>No traffic data</p>
-                  </div>
-                )}
-              </div>
-              {analytics.trafficType.some((t: any) => t.value > 0) && (
-                <PieLegend
-                  items={analytics.trafficType.map((entry: any, i: number) => ({
-                    name: entry.name,
-                    color: TRAFFIC_COLORS[i],
-                  }))}
-                />
-              )}
             </div>
           </div>
         </div>

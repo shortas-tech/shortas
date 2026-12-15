@@ -1,6 +1,8 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import RouteConversions from './RouteConversions';
+import { RouteConversionStat } from './ConversionStats';
+import { useRouteConversions } from './useConversions';
 import { apiService, ConversionFigures, ConversionSummaryItem } from '../../services/api';
 import { periodDates } from './analyticsFormat';
 
@@ -25,40 +27,57 @@ const item = (id: string, name: string, current: Partial<ConversionFigures>, pre
   summary: { current: figures(current), previous: figures(previous), incompleteFrom: '2026-11-25' },
 });
 
-const show = (props: Partial<React.ComponentProps<typeof RouteConversions>> = {}) =>
+/** Route analytics' conversion pieces: the key figure and the card. */
+const Route: React.FC<{ routeId?: string; range?: string }> = ({ routeId = 'r1', range = '7d' }) => {
+  const conversions = useRouteConversions('w1', routeId, range);
+  return (
+    <>
+      <div data-testid="key-figures">
+        <RouteConversionStat conversions={conversions} />
+      </div>
+      <RouteConversions conversions={conversions} range={range} />
+    </>
+  );
+};
+
+const show = (props: React.ComponentProps<typeof Route> = {}) =>
   render(
     <MemoryRouter>
-      <RouteConversions workspaceId="w1" routeId="r1" range="7d" canManage {...props} />
+      <Route {...props} />
     </MemoryRouter>
   );
+
+const settled = async () => {
+  await waitFor(() => expect(routeSummary).toHaveBeenCalled());
+  await new Promise((r) => setTimeout(r, 0));
+};
 
 beforeEach(() => routeSummary.mockReset());
 
 test('asks for the route period in whole days', async () => {
   routeSummary.mockResolvedValue([]);
   show({ range: '30d' });
-  await screen.findByText('Not tracked');
+  await settled();
   expect(routeSummary).toHaveBeenCalledWith('w1', 'r1', periodDates(30));
 });
 
-test('an untracked route offers to create a conversion, or to view them for Members', async () => {
+test('an untracked route shows no conversion tile or card', async () => {
   routeSummary.mockResolvedValue([]);
-  const { unmount } = show();
-  expect(await screen.findByRole('link', { name: 'Create a conversion' })).toHaveAttribute('href', '/conversions/new');
-  unmount();
-  show({ canManage: false });
-  expect(await screen.findByRole('link', { name: 'View conversions' })).toHaveAttribute('href', '/conversions');
+  show();
+  await settled();
+  expect(screen.getByTestId('key-figures')).toBeEmptyDOMElement();
+  expect(screen.queryByRole('region', { name: 'Conversions' })).not.toBeInTheDocument();
 });
 
-test('a covered route without conversions links to the setup', async () => {
+test('a covered route without conversions shows 0 and links to the setup', async () => {
   routeSummary.mockResolvedValue([item('c1', 'Purchase', { conversions: 0 })]);
   show();
-  expect(await screen.findByText('No conversions in this period')).toBeInTheDocument();
-  expect(screen.getByText(/Tracked by Purchase/)).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'Check setup' })).toHaveAttribute('href', '/conversions/c1/install');
+  expect(await screen.findByTestId('route-conversions-total')).toHaveTextContent('0');
+  expect(screen.getByRole('link', { name: /Check setup/ })).toHaveAttribute('href', '/conversions/c1/install');
+  expect(screen.queryByRole('region', { name: 'Conversions' })).not.toBeInTheDocument();
 });
 
-test('shows each conversion with its change, rate and net revenue', async () => {
+test('12 conversions: the total, and each conversion with its change, rate and net revenue', async () => {
   routeSummary.mockResolvedValue([
     item(
       'c1',
@@ -77,39 +96,38 @@ test('shows each conversion with its change, rate and net revenue', async () => 
     item('c2', 'Signup', { conversions: 0 }),
   ]);
   show();
-  const link = await screen.findByRole('link', { name: 'Purchase' });
-  expect(link).toHaveAttribute('href', '/conversions/c1/analytics');
-  const row = screen.getAllByRole('listitem').find((li) => within(li).queryByRole('link', { name: 'Purchase' }))!;
+  expect(await screen.findByTestId('route-conversions-total')).toHaveTextContent('12');
+  const card = screen.getByRole('region', { name: 'Conversions' });
+  expect(within(card).getByRole('link', { name: 'Purchase' })).toHaveAttribute('href', '/conversions/c1/analytics');
+  const row = within(card).getAllByRole('listitem').find((li) => within(li).queryByRole('link', { name: 'Purchase' }))!;
   expect(row).toHaveTextContent('12 conversions');
   expect(row).toHaveTextContent('+50% vs prior 7d');
   expect(row).toHaveTextContent('3.0% rate');
   expect(row).toHaveTextContent('€240.00 net');
   // A currency without revenue adds nothing to read.
   expect(row).not.toHaveTextContent('$');
-  expect(screen.getByRole('link', { name: 'Signup' })).toBeInTheDocument();
+  expect(within(card).getByRole('link', { name: 'Signup' })).toBeInTheDocument();
 });
 
-test('reports a failure', async () => {
+test('reports a failure in the key figures', async () => {
   routeSummary.mockRejectedValue(new Error('x'));
   show();
-  expect(await screen.findByText('Conversions are unavailable right now.')).toBeInTheDocument();
+  expect(await screen.findByText('Conversions unavailable')).toBeInTheDocument();
 });
 
 test('keeps the previous figures, dimmed, while another route loads', async () => {
-  routeSummary.mockResolvedValue([item('c1', 'Purchase', { conversions: 0 })]);
+  routeSummary.mockResolvedValue([item('c1', 'Purchase', { conversions: 3 })]);
   const view = show();
-  await screen.findByText('No conversions in this period');
+  await screen.findByRole('region', { name: 'Conversions' });
   let resolve: (v: ConversionSummaryItem[]) => void = () => {};
   routeSummary.mockReturnValue(new Promise((r) => { resolve = r; }));
   view.rerender(
     <MemoryRouter>
-      <RouteConversions workspaceId="w1" routeId="r2" range="7d" canManage />
+      <Route routeId="r2" />
     </MemoryRouter>
   );
-  expect(screen.queryByText('Loading…')).toBeNull();
-  expect(screen.getByText('No conversions in this period')).toBeInTheDocument();
   expect(screen.getByTestId('route-conversions-body')).toHaveClass('content-refreshing');
   resolve([]);
-  expect(await screen.findByText('Not tracked')).toBeInTheDocument();
-  await waitFor(() => expect(screen.getByTestId('route-conversions-body')).not.toHaveClass('content-refreshing'));
+  await waitFor(() => expect(screen.queryByRole('region', { name: 'Conversions' })).not.toBeInTheDocument());
+  expect(screen.getByTestId('key-figures')).toBeEmptyDOMElement();
 });

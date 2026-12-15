@@ -7,9 +7,6 @@ import {
   YAxis,
   Tooltip,
   ResponsiveContainer,
-  PieChart,
-  Pie,
-  Cell,
   CartesianGrid
 } from 'recharts';
 import {
@@ -21,9 +18,7 @@ import {
   Target,
   RefreshCw,
   BarChart3,
-  Monitor,
   AlertTriangle,
-  CheckCircle2,
   Ban,
   ShieldAlert,
   ArrowUp,
@@ -33,7 +28,6 @@ import {
 import {
   apiService,
   ClickAnalytics,
-  TrafficTypeStatsDto,
   RoutePerformanceDto,
   BlockedRouteSummaryDto,
   DomainSummaryDto,
@@ -46,7 +40,9 @@ import LoadingSpinner from './LoadingSpinner';
 import RefreshButton from './RefreshButton';
 import WorldMap from './WorldMap';
 import ConversionsTile from './conversions/ConversionsTile';
-import { ActivityHeatmap, TopDestinations, TrafficSources } from './analytics/ClickInsights';
+import { ConversionsOffer, WorkspaceConversionStats } from './conversions/ConversionStats';
+import { useWorkspaceConversions } from './conversions/useConversions';
+import { ActivityHeatmap, BrowserBars, DeviceBars, TopDestinations, TrafficSources } from './analytics/ClickInsights';
 import { useAnalyticsPaused } from '../hooks/useAnalyticsPaused';
 import { AnalyticsPausedPanel } from './plans/PlanHints';
 import './DesignSystem.css';
@@ -96,44 +92,10 @@ const dashboardStyles = `
   color: var(--text-primary);
 }
 
-.db-pie-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  justify-content: center;
-  padding: 0.75rem 1rem;
-  border-top: 1px solid var(--border-primary);
-  background: var(--bg-secondary);
-  margin: var(--space-lg) calc(-1 * var(--space-lg)) calc(-1 * var(--space-lg));
-}
 
-.db-pie-legend-item {
-  display: flex;
-  align-items: center;
-  gap: 0.375rem;
-  font-size: 0.75rem;
-}
 
-.db-pie-legend-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
 
-.db-pie-legend-icon {
-  display: inline-flex;
-  color: var(--text-muted);
-  flex-shrink: 0;
-}
 
-.db-pie-legend-label {
-  color: var(--text-secondary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 100px;
-}
 
 .db-country-list {
   display: flex;
@@ -207,6 +169,25 @@ const dashboardStyles = `
   text-align: right;
 }
 
+.db-attention-strip {
+  margin-bottom: var(--space-lg);
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--warning-200, var(--border-primary));
+  border-left: 3px solid var(--warning-500);
+  border-radius: var(--radius-md);
+  background: var(--bg-primary);
+}
+
+.db-attention-title {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin: 0 0 0.25rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
 .db-attention-list {
   display: flex;
   flex-direction: column;
@@ -217,7 +198,7 @@ const dashboardStyles = `
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  padding: 0.625rem 0.5rem;
+  padding: 0.375rem 0.5rem;
   border-radius: var(--radius-md);
   text-decoration: none;
   color: inherit;
@@ -267,18 +248,6 @@ interface DashboardStats extends PeriodTotals {
   activeRoutes: number;
 }
 
-const CHART_COLORS = [
-  'var(--primary-500)',
-  'var(--success-500)',
-  'var(--warning-500)',
-  'var(--error-500)',
-  'var(--primary-400)',
-  'var(--success-400)',
-  'var(--warning-400)',
-  'var(--primary-600)',
-];
-
-const TRAFFIC_COLORS = ['var(--success-500)', 'var(--error-500)'];
 
 const formatAxisNumber = (value: number): string => {
   if (value >= 1000000) return `${(value / 1000000).toFixed(1)}M`;
@@ -345,17 +314,6 @@ const CustomTooltip = ({ active, payload, label }: any) => {
   );
 };
 
-const PieLegend: React.FC<{ items: { name: string; color: string; icon?: React.ReactNode }[] }> = ({ items }) => (
-  <div className="db-pie-legend">
-    {items.slice(0, 6).map((item, i) => (
-      <div key={i} className="db-pie-legend-item">
-        <span className="db-pie-legend-dot" style={{ backgroundColor: item.color }} />
-        {item.icon && <span className="db-pie-legend-icon">{item.icon}</span>}
-        <span className="db-pie-legend-label">{item.name}</span>
-      </div>
-    ))}
-  </div>
-);
 
 const dateRanges = [
   { value: '24h', label: '24H', periodLabel: '24h' },
@@ -370,7 +328,6 @@ const Dashboard: React.FC = () => {
   const [analytics, setAnalytics] = useState<ClickAnalytics | null>(null);
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [prevTotals, setPrevTotals] = useState<PeriodTotals | null>(null);
-  const [trafficTypeStats, setTrafficTypeStats] = useState<TrafficTypeStatsDto[]>([]);
   const [routePerformance, setRoutePerformance] = useState<RoutePerformanceDto[]>([]);
   const [blockedRoutes, setBlockedRoutes] = useState<BlockedRouteSummaryDto[]>([]);
   const [blockedRouteCount, setBlockedRouteCount] = useState(0);
@@ -392,6 +349,7 @@ const Dashboard: React.FC = () => {
     const from = new Date(now.getTime() - hours * 3_600_000);
     return { from: from.toISOString().slice(0, 10), to: now.toISOString().slice(0, 10) };
   }, [dateRange]);
+  const conversions = useWorkspaceConversions(currentWorkspaceId, conversionPeriod.from, conversionPeriod.to);
 
   const fetchDashboardData = useCallback(async () => {
     try {
@@ -417,8 +375,6 @@ const Dashboard: React.FC = () => {
       const toDate = endDate.toISOString().split('T')[0];
       const prevFromDate = prevStartDate.toISOString().split('T')[0];
       const prevToDate = prevEndDate.toISOString().split('T')[0];
-      const fromHour = startDate.toISOString().replace('T', ' ').substring(0, 13);
-      const toHour = endDate.toISOString().replace('T', ' ').substring(0, 13);
 
       const workspaceStatsPromise = currentWorkspaceId
         ? apiService.workspaces.getStats(currentWorkspaceId)
@@ -436,7 +392,6 @@ const Dashboard: React.FC = () => {
         geographicStats,
         deviceStats,
         browserStats,
-        trafficStats,
         routePerf,
         workspaceStats,
         domainsAttention,
@@ -447,7 +402,6 @@ const Dashboard: React.FC = () => {
         apiService.clickstream.getGeographicStats({ fromDate, toDate, workspaceId: currentWorkspaceId ?? undefined }),
         apiService.clickstream.getDeviceStats({ fromDate, toDate, workspaceId: currentWorkspaceId ?? undefined }),
         apiService.clickstream.getBrowserStats({ fromDate, toDate, workspaceId: currentWorkspaceId ?? undefined }),
-        apiService.clickstream.getTrafficTypeStats({ fromHour, toHour, workspaceId: currentWorkspaceId ?? undefined }),
         apiService.clickstream.getRoutePerformance({ fromDate, toDate, limit: 10, workspaceId: currentWorkspaceId ?? undefined }),
         workspaceStatsPromise,
         apiService.domains.getAttention(),
@@ -482,7 +436,6 @@ const Dashboard: React.FC = () => {
       };
 
       setAnalytics(analyticsData);
-      setTrafficTypeStats(trafficStats);
       setRoutePerformance(routePerf);
       setPrevTotals(toTotals(prevSummary));
       setBlockedRoutes(workspaceStats.blockedRoutes);
@@ -574,15 +527,6 @@ const Dashboard: React.FC = () => {
     ? ((stats.uniqueClicks / stats.totalClicks) * 100).toFixed(1)
     : '0';
 
-  const trafficData = (() => {
-    const humanStat = trafficTypeStats.find(stat => !stat.is_bot);
-    const botStat = trafficTypeStats.find(stat => stat.is_bot);
-    return [
-      { name: 'Human', value: humanStat?.total_clicks || 0 },
-      { name: 'Bot', value: botStat?.total_clicks || 0 },
-    ];
-  })();
-  const trafficTotal = trafficData.reduce((sum, d) => sum + d.value, 0);
 
   const needsAttentionCount = blockedRouteCount + unverifiedDomainCount;
 
@@ -705,74 +649,54 @@ const Dashboard: React.FC = () => {
               <div className="stats-change neutral">{stats?.totalRoutes || 0} total routes</div>
             </div>
           </div>
+          {currentWorkspaceId && (
+            <WorkspaceConversionStats conversions={conversions} periodLabel={periodLabel} />
+          )}
         </div>
 
-        {currentWorkspaceId && (
-          <div className="section">
-            <ConversionsTile
-              workspaceId={currentWorkspaceId}
-              from={conversionPeriod.from}
-              to={conversionPeriod.to}
-              periodLabel={periodLabel}
-              canManage={canManageConversions}
-            />
-          </div>
+        {/* Needs Attention: only when something does */}
+        {needsAttentionCount > 0 && (
+          <section className="db-attention-strip" aria-label="Needs attention">
+            <h3 className="db-attention-title">
+              <AlertTriangle size={14} />
+              Needs Attention
+            </h3>
+            <div className="db-attention-list">
+                    {blockedRoutes.map((route) => (
+                      <Link key={route.id} to={`/routes/${encodeURIComponent(route.id)}`} className="db-attention-row">
+                        <span className="badge badge-error">
+                          <Ban size={12} style={{ marginRight: 4 }} />
+                          Blocked
+                        </span>
+                        <span className="db-attention-label">{route.link}</span>
+                        <ArrowUp size={14} className="db-attention-arrow" style={{ transform: 'rotate(45deg)' }} />
+                      </Link>
+                    ))}
+                    {attentionDomains.map((domain) => (
+                      <Link key={domain.id} to="/domains" className="db-attention-row">
+                        <span className={`badge ${domain.verificationStatus === 'Failed' ? 'badge-error' : 'badge-warning'}`}>
+                          <ShieldAlert size={12} style={{ marginRight: 4 }} />
+                          {domain.verificationStatus}
+                        </span>
+                        <span className="db-attention-label">{domain.name}</span>
+                        <ArrowUp size={14} className="db-attention-arrow" style={{ transform: 'rotate(45deg)' }} />
+                      </Link>
+                    ))}
+                    {(blockedRouteCount > blockedRoutes.length || unverifiedDomainCount > attentionDomains.length) && (
+                      <div className="db-attention-more">
+                        {blockedRouteCount > blockedRoutes.length && (
+                          <span>+{blockedRouteCount - blockedRoutes.length} more blocked route(s)</span>
+                        )}
+                        {unverifiedDomainCount > attentionDomains.length && (
+                          <span>+{unverifiedDomainCount - attentionDomains.length} more domain(s)</span>
+                        )}
+                      </div>
+                    )}
+            </div>
+          </section>
         )}
 
-        {/* Needs Attention */}
-        <div className="section">
-          <div className="chart-card">
-            <div className="chart-header">
-              <h3 className="chart-title">
-                <AlertTriangle size={16} />
-                Needs Attention
-              </h3>
-              <p className="chart-desc">Blocked routes and domains that aren't fully verified</p>
-            </div>
-            {needsAttentionCount === 0 ? (
-              <div className="empty-state">
-                <div className="empty-state-icon">
-                  <CheckCircle2 />
-                </div>
-                <div className="empty-state-title">All clear</div>
-                <div className="empty-state-description">No blocked routes or unverified domains right now.</div>
-              </div>
-            ) : (
-              <div className="db-attention-list">
-                {blockedRoutes.map((route) => (
-                  <Link key={route.id} to={`/routes/${encodeURIComponent(route.id)}`} className="db-attention-row">
-                    <span className="badge badge-error">
-                      <Ban size={12} style={{ marginRight: 4 }} />
-                      Blocked
-                    </span>
-                    <span className="db-attention-label">{route.link}</span>
-                    <ArrowUp size={14} className="db-attention-arrow" style={{ transform: 'rotate(45deg)' }} />
-                  </Link>
-                ))}
-                {attentionDomains.map((domain) => (
-                  <Link key={domain.id} to="/domains" className="db-attention-row">
-                    <span className={`badge ${domain.verificationStatus === 'Failed' ? 'badge-error' : 'badge-warning'}`}>
-                      <ShieldAlert size={12} style={{ marginRight: 4 }} />
-                      {domain.verificationStatus}
-                    </span>
-                    <span className="db-attention-label">{domain.name}</span>
-                    <ArrowUp size={14} className="db-attention-arrow" style={{ transform: 'rotate(45deg)' }} />
-                  </Link>
-                ))}
-                {(blockedRouteCount > blockedRoutes.length || unverifiedDomainCount > attentionDomains.length) && (
-                  <div className="db-attention-more">
-                    {blockedRouteCount > blockedRoutes.length && (
-                      <span>+{blockedRouteCount - blockedRoutes.length} more blocked route(s)</span>
-                    )}
-                    {unverifiedDomainCount > attentionDomains.length && (
-                      <span>+{unverifiedDomainCount - attentionDomains.length} more domain(s)</span>
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
+        <ConversionsOffer conversions={conversions} canManage={canManageConversions} />
 
         {/* Clicks Over Time - Full Width */}
         <div className="section">
@@ -828,250 +752,6 @@ const Dashboard: React.FC = () => {
           </div>
         </div>
 
-        {/* Geographic Section */}
-        <div className="section-row two-cols">
-          <div className="chart-card">
-            <div className="chart-header">
-              <h3 className="chart-title">
-                <Globe size={16} />
-                Geographic Distribution
-              </h3>
-              <p className="chart-desc">Hover to see details</p>
-            </div>
-            <div className="chart-body">
-              <WorldMap
-                data={(analytics?.clicks_by_country || []).map(country => {
-                  const totalClicks = stats?.totalClicks || 1;
-                  return {
-                    name: country.country,
-                    clicks: country.clicks,
-                    percentage: parseFloat(((country.clicks / totalClicks) * 100).toFixed(2))
-                  };
-                })}
-                height={300}
-              />
-            </div>
-          </div>
-
-          <div className="chart-card">
-            <div className="chart-header">
-              <h3 className="chart-title">
-                <Globe size={16} />
-                Top Countries
-              </h3>
-              <p className="chart-desc">By click volume</p>
-            </div>
-            <div className="chart-body">
-              {(analytics?.clicks_by_country || []).length > 0 ? (
-                <div className="db-country-list">
-                  {(analytics?.clicks_by_country || []).map((country: any, index: number) => {
-                    const totalClicks = stats?.totalClicks || 1;
-                    const percentage = Math.round((country.clicks / totalClicks) * 100);
-                    return (
-                      <div key={country.country} className="db-country-row">
-                        <span className="db-country-rank">{index + 1}</span>
-                        <span className="db-country-name">{country.country}</span>
-                        <div className="db-country-bar-wrap">
-                          <div className="db-country-bar">
-                            <div
-                              className="db-country-bar-fill"
-                              style={{ width: `${percentage}%` }}
-                            />
-                          </div>
-                        </div>
-                        <span className="db-country-value">{country.clicks.toLocaleString()}</span>
-                        <span className="db-country-pct">{percentage}%</span>
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div className="empty-state">
-                  <div className="empty-state-icon">
-                    <Globe />
-                  </div>
-                  <p>No geographic data available</p>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Distribution Section */}
-        <div className="section-row three-cols">
-          {/* Device Distribution */}
-          <div className="chart-card">
-            <div className="chart-header">
-              <h3 className="chart-title">
-                <Monitor size={16} />
-                Devices
-              </h3>
-              <p className="chart-desc">By device type</p>
-            </div>
-            <div className="chart-body" style={{ height: '200px' }}>
-              {(analytics?.clicks_by_device || []).length > 0 ? (
-                <>
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie
-                        data={analytics?.clicks_by_device || []}
-                        cx="50%"
-                        cy="50%"
-                        outerRadius="70%"
-                        innerRadius="45%"
-                        dataKey="clicks"
-                        nameKey="device"
-                        paddingAngle={2}
-                        stroke="var(--bg-primary)"
-                        strokeWidth={2}
-                      >
-                        {(analytics?.clicks_by_device || []).map((_, index) => (
-                          <Cell key={`cell-${index}`} fill={CHART_COLORS[index % CHART_COLORS.length]} />
-                        ))}
-                      </Pie>
-                      <Tooltip content={<CustomTooltip />} />
-                    </PieChart>
-                  </ResponsiveContainer>
-                </>
-              ) : (
-                <div className="empty-state">
-                  <div className="empty-state-icon">
-                    <Monitor />
-                  </div>
-                  <p>No device data</p>
-                </div>
-              )}
-            </div>
-            {(analytics?.clicks_by_device || []).length > 0 && (
-              <PieLegend
-                items={(analytics?.clicks_by_device || []).map((entry, i) => {
-                  const Icon = entry.type ? deviceTypeIcon(entry.type) : null;
-                  return {
-                    name: entry.device,
-                    color: CHART_COLORS[i % CHART_COLORS.length],
-                    icon: Icon ? <Icon size={12} /> : undefined,
-                  };
-                })}
-              />
-            )}
-          </div>
-
-          {/* Browser Distribution */}
-          <div className="chart-card">
-            <div className="chart-header">
-              <h3 className="chart-title">
-                <Globe size={16} />
-                Browsers
-              </h3>
-              <p className="chart-desc">By browser</p>
-            </div>
-            <div className="chart-body" style={{ height: '200px' }}>
-              {(analytics?.clicks_by_browser || []).length > 0 ? (
-                <>
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie
-                        data={analytics?.clicks_by_browser || []}
-                        cx="50%"
-                        cy="50%"
-                        outerRadius="70%"
-                        innerRadius="45%"
-                        dataKey="clicks"
-                        nameKey="browser"
-                        paddingAngle={2}
-                        stroke="var(--bg-primary)"
-                        strokeWidth={2}
-                      >
-                        {(analytics?.clicks_by_browser || []).map((_, index) => (
-                          <Cell key={`cell-${index}`} fill={CHART_COLORS[index % CHART_COLORS.length]} />
-                        ))}
-                      </Pie>
-                      <Tooltip content={<CustomTooltip />} />
-                    </PieChart>
-                  </ResponsiveContainer>
-                </>
-              ) : (
-                <div className="empty-state">
-                  <div className="empty-state-icon">
-                    <Globe />
-                  </div>
-                  <p>No browser data</p>
-                </div>
-              )}
-            </div>
-            {(analytics?.clicks_by_browser || []).length > 0 && (
-              <PieLegend
-                items={(analytics?.clicks_by_browser || []).map((entry, i) => ({
-                  name: entry.browser,
-                  color: CHART_COLORS[i % CHART_COLORS.length],
-                }))}
-              />
-            )}
-          </div>
-
-          {/* Traffic Type */}
-          <div className="chart-card">
-            <div className="chart-header">
-              <h3 className="chart-title">
-                <Activity size={16} />
-                Traffic Type
-              </h3>
-              <p className="chart-desc">Bot vs Human</p>
-            </div>
-            <div className="chart-body" style={{ height: '200px' }}>
-              {trafficTypeStats.length > 0 ? (
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={trafficData}
-                      cx="50%"
-                      cy="50%"
-                      outerRadius="70%"
-                      innerRadius="45%"
-                      dataKey="value"
-                      paddingAngle={3}
-                      stroke="var(--bg-primary)"
-                      strokeWidth={2}
-                    >
-                      <Cell key="cell-0" fill={TRAFFIC_COLORS[0]} />
-                      <Cell key="cell-1" fill={TRAFFIC_COLORS[1]} />
-                    </Pie>
-                    <Tooltip content={<CustomTooltip />} />
-                  </PieChart>
-                </ResponsiveContainer>
-              ) : (
-                <div className="empty-state">
-                  <div className="empty-state-icon">
-                    <Activity />
-                  </div>
-                  <p>No data available</p>
-                </div>
-              )}
-            </div>
-            {trafficTypeStats.length > 0 && (
-              <PieLegend
-                items={trafficData.map((entry, i) => ({
-                  name: trafficTotal > 0
-                    ? `${entry.name} ${Math.round((entry.value / trafficTotal) * 100)}%`
-                    : entry.name,
-                  color: TRAFFIC_COLORS[i],
-                }))}
-              />
-            )}
-          </div>
-        </div>
-
-        {/* Sources, destinations and activity */}
-        <div className="section-row two-cols">
-          <TrafficSources scope={insightScope} range={dateRange} refreshKey={refreshKey} />
-          <TopDestinations scope={insightScope} range={dateRange} refreshKey={refreshKey} />
-        </div>
-        {dateRange !== '24h' && (
-          <div className="section">
-            <ActivityHeatmap scope={insightScope} range={dateRange} refreshKey={refreshKey} />
-          </div>
-        )}
-
         {/* Top Performing Routes */}
         <div className="section">
           <div className="chart-card">
@@ -1123,6 +803,103 @@ const Dashboard: React.FC = () => {
                   </div>
                 )}
               </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Sources and countries */}
+        <div className="section-row two-cols">
+          <TrafficSources scope={insightScope} range={dateRange} refreshKey={refreshKey} />
+          <div className="chart-card">
+            <div className="chart-header">
+              <h3 className="chart-title">
+                <Globe size={16} />
+                Top Countries
+              </h3>
+              <p className="chart-desc">By click volume</p>
+            </div>
+            <div className="chart-body">
+              {(analytics?.clicks_by_country || []).length > 0 ? (
+                <div className="db-country-list">
+                  {(analytics?.clicks_by_country || []).map((country: any, index: number) => {
+                    const totalClicks = stats?.totalClicks || 1;
+                    const percentage = Math.round((country.clicks / totalClicks) * 100);
+                    return (
+                      <div key={country.country} className="db-country-row">
+                        <span className="db-country-rank">{index + 1}</span>
+                        <span className="db-country-name">{country.country}</span>
+                        <div className="db-country-bar-wrap">
+                          <div className="db-country-bar">
+                            <div
+                              className="db-country-bar-fill"
+                              style={{ width: `${percentage}%` }}
+                            />
+                          </div>
+                        </div>
+                        <span className="db-country-value">{country.clicks.toLocaleString()}</span>
+                        <span className="db-country-pct">{percentage}%</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="empty-state">
+                  <div className="empty-state-icon">
+                    <Globe />
+                  </div>
+                  <p>No geographic data available</p>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Destinations and conversions; either takes the row alone */}
+        <div className="section-row two-cols">
+          <TopDestinations scope={insightScope} range={dateRange} refreshKey={refreshKey} />
+          <ConversionsTile conversions={conversions} />
+        </div>
+
+        {/* Devices and browsers */}
+        <div className="section-row two-cols">
+          <DeviceBars
+            devices={(analytics?.clicks_by_device ?? []).map((d) => ({
+              label: d.device,
+              clicks: d.clicks,
+              icon: deviceTypeIcon(d.type ?? 'unknown'),
+            }))}
+          />
+          <BrowserBars browsers={analytics?.clicks_by_browser ?? []} />
+        </div>
+
+        {dateRange !== '24h' && (
+          <div className="section">
+            <ActivityHeatmap scope={insightScope} range={dateRange} refreshKey={refreshKey} />
+          </div>
+        )}
+
+        {/* Geographic Distribution */}
+        <div className="section">
+          <div className="chart-card">
+            <div className="chart-header">
+              <h3 className="chart-title">
+                <Globe size={16} />
+                Geographic Distribution
+              </h3>
+              <p className="chart-desc">Hover to see details</p>
+            </div>
+            <div className="chart-body">
+              <WorldMap
+                data={(analytics?.clicks_by_country || []).map(country => {
+                  const totalClicks = stats?.totalClicks || 1;
+                  return {
+                    name: country.country,
+                    clicks: country.clicks,
+                    percentage: parseFloat(((country.clicks / totalClicks) * 100).toFixed(2))
+                  };
+                })}
+                height={300}
+              />
             </div>
           </div>
         </div>
