@@ -60,6 +60,7 @@ pub async fn post_conversion_stats(req: &mut Request, res: &mut Response, depot:
         "devices" => breakdown(Dim::Device).await.map(|v| serde_json::to_value(v)),
         "browsers" => breakdown(Dim::Browser).await.map(|v| serde_json::to_value(v)),
         "sources" => breakdown(Dim::Source).await.map(|v| serde_json::to_value(v)),
+        "variants" => breakdown(Dim::Variant).await.map(|v| serde_json::to_value(v)),
         _ => return fail(res, StatusCode::NOT_FOUND, format!("unknown statistics: {kind}")),
     };
     match result {

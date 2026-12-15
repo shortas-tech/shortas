@@ -105,6 +105,8 @@ pub enum Dim {
     Device,
     Browser,
     Source,
+    /// The conditional rule that served the click; see `variant_clicks_sql`
+    Variant,
     EventDate,
     ClickDate,
 }
@@ -119,6 +121,7 @@ impl Dim {
             Dim::Device => "device_family",
             Dim::Browser => "user_agent_family",
             Dim::Source => "toString(source)",
+            Dim::Variant => "variant",
             Dim::EventDate => "toString(toDate(occurred_at))",
             Dim::ClickDate => "toString(toDate(click_at))",
         }
@@ -133,12 +136,14 @@ impl Dim {
             Dim::Device => "original_device_family",
             Dim::Browser => "original_user_agent_family",
             Dim::Source => "toString(original_source)",
+            Dim::Variant => "original_variant",
             Dim::EventDate => "toString(toDate(original_occurred_at))",
             Dim::ClickDate => "toString(toDate(original_click_at))",
         }
     }
 
     /// On `trackable_clicks_daily`; `None` when clicks have no such value.
+    /// Variants are on a table of their own: see `variant_clicks_sql`.
     fn clicks(self) -> Option<&'static str> {
         Some(match self {
             Dim::None => "''",
@@ -147,7 +152,7 @@ impl Dim {
             Dim::Device => "device_family",
             Dim::Browser => "user_agent_family",
             Dim::ClickDate => "toString(date)",
-            Dim::Source | Dim::EventDate => return None,
+            Dim::Source | Dim::Variant | Dim::EventDate => return None,
         })
     }
 }
@@ -251,6 +256,17 @@ fn clicks_sql(key: &str) -> String {
          GROUP BY key",
         seg = segment(""),
     )
+}
+
+/// Trackable clicks per variant on covered routes. The variant table keeps
+/// routes and days only, so it cannot be cut by country, device or browser.
+fn variant_clicks_sql() -> &'static str {
+    "SELECT variant AS key, sum(clicks) AS clicks
+     FROM trackable_clicks_variant_daily
+     WHERE workspace_id = {workspace_id:String} AND date BETWEEN {from:Date} AND {to:Date}
+         AND (empty({routes:Array(String)}) OR has({routes:Array(String)}, route_id))
+         AND ({route:String} = '' OR route_id = {route:String})
+     GROUP BY key"
 }
 
 fn unattributed_sql() -> String {
@@ -600,6 +616,26 @@ impl ConversionStatsStore {
         Ok(rows.into_iter().map(|r| (r.key, r.clicks)).collect())
     }
 
+    /// Trackable clicks by the breakdown's key, or `None` when they can't be
+    /// counted for it: then the breakdown has no clicks and no rate.
+    async fn breakdown_clicks(&self, dim: Dim, q: &StatsRequest, p: &Params) -> Result<Option<HashMap<String, u64>>> {
+        if dim == Dim::Variant {
+            let s = &q.segment;
+            let cut = [&s.country, &s.device, &s.browser]
+                .iter()
+                .any(|f| f.as_deref().is_some_and(|v| !v.is_empty()));
+            if cut {
+                return Ok(None);
+            }
+            let rows: Vec<ClicksRow> = self.fetch(variant_clicks_sql(), p).await?;
+            return Ok(Some(rows.into_iter().map(|r| (r.key, r.clicks)).collect()));
+        }
+        if dim.clicks().is_none() {
+            return Ok(None);
+        }
+        Ok(Some(self.clicks(dim, p).await?))
+    }
+
     async fn cohort(&self, dim: Dim, p: &Params) -> Result<HashMap<String, CohortRow>> {
         let rows: Vec<CohortRow> = self.fetch(&cohort_sql(dim), p).await?;
         Ok(rows.into_iter().map(|r| (r.key.clone(), r)).collect())
@@ -793,16 +829,17 @@ impl ConversionStatsStore {
     pub async fn breakdown(&self, workspace_id: &str, conversion_id: &str, q: &StatsRequest, dim: Dim) -> Result<Vec<BreakdownRow>> {
         q.validate()?;
         ensure!(
-            matches!(dim, Dim::Route | Dim::Country | Dim::Device | Dim::Browser | Dim::Source),
+            matches!(dim, Dim::Route | Dim::Country | Dim::Device | Dim::Browser | Dim::Source | Dim::Variant),
             "not a breakdown"
         );
         let p = Params::new(workspace_id, conversion_id, q);
         let (cohort, revenue, clicks) = futures::try_join!(
             self.cohort(dim, &p),
             self.cohort_revenue(dim, &p),
-            self.clicks(dim, &p),
+            self.breakdown_clicks(dim, q, &p),
         )?;
-        let with_clicks = dim.clicks().is_some();
+        let with_clicks = clicks.is_some();
+        let clicks = clicks.unwrap_or_default();
         let mut keys: Vec<&String> = cohort.keys().chain(revenue.keys()).chain(clicks.keys()).collect();
         keys.sort();
         keys.dedup();

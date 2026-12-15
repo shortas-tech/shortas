@@ -155,6 +155,79 @@ pub struct TrafficTypeStats {
     pub unique_ips: i64,
 }
 
+/// Totals of a whole period from click-aggregator-api.
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct SummaryStats {
+    pub total_clicks: i64,
+    /// Sessions: first clicks of a visitor on a route within 30 minutes
+    pub unique_clicks: i64,
+    pub bot_clicks: i64,
+    pub human_clicks: i64,
+    /// Distinct IPs, counted once across the whole period
+    pub visitors: i64,
+}
+
+/// Clicks in one hour of one weekday (1 = Monday), in the asked time zone.
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct ActivityCell {
+    pub weekday: u8,
+    pub hour: u8,
+    pub total_clicks: i64,
+    pub unique_clicks: i64,
+}
+
+/// Clicks from one traffic source: `app:<slug>`, `_direct` or a referrer host.
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct SourceStats {
+    pub source: String,
+    pub total_clicks: i64,
+    pub unique_clicks: i64,
+    pub unique_ips: i64,
+}
+
+/// The largest traffic sources of a period.
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct SourcesStats {
+    pub sources: Vec<SourceStats>,
+    /// Clicks with a recorded source, listed or not
+    pub recorded_clicks: i64,
+    /// Clicks made before sources were recorded
+    pub not_recorded: i64,
+    /// First day any source was recorded (YYYY-MM-DD)
+    pub recorded_since: Option<String>,
+}
+
+/// Clicks served by one variant (rule key, or `_default`) of a route.
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct VariantStats {
+    pub variant: String,
+    pub total_clicks: i64,
+    pub unique_clicks: i64,
+    pub unique_ips: i64,
+}
+
+/// Clicks per variant of a period.
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct VariantsStats {
+    pub variants: Vec<VariantStats>,
+    /// Clicks made while the route had no conditional routing
+    pub no_variant: i64,
+    /// Clicks made before variants were recorded
+    pub not_recorded: i64,
+    /// First day any variant was recorded (YYYY-MM-DD)
+    pub recorded_since: Option<String>,
+}
+
+/// Owner, workspace, route and period filters of a statistics request.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct StatsScope<'a> {
+    pub owner_id: Option<&'a str>,
+    pub workspace_id: Option<&'a str>,
+    pub route_id: Option<&'a str>,
+    pub from_date: Option<NaiveDate>,
+    pub to_date: Option<NaiveDate>,
+}
+
 /// Clickstream item from click-aggregator-api.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct ClickStreamItem {
@@ -509,6 +582,63 @@ impl ClickAggregatorClient {
 
         let response = self.client.get(&url).send().await?;
         self.handle_response(response).await
+    }
+
+    /// GETs `/v1/stats/{path}` with the scope's filters and `extra`, every
+    /// value encoded. `None` when the aggregator refuses the request (400).
+    async fn scoped_stats<T: serde::de::DeserializeOwned>(
+        &self,
+        path: &str,
+        scope: StatsScope<'_>,
+        extra: &[(&str, String)],
+    ) -> anyhow::Result<Option<T>> {
+        let mut query: Vec<(&str, String)> = Vec::new();
+        let ids = [("owner_id", scope.owner_id), ("workspace_id", scope.workspace_id), ("route_id", scope.route_id)];
+        for (name, value) in ids {
+            if let Some(value) = value {
+                query.push((name, value.to_string()));
+            }
+        }
+        for (name, value) in [("from_date", scope.from_date), ("to_date", scope.to_date)] {
+            if let Some(value) = value {
+                query.push((name, value.format("%Y-%m-%d").to_string()));
+            }
+        }
+        query.extend(extra.iter().cloned());
+        let url = format!("{}/v1/stats/{path}", self.base_url);
+        let response = self.client.get(&url).query(&query).send().await?;
+        if response.status() == reqwest::StatusCode::BAD_REQUEST {
+            return Ok(None);
+        }
+        self.handle_response(response).await.map(Some)
+    }
+
+    /// Totals of a whole period, with visitors counted once across it.
+    pub async fn get_summary_stats(&self, scope: StatsScope<'_>) -> anyhow::Result<SummaryStats> {
+        self.scoped_stats("summary", scope, &[])
+            .await?
+            .ok_or_else(|| anyhow::anyhow!("Click Aggregator API refused the summary request"))
+    }
+
+    /// Clicks per weekday and hour in time zone `tz`; `None` for a time zone
+    /// the aggregator does not know.
+    pub async fn get_activity_stats(&self, scope: StatsScope<'_>, tz: &str) -> anyhow::Result<Option<Vec<ActivityCell>>> {
+        self.scoped_stats("activity", scope, &[("tz", tz.to_string())]).await
+    }
+
+    /// The `limit` largest traffic sources.
+    pub async fn get_sources_stats(&self, scope: StatsScope<'_>, limit: Option<u32>) -> anyhow::Result<SourcesStats> {
+        let extra: Vec<(&str, String)> = limit.map(|l| ("limit", l.to_string())).into_iter().collect();
+        self.scoped_stats("sources", scope, &extra)
+            .await?
+            .ok_or_else(|| anyhow::anyhow!("Click Aggregator API refused the sources request"))
+    }
+
+    /// Clicks per variant of conditional routes.
+    pub async fn get_variants_stats(&self, scope: StatsScope<'_>) -> anyhow::Result<VariantsStats> {
+        self.scoped_stats("variants", scope, &[])
+            .await?
+            .ok_or_else(|| anyhow::anyhow!("Click Aggregator API refused the variants request"))
     }
 
     /// Get top destinations.
@@ -988,6 +1118,79 @@ mod tests {
         let client = test_client(server.uri());
         let stats = client.get_daily_stats(None, None, None, None, None).await.unwrap();
         assert!(stats.is_empty());
+    }
+
+    fn route_week() -> StatsScope<'static> {
+        StatsScope {
+            owner_id: None,
+            workspace_id: Some("ws-1"),
+            route_id: Some("r-1"),
+            from_date: NaiveDate::from_ymd_opt(2026, 12, 1),
+            to_date: NaiveDate::from_ymd_opt(2026, 12, 7),
+        }
+    }
+
+    /// Mounts `path`, expecting the scope of `route_week` and `extra`.
+    async fn expect_scoped(server: &MockServer, stats_path: &str, extra: &[(&str, &str)], body: serde_json::Value) {
+        let mut mock = Mock::given(method("GET"))
+            .and(path(format!("/v1/stats/{stats_path}")))
+            .and(query_param("workspace_id", "ws-1"))
+            .and(query_param("route_id", "r-1"))
+            .and(query_param("from_date", "2026-12-01"))
+            .and(query_param("to_date", "2026-12-07"));
+        for (name, value) in extra {
+            mock = mock.and(query_param(*name, *value));
+        }
+        mock.respond_with(ResponseTemplate::new(200).set_body_json(body)).expect(1).mount(server).await;
+    }
+
+    #[tokio::test]
+    async fn test_new_stats_reach_their_paths_with_the_scope() {
+        let server = MockServer::start().await;
+        expect_scoped(&server, "summary", &[], serde_json::json!({
+            "total_clicks": 7, "unique_clicks": 7, "bot_clicks": 0, "human_clicks": 7, "visitors": 1
+        })).await;
+        expect_scoped(&server, "activity", &[("tz", "Etc/GMT+5")], serde_json::json!([
+            {"weekday": 1, "hour": 9, "total_clicks": 3, "unique_clicks": 2}
+        ])).await;
+        expect_scoped(&server, "sources", &[("limit", "10")], serde_json::json!({
+            "sources": [{"source": "_direct", "total_clicks": 30, "unique_clicks": 30, "unique_ips": 9}],
+            "recorded_clicks": 30, "not_recorded": 40, "recorded_since": "2026-12-03"
+        })).await;
+        expect_scoped(&server, "variants", &[], serde_json::json!({
+            "variants": [{"variant": "cond-0", "total_clicks": 600, "unique_clicks": 500, "unique_ips": 400}],
+            "no_variant": 50, "not_recorded": 20, "recorded_since": null
+        })).await;
+
+        let client = test_client(server.uri());
+        let summary = client.get_summary_stats(route_week()).await.unwrap();
+        assert_eq!((summary.total_clicks, summary.visitors), (7, 1));
+        // A '+' in a time zone must arrive as '+', not as a space
+        let cells = client.get_activity_stats(route_week(), "Etc/GMT+5").await.unwrap().unwrap();
+        assert_eq!((cells[0].weekday, cells[0].hour), (1, 9));
+        let sources = client.get_sources_stats(route_week(), Some(10)).await.unwrap();
+        assert_eq!((sources.sources[0].source.as_str(), sources.not_recorded), ("_direct", 40));
+        let variants = client.get_variants_stats(route_week()).await.unwrap();
+        assert_eq!((variants.variants[0].total_clicks, variants.no_variant, variants.recorded_since), (600, 50, None));
+    }
+
+    #[tokio::test]
+    async fn test_unknown_time_zone_is_none_and_other_failures_are_errors() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/v1/stats/activity"))
+            .respond_with(ResponseTemplate::new(400).set_body_json(serde_json::json!({"error": "Unknown time zone"})))
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/v1/stats/summary"))
+            .respond_with(ResponseTemplate::new(500))
+            .mount(&server)
+            .await;
+
+        let client = test_client(server.uri());
+        assert!(client.get_activity_stats(route_week(), "Nowhere/Fake").await.unwrap().is_none());
+        assert!(client.get_summary_stats(route_week()).await.is_err());
     }
 
     #[tokio::test]

@@ -38,6 +38,7 @@ use super::{
     language::{Language, LanguageExtractor},
     location::{Country, LocationDetector},
     metrics::{FlowRouterMetrics, Timer, METRICS},
+    referrer::referrer_host,
     modules::FlowModules,
     protocol::{ProtoInfo, ProtocolExtractor},
     routes::RoutesManager,
@@ -305,6 +306,9 @@ pub struct FlowRouterContext<'a> {
     pub response: &'a ResponseType<'a>,
     /// The destination with the click ID, when this click was given one
     pub tracked_destination: Option<String>,
+    /// Key of the conditional rule that served this request, "_default"
+    /// when a conditional route matched none, "" for other routes
+    pub variant: String,
     /// The final result of processing this request
     pub result: Option<FlowRouterResult>,
     /// Debug trace collector (only active when allow_debug=true)
@@ -337,6 +341,7 @@ impl<'a> FlowRouterContext<'a> {
             out_route: None,
             main_route: None,
             tracked_destination: None,
+            variant: String::new(),
             result: None,
             request,
             response,
@@ -797,6 +802,8 @@ impl FlowRouter {
                 .as_str(),
         );
 
+        let referrer_host = referrer_host(context.request.headers());
+
         let hit = Hit::click_with_trace(
             &context.id,
             context.utc,
@@ -806,7 +813,8 @@ impl FlowRouter {
             HitRoute::from_route(&context.main_route),
             hit_trace.clone(),
         )
-        .trackable(context.tracked_destination.is_some());
+        .trackable(context.tracked_destination.is_some())
+        .source(&referrer_host, &context.variant);
 
         // Log hit JSON for debug routes before sending to click-tracker
         if trace_enabled {
@@ -1136,6 +1144,7 @@ impl FlowRouter {
             out_route: None,
             main_route: None,
             tracked_destination: None,
+            variant: String::new(),
             result: None,
             request: req,
             response: res,

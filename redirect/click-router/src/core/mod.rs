@@ -23,6 +23,7 @@ pub mod ip;
 pub mod language;
 pub mod modules;
 pub mod protocol;
+pub mod referrer;
 pub mod user_agent;
 pub mod user_agent_string;
 

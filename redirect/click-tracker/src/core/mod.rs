@@ -6,6 +6,7 @@ use chrono::Utc;
 use serde::{Deserialize, Serialize};
 
 pub mod aggs;
+pub mod in_app;
 pub mod location;
 pub mod pipe;
 pub mod session;
@@ -212,6 +213,14 @@ pub struct Hit {
     /// Whether the destination got this click's ID
     #[serde(default)]
     pub trackable: bool,
+    /// Host of the referring page; "" for direct. `None` from a router that
+    /// does not record it yet, so the click is stored as not recorded.
+    #[serde(default)]
+    pub referrer_host: Option<String>,
+    /// Target route id of the matched conditional rule, "_default" when none
+    /// matched, "" for routes without rules. `None` as for `referrer_host`.
+    #[serde(default)]
+    pub variant: Option<String>,
     /// Debug trace data from click-router (only present when allow_debug=true)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub trace: Option<HitTrace>,
@@ -358,6 +367,14 @@ pub struct ClickStreamItem {
     pub is_bot: bool,
     #[serde(default)]
     pub is_trackable: bool,
+    /// `None` when the field was not recorded; see `Hit`.
+    #[serde(default)]
+    pub referrer_host: Option<String>,
+    /// App slug of an in-app browser, "" for an ordinary browser.
+    #[serde(default)]
+    pub in_app: Option<String>,
+    #[serde(default)]
+    pub variant: Option<String>,
     /// Debug trace data from click-router (only present when allow_debug=true)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub trace: Option<HitTrace>,
@@ -376,6 +393,8 @@ mod tests {
             ip: None,
             utc: Utc::now(),
             trackable: false,
+            referrer_host: None,
+            variant: None,
             trace: None,
         })
     }
@@ -462,5 +481,19 @@ mod tests {
 
         let new = old.replacen('{', r#"{"trackable":true,"#, 1);
         assert!(serde_json::from_str::<Hit>(&new).unwrap().trackable);
+    }
+
+    #[test]
+    fn hits_from_an_old_router_leave_source_and_variant_unrecorded() {
+        let old = r#"{"id":"1_2","data":{"Click":{"dest":"https://a.com"}},"route":null,
+            "user_agent":null,"ip":null,"utc":"2026-01-01T00:00:00Z"}"#;
+        let hit = serde_json::from_str::<Hit>(old).unwrap();
+        assert_eq!(hit.referrer_host, None);
+        assert_eq!(hit.variant, None);
+
+        let new = old.replacen('{', r#"{"referrer_host":"","variant":"r-b","#, 1);
+        let hit = serde_json::from_str::<Hit>(&new).unwrap();
+        assert_eq!(hit.referrer_host.as_deref(), Some(""));
+        assert_eq!(hit.variant.as_deref(), Some("r-b"));
     }
 }

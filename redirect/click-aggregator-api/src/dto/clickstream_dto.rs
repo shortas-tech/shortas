@@ -219,6 +219,75 @@ pub struct TrafficTypeStatsDto {
     pub unique_ips: u64,
 }
 
+/// Totals of a whole period
+#[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
+pub struct SummaryStatsDto {
+    pub total_clicks: u64,
+    /// First clicks of a visitor on a route within 30 minutes
+    pub unique_clicks: u64,
+    pub bot_clicks: u64,
+    pub human_clicks: u64,
+    /// Distinct IPs, each counted once across the whole period (approximate)
+    pub visitors: u64,
+}
+
+/// Clicks in one hour of one weekday, in the requested time zone
+#[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
+pub struct ActivityCellDto {
+    /// 1 = Monday ... 7 = Sunday
+    pub weekday: u8,
+    /// 0 ... 23
+    pub hour: u8,
+    pub total_clicks: u64,
+    pub unique_clicks: u64,
+}
+
+/// Clicks from one traffic source
+#[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
+pub struct SourceStatsDto {
+    /// `app:<slug>` for an in-app browser, `_direct`, or a referrer host
+    pub source: String,
+    pub total_clicks: u64,
+    pub unique_clicks: u64,
+    pub unique_ips: u64,
+}
+
+/// The largest traffic sources of a period
+#[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
+pub struct SourcesStatsDto {
+    /// Largest first, at most `limit`
+    pub sources: Vec<SourceStatsDto>,
+    /// Clicks with a recorded source, in all sources, listed or not
+    pub recorded_clicks: u64,
+    /// Clicks made before sources were recorded
+    pub not_recorded: u64,
+    /// First day any source was recorded
+    pub recorded_since: Option<String>,
+}
+
+/// Clicks served by one variant of a conditional route
+#[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
+pub struct VariantStatsDto {
+    /// Key of the rule that matched, or `_default`
+    pub variant: String,
+    pub total_clicks: u64,
+    pub unique_clicks: u64,
+    pub unique_ips: u64,
+}
+
+/// Clicks per variant of a period
+#[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
+pub struct VariantsStatsDto {
+    /// Largest first
+    pub variants: Vec<VariantStatsDto>,
+    /// Clicks made while the route had no conditional routing
+    pub no_variant: u64,
+    /// Clicks made before variants were recorded
+    pub not_recorded: u64,
+    /// First day any variant was recorded
+    pub recorded_since: Option<String>,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

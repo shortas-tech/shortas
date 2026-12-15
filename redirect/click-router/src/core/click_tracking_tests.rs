@@ -27,7 +27,7 @@ use crate::{
         modules::{ConditionalModule, FlowModules, RedirectOnlyModule},
     },
     model::{
-        expression::{Expression, UA},
+        expression::{Expression, RND, UA},
         route::{ConditionalRouting, DestinationFormat, RoutingPolicy},
         user_settings::SKIP_TRACKING,
         Route, UserSettings,
@@ -46,6 +46,7 @@ struct Setup {
     enabled: bool,
     method: Method,
     user_agent: &'static str,
+    referer: Option<&'static str>,
 }
 
 impl Default for Setup {
@@ -58,6 +59,7 @@ impl Default for Setup {
             enabled: true,
             method: Method::GET,
             user_agent: FIREFOX,
+            referer: None,
         }
     }
 }
@@ -123,6 +125,9 @@ impl Setup {
         let mut headers = HeaderMap::new();
         headers.insert("host", "localhost".parse().unwrap());
         headers.insert("user-agent", self.user_agent.parse().unwrap());
+        if let Some(referer) = self.referer {
+            headers.insert("referer", referer.parse().unwrap());
+        }
         let request = RequestType::Test(RequestData {
             uri: "/test".parse().unwrap(),
             method: self.method.clone(),
@@ -264,6 +269,102 @@ async fn conditional_destination_gets_the_id() {
     let id = hit["id"].as_str().unwrap();
     assert_eq!(location, format!("https://b.com/?y=1&shortas_cid={id}#f"));
     assert_eq!(hit["data"]["Click"]["dest"], "https://b.com/?y=1#f");
+}
+
+#[tokio::test]
+async fn clicks_record_only_the_referrer_host() {
+    let (_, hit) = Setup {
+        referer: Some("https://www.News.example.com/story?id=7#top"),
+        ..Default::default()
+    }
+    .open()
+    .await;
+    let hit = hit.unwrap();
+    assert_eq!(hit["referrer_host"], "news.example.com");
+    let json = hit.to_string();
+    assert!(!json.contains("story") && !json.contains("id=7"), "{json}");
+
+    for referer in [None, Some("not a url")] {
+        let (_, hit) = Setup { referer, ..Default::default() }.open().await;
+        assert_eq!(hit.unwrap()["referrer_host"], "", "{referer:?}");
+    }
+}
+
+#[tokio::test]
+async fn debug_routes_log_only_the_referrer_host() {
+    let mut debug = route("test", DEST);
+    debug.properties.allow_debug = true;
+    let (_, hit) = Setup {
+        route: debug,
+        referer: Some("https://news.example.com/private/path?token=secret"),
+        ..Default::default()
+    }
+    .open()
+    .await;
+    // The recorded hit is what the debug trace logs and sends on.
+    let json = hit.unwrap().to_string();
+    assert!(json.contains("\"referrer_host\":\"news.example.com\""), "{json}");
+    assert!(!json.contains("private") && !json.contains("secret"), "{json}");
+}
+
+fn branch(key: &str, condition: Expression, dest: &str) -> (ConditionalRouting, Route) {
+    let mut target = route("test", dest);
+    target.switch = key.into();
+    target.properties.route_id = None;
+    (ConditionalRouting { key: key.into(), condition }, target)
+}
+
+#[tokio::test]
+async fn random_split_records_the_branch_that_served_each_click() {
+    // Each rnd condition draws its own number in 0..100, so a 50/50 split is
+    // one branch taking half the draws and the route's own destination.
+    let half = Expression { rnd: Some(RND::GT(50)), ..Default::default() };
+    let (b, route_b) = branch("cond-0", half, "https://b.example/");
+    let mut split = route("test", "https://a.example/");
+    split.policy = RoutingPolicy::Conditional(vec![b]);
+    let setup = Setup { route: split, extra: vec![route_b], ..Default::default() };
+
+    let hits = Arc::new(Mutex::new(vec![]));
+    let router = setup.router(hits.clone()).await;
+    for _ in 0..200 {
+        setup.send(&router).await;
+    }
+    let hits = hits.lock().unwrap();
+    let mut seen = HashSet::new();
+    for hit in hits.iter() {
+        let variant = hit["variant"].as_str().unwrap();
+        let dest = hit["data"]["Click"]["dest"].as_str().unwrap();
+        match variant {
+            "_default" => assert_eq!(dest, "https://a.example/"),
+            "cond-0" => assert_eq!(dest, "https://b.example/"),
+            other => panic!("unexpected variant {other}"),
+        }
+        // Counted under the parent route
+        assert_eq!(hit["route"]["id"], "route");
+        seen.insert(variant.to_string());
+    }
+    assert_eq!(hits.len(), 200);
+    assert_eq!(seen.len(), 2, "both branches should serve some of 200 clicks");
+}
+
+#[tokio::test]
+async fn conditional_route_without_a_match_records_the_default_variant() {
+    let chrome = Expression { ua: Some(UA::EQ("Chrome".into())), ..Default::default() };
+    let (rule, target) = branch("chrome", chrome, "https://b.com/");
+    let mut conditional = route("test", "https://default.com/");
+    conditional.policy = RoutingPolicy::Conditional(vec![rule]);
+
+    let (location, hit) =
+        Setup { route: conditional, extra: vec![target], ..Default::default() }.open().await;
+    let hit = hit.unwrap();
+    assert!(location.starts_with("https://default.com/"));
+    assert_eq!(hit["variant"], "_default");
+}
+
+#[tokio::test]
+async fn plain_routes_record_no_variant() {
+    let (_, hit) = Setup::default().open().await;
+    assert_eq!(hit.unwrap()["variant"], "");
 }
 
 #[tokio::test]

@@ -53,6 +53,11 @@ pub struct ClickStreamItemRow {
     pub is_unique: u8,
     pub is_bot: u8,
     pub is_trackable: u8,
+    // Source and variant: "_unrecorded" when an earlier service did not
+    // record them (see migration 004)
+    pub referrer_host: String,
+    pub in_app: String,
+    pub variant: String,
 }
 
 impl Row for ClickStreamItemRow {
@@ -80,6 +85,9 @@ impl Row for ClickStreamItemRow {
         "is_unique",
         "is_bot",
         "is_trackable",
+        "referrer_host",
+        "in_app",
+        "variant",
     ];
 }
 
@@ -122,7 +130,9 @@ impl ClickhouseClickStreamStore {
 /// The row of a click, or `None` when a required field is empty.
 pub fn row(click: ClickStreamItem) -> Option<ClickStreamItemRow> {
     const UNKNOWN: &str = "_unknown";
+    const UNRECORDED: &str = "_unrecorded";
     let unknown = |value: Option<String>| value.unwrap_or_else(|| UNKNOWN.to_string());
+    let unrecorded = |value: Option<String>| value.unwrap_or_else(|| UNRECORDED.to_string());
     let required = [
         &click.id, &click.owner_id, &click.creator_id, &click.route_id,
         &click.workspace_id, &click.dest, &click.ip,
@@ -161,6 +171,9 @@ pub fn row(click: ClickStreamItem) -> Option<ClickStreamItemRow> {
         is_unique: click.is_unique.into(),
         is_bot: click.is_bot.into(),
         is_trackable: click.is_trackable.into(),
+        referrer_host: unrecorded(click.referrer_host),
+        in_app: unrecorded(click.in_app),
+        variant: unrecorded(click.variant),
     })
 }
 
@@ -220,6 +233,9 @@ mod tests {
                 is_unique: u8::from(n % 5 == 0),
                 is_bot: u8::from(n % 10 == 0),
                 is_trackable: u8::from(n % 4 == 0),
+                referrer_host: if n % 2 == 0 { "news.example.com" } else { "" }.into(),
+                in_app: String::new(),
+                variant: if n % 4 < 2 { "r-a" } else { "" }.into(),
             })
             .collect();
         store.insert(&rows).await.unwrap();
@@ -237,6 +253,79 @@ mod tests {
         assert_eq!(
             count("SELECT uniqCombinedMerge(unique_ips) FROM clicks_daily WHERE workspace_id = ?").await,
             1_400
+        );
+        assert_eq!(count("SELECT sum(total_clicks) FROM clicks_sources_daily WHERE workspace_id = ?").await, 20_000);
+        // Plain-route clicks are kept under variant ''
+        assert_eq!(count("SELECT sum(total_clicks) FROM clicks_variants_daily WHERE workspace_id = ?").await, 20_000);
+        assert_eq!(
+            count("SELECT sum(total_clicks) FROM clicks_variants_daily WHERE workspace_id = ? AND variant != ''").await,
+            10_000
+        );
+        assert_eq!(
+            count("SELECT sum(clicks) FROM trackable_clicks_variant_daily WHERE workspace_id = ?").await,
+            5_000
+        );
+    }
+
+    /// The source and variant a click carries are stored as given, and a click
+    /// from services that did not record them is stored as not recorded.
+    #[tokio::test]
+    #[ignore]
+    async fn source_and_variant_are_stored() {
+        let (store, client) = store();
+        let workspace = format!("w-{}", Utc::now().timestamp_nanos_opt().unwrap());
+        let click = |id: &str, referrer: Option<&str>, app: Option<&str>, variant: Option<&str>| {
+            row(ClickStreamItem {
+                id: format!("{workspace}-{id}"),
+                owner_id: "o".into(),
+                creator_id: "c".into(),
+                route_id: "r".into(),
+                workspace_id: workspace.clone(),
+                created: Utc::now(),
+                dest: "https://example.com".into(),
+                ip: "10.0.0.1".into(),
+                referrer_host: referrer.map(Into::into),
+                in_app: app.map(Into::into),
+                variant: variant.map(Into::into),
+                ..Default::default()
+            })
+            .unwrap()
+        };
+        store
+            .insert(&[
+                click("referred", Some("news.example.com"), Some(""), Some("r-b")),
+                click("direct", Some(""), Some("instagram"), Some("")),
+                click("old", None, None, None),
+            ])
+            .await
+            .unwrap();
+
+        #[derive(Row, Deserialize)]
+        struct Stored {
+            id: String,
+            referrer_host: String,
+            in_app: String,
+            variant: String,
+        }
+        let mut stored = client
+            .query("SELECT ?fields FROM click_stream WHERE workspace_id = ? ORDER BY id")
+            .bind(&workspace)
+            .fetch_all::<Stored>()
+            .await
+            .unwrap();
+        stored.iter_mut().for_each(|s| s.id = s.id.replace(&format!("{workspace}-"), ""));
+        let stored: Vec<_> = stored
+            .into_iter()
+            .map(|s| (s.id, s.referrer_host, s.in_app, s.variant))
+            .collect();
+        let owned = |a: &str, b: &str, c: &str, d: &str| (a.into(), b.into(), c.into(), d.into());
+        assert_eq!(
+            stored,
+            vec![
+                owned("direct", "", "instagram", ""),
+                owned("old", "_unrecorded", "_unrecorded", "_unrecorded"),
+                owned("referred", "news.example.com", "", "r-b"),
+            ]
         );
     }
 }

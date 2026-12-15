@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import Dashboard from './DashboardUnified';
 
@@ -34,6 +34,13 @@ jest.mock('../services/api', () => ({
       ])),
       getTrafficTypeStats: (() => Promise.resolve([])),
       getRoutePerformance: (() => Promise.resolve([])),
+      getSummaryStats: (() => Promise.resolve(
+        // One visitor, once a day for a week.
+        { total_clicks: 7, unique_clicks: 7, bot_clicks: 0, human_clicks: 7, visitors: 1 }
+      )),
+      getActivityStats: (() => Promise.resolve([])),
+      getSourcesStats: (() => Promise.resolve({ sources: [], recorded_clicks: 0, not_recorded: 0, recorded_since: null })),
+      getTopDestinations: (() => Promise.resolve([])),
     },
   },
 }));
@@ -85,5 +92,25 @@ describe('Dashboard Devices chart', () => {
       { label: 'Chrome', icon: null },
       { label: 'Safari', icon: null },
     ]);
+  });
+});
+
+describe('Dashboard key figures', () => {
+  it('shows clicks, sessions and visitors, and nothing labelled unique', async () => {
+    render(<MemoryRouter><Dashboard /></MemoryRouter>);
+    expect(await screen.findByTestId('dashboard-visitors')).toHaveTextContent('1');
+    expect(screen.getByTestId('dashboard-sessions')).toHaveTextContent('7');
+    for (const label of ['Clicks', 'Sessions', 'Visitors', 'Sessions per click']) {
+      expect(screen.getAllByText(label, { exact: true }).length).toBeGreaterThan(0);
+    }
+    expect(screen.queryByText(/unique/i)).toBeNull();
+  });
+
+  it('shows the activity heatmap except for 24H', async () => {
+    render(<MemoryRouter><Dashboard /></MemoryRouter>);
+    expect(await screen.findByRole('region', { name: 'Activity' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '24H' }));
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Activity' })).toBeNull());
+    expect(screen.getByRole('region', { name: 'Traffic sources' })).toBeInTheDocument();
   });
 });

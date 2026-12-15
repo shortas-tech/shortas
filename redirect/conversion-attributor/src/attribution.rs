@@ -23,6 +23,8 @@ pub struct Click {
     pub os_family: String,
     pub user_agent_family: String,
     pub trackable: bool,
+    /// Key of the conditional rule that served the click; see click_stream
+    pub variant: String,
 }
 
 #[derive(Debug, PartialEq)]
@@ -100,6 +102,7 @@ mod tests {
             os_family: "Mac OS X".into(),
             user_agent_family: "Safari".into(),
             trackable: true,
+            variant: String::new(),
         }
     }
 

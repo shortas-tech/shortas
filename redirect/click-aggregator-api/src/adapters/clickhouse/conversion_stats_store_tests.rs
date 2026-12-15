@@ -265,6 +265,63 @@ async fn currencies_are_not_added() {
     assert_eq!(t.days[0].revenue.len(), 2);
 }
 
+/// Spec: Conversions by variant — comparing variants.
+#[tokio::test]
+#[ignore]
+async fn variants_get_their_own_rate_and_revenue() {
+    let db = Db::new();
+    let when = at("2026-03-03");
+    let mut refunded = None;
+    for (variant, converting) in [("cond-0", 25), ("_default", 40)] {
+        let ids: Vec<String> = (0..500).map(|_| format!("click-{}", db.next())).collect();
+        let rows: Vec<Value> = ids
+            .iter()
+            .map(|id| {
+                json!({
+                    "id": id, "owner_id": db.workspace, "workspace_id": db.workspace,
+                    "route_id": "r1", "created": ts(when), "country": "DE",
+                    "device_family": "Mac", "os_family": "Mac OS X", "user_agent_family": "Safari",
+                    "is_trackable": 1, "variant": variant,
+                })
+            })
+            .collect();
+        db.insert("click_stream", &rows).await;
+        let events: Vec<Value> = ids[..converting]
+            .iter()
+            .map(|id| {
+                let click = Click { id: id.clone(), at: when, route: "r1".into(), country: "DE".into() };
+                let row = db.row("purchase", true, Some("10"), "EUR", when + Duration::hours(1));
+                let mut row = db.attributed(row, &click);
+                row.as_object_mut().unwrap().insert("variant".into(), variant.into());
+                row
+            })
+            .collect();
+        if variant == "cond-0" {
+            refunded = Some(events[0]["external_id"].as_str().unwrap().to_string());
+        }
+        db.insert("conversion_events", &events).await;
+    }
+    db.refund(&refunded.unwrap(), "10", "EUR", at("2026-03-20")).await;
+
+    let q = db.request("2026-03-01", "2026-03-31");
+    let rows = db.store.breakdown(&db.workspace, &db.conversion, &q, Dim::Variant).await.unwrap();
+    let got: Vec<_> = rows
+        .iter()
+        .map(|r| (r.key.as_str(), r.clicks, r.conversions, r.rate, r.revenue["EUR"].as_str()))
+        .collect();
+    assert_eq!(
+        got,
+        [("_default", Some(500), 40, Some(0.08), "400"), ("cond-0", Some(500), 25, Some(0.05), "240")]
+    );
+
+    // The variant table cannot be cut by country: no clicks, so no rate.
+    let mut by_country = q;
+    by_country.segment.country = Some("DE".into());
+    let rows = db.store.breakdown(&db.workspace, &db.conversion, &by_country, Dim::Variant).await.unwrap();
+    assert!(rows.iter().all(|r| r.clicks.is_none() && r.rate.is_none()));
+    assert_eq!(rows.iter().map(|r| r.conversions).sum::<u64>(), 65);
+}
+
 #[tokio::test]
 #[ignore]
 async fn refunds_fall_on_the_original_date() {

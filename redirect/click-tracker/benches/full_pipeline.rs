@@ -116,6 +116,10 @@ fn create_test_hit(id: usize) -> Hit {
         user_agent: Some("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36".to_string()),
         ip: Some("192.168.1.1".parse::<IpAddr>().unwrap()),
         utc: Utc::now(),
+        trackable: false,
+        referrer_host: Some(String::new()),
+        variant: Some(String::new()),
+        trace: None,
     }
 }
 

@@ -32,6 +32,11 @@ jest.mock('../../services/api', () => ({
       getDeviceStats: jest.fn(),
       getBrowserStats: jest.fn(),
       getTrafficTypeStats: jest.fn(),
+      getSummaryStats: jest.fn(),
+      getActivityStats: jest.fn(),
+      getSourcesStats: jest.fn(),
+      getTopDestinations: jest.fn(),
+      getVariantsStats: jest.fn(),
     },
   },
 }));
@@ -135,6 +140,15 @@ beforeEach(() => {
   mockedApi.domains.listShared.mockResolvedValue([]);
   Object.values(mockedApi.clickstream).forEach((fn) => fn.mockResolvedValue([]));
   mockedApi.clickstream.getRouteClicks.mockResolvedValue({});
+  mockedApi.clickstream.getSummaryStats.mockResolvedValue(summary(0));
+  mockedApi.clickstream.getSourcesStats.mockResolvedValue(
+    { sources: [], recorded_clicks: 0, not_recorded: 0, recorded_since: null }
+  );
+});
+
+/** Period totals with `clicks` clicks, each its own session and visitor. */
+const summary = (clicks: number) => ({
+  total_clicks: clicks, unique_clicks: clicks, bot_clicks: 0, human_clicks: clicks, visitors: clicks,
 });
 
 describe('parseRoutesPath', () => {
@@ -752,17 +766,15 @@ describe('RoutesPage selection and comparison', () => {
     expect(currentSearch()).toBe('?compare=r1,r2');
   });
 
-  // Daily stats per route, answered when the test says so.
+  // Period totals per route, answered when the test says so.
   const deferDailyStats = () => {
-    const pending: Record<string, (rows: any[]) => void> = {};
-    mockedApi.clickstream.getDailyStats.mockImplementation(
+    const pending: Record<string, (totals: any) => void> = {};
+    mockedApi.clickstream.getSummaryStats.mockImplementation(
       ({ routeId }: any) => new Promise((resolve) => { pending[routeId] = resolve; })
     );
     return pending;
   };
-  const day = (clicks: number) => [
-    { date: '2026-12-01', total_clicks: clicks, unique_clicks: clicks, bot_clicks: 0, human_clicks: clicks },
-  ];
+  const day = (clicks: number) => summary(clicks);
   const totalClicks = () => screen.getByTestId('route-total-clicks').textContent;
 
   it('keeps the previous figures in place while the next compared route loads', async () => {
@@ -792,7 +804,7 @@ describe('RoutesPage selection and comparison', () => {
       r1: [geo('de', 'Berlin', 5), geo('de', 'Munich', 3), geo('fr', 'Paris', 2)],
       r2: [geo('us', 'Austin', 4), geo('us', 'Boston', 1), geo('es', 'Madrid', 1)],
     };
-    mockedApi.clickstream.getDailyStats.mockResolvedValue(day(10));
+    mockedApi.clickstream.getSummaryStats.mockResolvedValue(day(10));
     mockedApi.clickstream.getGeographicStats.mockImplementation(({ routeId }: any) => Promise.resolve(byRoute[routeId]));
     const countries = () =>
       within(screen.getByRole('list', { name: 'Top countries' })).getAllByRole('listitem').map((row) => row.textContent);
@@ -808,6 +820,16 @@ describe('RoutesPage selection and comparison', () => {
       fireEvent.click(within(rail()).getByRole('link', { name: new RegExp(`^${link}\\b`) }));
       await waitFor(() => expect(countries()).toEqual(expected));
     }
+  });
+
+  it('says when analytics could not be loaded and loads them again on Retry', async () => {
+    mockedApi.clickstream.getSummaryStats.mockRejectedValueOnce(new Error('down'));
+    renderAt('/routes/r1');
+    expect(await screen.findByText('Analytics could not be loaded')).toBeInTheDocument();
+    expect(screen.queryByText(/will be displayed here/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Retry/ }));
+    await waitFor(() => expect(totalClicks()).toBe('0'));
+    expect(screen.getByText('No geographic data')).toBeInTheDocument();
   });
 
   it('ignores a slower answer for the route the user left', async () => {
