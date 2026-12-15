@@ -136,6 +136,13 @@ cat > /etc/clickhouse-server/config.d/storage.xml <<EOF
             </tiered>
         </policies>
     </storage_configuration>
+    <!-- Backups authenticate with the instance role, not stored keys. -->
+    <s3>
+        <backups>
+            <endpoint>https://${s3_backup_bucket}.s3.${region}.amazonaws.com/</endpoint>
+            <use_environment_credentials>1</use_environment_credentials>
+        </backups>
+    </s3>
 </clickhouse>
 EOF
 
@@ -197,12 +204,61 @@ EOF
 systemctl enable amazon-cloudwatch-agent
 systemctl start amazon-cloudwatch-agent
 
-# Setup backup cron job
-cat > /etc/cron.daily/clickhouse-backup <<EOF
+# Nightly backup, the same scheme as
+# redirect/click-aggregator-api/scripts/backup_clickhouse.sh: a full backup on
+# Sunday (or when there is none) starts a weekly chain under
+# s3://bucket/clickhouse/<YYYYMMDD>/, other nights add an incremental on top of
+# the chain's newest backup, and the newest 4 chains are kept. Credentials
+# come from the instance role (see the <s3><backups> endpoint above).
+# The heredoc is quoted: only Terraform fills in values here, the shell
+# variables are the cron script's own.
+cat > /etc/cron.daily/clickhouse-backup <<'EOF'
 #!/bin/bash
-BACKUP_NAME=\$(date +%Y%m%d_%H%M%S)
-clickhouse-client --password="${clickhouse_password}" --query="BACKUP DATABASE shortas TO S3('s3://${s3_backup_bucket}/clickhouse/\$BACKUP_NAME', '${region}')"
+set -euo pipefail
+exec >> /var/log/clickhouse-backup.log 2>&1
+
+BUCKET="${s3_backup_bucket}"
+BASE_URL="https://${s3_backup_bucket}.s3.${region}.amazonaws.com/clickhouse"
+KEEP_CHAINS=4
+
+log() { echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) $*"; }
+trap 'log "Backup failed at line $LINENO"' ERR
+q() { clickhouse-client --password "${clickhouse_password}" --query "$1"; }
+# Directory names under s3://bucket/clickhouse/$1, oldest first.
+dirs() {
+    { aws s3 ls "s3://$BUCKET/clickhouse/$1" 2>/dev/null || true; } \
+        | awk '$1 == "PRE" { sub(/\/$/, "", $2); print $2 }' | sort
+}
+
+chain=$(dirs "" | tail -n 1)
+if [ -z "$chain" ] || [ "$(date -u +%u)" = "7" ]; then
+    chain=$(date -u +%Y%m%d)
+fi
+last=$(dirs "$chain/" | tail -n 1)
+if [ -z "$last" ]; then
+    name="$chain/full"
+    settings=""
+else
+    name="$chain/incr-$(date -u +%Y%m%dT%H%M%S)"
+    settings=" SETTINGS base_backup = S3('$BASE_URL/$chain/$last')"
+fi
+
+log "Backing up shortas to clickhouse/$name"
+# A part move can remove a part the backup is still reading.
+q "SYSTEM STOP MOVES"
+trap 'q "SYSTEM START MOVES"' EXIT
+q "BACKUP DATABASE shortas TO S3('$BASE_URL/$name')$settings" > /dev/null
+log "Backup created"
+
+excess=$(( $(dirs "" | wc -l) - KEEP_CHAINS ))
+if [ "$excess" -gt 0 ]; then
+    for old in $(dirs "" | head -n "$excess"); do
+        log "Deleting old chain $old"
+        aws s3 rm --recursive --quiet "s3://$BUCKET/clickhouse/$old/"
+    done
+fi
 EOF
-chmod +x /etc/cron.daily/clickhouse-backup
+# Root only: the script holds the ClickHouse password.
+chmod 700 /etc/cron.daily/clickhouse-backup
 
 echo "ClickHouse setup complete"

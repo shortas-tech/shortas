@@ -39,6 +39,7 @@ A four-node layout with a redundant app tier, about €220–250 a month. It is 
 4. **Object Storage**, in the same region:
    - a bucket for route images and its credentials (`S3_*` in `.env.app`);
    - a **private** bucket for ClickHouse's cold data, ideally with credentials that reach only that bucket (`CH_COLD_*` in `.env.data`). Raw clicks hold visitor IPs, so never point this at the route-images bucket, which is public.
+   - a second **private** bucket for ClickHouse backups (`CH_BACKUP_*` in `.env.data`), so losing one bucket never loses both the cold data and its backup.
 5. **Load balancers** (two LB11, TCP passthrough, targets are both app nodes on their private IPs):
    - **click**: 443→4433 and 80→5800, health check on 5800.
    - **app**: 443→443 and 80→80, health check on 80. Caddy terminates TLS behind it.
@@ -108,6 +109,41 @@ Each reader continues from the position its consumer committed before, and topic
 - **Memory:** ClickHouse is capped at 4 GiB (`CLICKHOUSE_MAX_MEMORY_BYTES`), with the container limited to 5 GiB, because it shares the node with the other databases. `redirect/clickhouse/config.d/tuning.xml` holds the caches and system-log settings shared by every environment.
 - **Network:** only the HTTP port (8123) is published, and only on `DATA_NODE_IP`, the data node's private address. The native port isn't published.
 
+### ClickHouse backups
+
+The `clickhouse-backup` service backs up the `shortas` database to its own Object Storage bucket every night at 02:30 UTC, using ClickHouse's own `BACKUP` (`redirect/click-aggregator-api/scripts/backup_clickhouse.sh`):
+
+- **Weekly chains.** Sunday's run makes a full backup under `clickhouse/<YYYYMMDD>/full`. Other nights add a small incremental (`incr-<time>`) on top of the newest backup in that chain.
+- **4 chains are kept.** Older chains are deleted whole, because an incremental is useless without the backups before it.
+- **Moves pause during the backup.** Moving data to the cold volume could otherwise remove a part the backup is still reading. The script always starts moves again, even when the backup fails.
+- **Settings** (`CH_BACKUP_*` in the env file): `CH_BACKUP_ENDPOINT`, `CH_BACKUP_BUCKET`, `CH_BACKUP_ACCESS_KEY`, `CH_BACKUP_SECRET_KEY`. Use a private bucket with keys that reach only it. ClickHouse shows the secret key as `[HIDDEN]` in its logs, except in a query it can't parse, which `system.query_log` keeps for 7 days.
+- **Logs:** `docker compose -f docker-compose.data.yml --env-file .env.data logs clickhouse-backup`.
+
+Run a backup now (`BACKUP_FULL=1` starts a new chain):
+
+```bash
+docker compose -f docker-compose.data.yml --env-file .env.data run --rm clickhouse-backup bash /scripts/backup_clickhouse.sh
+docker compose -f docker-compose.data.yml --env-file .env.data run --rm clickhouse-backup -e BACKUP_FULL=1 bash /scripts/backup_clickhouse.sh
+```
+
+**Restore check, after each Sunday full.** Restore the newest backup into `shortas_restore_check` next to the live database. The check then compares the row counts of every table, which match apart from clicks that arrived after the backup. Drop the copy afterwards, and leave room on the disk for it while it exists:
+
+```bash
+docker compose -f docker-compose.data.yml --env-file .env.data run --rm clickhouse-backup bash /scripts/restore_clickhouse.sh
+docker compose -f docker-compose.data.yml --env-file .env.data run --rm clickhouse-backup bash /scripts/restore_clickhouse.sh 20261213/full   # a given backup
+docker compose -f docker-compose.data.yml --env-file .env.data exec clickhouse clickhouse-client --password "$CLICKHOUSE_PASSWORD" \
+  --query "DROP DATABASE shortas_restore_check SYNC"
+```
+
+**Replacing a lost database:** start the stack with an empty ClickHouse volume, stop the services that write clicks (`click-aggregator`, `conversion-attributor`), then restore into `shortas` itself:
+
+```bash
+docker compose -f docker-compose.data.yml --env-file .env.data exec clickhouse clickhouse-client --password "$CLICKHOUSE_PASSWORD" --query "DROP DATABASE shortas SYNC"
+docker compose -f docker-compose.data.yml --env-file .env.data run --rm clickhouse-backup -e RESTORE_DATABASE=shortas bash /scripts/restore_clickhouse.sh
+```
+
+Every restored part lands on the local volume first; data older than 30 days moves back to the cold volume afterwards.
+
 ## Before going live
 
 - Replace every `changeme-*` with `openssl rand -hex 24`. A shared secret must have the same value in every node's `.env`.
@@ -138,5 +174,6 @@ The script owns the realm's client policies and profiles, and replaces them on e
 ## Backups
 
 - Turn on Hetzner automated backups for the data and platform nodes. App nodes are stateless.
+- ClickHouse also backs itself up every night to its own bucket (see [ClickHouse backups](#clickhouse-backups)). A server backup doesn't cover the cold bucket, so the ClickHouse backup is the one to restore from.
 - Schedule snapshots of the data node's volume.
 - Databases aren't replicated. Test a restore before you need one.

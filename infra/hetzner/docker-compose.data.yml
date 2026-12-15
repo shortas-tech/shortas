@@ -146,6 +146,45 @@ services:
     networks:
       - shortas-net
 
+  # Nightly backup of the analytics database to its own Object Storage
+  # bucket: a weekly full on Sunday, incrementals on other nights, 4 weekly
+  # chains kept (see the README's ClickHouse backups section). Run it once:
+  #   docker compose -f docker-compose.data.yml --env-file .env.data run --rm clickhouse-backup bash /scripts/backup_clickhouse.sh
+  clickhouse-backup:
+    image: alpine:3.20
+    container_name: shortas-clickhouse-backup
+    restart: unless-stopped
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+    environment:
+      CLICKHOUSE_HOST: clickhouse
+      CLICKHOUSE_PORT: "8123"
+      CLICKHOUSE_USER: default
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
+      CLICKHOUSE_DATABASE: shortas
+      CH_BACKUP_ENDPOINT: ${CH_BACKUP_ENDPOINT:-}
+      CH_BACKUP_BUCKET: ${CH_BACKUP_BUCKET:-}
+      CH_BACKUP_ACCESS_KEY: ${CH_BACKUP_ACCESS_KEY:-}
+      CH_BACKUP_SECRET_KEY: ${CH_BACKUP_SECRET_KEY:-}
+    volumes:
+      - ../../redirect/click-aggregator-api/scripts:/scripts:ro
+    # Install the tools, then run the command: crond by default, or whatever
+    # `docker compose run` passes.
+    entrypoint: ["sh", "-c", "apk add --no-cache -q bash curl aws-cli >/dev/null && exec \"$$@\"", "--"]
+    # crond starts jobs with an empty environment, so the job reads this
+    # container's environment from a root-only file. 02:30 UTC nightly.
+    command:
+      - sh
+      - -c
+      - |
+        umask 077
+        export -p > /etc/clickhouse-backup.env
+        echo '30 2 * * * . /etc/clickhouse-backup.env && bash /scripts/backup_clickhouse.sh > /proc/1/fd/1 2>&1' > /etc/crontabs/root
+        exec crond -f -l 8
+    networks:
+      - shortas-net
+
   redis:
     image: redis/redis-stack:latest
     container_name: shortas-redis

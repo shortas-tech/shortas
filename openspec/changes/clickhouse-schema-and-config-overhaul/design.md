@@ -174,8 +174,9 @@ All compose files use `clickhouse/clickhouse-server:<LTS>` with an exact patch t
 - **Moves:** the script runs `SYSTEM STOP MOVES` before the backup and `SYSTEM START MOVES` after it, even if it fails. A move during a backup can remove parts the backup is reading.
 - **Target:** a separate bucket on Hetzner Object Storage for both Hetzner stacks, with its own credentials (`CH_BACKUP_*` env vars). The budget stack's MinIO runs on the same VM, so it would be lost along with the data it protects.
 - **Local dev:** no backups.
-- **AWS:** the existing daily cron gains `base_backup` and pruning.
-- **Restore:** `scripts/restore_clickhouse.sh` restores a chain into a named database (the default is a scratch database). The restore check compares row counts with the live tables.
+- **AWS:** the existing daily cron gains `base_backup` and pruning, with the same chain layout. It authenticates with the instance role (`use_environment_credentials` on an `<s3>` endpoint for the backup bucket) instead of stored keys; the old `S3('s3://…', region)` call had no valid credentials.
+- **Restore:** `scripts/restore_clickhouse.sh` restores a chain into a named database (the default is a scratch database). The restore check compares row counts with the live tables. Aggregating and Replacing tables are counted with `FINAL`, because their stored row counts depend on merge progress and differ between two copies of the same data.
+- **Tested** against MinIO: a full backup of 27.5 MiB, then incrementals of 0.3–0.8 MiB each. The newest incremental restored with equal counts in every table. Pruning removed an older chain. The cron job ran with crond's empty environment.
 
 *Alternatives:*
 - Altinity `clickhouse-backup`. It has built-in retention and supports mixed local and `plain_rewritable` policies, but it's another tool to version and configure. Kept as a fallback if native pruning proves awkward.
