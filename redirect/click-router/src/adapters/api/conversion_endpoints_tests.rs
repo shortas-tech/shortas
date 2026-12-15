@@ -66,6 +66,15 @@ impl App {
         configure: impl FnOnce(&mut Conversions),
         store_down: bool,
     ) -> Self {
+        Self::trusting(&[], change, configure, store_down)
+    }
+
+    fn trusting(
+        proxies: &[&str],
+        change: impl FnOnce(&mut Conversion),
+        configure: impl FnOnce(&mut Conversions),
+        store_down: bool,
+    ) -> Self {
         let mut active = conversion();
         active.secret_hash = format!("{:x}", Sha256::digest(SECRET));
         change(&mut active);
@@ -80,7 +89,9 @@ impl App {
             Arc::new(FakeStore { conversions: vec![active, other], down: store_down }),
             &ConversionCacheSettings::default(),
         );
-        let router = ConversionEndpoints::new(&settings, definitions, stream.clone())
+        let proxies: Vec<String> = proxies.iter().map(|p| p.to_string()).collect();
+        let proxies = TrustedProxies::parse(&proxies).unwrap();
+        let router = ConversionEndpoints::new(&settings, proxies, definitions, stream.clone())
             .unwrap()
             .router()
             .route("/*rest", get(|| async { "link" }));
@@ -314,14 +325,7 @@ async fn addresses_are_limited_whatever_they_claim() {
     let status = app.send("POST", path, &forwarded("9.9.9.2"), body()).await.0;
     assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
 
-    let app = App::with(
-        |_| {},
-        |s| {
-            limit(s);
-            s.trusted_proxies = vec!["203.0.113.0/24".into()];
-        },
-        false,
-    );
+    let app = App::trusting(&["203.0.113.0/24"], |_| {}, limit, false);
     for ip in ["9.9.9.1", "9.9.9.2"] {
         assert_eq!(app.send("POST", path, &forwarded(ip), body()).await.0, StatusCode::ACCEPTED);
     }

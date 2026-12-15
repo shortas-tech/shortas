@@ -63,6 +63,10 @@ index_url = "http://pages.prod.shortas.local:5801/index?domain={}"
 blocked_url = "http://pages.prod.shortas.local:5801/blocked?reason={}"
 qr_images_base_url = "https://shortas-route-images-prod.s3.amazonaws.com"
 
+[network]
+# The public ALB runs inside the VPC and appends the client's address.
+trusted_proxies = ["10.1.0.0/16"]
+
 [server]
 threads = 16
 listen_os_signals = true

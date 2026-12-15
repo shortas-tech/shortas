@@ -38,8 +38,6 @@ pub struct Conversions {
     pub enabled: bool,
     /// Must be acknowledged, so the linger time delays every response.
     pub stream: HitStreamConfig,
-    /// Networks whose `X-Forwarded-For` is believed.
-    pub trusted_proxies: Vec<String>,
     pub max_concurrent_requests: usize,
     /// Per client address. Servers with a valid secret key are exempt.
     pub address_rate: Rate,
@@ -57,12 +55,42 @@ impl Default for Conversions {
                 batch_size: 100_000,
                 linger: 5,
             },
-            trusted_proxies: vec![],
             max_concurrent_requests: 256,
             address_rate: Rate { per_second: 20.0, burst: 100.0 },
             key_rate: Rate { per_second: 200.0, burst: 1_000.0 },
         }
     }
+}
+
+/// Where requests come from.
+#[derive(Debug, Default, Deserialize, Clone)]
+#[serde(default)]
+pub struct Network {
+    /// Networks or addresses whose `X-Forwarded-For` is believed, for clicks
+    /// and conversions alike. In an environment variable, separate them with
+    /// commas.
+    #[serde(deserialize_with = "list_or_commas")]
+    pub trusted_proxies: Vec<String>,
+}
+
+/// A list, or one string of comma-separated items as environment variables
+/// give it.
+fn list_or_commas<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<String>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Items {
+        List(Vec<String>),
+        Commas(String),
+    }
+    Ok(match <Items as serde::Deserialize>::deserialize(d)? {
+        Items::List(items) => items,
+        Items::Commas(text) => text
+            .split(',')
+            .map(str::trim)
+            .filter(|item| !item.is_empty())
+            .map(String::from)
+            .collect(),
+    })
 }
 
 /// HTTPS listener settings.
@@ -100,6 +128,8 @@ pub struct Settings {
     #[serde(default)]
     pub tls: Tls,
     #[serde(default)]
+    pub network: Network,
+    #[serde(default)]
     pub conversions: Conversions,
     pub aws: AWS,
     pub mongodb: Mongodb,
@@ -115,6 +145,16 @@ const DEV_RUN_MODE: &'static str = "development";
 
 impl Settings {
     pub fn new(run_mode: Option<&str>, path: Option<&str>) -> Result<Self, ConfigError> {
+        // Settings from the environment, with a prefix of APP,
+        // eg. `APP__REDIRECT__CLICK_IDS_ENABLED=true`.
+        Self::with_environment(run_mode, path, Environment::with_prefix("app").separator("__"))
+    }
+
+    fn with_environment(
+        run_mode: Option<&str>,
+        path: Option<&str>,
+        environment: Environment,
+    ) -> Result<Self, ConfigError> {
         let run_mode = run_mode.unwrap_or(DEV_RUN_MODE);
 
         let path = path.expect("No configuration folder specified.");
@@ -129,9 +169,7 @@ impl Settings {
             // Add in a local configuration file
             // This file shouldn't be checked in to git
             .add_source(File::with_name(&format!("{}/local", path)).required(false))
-            // Add in settings from the environment (with a prefix of APP)
-            // Eg.. `APP_DEBUG=1 ./target/app` would set the `debug` key
-            .add_source(Environment::with_prefix("app").separator("__"))
+            .add_source(environment)
             // You may also programmatically change settings
             //.set_override("database.url", "postgres://")?
             .build()?;
@@ -143,5 +181,37 @@ impl Settings {
         // // You can deserialize (and thus freeze) the entire configuration as
 
         s.try_deserialize()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn load(run_mode: &str, env: &[(&str, &str)]) -> Settings {
+        let vars = env.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
+        let environment = Environment::with_prefix("app").separator("__").source(Some(vars));
+        Settings::with_environment(Some(run_mode), Some("config"), environment).unwrap()
+    }
+
+    #[test]
+    fn trusted_proxies_default_to_none() {
+        assert!(load("development", &[]).network.trusted_proxies.is_empty());
+    }
+
+    #[test]
+    fn trusted_proxies_come_from_the_environment_separated_by_commas() {
+        let settings = load("development", &[("APP__NETWORK__TRUSTED_PROXIES", "10.1.0.0/16, 192.0.2.7")]);
+        assert_eq!(settings.network.trusted_proxies, ["10.1.0.0/16", "192.0.2.7"]);
+    }
+
+    #[test]
+    fn each_run_mode_trusts_its_own_proxies() {
+        for mode in ["aws", "aws-dev"] {
+            assert_eq!(load(mode, &[]).network.trusted_proxies, ["10.1.0.0/16"], "{mode}");
+        }
+        for mode in ["development", "production", "test"] {
+            assert!(load(mode, &[]).network.trusted_proxies.is_empty(), "{mode}");
+        }
     }
 }

@@ -35,6 +35,7 @@ use crate::{
         UserSettingsCacheType, UserSettingsStoreType,
     },
     core::{
+        client_address::TrustedProxies,
         flow_router::FlowRouter,
         modules::{
             acme_challenge::AcmeChallengeModule, blocked::BlockedModule,
@@ -57,6 +58,8 @@ pub struct AppBuilder {
     user_agent_detector: Option<UserAgentDetectorType>,
     location_detector: Option<LocationDetectorType>,
     hit_registrar: Option<HitRegistrarType>,
+    /// Believed for clicks and conversions alike.
+    trusted_proxies: TrustedProxies,
 }
 
 impl AppBuilder {
@@ -373,6 +376,13 @@ impl AppBuilder {
         }
     }
 
+    /// Reads the proxies whose forwarded addresses are believed. Without
+    /// this, none are.
+    pub fn with_trusted_proxies(mut self) -> anyhow::Result<Self> {
+        self.trusted_proxies = TrustedProxies::parse(&self.settings.network.trusted_proxies)?;
+        Ok(self)
+    }
+
     pub fn build(self) -> FlowRouter {
         FlowRouter::default(
             self.routes_cache.clone().unwrap(),
@@ -383,6 +393,7 @@ impl AppBuilder {
             self.modules.clone(),
         )
         .with_click_ids(self.settings.redirect.click_ids_enabled)
+        .with_trusted_proxies(self.trusted_proxies.clone())
     }
 
     /// The conversion endpoints. When off, their path still answers not found.
@@ -391,6 +402,7 @@ impl AppBuilder {
         match &self.conversion_cache {
             Some(definitions) if settings.enabled => Ok(ConversionEndpoints::new(
                 settings,
+                self.trusted_proxies.clone(),
                 definitions.clone(),
                 Arc::new(FluvioConversionPublisher::new(&settings.stream)),
             )?

@@ -57,6 +57,8 @@ Caddy serves the app's hostnames on ports 443 and 80. Click Router serves the sh
    ip -4 addr show           # both IPs should be listed
    ```
 
+Because clients connect to Click Router directly, it takes each click's address, and so its country, from the connection and ignores `X-Forwarded-For`. If you later put a proxy or CDN in front of the short-link IP, list its networks in `APP__NETWORK__TRUSTED_PROXIES` (comma-separated) on the `click-router` service. Otherwise every click is recorded from the proxy's address.
+
 ## 4. DNS
 
 | Host | A record |

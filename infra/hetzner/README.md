@@ -96,6 +96,10 @@ When moving to this version, bump `IMAGE_TAG` and deploy in this order:
 
 Each reader continues from the position its consumer committed before, and topics and tables are unchanged. To roll back one service, set `IMAGE_TAG` back and redeploy only that service.
 
+### Client addresses
+
+Click Router takes each click's address, and so its country, from the connection. It ignores `X-Forwarded-For` unless the connection comes from a trusted proxy. Here clients connect to Click Router directly, so no proxy is trusted. If you put a proxy or CDN in front of it (Caddy, Cloudflare, a load balancer), list its networks in `APP__NETWORK__TRUSTED_PROXIES`, separated by commas, for example `APP__NETWORK__TRUSTED_PROXIES: "10.0.0.0/8"`. Otherwise every click is recorded from the proxy's address.
+
 ## ClickHouse
 
 - **Version:** pinned to an LTS patch tag in `docker-compose.data.yml`. Upgrade deliberately, one LTS at a time, after a backup.
