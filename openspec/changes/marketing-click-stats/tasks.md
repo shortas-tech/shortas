@@ -38,19 +38,19 @@
 
 - [x] 7.1 Switch the Dashboard and route analytics key figures to `/stats/summary`. Rename them to Clicks, Sessions, Visitors and Sessions per click, keeping the previous-period comparison. Verify by component test, or by running the app, that no tile reads "Unique Clicks" and the 7-day visitor scenario shows 1 visitor.
 - [x] 7.2 Check what the Clickstream page's "Unique Visitors" tile counts, and relabel it so that no "unique" label is session-based. Verify by reading the `/clickstream/stats` query it uses.
-- [ ] 7.3 Add the activity heatmap to the Dashboard and route analytics, sending the browser's time zone and hidden for 24H. Verify by running the app: it renders for 7D/30D/90D and is absent for 24H.
-- [ ] 7.4 Add Top Destinations to the Dashboard and route analytics, wiring the existing `getTopDestinations`. Route analytics shows it only for more than one destination. Verify on the local stack with a single-destination route and a route with rules.
+- [x] 7.3 Add the activity heatmap to the Dashboard and route analytics, sending the browser's time zone and hidden for 24H. Verify by running the app: it renders for 7D/30D/90D and is absent for 24H.
+- [x] 7.4 Add Top Destinations to the Dashboard and route analytics, wiring the existing `getTopDestinations`. Route analytics shows it only for more than one destination. Verify on the local stack with a single-destination route and a route with rules.
 - [x] 7.5 Replace the "Analytics for … will be displayed here" branch in `RouteDetail.tsx` with an error state and Retry. A route with no clicks shows zeros and empty states. Verify by forcing the request to fail, and with a new route.
 
 ## 8. Dashboard: sources and variants
 
-- [ ] 8.1 Add the Traffic Sources chart to the Dashboard and route analytics: top 10 plus Other, Direct, Not recorded, and a "since <date>" note. In-app slugs get labels and bundled icons, with no third-party requests. Verify on the local stack with seeded clicks from 12 sources and some pre-launch clicks.
+- [x] 8.1 Add the Traffic Sources chart to the Dashboard and route analytics: top 10 plus Other, Direct, Not recorded, and a "since <date>" note. In-app slugs get labels and bundled icons, with no third-party requests. Verify on the local stack with seeded clicks from 12 sources and some pre-launch clicks.
 - [ ] 8.2 Add the Variants section to route analytics, only for routes with conditional routing. It labels each key with its branch's destination from the route's policy, `_default` with the route's destination, and unknown keys as "Removed branch", and it adds conversions and rate when the workspace tracks conversions. Verify on the local stack with a `rnd` split route and a plain route.
 
 ## 9. End-to-end check
 
 - [ ] 9.1 On the local stack, send clicks with and without a Referer, from an Instagram user agent, and through a `rnd` split route, then attribute a conversion to one variant. Verify that the dashboard's sources, variants, per-variant conversion rate, visitors and heatmap match the clicks sent.
-- [ ] 9.2 Check rollout order with mixed versions: run the new aggregator against the old router. Verify that the clicks it stores show as not recorded, not as direct or default.
+- [x] 9.2 Check rollout order with mixed versions: run the new aggregator against the old router. Verify that the clicks it stores show as not recorded, not as direct or default.
 
 ## Workflow follow-up
 
