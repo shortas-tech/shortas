@@ -1,0 +1,162 @@
+/* Activity heatmap, traffic sources, top destinations and variants. */
+
+.ci-loading,
+.ci-unavailable {
+  padding: 1.5rem 0;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+/* Heatmap: 7 weekday rows by 24 hour columns. */
+.ci-heatmap {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  overflow-x: auto;
+}
+
+.ci-heatmap-row {
+  display: grid;
+  grid-template-columns: 2.5rem repeat(24, minmax(12px, 1fr));
+  gap: 3px;
+  align-items: center;
+}
+
+.ci-heatmap-day,
+.ci-heatmap-hour {
+  font-size: 0.6875rem;
+  color: var(--text-muted);
+}
+
+.ci-heatmap-hour {
+  text-align: left;
+}
+
+.ci-heatmap-cell {
+  height: 18px;
+  border-radius: 3px;
+  background: var(--bg-tertiary);
+}
+
+.ci-heatmap-cell:not([data-clicks='0']) {
+  background: var(--primary-500);
+}
+
+/* Bar list of sources. */
+.ci-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.ci-bar-row {
+  display: grid;
+  grid-template-columns: 16px minmax(6rem, 1.4fr) 2fr 4rem 2.5rem;
+  gap: 0.625rem;
+  align-items: center;
+  font-size: 0.8125rem;
+}
+
+.ci-bar-icon {
+  color: var(--text-secondary);
+}
+
+.ci-bar-name {
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ci-bar-note {
+  color: var(--text-muted);
+}
+
+.ci-bar {
+  height: 6px;
+  background: var(--bg-tertiary);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.ci-bar-fill {
+  height: 100%;
+  background: var(--primary-500);
+  border-radius: 3px;
+}
+
+.ci-other .ci-bar-fill {
+  background: var(--primary-300);
+}
+
+.ci-not-recorded .ci-bar-fill {
+  background: var(--border-primary);
+}
+
+.ci-not-recorded .ci-bar-name {
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.ci-bar-value,
+.ci-bar-pct {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
+
+/* Tables: destinations and variants. */
+.ci-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+}
+
+.ci-table th {
+  text-align: left;
+  font-weight: 600;
+  color: var(--text-muted);
+  padding: 0.375rem 0.5rem;
+  border-bottom: 1px solid var(--border-secondary);
+}
+
+.ci-table td {
+  padding: 0.5rem;
+  border-bottom: 1px solid var(--border-secondary);
+  color: var(--text-primary);
+}
+
+.ci-table .ci-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ci-dest {
+  max-width: 0;
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ci-removed td {
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.ci-select {
+  display: inline-flex;
+  gap: 0.5rem;
+  align-items: center;
+  margin-bottom: 0.75rem;
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+
+.ci-footnote {
+  margin: 0.75rem 0 0;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}

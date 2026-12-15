@@ -36,11 +36,11 @@
 
 ## 7. Dashboard: key figures and existing data
 
-- [ ] 7.1 Switch the Dashboard and route analytics key figures to `/stats/summary`. Rename them to Clicks, Sessions, Visitors and Sessions per click, keeping the previous-period comparison. Verify by component test, or by running the app, that no tile reads "Unique Clicks" and the 7-day visitor scenario shows 1 visitor.
-- [ ] 7.2 Check what the Clickstream page's "Unique Visitors" tile counts, and relabel it so that no "unique" label is session-based. Verify by reading the `/clickstream/stats` query it uses.
+- [x] 7.1 Switch the Dashboard and route analytics key figures to `/stats/summary`. Rename them to Clicks, Sessions, Visitors and Sessions per click, keeping the previous-period comparison. Verify by component test, or by running the app, that no tile reads "Unique Clicks" and the 7-day visitor scenario shows 1 visitor.
+- [x] 7.2 Check what the Clickstream page's "Unique Visitors" tile counts, and relabel it so that no "unique" label is session-based. Verify by reading the `/clickstream/stats` query it uses.
 - [ ] 7.3 Add the activity heatmap to the Dashboard and route analytics, sending the browser's time zone and hidden for 24H. Verify by running the app: it renders for 7D/30D/90D and is absent for 24H.
 - [ ] 7.4 Add Top Destinations to the Dashboard and route analytics, wiring the existing `getTopDestinations`. Route analytics shows it only for more than one destination. Verify on the local stack with a single-destination route and a route with rules.
-- [ ] 7.5 Replace the "Analytics for … will be displayed here" branch in `RouteDetail.tsx` with an error state and Retry. A route with no clicks shows zeros and empty states. Verify by forcing the request to fail, and with a new route.
+- [x] 7.5 Replace the "Analytics for … will be displayed here" branch in `RouteDetail.tsx` with an error state and Retry. A route with no clicks shows zeros and empty states. Verify by forcing the request to fail, and with a new route.
 
 ## 8. Dashboard: sources and variants
 

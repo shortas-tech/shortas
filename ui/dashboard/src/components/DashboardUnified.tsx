@@ -28,6 +28,7 @@ import {
   ShieldAlert,
   ArrowUp,
   ArrowDown,
+  Layers,
 } from 'lucide-react';
 import {
   apiService,
@@ -36,6 +37,7 @@ import {
   RoutePerformanceDto,
   BlockedRouteSummaryDto,
   DomainSummaryDto,
+  SummaryStatsDto,
 } from '../services/api';
 import { clicksByBrowser, clicksByCountry, clicksByDeviceType } from '../utils/clickStats';
 import { deviceTypeIcon } from './UserAgentIcons';
@@ -44,6 +46,7 @@ import LoadingSpinner from './LoadingSpinner';
 import RefreshButton from './RefreshButton';
 import WorldMap from './WorldMap';
 import ConversionsTile from './conversions/ConversionsTile';
+import { ActivityHeatmap, TopDestinations, TrafficSources } from './analytics/ClickInsights';
 import { useAnalyticsPaused } from '../hooks/useAnalyticsPaused';
 import { AnalyticsPausedPanel } from './plans/PlanHints';
 import './DesignSystem.css';
@@ -255,6 +258,8 @@ interface PeriodTotals {
   uniqueClicks: number;
   botClicks: number;
   humanClicks: number;
+  /** Distinct IPs, counted once over the period. */
+  visitors: number;
 }
 
 interface DashboardStats extends PeriodTotals {
@@ -374,6 +379,9 @@ const Dashboard: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [dateRange, setDateRange] = useState('7d');
+  // Bumped on every load so the widgets that fetch their own figures reload too.
+  const [refreshKey, setRefreshKey] = useState(0);
+  const insightScope = useMemo(() => ({ workspaceId: currentWorkspaceId }), [currentWorkspaceId]);
 
   const periodLabel = dateRanges.find((r) => r.value === dateRange)?.periodLabel || dateRange;
   const canManageConversions = workspaces.find((w) => w.id === currentWorkspaceId)?.userRole !== 'Member';
@@ -388,6 +396,7 @@ const Dashboard: React.FC = () => {
   const fetchDashboardData = useCallback(async () => {
     try {
       setLoading(true);
+      setRefreshKey((k) => k + 1);
       setError(null);
 
       const endDate = new Date();
@@ -431,7 +440,8 @@ const Dashboard: React.FC = () => {
         routePerf,
         workspaceStats,
         domainsAttention,
-        prevDailyStats,
+        prevSummary,
+        summary,
       ] = await Promise.all([
         apiService.clickstream.getDailyStats({ fromDate, toDate, workspaceId: currentWorkspaceId ?? undefined }),
         apiService.clickstream.getGeographicStats({ fromDate, toDate, workspaceId: currentWorkspaceId ?? undefined }),
@@ -441,18 +451,19 @@ const Dashboard: React.FC = () => {
         apiService.clickstream.getRoutePerformance({ fromDate, toDate, limit: 10, workspaceId: currentWorkspaceId ?? undefined }),
         workspaceStatsPromise,
         apiService.domains.getAttention(),
-        apiService.clickstream.getDailyStats({ fromDate: prevFromDate, toDate: prevToDate, workspaceId: currentWorkspaceId ?? undefined }),
+        apiService.clickstream.getSummaryStats({ fromDate: prevFromDate, toDate: prevToDate, workspaceId: currentWorkspaceId ?? undefined }),
+        apiService.clickstream.getSummaryStats({ fromDate, toDate, workspaceId: currentWorkspaceId ?? undefined }),
       ]);
 
-      const sumTotals = (rows: { total_clicks: number; unique_clicks: number; bot_clicks: number; human_clicks: number }[]): PeriodTotals =>
-        rows.reduce((acc, stat) => ({
-          totalClicks: acc.totalClicks + stat.total_clicks,
-          uniqueClicks: acc.uniqueClicks + stat.unique_clicks,
-          botClicks: acc.botClicks + stat.bot_clicks,
-          humanClicks: acc.humanClicks + stat.human_clicks,
-        }), { totalClicks: 0, uniqueClicks: 0, botClicks: 0, humanClicks: 0 });
+      const toTotals = (s: SummaryStatsDto): PeriodTotals => ({
+        totalClicks: s.total_clicks,
+        uniqueClicks: s.unique_clicks,
+        botClicks: s.bot_clicks,
+        humanClicks: s.human_clicks,
+        visitors: s.visitors,
+      });
 
-      const totals = sumTotals(dailyStats);
+      const totals = toTotals(summary);
 
       const analyticsData: ClickAnalytics = {
         total_clicks: totals.totalClicks,
@@ -473,7 +484,7 @@ const Dashboard: React.FC = () => {
       setAnalytics(analyticsData);
       setTrafficTypeStats(trafficStats);
       setRoutePerformance(routePerf);
-      setPrevTotals(sumTotals(prevDailyStats));
+      setPrevTotals(toTotals(prevSummary));
       setBlockedRoutes(workspaceStats.blockedRoutes);
       setBlockedRouteCount(workspaceStats.blockedRouteCount);
       setAttentionDomains(domainsAttention.domains);
@@ -484,6 +495,7 @@ const Dashboard: React.FC = () => {
         uniqueClicks: totals.uniqueClicks,
         botClicks: totals.botClicks,
         humanClicks: totals.humanClicks,
+        visitors: totals.visitors,
         totalRoutes: workspaceStats.routeCount,
         activeRoutes: workspaceStats.activeRouteCount,
       });
@@ -613,22 +625,35 @@ const Dashboard: React.FC = () => {
             </div>
             <div className="stats-content">
               <div className="stats-value">{stats?.totalClicks.toLocaleString() || 0}</div>
-              <div className="stats-label">Total Clicks</div>
+              <div className="stats-label">Clicks</div>
               {stats && prevTotals && (
                 <ChangeIndicator current={stats.totalClicks} previous={prevTotals.totalClicks} periodLabel={periodLabel} />
               )}
             </div>
           </div>
 
-          <div className="stats-card">
+          <div className="stats-card" title="A visitor's first click on a route within 30 minutes">
             <div className="stats-icon success">
+              <Layers />
+            </div>
+            <div className="stats-content">
+              <div className="stats-value" data-testid="dashboard-sessions">{stats?.uniqueClicks.toLocaleString() || 0}</div>
+              <div className="stats-label">Sessions</div>
+              {stats && prevTotals && (
+                <ChangeIndicator current={stats.uniqueClicks} previous={prevTotals.uniqueClicks} periodLabel={periodLabel} />
+              )}
+            </div>
+          </div>
+
+          <div className="stats-card" title="Distinct visitors (IP addresses), each counted once over the period">
+            <div className="stats-icon info">
               <Users />
             </div>
             <div className="stats-content">
-              <div className="stats-value">{stats?.uniqueClicks.toLocaleString() || 0}</div>
-              <div className="stats-label">Unique Clicks</div>
+              <div className="stats-value" data-testid="dashboard-visitors">{stats?.visitors.toLocaleString() || 0}</div>
+              <div className="stats-label">Visitors</div>
               {stats && prevTotals && (
-                <ChangeIndicator current={stats.uniqueClicks} previous={prevTotals.uniqueClicks} periodLabel={periodLabel} />
+                <ChangeIndicator current={stats.visitors} previous={prevTotals.visitors} periodLabel={periodLabel} />
               )}
             </div>
           </div>
@@ -665,8 +690,8 @@ const Dashboard: React.FC = () => {
             </div>
             <div className="stats-content">
               <div className="stats-value">{uniqueRate}%</div>
-              <div className="stats-label">Unique Rate</div>
-              <div className="stats-change neutral">Share of clicks that are unique</div>
+              <div className="stats-label">Sessions per click</div>
+              <div className="stats-change neutral">Share of clicks that start a session</div>
             </div>
           </div>
 
@@ -1036,6 +1061,17 @@ const Dashboard: React.FC = () => {
           </div>
         </div>
 
+        {/* Sources, destinations and activity */}
+        <div className="section-row two-cols">
+          <TrafficSources scope={insightScope} range={dateRange} refreshKey={refreshKey} />
+          <TopDestinations scope={insightScope} range={dateRange} refreshKey={refreshKey} />
+        </div>
+        {dateRange !== '24h' && (
+          <div className="section">
+            <ActivityHeatmap scope={insightScope} range={dateRange} refreshKey={refreshKey} />
+          </div>
+        )}
+
         {/* Top Performing Routes */}
         <div className="section">
           <div className="chart-card">
@@ -1055,7 +1091,7 @@ const Dashboard: React.FC = () => {
                         <th>Domain</th>
                         <th>Route</th>
                         <th>Clicks</th>
-                        <th>Unique</th>
+                        <th>Sessions</th>
                         <th>Human</th>
                         <th>Bot</th>
                         <th>Countries</th>

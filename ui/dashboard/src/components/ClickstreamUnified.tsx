@@ -545,7 +545,7 @@ const Clickstream: React.FC = () => {
             </div>
             <div className="stats-content">
               <div className="stats-value">{stats.uniqueClicks.toLocaleString()}</div>
-              <div className="stats-label">Unique Visitors</div>
+              <div className="stats-label">Sessions</div>
             </div>
           </div>
 

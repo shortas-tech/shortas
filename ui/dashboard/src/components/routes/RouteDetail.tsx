@@ -1,8 +1,9 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Edit,
-  Search,
   BarChart3,
+  Layers,
+  RefreshCw,
   MousePointer,
   Users,
   Activity,
@@ -32,6 +33,7 @@ import { displayDest, shortUrl } from './routeHelpers';
 import RefreshButton from '../RefreshButton';
 import WorldMap from '../WorldMap';
 import RouteConversions from '../conversions/RouteConversions';
+import { ActivityHeatmap, RouteVariants, TopDestinations, TrafficSources } from '../analytics/ClickInsights';
 import { AnalyticsPausedPanel } from '../plans/PlanHints';
 import { AnalyticsPause } from '../../hooks/useAnalyticsPaused';
 
@@ -139,6 +141,9 @@ const RouteDetail: React.FC<RouteDetailProps> = ({
 }) => {
   const [analytics, setAnalytics] = useState<any>(null);
   const [analyticsLoading, setAnalyticsLoading] = useState(false);
+  const [analyticsFailed, setAnalyticsFailed] = useState(false);
+  // Bumped on every load so the widgets that fetch their own figures reload too.
+  const [refreshKey, setRefreshKey] = useState(0);
   const [timeRange, setTimeRange] = useState('7d');
   // Only the latest request may update the view: switching routes quickly
   // must not let a slower answer for an earlier route overwrite it.
@@ -148,6 +153,7 @@ const RouteDetail: React.FC<RouteDetailProps> = ({
     const request = ++requestRef.current;
     try {
       setAnalyticsLoading(true);
+      setRefreshKey((k) => k + 1);
 
       const endDate = new Date();
       const startDate = new Date();
@@ -164,27 +170,30 @@ const RouteDetail: React.FC<RouteDetailProps> = ({
       const fromHour = startDate.toISOString().replace('T', ' ').substring(0, 13);
       const toHour = endDate.toISOString().replace('T', ' ').substring(0, 13);
 
-      const [dailyStats, geographicStats, deviceStats, browserStats, trafficStats] = await Promise.all([
+      const [dailyStats, geographicStats, deviceStats, browserStats, trafficStats, summary] = await Promise.all([
         apiService.clickstream.getDailyStats({ routeId: route.id, fromDate, toDate }),
         apiService.clickstream.getGeographicStats({ routeId: route.id, fromDate, toDate }),
         apiService.clickstream.getDeviceStats({ routeId: route.id, fromDate, toDate }),
         apiService.clickstream.getBrowserStats({ routeId: route.id, fromDate, toDate }),
         apiService.clickstream.getTrafficTypeStats({ routeId: route.id, fromHour, toHour }),
+        apiService.clickstream.getSummaryStats({ routeId: route.id, fromDate, toDate }),
       ]);
 
-      const totals = dailyStats.reduce((acc, stat) => ({
-        totalClicks: acc.totalClicks + stat.total_clicks,
-        uniqueClicks: acc.uniqueClicks + stat.unique_clicks,
-        botClicks: acc.botClicks + stat.bot_clicks,
-        humanClicks: acc.humanClicks + stat.human_clicks,
-      }), { totalClicks: 0, uniqueClicks: 0, botClicks: 0, humanClicks: 0 });
+      const totals = {
+        totalClicks: summary.total_clicks,
+        sessions: summary.unique_clicks,
+        visitors: summary.visitors,
+        botClicks: summary.bot_clicks,
+        humanClicks: summary.human_clicks,
+      };
 
       const humanStat = trafficStats.find(stat => !stat.is_bot);
       const botStat = trafficStats.find(stat => stat.is_bot);
 
       const analyticsData = {
         totalClicks: totals.totalClicks,
-        uniqueVisitors: totals.uniqueClicks,
+        sessions: totals.sessions,
+        visitors: totals.visitors,
         humanClicks: totals.humanClicks,
         botClicks: totals.botClicks,
         topCountries: clicksByCountry(geographicStats, 10).map(({ name, clicks }) => ({
@@ -207,11 +216,17 @@ const RouteDetail: React.FC<RouteDetailProps> = ({
         })),
       };
 
-      if (request === requestRef.current) setAnalytics(analyticsData);
+      if (request === requestRef.current) {
+        setAnalytics(analyticsData);
+        setAnalyticsFailed(false);
+      }
     } catch (err: any) {
       console.error('Failed to fetch analytics:', err);
       // Don't leave another route's figures on screen.
-      if (request === requestRef.current) setAnalytics(null);
+      if (request === requestRef.current) {
+        setAnalytics(null);
+        setAnalyticsFailed(true);
+      }
     } finally {
       if (request === requestRef.current) setAnalyticsLoading(false);
     }
@@ -225,6 +240,8 @@ const RouteDetail: React.FC<RouteDetailProps> = ({
   useEffect(() => {
     if (routeId) fetchAnalytics({ id: routeId });
   }, [routeId, fetchAnalytics]);
+
+  const insightScope = useMemo(() => ({ routeId }), [routeId]);
 
   const humanRate = analytics && analytics.totalClicks > 0
     ? `${((analytics.humanClicks / analytics.totalClicks) * 100).toFixed(0)}%`
@@ -348,18 +365,25 @@ const RouteDetail: React.FC<RouteDetailProps> = ({
                 <div className="stats-value" data-testid="route-total-clicks">
                   {typeof analytics.totalClicks === 'number' ? analytics.totalClicks.toLocaleString() : analytics.totalClicks || '0'}
                 </div>
-                <div className="stats-label">Total Clicks</div>
+                <div className="stats-label">Clicks</div>
               </div>
             </div>
-            <div className="stats-card">
+            <div className="stats-card" title="A visitor's first click on this route within 30 minutes">
               <div className="stats-icon success">
+                <Layers size={22} />
+              </div>
+              <div className="stats-content">
+                <div className="stats-value" data-testid="route-sessions">{analytics.sessions.toLocaleString()}</div>
+                <div className="stats-label">Sessions</div>
+              </div>
+            </div>
+            <div className="stats-card" title="Distinct visitors (IP addresses), each counted once over the period">
+              <div className="stats-icon info">
                 <Users size={22} />
               </div>
               <div className="stats-content">
-                <div className="stats-value">
-                  {typeof analytics.uniqueVisitors === 'number' ? analytics.uniqueVisitors.toLocaleString() : analytics.uniqueVisitors || '0'}
-                </div>
-                <div className="stats-label">Unique Visitors</div>
+                <div className="stats-value" data-testid="route-visitors">{analytics.visitors.toLocaleString()}</div>
+                <div className="stats-label">Visitors</div>
               </div>
             </div>
             <div className="stats-card">
@@ -450,6 +474,21 @@ const RouteDetail: React.FC<RouteDetailProps> = ({
               </div>
             </div>
           </div>
+
+          <div className="section">
+            <RouteVariants route={selectedRoute} workspaceId={currentWorkspaceId} range={timeRange} refreshKey={refreshKey} />
+          </div>
+
+          <div className="section-row two-cols">
+            <TrafficSources scope={insightScope} range={timeRange} refreshKey={refreshKey} />
+            <TopDestinations scope={insightScope} range={timeRange} refreshKey={refreshKey} onlyIfSeveral />
+          </div>
+
+          {timeRange !== '24h' && (
+            <div className="section">
+              <ActivityHeatmap scope={insightScope} range={timeRange} refreshKey={refreshKey} />
+            </div>
+          )}
 
           {/* Geographic Section */}
           <div className="section-row two-cols">
@@ -659,28 +698,21 @@ const RouteDetail: React.FC<RouteDetailProps> = ({
             </div>
           </div>
         </div>
-      ) : (
-        <div className="welcome-content">
-          <div className="welcome-icon">
-            <BarChart3 size={64} />
-          </div>
-          <h2>Route Analytics</h2>
-          <p>Analytics for {selectedRoute.link} will be displayed here.</p>
-          <div className="welcome-features">
-            <div className="feature-item">
-              <BarChart3 size={20} />
-              <span>Detailed Analytics</span>
-            </div>
-            <div className="feature-item">
-              <Edit size={20} />
-              <span>Performance Metrics</span>
-            </div>
-            <div className="feature-item">
-              <Search size={20} />
-              <span>Traffic Analysis</span>
-            </div>
+      ) : analyticsFailed ? (
+        <div className="route-analytics-body">
+          <div className="card" role="alert" style={{ padding: '2rem', textAlign: 'center', borderColor: 'var(--color-error)' }}>
+            <h3 className="status-error" style={{ margin: '0 0 0.5rem 0' }}>Analytics could not be loaded</h3>
+            <p style={{ color: 'var(--text-secondary)', margin: '0 0 1rem 0' }}>
+              Something went wrong while loading this route's analytics.
+            </p>
+            <button className="btn btn-primary" onClick={() => fetchAnalytics(selectedRoute)}>
+              <RefreshCw size={16} />
+              Retry
+            </button>
           </div>
         </div>
+      ) : (
+        <LoadingSpinner message="Loading analytics..." />
       )}
     </div>
   );

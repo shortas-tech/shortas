@@ -365,6 +365,66 @@ export interface TrafficTypeStatsDto {
   unique_ips: number;
 }
 
+/** Totals of a whole period. `unique_clicks` are sessions; `visitors` are distinct IPs over the period. */
+export interface SummaryStatsDto {
+  total_clicks: number;
+  unique_clicks: number;
+  bot_clicks: number;
+  human_clicks: number;
+  visitors: number;
+}
+
+/** Clicks in one hour (0-23) of one weekday (1 = Monday), in the asked time zone. */
+export interface ActivityCellDto {
+  weekday: number;
+  hour: number;
+  total_clicks: number;
+  unique_clicks: number;
+}
+
+/** A traffic source: `app:<slug>` (in-app browser), `_direct`, or a referrer host. */
+export interface SourceStatsDto {
+  source: string;
+  total_clicks: number;
+  unique_clicks: number;
+  unique_ips: number;
+}
+
+export interface SourcesStatsDto {
+  sources: SourceStatsDto[];
+  /** Clicks with a recorded source, listed or not. */
+  recorded_clicks: number;
+  /** Clicks made before sources were recorded. */
+  not_recorded: number;
+  /** First day any source was recorded (YYYY-MM-DD). */
+  recorded_since: string | null;
+}
+
+/** A variant: the key of the conditional rule that served the click, or `_default`. */
+export interface VariantStatsDto {
+  variant: string;
+  total_clicks: number;
+  unique_clicks: number;
+  unique_ips: number;
+}
+
+export interface VariantsStatsDto {
+  variants: VariantStatsDto[];
+  /** Clicks made while the route had no conditional routing. */
+  no_variant: number;
+  /** Clicks made before variants were recorded. */
+  not_recorded: number;
+  recorded_since: string | null;
+}
+
+/** Workspace, route and period filters of the click statistics. */
+export interface StatsPeriodParams {
+  routeId?: string;
+  workspaceId?: string;
+  fromDate?: string;
+  toDate?: string;
+}
+
 // QR Code Settings Types
 export interface QrCodeSettingsDto {
   dotStyle: string;
@@ -543,7 +603,7 @@ export interface ConversionLogItem {
 // string, never added across currencies.
 export type ConversionStatsKind =
   | 'summary' | 'timeseries' | 'funnel' | 'time-to-convert'
-  | 'routes' | 'geographic' | 'devices' | 'browsers' | 'sources';
+  | 'routes' | 'geographic' | 'devices' | 'browsers' | 'sources' | 'variants';
 
 export interface ConversionStatsParams {
   from?: string;
@@ -634,6 +694,7 @@ export interface ConversionStatsByKind {
   devices: BreakdownRow[];
   browsers: BreakdownRow[];
   sources: BreakdownRow[];
+  variants: BreakdownRow[];
 }
 
 export interface ConversionSummaryItem {
@@ -1093,6 +1154,28 @@ export const apiService = {
 
     getTrafficTypeStats: async (params?: { routeId?: string; workspaceId?: string; fromHour?: string; toHour?: string }): Promise<TrafficTypeStatsDto[]> => {
       const response = await routerApi.get('/clickstream/stats/traffic-types', { params });
+      return response.data;
+    },
+
+    /** Period totals, with visitors counted once across the whole period. */
+    getSummaryStats: async (params: StatsPeriodParams): Promise<SummaryStatsDto> => {
+      const response = await routerApi.get('/clickstream/stats/summary', { params });
+      return response.data;
+    },
+
+    /** Clicks by weekday and hour in time zone `tz` (IANA). */
+    getActivityStats: async (params: StatsPeriodParams & { tz: string }): Promise<ActivityCellDto[]> => {
+      const response = await routerApi.get('/clickstream/stats/activity', { params });
+      return response.data;
+    },
+
+    getSourcesStats: async (params: StatsPeriodParams & { limit?: number }): Promise<SourcesStatsDto> => {
+      const response = await routerApi.get('/clickstream/stats/sources', { params });
+      return response.data;
+    },
+
+    getVariantsStats: async (params: StatsPeriodParams): Promise<VariantsStatsDto> => {
+      const response = await routerApi.get('/clickstream/stats/variants', { params });
       return response.data;
     },
   },
