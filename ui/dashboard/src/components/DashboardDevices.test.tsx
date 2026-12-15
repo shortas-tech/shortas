@@ -9,10 +9,25 @@ const mockDevice = (device_family: string, os_family: string, total_clicks: numb
   unique_clicks: total_clicks,
 });
 
+// Read by the mocks below, so each test can set what needs attention.
+let mockWorkspaceId: string | null = null;
+let mockBlocked: { id: string; link: string }[] = [];
+let mockDomains: { id: string; name: string; verificationStatus: string }[] = [];
+
 jest.mock('../services/api', () => ({
   apiService: {
-    domains: { getAttention: (() => Promise.resolve({ domains: [] })) },
-    conversions: { workspaceSummary: (() => Promise.resolve(null)) },
+    domains: { getAttention: () => Promise.resolve({ domains: mockDomains, unverifiedCount: mockDomains.length }) },
+    workspaces: {
+      getStats: () =>
+        Promise.resolve({
+          workspaceId: 'w1', routeCount: 1, activeRouteCount: 1, memberCount: 1,
+          blockedRouteCount: mockBlocked.length, blockedRoutes: mockBlocked,
+        }),
+    },
+    conversions: {
+      workspaceSummary: () =>
+        Promise.resolve({ current: { conversions: 0, revenue: {} }, previous: { conversions: 0, revenue: {} }, items: [] }),
+    },
     clickstream: {
       getDailyStats: (() => Promise.resolve([
         { date: '2026-12-10', total_clicks: 21, unique_clicks: 21, bot_clicks: 2, human_clicks: 19 },
@@ -32,7 +47,6 @@ jest.mock('../services/api', () => ({
         { user_agent_family: 'Chrome', user_agent_version: '118', total_clicks: 12, unique_clicks: 12 },
         { user_agent_family: 'Safari', user_agent_version: '17', total_clicks: 9, unique_clicks: 9 },
       ])),
-      getTrafficTypeStats: (() => Promise.resolve([])),
       getRoutePerformance: (() => Promise.resolve([])),
       getSummaryStats: (() => Promise.resolve(
         // One visitor, once a day for a week.
@@ -47,51 +61,98 @@ jest.mock('../services/api', () => ({
 
 jest.mock('./WorldMap', () => ({ __esModule: true, default: () => null }));
 
-// The charts need a measured container; only the legends matter here.
+// The charts need a measured container.
 jest.mock('recharts', () => {
   const actual = jest.requireActual('recharts');
   return { ...actual, ResponsiveContainer: () => null };
 });
 
 jest.mock('../contexts/WorkspaceContext', () => ({
-  useWorkspace: () => ({ workspaces: [], currentWorkspaceId: null, entitlements: null, plan: null }),
+  useWorkspace: () => ({
+    workspaces: mockWorkspaceId ? [{ id: mockWorkspaceId, userRole: 'Owner' }] : [],
+    currentWorkspaceId: mockWorkspaceId,
+    entitlements: null,
+    plan: null,
+  }),
 }));
 
-const legendOf = (title: string) => {
-  const card = screen.getByRole('heading', { name: title }).closest('.chart-card') as HTMLElement;
-  return card.querySelector('.db-pie-legend') as HTMLElement;
+beforeEach(() => {
+  mockWorkspaceId = null;
+  mockBlocked = [];
+  mockDomains = [];
+});
+
+const barRows = async (name: string) => {
+  const list = await screen.findByRole('list', { name });
+  return within(list)
+    .getAllByRole('listitem')
+    .map((row) => [row.querySelector('.ci-bar-name')?.textContent, row.querySelector('svg')?.getAttribute('data-icon')]);
 };
 
-const legendEntries = (legend: HTMLElement) =>
-  Array.from(legend.querySelectorAll('.db-pie-legend-item')).map((item) => ({
-    label: item.querySelector('.db-pie-legend-label')?.textContent,
-    icon: item.querySelector('svg')?.getAttribute('data-icon') ?? null,
-  }));
-
-describe('Dashboard Devices chart', () => {
-  it('groups clicks by device type, with an icon per type', async () => {
+describe('Dashboard Devices and Browsers', () => {
+  it('lists clicks per device type, largest first, with an icon per type', async () => {
     render(<MemoryRouter><Dashboard /></MemoryRouter>);
-    await screen.findByRole('heading', { name: 'Devices' });
-    await within(screen.getByRole('heading', { name: 'Devices' }).closest('.chart-card') as HTMLElement).findByText('Mobile');
-
-    expect(legendEntries(legendOf('Devices'))).toEqual([
-      { label: 'Mobile', icon: 'mobile' },
-      { label: 'Desktop', icon: 'desktop' },
-      { label: 'Tablet', icon: 'tablet' },
-      { label: 'Bot', icon: 'bot' },
-      { label: 'Unknown', icon: 'unknown-device' },
+    expect(await barRows('Devices')).toEqual([
+      ['Mobile', 'mobile'],
+      ['Desktop', 'desktop'],
+      ['Tablet', 'tablet'],
+      ['Bot', 'bot'],
+      ['Unknown', 'unknown-device'],
     ]);
   });
 
-  it('leaves the Browsers legend without icons', async () => {
+  it('lists browsers with their marks, and no Traffic Type chart', async () => {
     render(<MemoryRouter><Dashboard /></MemoryRouter>);
-    await screen.findByRole('heading', { name: 'Browsers' });
-    await within(screen.getByRole('heading', { name: 'Browsers' }).closest('.chart-card') as HTMLElement).findByText('Chrome');
-
-    expect(legendEntries(legendOf('Browsers'))).toEqual([
-      { label: 'Chrome', icon: null },
-      { label: 'Safari', icon: null },
+    expect(await barRows('Browsers')).toEqual([
+      ['Chrome', 'chrome'],
+      ['Safari', 'safari'],
     ]);
+    expect(screen.queryByRole('heading', { name: 'Traffic Type' })).toBeNull();
+  });
+});
+
+describe('Dashboard layout', () => {
+  it('puts the most useful sections first', async () => {
+    render(<MemoryRouter><Dashboard /></MemoryRouter>);
+    await screen.findByRole('list', { name: 'Devices' });
+    const order = [
+      'Clicks Over Time',
+      'Top Performing Routes',
+      'Traffic Sources',
+      'Top Countries',
+      'Top Destinations',
+      'Devices',
+      'Browsers',
+      'Activity',
+      'Geographic Distribution',
+    ];
+    const headings = screen
+      .getAllByRole('heading', { level: 3 })
+      .map((h) => h.textContent?.trim())
+      .filter((t): t is string => order.includes(t ?? ''));
+    expect(headings).toEqual(order);
+  });
+
+  it('shows no Needs Attention strip when all is clear', async () => {
+    render(<MemoryRouter><Dashboard /></MemoryRouter>);
+    await screen.findByRole('list', { name: 'Devices' });
+    expect(screen.queryByRole('region', { name: 'Needs attention' })).toBeNull();
+    expect(screen.queryByText('All clear')).toBeNull();
+  });
+
+  it('names a blocked route in the strip, linking to its analytics', async () => {
+    mockWorkspaceId = 'w1';
+    mockBlocked = [{ id: 'r 1', link: 'go.example/sale' }];
+    render(<MemoryRouter><Dashboard /></MemoryRouter>);
+    const strip = await screen.findByRole('region', { name: 'Needs attention' });
+    expect(within(strip).getByRole('link', { name: /go\.example\/sale/ })).toHaveAttribute('href', '/routes/r%201');
+  });
+
+  it('offers the first conversion in one line, without a Conversions card', async () => {
+    mockWorkspaceId = 'w1';
+    render(<MemoryRouter><Dashboard /></MemoryRouter>);
+    expect(await screen.findByRole('link', { name: 'Create a conversion' })).toHaveAttribute('href', '/conversions/new');
+    expect(screen.queryByRole('region', { name: 'Conversions' })).toBeNull();
   });
 });
 

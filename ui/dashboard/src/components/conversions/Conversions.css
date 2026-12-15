@@ -532,11 +532,19 @@
 
 /* ---- Dashboard tile ------------------------------------------------------ */
 
-.db-conversions-totals {
+/* One line in place of the card when the workspace has no conversions. */
+.db-conversions-offer {
   display: flex;
   flex-wrap: wrap;
-  gap: 1rem 2rem;
-  margin-bottom: 1rem;
+  align-items: center;
+  gap: 0.375rem;
+  margin: 0 0 var(--space-lg);
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+}
+
+.db-conversions-offer a {
+  font-weight: 600;
 }
 
 .db-conversions-list {

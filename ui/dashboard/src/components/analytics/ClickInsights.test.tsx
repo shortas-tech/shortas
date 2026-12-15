@@ -1,7 +1,9 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { apiService, RouteDto } from '../../services/api';
 import {
   ActivityHeatmap,
+  BrowserBars,
+  DeviceBars,
   RouteVariants,
   TopDestinations,
   TrafficSources,
@@ -9,6 +11,8 @@ import {
   sourceRows,
   variantLabel,
 } from './ClickInsights';
+import { clicksByDeviceType } from '../../utils/clickStats';
+import { deviceTypeIcon } from '../UserAgentIcons';
 
 jest.mock('../../services/api', () => ({
   apiService: {
@@ -49,24 +53,34 @@ const split: RouteDto = {
 
 beforeEach(() => jest.clearAllMocks());
 
-describe('sourceRows', () => {
-  it('lists the ten largest, then Other, Direct and Not recorded', () => {
-    const named = Array.from({ length: 12 }, (_, i) => source(`site${i}.example`, 100 - i));
-    const recorded = named.reduce((sum, s) => sum + s.total_clicks, 0) + 30;
-    const rows = sourceRows({
+/** 25 named sites, 100 down to 76 clicks, plus 30 direct and 40 from before recording. */
+const manySources = () => {
+  const named = Array.from({ length: 25 }, (_, i) => source(`site${i}.example`, 100 - i));
+  return {
+    named,
+    stats: {
       sources: [source('_direct', 30), ...named],
-      recorded_clicks: recorded,
+      recorded_clicks: named.reduce((sum, s) => sum + s.total_clicks, 0) + 30,
       not_recorded: 40,
       recorded_since: '2026-12-01',
-    });
-    expect(rows.map((r) => r.label)).toEqual([
-      ...named.slice(0, 10).map((s) => s.source),
-      'Other',
-      'Direct / unknown',
-      'Not recorded',
-    ]);
-    // The two smallest sites: 90 + 89.
-    expect(rows.slice(10).map((r) => r.clicks)).toEqual([179, 30, 40]);
+    },
+  };
+};
+
+describe('sourceRows', () => {
+  it('lists the largest sources, then Direct, then Other, without the unrecorded clicks', () => {
+    const { named, stats } = manySources();
+    const total = named.reduce((sum, s) => sum + s.total_clicks, 0);
+    const sum = (n: number) => named.slice(0, n).reduce((s, x) => s + x.total_clicks, 0);
+    for (const top of [5, 10]) {
+      const rows = sourceRows(stats, top);
+      expect(rows.map((r) => r.label)).toEqual([
+        ...named.slice(0, top).map((s) => s.source),
+        'Direct / unknown',
+        'Other',
+      ]);
+      expect(rows.slice(top).map((r) => r.clicks)).toEqual([30, total - sum(top)]);
+    }
   });
 
   it('names in-app browsers and leaves out empty groups', () => {
@@ -111,9 +125,9 @@ describe('widgets', () => {
     expect(api.clickstream.getActivityStats).toHaveBeenCalledWith(expect.objectContaining({ routeId: 'r1', tz }));
   });
 
-  it('says from when sources are recorded', async () => {
+  it('lists few sources whole and states unrecorded clicks below them', async () => {
     api.clickstream.getSourcesStats.mockResolvedValue({
-      sources: [source('news.example.com', 70), source('_direct', 30)],
+      sources: [source('news.example.com', 50), source('blog.example.com', 20), source('_direct', 30)],
       recorded_clicks: 100,
       not_recorded: 40,
       recorded_since: '2026-12-03',
@@ -121,11 +135,54 @@ describe('widgets', () => {
     render(<TrafficSources scope={{ workspaceId: 'ws1' }} range="30d" />);
     const list = await screen.findByRole('list', { name: 'Traffic sources' });
     expect(within(list).getAllByRole('listitem').map((r) => r.textContent)).toEqual([
-      'news.example.com7050%',
-      'Direct / unknown3021%',
-      'Not recorded4029%',
+      'news.example.com5050%',
+      'blog.example.com2020%',
+      'Direct / unknown3030%',
     ]);
-    expect(screen.getByText(/recorded since Dec 3/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Show all' })).not.toBeInTheDocument();
+    expect(screen.getByText('40 clicks have no recorded source, from before Dec 3.')).toBeInTheDocument();
+  });
+
+  it('shows five sources until asked for all', async () => {
+    api.clickstream.getSourcesStats.mockResolvedValue(manySources().stats);
+    render(<TrafficSources scope={{ workspaceId: 'ws1' }} range="30d" />);
+    const list = await screen.findByRole('list', { name: 'Traffic sources' });
+    // Each row's name carries its full label as a title.
+    const labels = () =>
+      within(screen.getByRole('list', { name: 'Traffic sources' }))
+        .getAllByTitle(/./)
+        .map((name) => name.getAttribute('title'));
+    expect(within(list).getAllByRole('listitem')).toHaveLength(7);
+    expect(labels().slice(4)).toEqual(['site4.example', 'Direct / unknown', 'Other']);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show all' }));
+    expect(labels()).toHaveLength(12);
+    expect(labels().slice(9)).toEqual(['site9.example', 'Direct / unknown', 'Other']);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show fewer' }));
+    expect(labels()).toHaveLength(7);
+  });
+
+  it('lists devices as one bar per type, with its icon', () => {
+    const device = (device_family: string, os_family: string, total_clicks: number) => ({
+      device_family, os_family, total_clicks, unique_clicks: total_clicks,
+    });
+    const types = clicksByDeviceType([device('Mac', 'Mac OS X', 6), device('iPhone', 'iOS', 5), device('Pixel 8', 'Android', 4)]);
+    render(<DeviceBars devices={types.map((t) => ({ label: t.name, clicks: t.clicks, icon: deviceTypeIcon(t.type) }))} />);
+    const rows = within(screen.getByRole('list', { name: 'Devices' })).getAllByRole('listitem');
+    expect(rows.map((r) => [r.textContent, r.querySelector('svg')?.getAttribute('data-icon')])).toEqual([
+      ['Mobile960%', 'mobile'],
+      ['Desktop640%', 'desktop'],
+    ]);
+  });
+
+  it('lists browsers largest first, each with its mark', () => {
+    render(<BrowserBars browsers={[{ browser: 'Firefox', clicks: 2 }, { browser: 'Chrome', clicks: 7 }, { browser: 'Safari', clicks: 0 }]} />);
+    const rows = within(screen.getByRole('list', { name: 'Browsers' })).getAllByRole('listitem');
+    expect(rows.map((r) => [r.textContent, r.querySelector('svg')?.getAttribute('data-icon')])).toEqual([
+      ['Chrome778%', 'chrome'],
+      ['Firefox222%', 'firefox'],
+    ]);
   });
 
   it('hides top destinations of a route that sent clicks to one place', async () => {

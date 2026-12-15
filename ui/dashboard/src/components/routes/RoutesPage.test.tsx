@@ -3,6 +3,9 @@ import { MemoryRouter, useLocation } from 'react-router-dom';
 import RoutesPage, { LAYOUT_STORAGE_KEY, parseCompare, parseRoutesPath, routePath } from './RoutesPage';
 import { apiService } from '../../services/api';
 
+// The conversions covering the shown route; set per test.
+let mockRouteConversions: any[] = [];
+
 jest.mock('../../services/api', () => ({
   apiService: {
     routes: {
@@ -21,9 +24,8 @@ jest.mock('../../services/api', () => ({
     plans: {
       swapRoute: jest.fn(),
     },
-    // The route's conversions section has tests of its own.
     conversions: {
-      routeSummary: () => Promise.resolve([]),
+      routeSummary: () => Promise.resolve(mockRouteConversions),
     },
     clickstream: {
       getRouteClicks: jest.fn(),
@@ -134,6 +136,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   localStorage.clear();
   mockWorkspaceState = { workspaces: [], currentWorkspaceId: 'ws1' };
+  mockRouteConversions = [];
   mockedApi.routes.list.mockResolvedValue({ data: [listedRoute] });
   mockedApi.routes.get.mockRejectedValue(new Error('not found'));
   mockedApi.domains.list.mockResolvedValue({ data: [] });
@@ -1031,5 +1034,73 @@ describe('RoutesPage route analytics over the click limit', () => {
       }));
     });
     expect(await screen.findByTestId('analytics-paused')).toHaveTextContent(/10,200 clicks/);
+  });
+});
+
+describe('RoutesPage route analytics layout', () => {
+  const conversion = (id: string, name: string, conversions: number) => ({
+    conversion: { id, name, status: 'Active', currency: 'EUR' },
+    summary: {
+      current: { conversions, clicks: 40, convertingClicks: conversions, rate: 0.1, currencies: [], unattributed: 0 },
+      previous: { conversions: 0, clicks: 0, convertingClicks: 0, rate: null, currencies: [], unattributed: 0 },
+      incompleteFrom: '2026-12-01',
+    },
+  });
+
+  const openRoute = async () => {
+    const view = renderAt('/routes/r1');
+    await screen.findByTestId('route-total-clicks');
+    await waitFor(() => expect(mockedApi.clickstream.getTopDestinations).toHaveBeenCalled());
+    return view;
+  };
+
+  it('puts Traffic Sources and Top Countries right after Clicks Over Time on a route without variants', async () => {
+    mockedApi.clickstream.getDeviceStats.mockResolvedValue([
+      { device_family: 'iPhone', os_family: 'iOS', total_clicks: 3, unique_clicks: 3 },
+    ]);
+    await openRoute();
+    await screen.findByRole('list', { name: 'Devices' });
+    const headings = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent?.trim());
+    const at = headings.indexOf('Clicks Over Time');
+    expect(headings.slice(at, at + 3)).toEqual(['Clicks Over Time', 'Traffic Sources', 'Top Countries']);
+    const later = ['Devices', 'Browsers', 'Activity', 'Geographic Distribution'];
+    expect(headings.filter((h) => later.includes(h ?? ''))).toEqual(later);
+    expect(screen.queryByRole('heading', { name: 'Traffic Type' })).toBeNull();
+    // Each device model keeps its row, with its type's icon.
+    const row = within(screen.getByRole('list', { name: 'Devices' })).getByRole('listitem');
+    expect(row).toHaveTextContent('iPhone (iOS)');
+    expect(row.querySelector('svg')?.getAttribute('data-icon')).toBe('mobile');
+  });
+
+  it('leaves no row behind for one destination and no conversions', async () => {
+    const { container } = await openRoute();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(screen.queryByRole('heading', { name: 'Top Destinations' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Conversions' })).toBeNull();
+    // Both cards render nothing, so the row is empty and takes no space.
+    const rows = Array.from(container.querySelectorAll('.section-row.two-cols'));
+    expect(rows.filter((r) => r.children.length === 0)).toHaveLength(1);
+  });
+
+  it('shows no conversion figure for a route no conversion covers', async () => {
+    await openRoute();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(screen.queryByTestId('route-conversions-total')).toBeNull();
+  });
+
+  it('shows 0 conversions with a setup link for a covered route without any', async () => {
+    mockRouteConversions = [conversion('c1', 'Purchase', 0)];
+    await openRoute();
+    expect(await screen.findByTestId('route-conversions-total')).toHaveTextContent('0');
+    expect(screen.getByRole('link', { name: /Check setup/ })).toHaveAttribute('href', '/conversions/c1/install');
+    expect(screen.queryByRole('region', { name: 'Conversions' })).toBeNull();
+  });
+
+  it('shows the total and the Conversions card for a route with conversions', async () => {
+    mockRouteConversions = [conversion('c1', 'Purchase', 12)];
+    await openRoute();
+    expect(await screen.findByTestId('route-conversions-total')).toHaveTextContent('12');
+    const card = screen.getByRole('region', { name: 'Conversions' });
+    expect(within(card).getByRole('link', { name: 'Purchase' })).toHaveAttribute('href', '/conversions/c1/analytics');
   });
 });
