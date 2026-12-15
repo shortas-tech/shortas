@@ -57,6 +57,14 @@ pub struct Hit<'a> {
     pub utc: DateTime<Utc>,
     /// Whether the destination got this click's ID
     pub trackable: bool,
+    /// Host of the referring page, "" for direct. Always set on clicks, so
+    /// the tracker can tell "direct" from "not recorded" (`None`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub referrer_host: Option<&'a str>,
+    /// Key of the conditional rule that matched, "_default" when none did,
+    /// "" for routes without conditional routing. Always set on clicks.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub variant: Option<&'a str>,
     /// Optional trace data for debug routes (only present when allow_debug=true)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub trace: Option<HitTrace>,
@@ -80,6 +88,13 @@ impl<'a> Hit<'a> {
         self
     }
 
+    /// Where the click came from and which variant served it.
+    pub fn source(mut self, referrer_host: &'a str, variant: &'a str) -> Self {
+        self.referrer_host = Some(referrer_host);
+        self.variant = Some(variant);
+        self
+    }
+
     pub fn click(
         id: &'a str,
         utc: DateTime<Utc>,
@@ -95,6 +110,8 @@ impl<'a> Hit<'a> {
             ip,
             route,
             trackable: false,
+            referrer_host: None,
+            variant: None,
             data: HitData::Click(&click),
             trace: None,
         }
@@ -116,6 +133,8 @@ impl<'a> Hit<'a> {
             ip,
             route,
             trackable: false,
+            referrer_host: None,
+            variant: None,
             data: HitData::Click(&click),
             trace,
         }
@@ -136,6 +155,8 @@ impl<'a> Hit<'a> {
             ip,
             route,
             trackable: false,
+            referrer_host: None,
+            variant: None,
             data: HitData::Event(&event),
             trace: None,
         }

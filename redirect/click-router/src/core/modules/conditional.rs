@@ -9,6 +9,8 @@ use crate::{
 use anyhow::Result;
 
 const IS_CONDITIONAL: &'static str = "is_conditional";
+/// The variant of a click on a conditional route that matched no rule.
+pub const DEFAULT_VARIANT: &str = "_default";
 
 #[derive(Clone)]
 pub struct ConditionalModule {
@@ -86,6 +88,10 @@ impl FlowModule for ConditionalModule {
     ) -> Result<FlowStepContinuation> {
         if let RoutingPolicy::Conditional(conditions) = &context.main_route.as_ref().unwrap().policy
         {
+            // Until a branch is found, the click goes to the route's own
+            // destination.
+            context.variant = DEFAULT_VARIANT.to_string();
+
             if let Some(matching) = &self.evaluator.find(context, conditions) {
                 let out_route = flow_router
                     .get_route(matching.key.as_str(), context)
@@ -94,6 +100,7 @@ impl FlowModule for ConditionalModule {
                 if let Some(route) = out_route {
                     // Already an Arc<Route> from the cache.
                     context.out_route = Some(route);
+                    context.variant = matching.key.clone();
 
                     return Ok(FlowStepContinuation::Continue);
                 }

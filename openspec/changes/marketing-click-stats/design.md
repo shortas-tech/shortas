@@ -47,7 +47,7 @@ ALTER TABLE click_stream
 - **Values:**
   - `''` means recorded with no value: direct, no in-app browser, or a route without rules.
   - `'_default'` is the variant of a conditional route when no rule matched.
-  - Otherwise the column holds the host, the app slug, or the target route's id.
+  - Otherwise the column holds the host, the app slug, or the matched rule's key.
 - **Older clicks:** rows stored before the migration, and inserts from an old aggregator that doesn't send the columns, read as `'_unrecorded'`. That is the spec's "not recorded" with no further bookkeeping.
 - **Alternative rejected:** a configured "dimension start date" per field. It goes wrong between the migration and the rollout of each service, when clicks get stored without the field. It also needs extra configuration.
 
@@ -63,8 +63,9 @@ The router adds `referrer_host: Option<String>` and `variant: Option<String>` to
 
 ### D4. Variant from the conditional module
 
-- `ConditionalModule::handle_url_extract` writes the matched target's `route_id` into a new `context.variant`. If the main route's policy is `Conditional` and nothing matched, it writes `"_default"`. Other policies leave it empty.
-- Storing the target **route id** rather than its key or link keeps the variant stable when a route's link is renamed. The dashboard turns ids into links with the routes it already loads. An id it can't resolve shows as "Deleted route".
+- `ConditionalModule::handle_url_extract` writes the matched rule's **key** into a new `context.variant`. If the main route's policy is `Conditional` and nothing matched (or the branch's route is missing), it writes `"_default"`. Other policies leave it empty.
+- **Why the key:** `api/` expands a conditional route into child routes that share its link, one per branch, with `switch = key` and `route_id` cleared (`Route::build_family`). A branch has no route id, so its key is its only stable identifier. Keys are unique within a route and are not renamed when the link is.
+- The dashboard labels a variant with the destination of the branch that has that key in the route's current policy, and `_default` with the route's own destination. A key no longer in the policy shows as "Removed branch".
 
 ### D5. In-app browser detection in the tracker, from our own short list
 
@@ -136,7 +137,8 @@ The router adds `referrer_host: Option<String>` and `variant: Option<String>` to
 - **Referrer hosts have many distinct values (long tail, spam referrers), which inflates `clicks_sources_daily`.** → It is keyed per route per day, so the size is bounded by real traffic. Grouping into Other happens at read time. If growth becomes a problem, the MV can collapse hosts below a threshold later without a spec change.
 - **An `android-app://` referrer yields a package name (for example `com.google.android.gm`) as the host.** → It is accepted as a source value. A label map can be added later.
 - **Migration 004 only adds columns and new tables and views.** → No existing data is rewritten. `ADD COLUMN ... DEFAULT` is a metadata change on MergeTree.
-- **Variant ids point to routes that may be deleted.** → They show as "Deleted route" and keep their counts.
+- **Keys a member did not set are positional (`cond-0`, `cond-1`, ...), so reordering or inserting branches in the API can move a key to another branch.** → Stats follow the key: the dashboard labels it with the branch that has the key now. Asking for explicit keys when editing a split is a possible follow-up, not part of this change.
+- **A removed branch's key no longer resolves.** → It shows as "Removed branch" and keeps its counts.
 - **Bots inflate sources and variants.** → These breakdowns count all clicks, like the existing breakdowns. Filtering bots stays out of scope.
 
 ## Migration Plan

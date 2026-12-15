@@ -4,7 +4,7 @@ use crate::{
     adapters::ClickAggsRegistrarType,
     core::{
         ClickStreamItem, HitData, TrackingPipeContext, aggs::ClickAggsRegistrar,
-        tracking_pipe::TrackingModule,
+        in_app::in_app_browser, tracking_pipe::TrackingModule,
     },
 };
 
@@ -69,6 +69,11 @@ impl TrackingModule for AggregateModule {
             }
 
             stream_item.is_trackable = context.hit.trackable;
+            stream_item.referrer_host = context.hit.referrer_host.take();
+            stream_item.variant = context.hit.variant.take();
+            stream_item.in_app = Some(
+                in_app_browser(context.hit.user_agent.as_deref().unwrap_or("")).to_string(),
+            );
 
             // Propagate trace data from click-router
             stream_item.trace = context.hit.trace.clone();

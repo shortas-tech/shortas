@@ -2,26 +2,26 @@
 
 ## 1. ClickHouse schema (migration 004)
 
-- [ ] 1.1 Add `redirect/click-aggregator-api/migrations/004_click_sources_variants.sql`. It adds `referrer_host`, `in_app` and `variant` to `click_stream`, and `variant` to `conversion_events`, each `DEFAULT '_unrecorded'` and `IF NOT EXISTS` (design D1, D10). Verify by applying it twice to the local stack with no error, and `DESCRIBE click_stream` shows the columns.
-- [ ] 1.2 In the same migration, create `clicks_sources_daily`, `clicks_variants_daily` and `trackable_clicks_variant_daily` with their MVs, following the 002 rules (design D6). Verify that inserting test clicks with known hosts, apps and variants in several batches, then running `OPTIMIZE ... FINAL`, gives the same counts before and after the merge.
-- [ ] 1.3 Recreate the `conversion_refunds` view with `original_variant`, and confirm the existing refund columns are unchanged. Verify the existing `conversion_stats_store_tests` still pass against the migrated schema.
-- [ ] 1.4 Document the new columns' value conventions (`''`, `'_default'`, `'_unrecorded'`) in the migration's header comment, as 001 and 002 do. Verify by reading the comment against design D1.
+- [x] 1.1 Add `redirect/click-aggregator-api/migrations/004_click_sources_variants.sql`. It adds `referrer_host`, `in_app` and `variant` to `click_stream`, and `variant` to `conversion_events`, each `DEFAULT '_unrecorded'` and `IF NOT EXISTS` (design D1, D10). Verify by applying it twice to the local stack with no error, and `DESCRIBE click_stream` shows the columns.
+- [x] 1.2 In the same migration, create `clicks_sources_daily`, `clicks_variants_daily` and `trackable_clicks_variant_daily` with their MVs, following the 002 rules (design D6). Verify that inserting test clicks with known hosts, apps and variants in several batches, then running `OPTIMIZE ... FINAL`, gives the same counts before and after the merge.
+- [x] 1.3 Recreate the `conversion_refunds` view with `original_variant`, and confirm the existing refund columns are unchanged. Verify the existing `conversion_stats_store_tests` still pass against the migrated schema.
+- [x] 1.4 Document the new columns' value conventions (`''`, `'_default'`, `'_unrecorded'`) in the migration's header comment, as 001 and 002 do. Verify by reading the comment against design D1.
 
 ## 2. Tracker and aggregator carry the new fields
 
-- [ ] 2.1 Add optional `referrer_host` and `variant` to the hit model the tracker reads, and add `referrer_host`, `in_app` and `variant` to `ClickStreamItem`. A missing field maps to `'_unrecorded'` (design D2). Verify with a unit test like `items_without_is_trackable_still_parse`: an old hit parses and stores `'_unrecorded'`, and `Some("")` stores `''`.
-- [ ] 2.2 Add the in-app browser classifier to click-tracker. It matches the raw user agent against the design D5 table and fills `in_app`. Verify with unit tests on real UA strings for each listed app, plus desktop Chrome and mobile Safari returning `''`.
-- [ ] 2.3 Write the new columns in the aggregator's ClickHouse insert. Verify with an aggregator test against local ClickHouse that a stored click has the expected `referrer_host`, `in_app` and `variant`.
+- [x] 2.1 Add optional `referrer_host` and `variant` to the hit model the tracker reads, and add `referrer_host`, `in_app` and `variant` to `ClickStreamItem`. A missing field maps to `'_unrecorded'` (design D2). Verify with a unit test like `items_without_is_trackable_still_parse`: an old hit parses and stores `'_unrecorded'`, and `Some("")` stores `''`.
+- [x] 2.2 Add the in-app browser classifier to click-tracker. It matches the raw user agent against the design D5 table and fills `in_app`. Verify with unit tests on real UA strings for each listed app, plus desktop Chrome and mobile Safari returning `''`.
+- [x] 2.3 Write the new columns in the aggregator's ClickHouse insert. Verify with an aggregator test against local ClickHouse that a stored click has the expected `referrer_host`, `in_app` and `variant`.
 
 ## 3. Router records referrer host and variant
 
-- [ ] 3.1 Extract the referrer host from the `Referer` header near `Hit` construction: lower-case it, strip a leading `www.`, and use `""` when the header is missing, invalid or has no host (design D3). Verify with unit tests covering the spec scenarios: a query and fragment are dropped, `www.` is stripped, no header gives `""`, a garbage value gives `""`.
-- [ ] 3.2 Set `context.variant` in `ConditionalModule`: the matched target's `route_id`, or `"_default"` when a conditional route matches nothing, and empty for other policies (design D4). Add both fields to `Hit`, always sent as `Some`. Verify with flow-router tests for a `rnd` split, a conditional route with no match, and a basic route.
-- [ ] 3.3 Confirm the debug trace and logs never contain the full Referer. Verify that a debug-route test's logged hit JSON contains only the host.
+- [x] 3.1 Extract the referrer host from the `Referer` header near `Hit` construction: lower-case it, strip a leading `www.`, and use `""` when the header is missing, invalid or has no host (design D3). Verify with unit tests covering the spec scenarios: a query and fragment are dropped, `www.` is stripped, no header gives `""`, a garbage value gives `""`.
+- [x] 3.2 Set `context.variant` in `ConditionalModule`: the matched rule's key, or `"_default"` when a conditional route matches nothing, and empty for other policies (design D4). Add both fields to `Hit`, always sent as `Some`. Verify with flow-router tests for a `rnd` split, a conditional route with no match, and a basic route.
+- [x] 3.3 Confirm the debug trace and logs never contain the full Referer. Verify that a debug-route test's logged hit JSON contains only the host.
 
 ## 4. Conversion attributor copies the variant
 
-- [ ] 4.1 Select `variant` in the attributor's click lookup and write it to `conversion_events`. Verify with `store_tests`: a conversion for a variant-B click is stored with variant B, and one for an old click with `'_unrecorded'`.
+- [x] 4.1 Select `variant` in the attributor's click lookup and write it to `conversion_events`. Verify with `store_tests`: a conversion for a variant-B click is stored with variant B, and one for an old click with `'_unrecorded'`.
 
 ## 5. Stats API (click-aggregator-api)
 
@@ -45,7 +45,7 @@
 ## 8. Dashboard: sources and variants
 
 - [ ] 8.1 Add the Traffic Sources chart to the Dashboard and route analytics: top 10 plus Other, Direct, Not recorded, and a "since <date>" note. In-app slugs get labels and bundled icons, with no third-party requests. Verify on the local stack with seeded clicks from 12 sources and some pre-launch clicks.
-- [ ] 8.2 Add the Variants section to route analytics, only for routes with conditional routing. It resolves target route ids to links, shows "Deleted route" for unknown ids, and adds conversions and rate when the workspace tracks conversions. Verify on the local stack with a `rnd` split route and a plain route.
+- [ ] 8.2 Add the Variants section to route analytics, only for routes with conditional routing. It labels each key with its branch's destination from the route's policy, `_default` with the route's destination, and unknown keys as "Removed branch", and it adds conversions and rate when the workspace tracks conversions. Verify on the local stack with a `rnd` split route and a plain route.
 
 ## 9. End-to-end check
 

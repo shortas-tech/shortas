@@ -7,10 +7,10 @@ Records which variant of a conditional route served each click, and reports clic
 ## ADDED Requirements
 
 ### Requirement: Clicks record their variant
-A click on a route with conditional routing SHALL record as its variant the target route of the rule that matched it. When no rule matched, it SHALL record the default variant. A click on a route without conditional routing SHALL record no variant. The click SHALL still be counted under its parent route.
+A click on a route with conditional routing SHALL record as its variant the key of the branch (rule) that matched it. When no rule matched, it SHALL record the default variant. A click on a route without conditional routing SHALL record no variant. The click SHALL still be counted under its parent route.
 
 #### Scenario: A/B split
-- **WHEN** a route splits traffic at random between target routes A and B, and a click is sent to B
+- **WHEN** a route splits traffic at random between branches A and B, and a click is sent to branch B
 - **THEN** the click is counted under the parent route with variant B
 
 #### Scenario: No rule matched
@@ -36,11 +36,15 @@ For a route with variants, conversion statistics SHALL report each variant's con
 - **THEN** A's conversion rate is 5% and B's is 8%
 
 ### Requirement: Variants in route analytics
-The analytics of a route with conditional routing SHALL show a Variants section listing each variant by its target route's link, with its clicks and share. When the workspace tracks conversions, the section SHALL also show each variant's conversions and rate. Routes without conditional routing SHALL NOT show the section.
+The analytics of a route with conditional routing SHALL show a Variants section listing each variant by its branch's destination, and the default variant by the route's own destination, with its clicks and share. When the workspace tracks conversions, the section SHALL also show each variant's conversions and rate. A variant whose branch no longer exists SHALL be shown as a removed branch. Routes without conditional routing SHALL NOT show the section.
 
 #### Scenario: Route with a split
-- **WHEN** a member opens the analytics of a route that splits traffic between two target routes
-- **THEN** the Variants section lists both target routes' links with their clicks, share, conversions and rate
+- **WHEN** a member opens the analytics of a route that splits traffic between two branches
+- **THEN** the Variants section lists both branches' destinations with their clicks, share, conversions and rate
+
+#### Scenario: Branch removed
+- **WHEN** a branch that received clicks in the period has since been removed from the route
+- **THEN** its clicks are still listed, as a removed branch
 
 ### Requirement: Variant data begins at its launch
 Clicks recorded before variants were captured SHALL NOT be reported under the default variant. When the selected period starts before that date, the Variants section SHALL report those clicks as not recorded and say from which date variants are available.

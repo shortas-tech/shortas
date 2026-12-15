@@ -59,6 +59,7 @@ struct EventRow {
     device_family: String,
     os_family: String,
     user_agent_family: String,
+    variant: String,
 }
 
 #[derive(Debug, Row, Serialize)]
@@ -115,6 +116,7 @@ struct ClickRow {
     os_family: String,
     user_agent_family: String,
     is_trackable: u8,
+    variant: String,
 }
 
 /// An event waiting for its click, or late.
@@ -250,6 +252,7 @@ fn event_row(
         device_family: of_click(|c| &c.device_family),
         os_family: of_click(|c| &c.os_family),
         user_agent_family: of_click(|c| &c.user_agent_family),
+        variant: of_click(|c| &c.variant),
     }
 }
 
@@ -373,6 +376,7 @@ impl ConversionStore {
                     os_family: row.os_family,
                     user_agent_family: row.user_agent_family,
                     trackable: row.is_trackable == 1,
+                    variant: row.variant,
                 };
                 (row.id, click)
             })

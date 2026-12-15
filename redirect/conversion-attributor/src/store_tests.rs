@@ -235,6 +235,35 @@ async fn events_take_their_dimensions_from_the_click_and_are_not_clicks() {
 
 #[tokio::test]
 #[ignore]
+async fn events_take_the_variant_of_their_click() {
+    let db = Db::new();
+    db.client
+        .query(
+            "INSERT INTO click_stream (id, owner_id, workspace_id, route_id, created, is_trackable, variant) \
+             VALUES (?, ?, ?, 'route', now64(3) - INTERVAL 1 HOUR, 1, 'cond-1')",
+        )
+        .bind(db.click_id("split"))
+        .bind(&db.workspace)
+        .bind(&db.workspace)
+        .execute()
+        .await
+        .unwrap();
+    // Stored before variants were recorded
+    db.my_click("old").await;
+
+    db.store(&[db.event("split"), db.event("old")]).await;
+    let mut variants = db
+        .rows(
+            "SELECT concat(status, ' ', variant) FROM conversion_events FINAL \
+             WHERE workspace_id = ? AND kind = 'event'",
+        )
+        .await;
+    variants.sort();
+    assert_eq!(variants, ["attributed _unrecorded", "attributed cond-1"]);
+}
+
+#[tokio::test]
+#[ignore]
 async fn unreadable_records_do_not_stop_the_others() {
     let db = Db::new();
     let order = serde_json::to_vec(&db.order("o", "1")).unwrap();

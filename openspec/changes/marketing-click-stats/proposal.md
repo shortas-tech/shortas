@@ -9,7 +9,7 @@ Meanwhile, figures we already store go unused. Hourly clicks, top destinations, 
 ## What Changes
 
 - Each click records its **traffic source**: the referring site's host, or direct when there is none, and the in-app browser it came from when the user agent names one (for example Instagram or TikTok).
-- Each click on a conditional route records its **variant**: the target route its rule sent it to, or the default destination when no rule matched.
+- Each click on a conditional route records its **variant**: the branch (rule key) that sent it on, or the default destination when no rule matched.
 - New breakdowns of clicks, unique clicks and visitors by traffic source and by variant, for a workspace and for a route.
 - Conversions on a conditional route are reported per variant, with conversion rate. This makes A/B splits measurable end to end.
 - Breakdowns by a dimension that was recorded only from a certain date say so, instead of reporting older clicks as direct or default.
@@ -35,7 +35,7 @@ Meanwhile, figures we already store go unused. Hourly clicks, top destinations, 
 
 ## Impact
 
-- **Router** (`redirect/click-router`): read the Referer header and record the matched rule's target route in `Hit`.
+- **Router** (`redirect/click-router`): read the Referer header and record the matched rule's key in `Hit`.
 - **Tracker and aggregator** (`redirect/click-tracker`, `redirect/click-aggregator`): carry the new fields in `ClickStreamItem`.
 - **ClickHouse** (`redirect/click-aggregator-api/migrations`):
   - new `click_stream` columns;
