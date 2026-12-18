@@ -1,5 +1,6 @@
 //! API controllers for all endpoints.
 
+pub mod admin;
 pub mod billing;
 pub mod certificates;
 pub mod clickstream;
@@ -15,6 +16,7 @@ pub mod user;
 pub mod users;
 pub mod workspaces;
 
+pub use admin::*;
 pub use billing::*;
 pub use certificates::*;
 pub use clickstream::*;
@@ -84,6 +86,7 @@ pub fn api_routes(jwt_settings: JwtSettings, mcp_settings: McpSettings, billing_
         .push(Router::with_path("workspaces/{id}").push(conversions::conversions_controller()))
         .push(plans::plans_controller())
         .push(plan_admin::plan_admin_controller())
+        .push(admin::admin_controller())
         .push(invitations::invitations_controller())
         .push(users::users_controller())
         .push(notifications::notifications_controller())
@@ -152,5 +155,20 @@ mod tests {
             assert!(on.contains(op), "{op} missing");
         }
         assert!(!doc(false).contains("/api/v1/billing"));
+    }
+
+    /// Route owners cannot unblock routes: only system admins can.
+    #[tokio::test]
+    async fn owner_unblock_is_gone() {
+        let router = api_routes(JwtSettings::default(), McpSettings::default(), false);
+        let doc = salvo::oapi::OpenApi::new("t", "1").merge_router(&router).to_json().unwrap();
+        let doc: serde_json::Value = serde_json::from_str(&doc).unwrap();
+        let unblocks: Vec<&String> = doc["paths"].as_object().unwrap().keys().filter(|p| p.ends_with("/unblock")).collect();
+        assert!(unblocks.iter().all(|p| p.starts_with("/api/v1/admin/")), "owner unblock still documented: {unblocks:?}");
+        assert!(unblocks.iter().any(|p| p.starts_with("/api/v1/admin/routes/")), "admin unblock missing");
+        let service = Service::new(router);
+        let id = uuid::Uuid::new_v4();
+        assert_eq!(status(&service, &format!("/api/v1/routes/{id}/unblock")).await, 404);
+        assert_eq!(status(&service, &format!("/api/v1/admin/routes/{id}/unblock")).await, 401, "admins only, behind auth");
     }
 }

@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::time::Duration;
 
-use crate::domain::entities::{Conversion, Route, RoutingPolicy};
+use crate::domain::entities::{Conversion, Route, RouteStatus, RoutingPolicy};
 use crate::domain::traits::CertificateLookup;
 use crate::settings::ClickRouterSettings;
 
@@ -94,6 +94,16 @@ fn convert_policy_for_click_router(policy: &RoutingPolicy) -> serde_json::Value 
     }
 }
 
+/// The status as click-router-api reads it: `Active`, or `Blocked: <reason>`,
+/// which the router passes to its blocked page. A bare `Blocked` is read as
+/// blocked for an unknown reason.
+fn router_status(status: &RouteStatus) -> String {
+    match status.reason() {
+        Some(reason) => format!("Blocked: {reason}"),
+        None => status.as_str().to_string(),
+    }
+}
+
 impl From<&Route> for ClickRouterRouteDto {
     fn from(route: &Route) -> Self {
         Self {
@@ -103,7 +113,7 @@ impl From<&Route> for ClickRouterRouteDto {
             dest_format: format!("{:?}", route.dest_format),
             code: route.code,
             ttl: route.ttl,
-            status: route.status.as_str().to_string(),
+            status: router_status(&route.status),
             terminal: format!("{:?}", route.terminal),
             // Not camelCased: click-router-api's policy types (conditions,
             // challenge, file) use snake_case fields and ignore unknown ones,
@@ -427,6 +437,18 @@ mod tests {
     use wiremock::matchers::{method, path};
     use wiremock::{Mock, MockServer, ResponseTemplate};
 
+    /// click-router-api reads `Blocked: <reason>` and hands the reason to the
+    /// blocked page; a bare `Blocked` loses it.
+    #[test]
+    fn blocked_routes_are_sent_with_their_reason() {
+        use crate::domain::entities::BlockedReason;
+        let status = |s: RouteStatus| ClickRouterRouteDto::from(&Route { status: s, ..Default::default() }).status;
+        assert_eq!(status(RouteStatus::Active), "Active");
+        assert_eq!(status(RouteStatus::Blocked(BlockedReason::Reasoned("admin".into()))), "Blocked: admin");
+        assert_eq!(status(RouteStatus::Blocked(BlockedReason::Reasoned("MALWARE".into()))), "Blocked: MALWARE");
+        assert_eq!(status(RouteStatus::Blocked(BlockedReason::Unknown)), "Blocked");
+    }
+
     fn test_client(base_url: String) -> ClickRouterClient {
         ClickRouterClient::new(&ClickRouterSettings { base_url, timeout_ms: 5000 }).unwrap()
     }
@@ -445,7 +467,7 @@ mod tests {
             policy: RoutingPolicy::Basic,
             properties: RouteProperties::default(),
             domain_id: None,
-            suspended_by_plan: false,
+            ..Default::default()
         }
     }
 

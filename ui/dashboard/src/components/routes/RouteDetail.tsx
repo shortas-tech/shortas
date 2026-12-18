@@ -26,7 +26,7 @@ import {
 import { apiService, RouteDto, WorkspaceDto } from '../../services/api';
 import { clicksByBrowser, clicksByCountry } from '../../utils/clickStats';
 import LoadingSpinner from '../LoadingSpinner';
-import { displayDest, shortUrl } from './routeHelpers';
+import { blockNote, displayDest, shortUrl } from './routeHelpers';
 import RefreshButton from '../RefreshButton';
 import WorldMap from '../WorldMap';
 import RouteConversions from '../conversions/RouteConversions';
@@ -230,6 +230,11 @@ const RouteDetail: React.FC<RouteDetailProps> = ({
           <div className="rd-line">
             <h2 className="rd-link" title={selectedRoute.link}>{selectedRoute.link}</h2>
           </div>
+          {blockNote(selectedRoute) && (
+            <div className="rd-line rp-block-note" role="status" data-testid="route-block-note">
+              {blockNote(selectedRoute)}
+            </div>
+          )}
           {selectedRoute.domain?.name && (
             <div className="rd-line rd-short-line">
               <span className="rd-short" title={shortUrl(selectedRoute)} data-testid="route-short-url">

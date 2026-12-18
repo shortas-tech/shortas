@@ -502,6 +502,13 @@
   color: var(--text-muted);
 }
 
+/* Why a blocked route is blocked, and who can lift the block. */
+.rp-block-note {
+  margin-top: 0.25rem;
+  font-size: 0.75rem;
+  color: var(--color-error, var(--text-muted));
+}
+
 /* Status dot: shown where there is no room for the badge (rail, narrow rows). */
 .rp-status-dot {
   width: 8px;

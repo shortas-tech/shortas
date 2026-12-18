@@ -166,12 +166,23 @@
             }
 
             // Display reason safely using textContent (XSS-safe)
+            // Reasons the Management API sends (see `served` in its route
+            // service and the safety checks' threat types). Others are shown
+            // as given.
+            var WORDING = {
+                admin: 'Disabled by the Shortas team for violating our terms of service.',
+                plan: 'Unavailable on the link owner’s current plan.',
+                MALWARE: 'Flagged as malware by a safety check.',
+                SOCIAL_ENGINEERING: 'Flagged as phishing by a safety check.',
+                UNWANTED_SOFTWARE: 'Flagged as unwanted software by a safety check.',
+                POTENTIALLY_HARMFUL_APPLICATION: 'Flagged as a potentially harmful application by a safety check.'
+            };
             var reason = getParam('reason');
             var containerEl = document.getElementById('reason-container');
             var displayEl = document.getElementById('reason-display');
 
             if (reason) {
-                displayEl.textContent = reason;
+                displayEl.textContent = Object.prototype.hasOwnProperty.call(WORDING, reason) ? WORDING[reason] : reason;
                 containerEl.style.display = 'block';
             }
 

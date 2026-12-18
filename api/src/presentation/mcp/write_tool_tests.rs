@@ -442,3 +442,22 @@ async fn update_link_leaves_other_kinds_of_routing_alone() {
     assert!(body["message"].as_str().unwrap().contains("Mirroring"), "{body}");
     assert!(world.saved.lock().unwrap().is_empty());
 }
+
+// A system admin blocked the caller -----------------------------------------
+
+#[tokio::test]
+async fn a_blocked_user_is_refused_every_tool_with_account_suspended() {
+    let world = World { blocked: true, ..World::default() };
+    let server = server().await;
+    let mcp = world.service(&server).await;
+    for (tool, args) in [
+        ("list_workspaces", json!({})),
+        ("create_link", json!({ "destination": "https://me.test/x", "domain_id": world.my_domain.id })),
+    ] {
+        let (status, body) = mcp.http_call(tool, args).await;
+        assert_eq!(status, 403, "{tool}");
+        assert_eq!(body["code"], "ACCOUNT_SUSPENDED", "{tool}: {body}");
+    }
+    assert_eq!(router_puts(&server).await, 0, "nothing was created");
+    assert!(world.saved.lock().unwrap().is_empty());
+}

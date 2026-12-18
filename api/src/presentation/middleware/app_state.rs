@@ -6,25 +6,26 @@ use sqlx::PgPool;
 use std::sync::Arc;
 
 use crate::application::services::{
+    BlockedUsers,
     BillingService, ConversionService, ConversionStatsService, CoverageSignal, CoverageSync, EntitlementService,
     PlanEnforcementService, RouteService,
 };
 use crate::domain::traits::{
-    CertificateRepository, ClickCounter, ConversionRepository, DomainRepository, InvitationRepository, NotificationRepository,
+    AdminRepository, CertificateRepository, ClickCounter, ConversionRepository, DomainRepository, InvitationRepository, NotificationRepository,
     OutboxRepository, PlanRepository, RouteRepository, SubscriptionRepository, UserRepository, WorkspaceRepository,
 };
 use crate::infrastructure::{
     email::{build_email_sender, EmailSender},
     http_clients::{ClickAggregatorClient, ClickRouterClient, DomainVerifierClient, PolarClient, RouteVerifierClient},
     repositories::{
-        PgCertificateRepository, PgConversionRepository, PgDomainRepository, PgInvitationRepository,
+        PgAdminRepository, PgCertificateRepository, PgConversionRepository, PgDomainRepository, PgInvitationRepository,
         PgNotificationRepository, PgOutboxRepository, PgPlanRepository, PgRouteRepository,
         PgSubscriptionRepository, PgUserRepository, PgWorkspaceRepository,
     },
     search::ElasticsearchService,
     storage::MinioService,
 };
-use crate::presentation::controllers::PlanServices;
+use crate::presentation::controllers::{AdminServices, PlanServices};
 use crate::settings::Settings;
 
 /// Application state containing all services and repositories.
@@ -33,12 +34,18 @@ pub struct AppState {
     /// Paid plans; `None` when billing is not configured.
     pub billing: Option<Arc<BillingService>>,
     pub subscription_repo: Arc<dyn SubscriptionRepository>,
+    /// Cross-tenant reads and writes for system admins.
+    pub admin_repo: Arc<dyn AdminRepository>,
     pub route_repo: Arc<dyn RouteRepository>,
     pub domain_repo: Arc<dyn DomainRepository>,
     pub workspace_repo: Arc<dyn WorkspaceRepository>,
     pub certificate_repo: Arc<dyn CertificateRepository>,
     pub outbox_repo: Arc<dyn OutboxRepository>,
     pub user_repo: Arc<dyn UserRepository>,
+    /// Users a system admin blocked, cached for the auth middleware.
+    pub blocked_users: Arc<BlockedUsers>,
+    /// The admin overview, cached for 30 seconds.
+    pub admin_overview: Arc<crate::presentation::controllers::OverviewCache>,
     pub invitation_repo: Arc<dyn InvitationRepository>,
     pub notification_repo: Arc<dyn NotificationRepository>,
     pub email_sender: Arc<dyn EmailSender>,
@@ -76,6 +83,7 @@ pub struct Repositories {
     pub plan: Arc<dyn PlanRepository>,
     pub conversion: Arc<dyn ConversionRepository>,
     pub subscription: Arc<dyn SubscriptionRepository>,
+    pub admin: Arc<dyn AdminRepository>,
 }
 
 impl Repositories {
@@ -93,6 +101,7 @@ impl Repositories {
             plan: Arc::new(PgPlanRepository::new(pool.clone())),
             conversion: Arc::new(PgConversionRepository::new(pool.clone())),
             subscription: Arc::new(PgSubscriptionRepository::new(pool.clone())),
+            admin: Arc::new(PgAdminRepository::new(pool.clone())),
         }
     }
 }
@@ -124,6 +133,7 @@ impl AppState {
             plan: plan_repo,
             conversion: conversion_repo,
             subscription: subscription_repo,
+            admin: admin_repo,
         } = repos;
 
         // Create HTTP clients
@@ -189,11 +199,14 @@ impl AppState {
         Ok(Self {
             billing,
             subscription_repo,
+            admin_repo,
             route_repo,
             domain_repo,
             workspace_repo,
             certificate_repo,
             outbox_repo,
+            blocked_users: Arc::new(BlockedUsers::new(user_repo.clone())),
+            admin_overview: Arc::default(),
             user_repo,
             invitation_repo,
             notification_repo,
@@ -227,6 +240,14 @@ impl AppState {
             billing: self.billing.clone(),
         }
     }
+
+    pub fn admin_services(&self) -> AdminServices {
+        AdminServices {
+            repo: self.admin_repo.clone(),
+            blocked_users: self.blocked_users.clone(),
+            overview: self.admin_overview.clone(),
+        }
+    }
 }
 
 /// Middleware to inject AppState into depot.
@@ -251,6 +272,7 @@ impl Handler for AppStateMiddleware {
         ctrl: &mut FlowCtrl,
     ) {
         depot.inject(self.app_state.plan_services());
+        depot.inject(self.app_state.admin_services());
         depot.inject(self.app_state.clone());
         ctrl.call_next(_req, depot, _res).await;
     }

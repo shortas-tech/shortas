@@ -40,6 +40,15 @@ pub struct RouteDto {
     /// Served as blocked because the Owner's plan allows fewer routes.
     #[serde(default)]
     pub suspended_by_plan: bool,
+    /// Served as blocked because a system admin blocked it or its workspace
+    /// Owner. Only an admin can lift it; the admin's reason is never shown.
+    /// Ignored on input.
+    #[serde(default)]
+    pub admin_blocked: bool,
+    /// Why `status` is `Blocked`: the safety check's threat type, such as
+    /// `MALWARE`. Ignored on input.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub block_reason: Option<String>,
 }
 
 impl RouteDto {
@@ -60,6 +69,8 @@ impl RouteDto {
             domain_id: route.domain_id.map(|id| id.to_string()),
             domain: domain.map(DomainDto::from_entity),
             suspended_by_plan: route.suspended_by_plan,
+            admin_blocked: route.admin_blocked || route.owner_blocked,
+            block_reason: route.status.reason().map(str::to_string),
         }
     }
 }
@@ -170,7 +181,7 @@ impl CreateRouteDto {
             policy,
             properties,
             domain_id: Some(domain_id),
-            suspended_by_plan: false,
+            ..Default::default()
         })
     }
 }
@@ -722,8 +733,28 @@ mod tests {
                 ..Default::default()
             },
             domain_id: None,
-            suspended_by_plan: false,
+            ..Default::default()
         }
+    }
+
+    /// The owner sees that an admin blocked the route, or its Owner, but
+    /// never the admin's reason; a safety block shows its threat type.
+    #[test]
+    fn route_dto_shows_admin_blocks_and_the_threat_type() {
+        let json = |route: Route| serde_json::to_value(RouteDto::from_entity(route, None)).unwrap();
+        let plain = json(sample_route());
+        assert_eq!(plain["adminBlocked"], false);
+        assert!(plain.get("blockReason").is_none());
+        assert_eq!(json(Route { admin_blocked: true, ..sample_route() })["adminBlocked"], true);
+        assert_eq!(json(Route { owner_blocked: true, ..sample_route() })["adminBlocked"], true);
+        let malware = json(Route {
+            status: RouteStatus::Blocked(crate::domain::entities::BlockedReason::Reasoned("MALWARE".into())),
+            ..sample_route()
+        });
+        assert_eq!(malware["status"], "Blocked");
+        assert_eq!(malware["blockReason"], "MALWARE");
+        let text = json(Route { admin_blocked: true, ..sample_route() }).to_string();
+        assert!(!text.contains("adminBlockReason") && !text.contains("ownerBlocked"));
     }
 
     #[test]

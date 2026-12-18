@@ -14,7 +14,6 @@ jest.mock('../../services/api', () => ({
       create: jest.fn(),
       update: jest.fn(),
       delete: jest.fn(),
-      unblock: jest.fn(),
       search: jest.fn(),
     },
     domains: {
@@ -460,10 +459,43 @@ describe('RoutesPage row actions', () => {
     expect(currentPath()).toBe('/routes');
   });
 
-  it('adds Unblock for a blocked route', async () => {
-    mockedApi.routes.list.mockResolvedValue({ data: [listedRoute, blockedRoute] });
+  it('offers no Unblock for a blocked route and says only an administrator can lift it', async () => {
+    const malware = { ...blockedRoute, blockReason: 'MALWARE' };
+    mockedApi.routes.list.mockResolvedValue({ data: [listedRoute, malware] });
     renderAt('/routes');
-    expect(items(await openMenu('held'))).toEqual(['Copy URL', 'QR Code', 'Edit', 'Unblock', 'Delete']);
+    expect(items(await openMenu('held'))).toEqual(['Copy URL', 'QR Code', 'Edit', 'Delete']);
+    const note = await screen.findByTestId('route-block-note');
+    expect(note).toHaveTextContent('Blocked by a safety check: malware.');
+    expect(note).toHaveTextContent('Only an administrator can lift the block');
+  });
+
+  it('marks a route blocked by an administrator, without the admin reason', async () => {
+    const adminBlocked = { ...makeRoute('r4', 'abuse'), status: 'Active', adminBlocked: true };
+    mockedApi.routes.list.mockResolvedValue({ data: [adminBlocked] });
+    renderAt('/routes');
+    expect(await screen.findByTestId('route-block-note')).toHaveTextContent(
+      'Blocked by an administrator. Contact support'
+    );
+    expect(screen.getAllByText('Blocked').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Active', { selector: '.badge' })).toBeNull();
+    expect(items(await openMenu('abuse'))).toEqual(['Copy URL', 'QR Code', 'Edit', 'Delete']);
+  });
+
+  it('tells the owner on the route page that an administrator blocked it', async () => {
+    const adminBlocked = { ...makeRoute('r4', 'abuse'), adminBlocked: true };
+    mockedApi.routes.list.mockResolvedValue({ data: [adminBlocked] });
+    renderAt('/routes/r4');
+    await screen.findByRole('heading', { name: 'abuse' });
+    const notes = screen.getAllByTestId('route-block-note');
+    const onPage = notes.find((n) => n.getAttribute('role') === 'status');
+    expect(onPage).toHaveTextContent('Blocked by an administrator. Contact support to have it reviewed.');
+    expect(screen.queryByRole('button', { name: /unblock/i })).toBeNull();
+  });
+
+  it('shows no block note on an active route', async () => {
+    renderAt('/routes');
+    await screen.findByRole('button', { name: 'Actions for first' });
+    expect(screen.queryByTestId('route-block-note')).toBeNull();
   });
 
   it('shows the actions button without hovering', async () => {
@@ -519,17 +551,6 @@ describe('RoutesPage row actions', () => {
     expect(mockedApi.routes.delete).not.toHaveBeenCalled();
   });
 
-  it('reloads the page after unblocking', async () => {
-    mockShowConfirm.mockResolvedValue(true);
-    mockedApi.routes.unblock.mockResolvedValue(blockedRoute);
-    mockedApi.routes.list.mockResolvedValue({ data: [blockedRoute] });
-    renderAt('/routes');
-    const menu = await openMenu('held');
-    const loads = mockedApi.routes.list.mock.calls.length;
-    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Unblock' }));
-    await waitFor(() => expect(mockedApi.routes.unblock).toHaveBeenCalledWith('r3'));
-    await waitFor(() => expect(mockedApi.routes.list.mock.calls.length).toBeGreaterThan(loads));
-  });
 });
 
 describe('RoutesPage selection and comparison', () => {

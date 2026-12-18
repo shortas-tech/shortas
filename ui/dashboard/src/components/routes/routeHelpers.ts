@@ -45,6 +45,31 @@ export const statusBadgeClass = (status: string): string => {
 export const statusLabel = (status: string): string =>
   isRouteBlocked(status) ? 'Blocked' : status;
 
+/** The status the route is served with: an administrator's block wins. */
+export const effectiveStatus = (route: RouteDto): string =>
+  route.adminBlocked ? 'Blocked' : route.status;
+
+/** Threat types from Safe Browsing, in words. */
+const THREAT_LABELS: Record<string, string> = {
+  MALWARE: 'malware',
+  SOCIAL_ENGINEERING: 'phishing',
+  UNWANTED_SOFTWARE: 'unwanted software',
+  POTENTIALLY_HARMFUL_APPLICATION: 'a harmful app',
+};
+
+/**
+ * Why a blocked route is blocked, and that only an administrator can lift
+ * the block. Null for a route that is not blocked.
+ */
+export const blockNote = (route: RouteDto): string | null => {
+  if (route.adminBlocked) {
+    return 'Blocked by an administrator. Contact support to have it reviewed.';
+  }
+  if (!isRouteBlocked(route.status)) return null;
+  const threat = route.blockReason ? THREAT_LABELS[route.blockReason] ?? route.blockReason.toLowerCase() : null;
+  return `${threat ? `Blocked by a safety check: ${threat}.` : 'Blocked by a safety check.'} Only an administrator can lift the block; contact support.`;
+};
+
 /** The route's public short URL, e.g. https://sho.rt/abc. */
 export const shortUrl = (route: RouteDto): string => {
   const domain = route.domain?.name || 'example.com';

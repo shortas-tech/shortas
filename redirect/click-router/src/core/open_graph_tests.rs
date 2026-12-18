@@ -208,9 +208,14 @@ async fn routes_that_do_not_redirect_get_no_preview() {
     let mut suspended = preview_route();
     suspended.status = RouteStatus::Blocked(BlockedReason::Resoned("plan".into()));
 
+    // A route a system admin disabled, or whose Owner is blocked.
+    let mut disabled = preview_route();
+    disabled.status = RouteStatus::Blocked(BlockedReason::Resoned("admin".into()));
+
     for (name, routes, path) in [
         ("blocked", vec![blocked], "sale"),
         ("suspended by plan", vec![suspended], "sale"),
+        ("disabled by an admin", vec![disabled], "sale"),
         ("unknown link", vec![preview_route()], "nothing-here"),
     ] {
         let (crawler, _) = fetch(routes.clone(), path, SLACK).await;
@@ -218,5 +223,23 @@ async fn routes_that_do_not_redirect_get_no_preview() {
         assert!(!matches!(crawler, FlowRouterResult::Html(..)), "{name}: {crawler}");
         assert_eq!(outcome(&crawler), outcome(&person), "{name}");
         assert!(!outcome(&crawler).contains("Spring sale"), "{name}");
+    }
+}
+
+/// A route disabled by a system admin goes to the blocked page with the
+/// `admin` reason, for people and crawlers alike, and is never redirected.
+#[tokio::test]
+async fn admin_blocked_routes_get_the_blocked_page_with_the_admin_reason() {
+    let mut disabled = preview_route();
+    disabled.status = RouteStatus::Blocked(BlockedReason::Resoned("admin".into()));
+    for user_agent in [CHROME, SLACK] {
+        let (result, _) = fetch(vec![disabled.clone()], "sale", user_agent).await;
+        match result {
+            FlowRouterResult::Proxied(uri, status) => {
+                assert_eq!(uri.to_string(), "https://shortas.example/blocked?reason=admin");
+                assert_eq!(status, StatusCode::GONE);
+            }
+            other => panic!("expected the blocked page, got {other}"),
+        }
     }
 }

@@ -176,6 +176,11 @@ pub trait RouteRepository: Send + Sync {
     /// Get routes by owner ID.
     async fn get_by_owner(&self, owner_id: &str, limit: i32) -> Result<Vec<Route>>;
 
+    /// IDs of the main routes `owner_id` owns: in workspaces they are the
+    /// Owner of, plus their routes without a workspace. Ordered by id, the
+    /// `limit` after `after`.
+    async fn owned_route_ids(&self, owner_id: &str, after: Option<Uuid>, limit: i64) -> Result<Vec<Uuid>>;
+
     /// Count routes for workspace.
     async fn count_by_workspace(&self, workspace_id: Uuid) -> Result<i64>;
 

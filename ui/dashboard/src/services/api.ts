@@ -8,6 +8,24 @@ import {
   denialOf, EntitlementKey, EntitlementValue, EntitlementValues, upgradeMessage, UPGRADE_REQUIRED_EVENT,
 } from '../utils/plans';
 
+/** Dispatched on `window` when the API refuses a request because a system administrator blocked the account. */
+export const ACCOUNT_SUSPENDED_EVENT = 'shortas:account-suspended';
+
+/** Whether a failed request was refused because the account is suspended. */
+export const isAccountSuspended = (error: unknown): boolean =>
+  (error as { response?: { status?: number; data?: { code?: string } } })?.response?.status === 403 &&
+  (error as { response?: { data?: { code?: string } } }).response?.data?.code === 'ACCOUNT_SUSPENDED';
+
+/** The signed-in user as the API sees them. */
+export interface CurrentUser {
+  id: string;
+  email?: string;
+  name?: string;
+  is_admin: boolean;
+  /** A system administrator blocked the account. */
+  is_blocked: boolean;
+}
+
 // API base URLs (runtime from env.js when in Docker)
 const PROXY_API_URL = getProxyApiUrl();
 const ROUTER_API_URL = `${PROXY_API_URL}/api/v1`;
@@ -76,6 +94,11 @@ const createApiInstance = (baseURL: string): AxiosInstance => {
       if (denial) {
         error.response.data.message = upgradeMessage(denial);
         window.dispatchEvent(new CustomEvent(UPGRADE_REQUIRED_EVENT, { detail: denial }));
+      }
+      // A system administrator blocked the account: the app shows the
+      // suspended screen instead of the dashboard.
+      if (isAccountSuspended(error)) {
+        window.dispatchEvent(new CustomEvent(ACCOUNT_SUSPENDED_EVENT));
       }
       return Promise.reject(error);
     }
@@ -216,6 +239,10 @@ export interface RouteDto {
   };
   /** Served as blocked: the workspace Owner's plan allows fewer routes. */
   suspendedByPlan?: boolean;
+  /** Blocked by a system administrator; only an administrator can lift it. */
+  adminBlocked?: boolean;
+  /** Why the route's own status is Blocked: the threat type of a safety check. */
+  blockReason?: string;
 }
 
 /** Order of the route list: newest first, oldest first, or by link A to Z. */
@@ -973,11 +1000,6 @@ export const apiService = {
       return response.data;
     },
 
-    unblock: async (id: string): Promise<RouteDto> => {
-      const response = await routerApi.post(`/routes/${id}/unblock`);
-      return response.data;
-    },
-
     suggestLink: async (domainId: string): Promise<{ link: string }> => {
       const response = await routerApi.get('/routes/suggest-link', { params: { domainId } });
       return response.data;
@@ -1505,6 +1527,15 @@ export const apiService = {
 
   // User initialization
   user: {
+    /** The one call a suspended account may still make. */
+    me: async (): Promise<CurrentUser> => {
+      if (useMockData) {
+        return { id: 'mock-user', is_admin: false, is_blocked: false };
+      }
+      const response = await routerApi.get('/user/me');
+      return response.data;
+    },
+
     initialize: async (): Promise<InitializationResponse> => {
       if (useMockData) {
         await delay(500);

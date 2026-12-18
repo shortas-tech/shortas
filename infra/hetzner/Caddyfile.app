@@ -9,3 +9,8 @@
 {$API_HOSTNAME} {
 	reverse_proxy api:8080
 }
+
+{$ADMIN_HOSTNAME} {
+	header X-Robots-Tag "noindex, nofollow"
+	reverse_proxy admin:80
+}

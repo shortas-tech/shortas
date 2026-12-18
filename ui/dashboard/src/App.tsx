@@ -6,7 +6,7 @@ import './App.css';
 import './components/DesignSystem.css';
 import keycloak, { keycloakInitOptions, initializeKeycloak, keycloakLoginOptions } from './config/keycloak';
 import { useMockData } from './config/development';
-import { apiService } from './services/api';
+import { apiService, ACCOUNT_SUSPENDED_EVENT, isAccountSuspended } from './services/api';
 import { ThemeProvider } from './contexts/ThemeContext';
 import { AlertProvider, useAlert } from './contexts/AlertContext';
 import { WorkspaceProvider } from './contexts/WorkspaceContext';
@@ -24,6 +24,7 @@ import Layout from './components/LayoutUnified';
 import LoadingSpinner from './components/LoadingSpinner';
 import LoggedOut from './components/LoggedOut';
 import KeycloakError from './components/KeycloakError';
+import AccountSuspended from './components/AccountSuspended';
 import InitializationWizard from './components/InitializationWizard';
 import InviteAccept from './components/InviteAccept';
 
@@ -46,6 +47,15 @@ function AppContent() {
     needsInitialization: false,
     checkingInitialization: true,
   });
+  // A system administrator blocked the account: nothing but the suspended
+  // screen is shown, and no workspace data is loaded.
+  const [suspended, setSuspended] = useState(false);
+
+  useEffect(() => {
+    const onSuspended = () => setSuspended(true);
+    window.addEventListener(ACCOUNT_SUSPENDED_EVENT, onSuspended);
+    return () => window.removeEventListener(ACCOUNT_SUSPENDED_EVENT, onSuspended);
+  }, []);
 
   useEffect(() => {
     const initKeycloak = async () => {
@@ -92,6 +102,22 @@ function AppContent() {
           });
         }, 60000); // Refresh every minute
 
+        // A suspended account may only read its own profile: check it first,
+        // so nothing else is requested.
+        const me = await apiService.user.me().catch(() => null);
+        if (me?.is_blocked) {
+          setSuspended(true);
+          setState({
+            keycloakInitialized: true,
+            authenticated: true,
+            loading: false,
+            error: null,
+            needsInitialization: false,
+            checkingInitialization: false,
+          });
+          return;
+        }
+
         // Check if user needs to go through setup wizard
         try {
           console.log('Checking if user needs initialization...');
@@ -116,6 +142,9 @@ function AppContent() {
           });
         } catch (error) {
           console.error('Failed to check initialization status:', error);
+          if (isAccountSuspended(error)) {
+            setSuspended(true);
+          }
           // On error, assume user needs initialization to be safe
           setState({
             keycloakInitialized: true,
@@ -144,6 +173,10 @@ function AppContent() {
 
   if (state.loading || state.checkingInitialization) {
     return <LoadingSpinner message={state.loading ? "Initializing authentication..." : "Checking setup status..."} />;
+  }
+
+  if (state.authenticated && suspended) {
+    return <AccountSuspended />;
   }
 
   if (state.error) {

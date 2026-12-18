@@ -1,5 +1,8 @@
 //! Repository implementations using SQLx.
 
+pub mod admin_repo;
+pub(crate) mod admin_query;
+pub(crate) mod audit_log;
 pub mod certificate_repo;
 pub mod conversion_repo;
 pub mod domain_repo;
@@ -14,6 +17,7 @@ pub mod subscription_repo;
 pub mod user_repo;
 pub mod workspace_repo;
 
+pub use admin_repo::*;
 pub use certificate_repo::*;
 pub use conversion_repo::*;
 pub use domain_repo::*;

@@ -153,7 +153,7 @@ Changing rules replaces all of them, so the assistant reads the current rules fi
 - **Rate limit**: your assistants and your dashboard share one budget of 300 requests a minute.
 - **QR codes** are designed and saved in the dashboard. The assistant can fetch a saved QR code but cannot create one.
 
-The assistant cannot delete links, block or unblock them, change their short path or domain, or manage domains, workspaces, members, invitations, conversions or plans. Use the dashboard for those.
+The assistant cannot delete links, change their short path or domain, or manage domains, workspaces, members, invitations, conversions or plans. Use the dashboard for those. Nor can it block or unblock links: only a system administrator can.
 
 ## Troubleshooting
 

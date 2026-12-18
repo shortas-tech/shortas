@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, Copy, Edit, Plus, QrCode, ShieldOff, Trash2 } from 'lucide-react';
+import { ChevronLeft, Copy, Edit, Plus, QrCode, Trash2 } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { apiService, DomainDto, RouteDto } from '../../services/api';
 import { useAlert } from '../../contexts/AlertContext';
@@ -21,7 +21,6 @@ import {
   ClicksPeriod,
   DEFAULT_ROUTES_QUERY,
   RoutesQuery,
-  isRouteBlocked,
   shortUrl,
 } from './routeHelpers';
 
@@ -374,27 +373,6 @@ const RoutesPage: React.FC = () => {
     }
   };
 
-  const handleUnblockRoute = async (route: RouteDto) => {
-    if (!route.id) {
-      showToast('Cannot unblock route: missing ID', 'error');
-      return;
-    }
-    const confirmed = await showConfirm(
-      `Are you sure you want to unblock the route "${route.link}"? This will make it active again.`,
-      'Unblock route',
-      { confirmLabel: 'Unblock', variant: 'primary' }
-    );
-    if (!confirmed) return;
-    try {
-      await apiService.routes.unblock(route.id);
-      await data.reload();
-      showToast('Route unblocked successfully', 'success');
-    } catch (err) {
-      console.error('Failed to unblock route:', err);
-      showToast('Failed to unblock route. Please try again.', 'error');
-    }
-  };
-
   // Routes the plan keeps active, among those loaded: what a suspended one can swap with.
   const activeRoutes = data.routes.filter((r) => r.id && !r.suspendedByPlan);
 
@@ -417,9 +395,6 @@ const RoutesPage: React.FC = () => {
           { key: 'qr', label: 'QR Code', icon: <QrCode size={14} />, onSelect: () => handleOpenQr(route) },
           ...(!readOnly
             ? [{ key: 'edit', label: 'Edit', icon: <Edit size={14} />, onSelect: () => handleEditRoute(route) }]
-            : []),
-          ...(!readOnly && isRouteBlocked(route.status)
-            ? [{ key: 'unblock', label: 'Unblock', icon: <ShieldOff size={14} />, onSelect: () => handleUnblockRoute(route) }]
             : []),
         ],
       },

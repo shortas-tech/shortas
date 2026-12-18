@@ -13,7 +13,9 @@ import {
   ROUTES_PAGE_SIZE,
   RouteStatusFilter,
   RoutesQuery,
+  blockNote,
   displayDest,
+  effectiveStatus,
   statusBadgeClass,
   statusLabel,
 } from './routeHelpers';
@@ -155,7 +157,9 @@ const Pagination: React.FC<{ page: number; totalCount: number; onPage: (page: nu
 
 const StatusBadges: React.FC<{ route: RouteDto }> = ({ route }) => (
   <>
-    <span className={`badge ${statusBadgeClass(route.status)}`}>{statusLabel(route.status)}</span>
+    <span className={`badge ${statusBadgeClass(effectiveStatus(route))}`} title={blockNote(route) ?? undefined}>
+      {statusLabel(effectiveStatus(route))}
+    </span>
     {route.suspendedByPlan && (
       <SuspendedBadge title="Served as blocked: the Owner's plan allows fewer routes. Upgrade or swap to restore it." />
     )}
@@ -360,6 +364,9 @@ const RoutesList: React.FC<RoutesListProps> = ({
                       {displayDest(route.dest)}
                     </span>
                   </div>
+                  {blockNote(route) && (
+                    <div className="rp-block-note" data-testid="route-block-note">{blockNote(route)}</div>
+                  )}
                 </div>
                 {clicksShown && (
                   <div className="rp-route-card-clicks">

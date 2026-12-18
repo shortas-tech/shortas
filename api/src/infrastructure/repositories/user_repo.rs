@@ -30,27 +30,31 @@ impl PgUserRepository {
             name,
             created_at,
             updated_at,
+            blocked_at: row.try_get("blocked_at").ok().flatten(),
+            is_admin: row.try_get("is_admin").unwrap_or(false),
         })
     }
 }
 
 #[async_trait]
 impl UserRepository for PgUserRepository {
-    async fn upsert<'a>(&self, id: &str, email: &str, name: Option<&'a str>) -> Result<User> {
+    async fn upsert<'a>(&self, id: &str, email: &str, name: Option<&'a str>, is_admin: bool) -> Result<User> {
         sqlx::query(
             r#"
-            INSERT INTO users (id, email, name, plan_id, created_at, updated_at)
-            VALUES ($1, $2, $3, (SELECT id FROM plans WHERE is_default), NOW(), NOW())
+            INSERT INTO users (id, email, name, plan_id, is_admin, created_at, updated_at)
+            VALUES ($1, $2, $3, (SELECT id FROM plans WHERE is_default), $4, NOW(), NOW())
             -- The plan is set only on first sight; later upserts keep it.
             ON CONFLICT (id) DO UPDATE
                 SET email = EXCLUDED.email,
                     name = EXCLUDED.name,
+                    is_admin = EXCLUDED.is_admin,
                     updated_at = NOW()
             "#,
         )
         .bind(id)
         .bind(email)
         .bind(name)
+        .bind(is_admin)
         .execute(&self.pool)
         .await
         .map_err(|e| ApiError::internal(e.to_string()))?;
@@ -105,6 +109,15 @@ impl UserRepository for PgUserRepository {
 
         Ok(rows.iter().filter_map(|r| Self::map_row(r).ok()).collect())
     }
+
+    async fn is_blocked(&self, id: &str) -> Result<bool> {
+        let blocked: Option<bool> = sqlx::query_scalar("SELECT blocked_at IS NOT NULL FROM users WHERE id = $1")
+            .bind(id)
+            .fetch_optional(&self.pool)
+            .await
+            .map_err(|e| ApiError::internal(e.to_string()))?;
+        Ok(blocked.unwrap_or(false))
+    }
 }
 
 #[cfg(test)]
@@ -124,13 +137,32 @@ mod tests {
         let email = format!("{id}@example.test");
         let _guard = crate::infrastructure::repositories::plan_repo::tests::DEFAULT_PLAN.read().await;
 
-        users.upsert(&id, &email, None).await.unwrap();
+        users.upsert(&id, &email, None, false).await.unwrap();
         let assigned = plans.user_plan(&id).await.unwrap().unwrap().plan;
         assert!(assigned.is_default);
 
         let other = plans.list().await.unwrap().into_iter().find(|p| !p.is_default).unwrap();
-        plans.set_user_plan(&id, other.id).await.unwrap();
-        users.upsert(&id, &email, Some("Renamed")).await.unwrap();
+        plans.set_user_plan(&id, other.id, &crate::domain::entities::Actor::new("admin", None)).await.unwrap();
+        users.upsert(&id, &email, Some("Renamed"), false).await.unwrap();
         assert_eq!(plans.user_plan(&id).await.unwrap().unwrap().plan.id, other.id);
+    }
+
+    #[tokio::test]
+    #[ignore = "needs PostgreSQL"]
+    async fn upsert_records_the_admin_role_and_blocks_are_read_back() {
+        let pool = test_pool().await;
+        let users = PgUserRepository::new(pool.clone());
+        let id = uuid::Uuid::new_v4().to_string();
+        let email = format!("{id}@example.test");
+        let _guard = crate::infrastructure::repositories::plan_repo::tests::DEFAULT_PLAN.read().await;
+
+        assert!(users.upsert(&id, &email, None, true).await.unwrap().is_admin);
+        assert!(!users.upsert(&id, &email, None, false).await.unwrap().is_admin, "a role taken away is forgotten");
+
+        assert!(!users.is_blocked(&id).await.unwrap());
+        assert!(!users.is_blocked("nobody").await.unwrap());
+        sqlx::query("UPDATE users SET blocked_at = NOW() WHERE id = $1").bind(&id).execute(&pool).await.unwrap();
+        assert!(users.is_blocked(&id).await.unwrap());
+        assert!(users.get_by_id(&id).await.unwrap().unwrap().blocked_at.is_some());
     }
 }

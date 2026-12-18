@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 
 use super::{plan_limits, plan_repo, route_coverage};
 use crate::domain::entities::{
-    ApiError, BlockedReason, OutboxMessage, DestinationFormat, Result, Route, RouteProperties, RouteStatus,
+    ApiError, OutboxMessage, DestinationFormat, Result, Route, RouteProperties, RouteStatus,
     RoutingPolicy, RoutingTerminal,
 };
 use crate::domain::traits::{PaginatedResult, RouteFilters, RouteInfo, RouteRepository};
@@ -33,8 +33,8 @@ impl PgRouteRepository {
 
         sqlx::query(
             r#"
-            INSERT INTO routes (id, switch, link, dest, dest_format, code, ttl, status, terminal, policy_json, domain_id)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+            INSERT INTO routes (id, switch, link, dest, dest_format, code, ttl, status, terminal, policy_json, domain_id, status_reason)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
             "#,
         )
         .bind(route.id)
@@ -48,6 +48,7 @@ impl PgRouteRepository {
         .bind(format!("{:?}", route.terminal))
         .bind(&policy_json)
         .bind(route.domain_id)
+        .bind(route.status.reason())
         .execute(&mut **tx)
         .await
         .map_err(|e| ApiError::internal(e.to_string()))?;
@@ -176,10 +177,7 @@ impl PgRouteRepository {
             _ => RoutingTerminal::External,
         };
 
-        let status = match status_str.as_str() {
-            "Blocked" => RouteStatus::Blocked(BlockedReason::Unknown),
-            _ => RouteStatus::Active,
-        };
+        let status = RouteStatus::from_stored(&status_str, row.try_get("status_reason").ok().flatten());
 
         let policy: RoutingPolicy = serde_json::from_str(&policy_json).unwrap_or_default();
 
@@ -197,6 +195,12 @@ impl PgRouteRepository {
             properties,
             domain_id,
             suspended_by_plan: row.try_get("suspended_by_plan").unwrap_or(false),
+            admin_blocked: row
+                .try_get::<Option<chrono::DateTime<chrono::Utc>>, _>("admin_blocked_at")
+                .ok()
+                .flatten()
+                .is_some(),
+            owner_blocked: row.try_get("owner_blocked").unwrap_or(false),
         })
     }
 
@@ -270,7 +274,11 @@ impl RouteRepository for PgRouteRepository {
                    p.owner_id, p.creator_id, p.workspace_id,
                    p.scripts_json, p.tags_json, p.custom_json, p.native_json,
                    p.bundling_json, p.qr_settings_json, p.opengraph, p.allow_debug, p.conversion_opt_out, p.track_conversions,
-                   p.og_title, p.og_description, p.og_image_url
+                   p.og_title, p.og_description, p.og_image_url,
+                   EXISTS (SELECT 1 FROM users bu WHERE bu.blocked_at IS NOT NULL AND bu.id = COALESCE(
+                       (SELECT uw.user_id FROM user_workspaces uw
+                        WHERE uw.workspace_id::text = LOWER(p.workspace_id) AND uw.role = 'Owner' LIMIT 1),
+                       p.owner_id)) AS owner_blocked
             FROM routes r
             LEFT JOIN route_properties p ON r.id = p.route_id
             WHERE r.id = $1
@@ -331,7 +339,11 @@ impl RouteRepository for PgRouteRepository {
                    p.owner_id, p.creator_id, p.workspace_id,
                    p.scripts_json, p.tags_json, p.custom_json, p.native_json,
                    p.bundling_json, p.qr_settings_json, p.opengraph, p.allow_debug, p.conversion_opt_out, p.track_conversions,
-                   p.og_title, p.og_description, p.og_image_url
+                   p.og_title, p.og_description, p.og_image_url,
+                   EXISTS (SELECT 1 FROM users bu WHERE bu.blocked_at IS NOT NULL AND bu.id = COALESCE(
+                       (SELECT uw.user_id FROM user_workspaces uw
+                        WHERE uw.workspace_id::text = LOWER(p.workspace_id) AND uw.role = 'Owner' LIMIT 1),
+                       p.owner_id)) AS owner_blocked
             FROM routes r
             LEFT JOIN route_properties p ON r.id = p.route_id
             JOIN route_domains d ON r.domain_id = d.id
@@ -399,7 +411,11 @@ impl RouteRepository for PgRouteRepository {
                    p.owner_id, p.creator_id, p.workspace_id,
                    p.scripts_json, p.tags_json, p.custom_json, p.native_json,
                    p.bundling_json, p.qr_settings_json, p.opengraph, p.allow_debug, p.conversion_opt_out, p.track_conversions,
-                   p.og_title, p.og_description, p.og_image_url
+                   p.og_title, p.og_description, p.og_image_url,
+                   EXISTS (SELECT 1 FROM users bu WHERE bu.blocked_at IS NOT NULL AND bu.id = COALESCE(
+                       (SELECT uw.user_id FROM user_workspaces uw
+                        WHERE uw.workspace_id::text = LOWER(p.workspace_id) AND uw.role = 'Owner' LIMIT 1),
+                       p.owner_id)) AS owner_blocked
             FROM routes r
             LEFT JOIN route_properties p ON r.id = p.route_id
             WHERE r.switch = 'main'
@@ -475,7 +491,7 @@ impl RouteRepository for PgRouteRepository {
             r#"
             UPDATE routes
             SET dest = $2, dest_format = $3, code = $4, ttl = $5, status = $6,
-                terminal = $7, policy_json = $8, updated_at = NOW()
+                terminal = $7, policy_json = $8, status_reason = $9, updated_at = NOW()
             WHERE id = $1
             "#,
         )
@@ -487,6 +503,7 @@ impl RouteRepository for PgRouteRepository {
         .bind(route.status.as_str())
         .bind(format!("{:?}", route.terminal))
         .bind(&policy_json)
+        .bind(route.status.reason())
         .execute(&mut *tx)
         .await
         .map_err(|e| ApiError::internal(e.to_string()))?;
@@ -753,6 +770,20 @@ impl RouteRepository for PgRouteRepository {
         Ok(row.try_get::<i64, _>("count").unwrap_or(0))
     }
 
+    async fn owned_route_ids(&self, owner_id: &str, after: Option<Uuid>, limit: i64) -> Result<Vec<Uuid>> {
+        let sql = format!(
+            "SELECT id FROM ({}) owned WHERE $2::uuid IS NULL OR id > $2 ORDER BY id LIMIT $3",
+            plan_limits::OWNED_ROUTES
+        );
+        sqlx::query_scalar(&sql)
+            .bind(owner_id)
+            .bind(after)
+            .bind(limit)
+            .fetch_all(&self.pool)
+            .await
+            .map_err(|e| ApiError::internal(e.to_string()))
+    }
+
     async fn get_by_owner(&self, owner_id: &str, limit: i32) -> Result<Vec<Route>> {
         let rows = sqlx::query(
             r#"
@@ -761,7 +792,11 @@ impl RouteRepository for PgRouteRepository {
                    p.owner_id, p.creator_id, p.workspace_id,
                    p.scripts_json, p.tags_json, p.custom_json, p.native_json,
                    p.bundling_json, p.qr_settings_json, p.opengraph, p.allow_debug, p.conversion_opt_out, p.track_conversions,
-                   p.og_title, p.og_description, p.og_image_url
+                   p.og_title, p.og_description, p.og_image_url,
+                   EXISTS (SELECT 1 FROM users bu WHERE bu.blocked_at IS NOT NULL AND bu.id = COALESCE(
+                       (SELECT uw.user_id FROM user_workspaces uw
+                        WHERE uw.workspace_id::text = LOWER(p.workspace_id) AND uw.role = 'Owner' LIMIT 1),
+                       p.owner_id)) AS owner_blocked
             FROM routes r
             LEFT JOIN route_properties p ON r.id = p.route_id
             WHERE p.owner_id = $1 AND r.switch = 'main'
@@ -819,14 +854,14 @@ impl RouteRepository for PgRouteRepository {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
-    use crate::domain::entities::ErrorCode;
+    use crate::domain::entities::{BlockedReason, ErrorCode};
     use crate::domain::traits::RouteSort;
     use crate::infrastructure::repositories::conversion_repo::tests::test_pool;
     use crate::infrastructure::repositories::plan_repo::tests::{insert_user, owned_workspace};
 
-    fn route_for(owner: &str, workspace: Uuid, switch: &str) -> Route {
+    pub(crate) fn route_for(owner: &str, workspace: Uuid, switch: &str) -> Route {
         Route {
             id: Uuid::new_v4(),
             switch: switch.into(),
@@ -846,6 +881,38 @@ mod tests {
             .fetch_one(pool)
             .await
             .unwrap()
+    }
+
+    #[tokio::test]
+    #[ignore = "needs PostgreSQL"]
+    async fn block_reason_and_block_flags_are_read_back() {
+        let pool = test_pool().await;
+        let repo = PgRouteRepository::new(pool.clone());
+        let owner = insert_user(&pool).await;
+        let team = owned_workspace(&pool, &owner, "User").await;
+
+        // A member's route in the owner's workspace counts as the owner's.
+        let member = insert_user(&pool).await;
+        let mut route = route_for(&member, team, "main");
+        route.status = RouteStatus::Blocked(BlockedReason::Reasoned("MALWARE".into()));
+        let saved = repo.create(&route, None).await.unwrap();
+        assert_eq!(saved.status, route.status, "the threat type is kept");
+        assert!(!saved.admin_blocked && !saved.owner_blocked);
+
+        sqlx::query("UPDATE routes SET admin_blocked_at = NOW() WHERE id = $1").bind(saved.id).execute(&pool).await.unwrap();
+        sqlx::query("UPDATE users SET blocked_at = NOW() WHERE id = $1").bind(&owner).execute(&pool).await.unwrap();
+        let reloaded = repo.get_by_id(saved.id).await.unwrap().unwrap();
+        assert!(reloaded.admin_blocked && reloaded.owner_blocked);
+
+        // An update keeps the reason and leaves the admin block alone.
+        let updated = repo.update(&Route { admin_blocked: false, ..reloaded }).await.unwrap();
+        assert_eq!(updated.status, route.status);
+        assert!(updated.admin_blocked);
+
+        // Unblocking the member blocks nothing: only the workspace Owner counts.
+        sqlx::query("UPDATE users SET blocked_at = NULL WHERE id = $1").bind(&owner).execute(&pool).await.unwrap();
+        sqlx::query("UPDATE users SET blocked_at = NOW() WHERE id = $1").bind(&member).execute(&pool).await.unwrap();
+        assert!(!repo.get_by_id(saved.id).await.unwrap().unwrap().owner_blocked);
     }
 
     #[tokio::test]

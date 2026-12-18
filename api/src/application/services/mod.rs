@@ -2,6 +2,7 @@
 
 pub mod analytics_access;
 pub mod billing_service;
+pub mod blocked_users;
 pub mod conversion_service;
 pub mod conversion_stats;
 pub mod coverage_sync;
@@ -16,6 +17,7 @@ pub mod workspace_access;
 
 pub use analytics_access::*;
 pub use billing_service::*;
+pub use blocked_users::*;
 pub use conversion_service::*;
 pub use conversion_stats::*;
 pub use coverage_sync::*;

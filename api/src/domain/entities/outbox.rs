@@ -61,6 +61,9 @@ pub enum OutboxMessageType {
     SyncDomainRoutes,
     /// Re-send one route whose own plan suspension changed.
     SyncRoute,
+    /// Re-send every main route of the workspaces a user owns, after a system
+    /// admin blocked or unblocked them.
+    ReconcileOwnerBlock,
 }
 
 impl OutboxMessageType {
@@ -77,6 +80,7 @@ impl OutboxMessageType {
             OutboxMessageType::ReconcileEntitlements => "ReconcileEntitlements",
             OutboxMessageType::SyncDomainRoutes => "SyncDomainRoutes",
             OutboxMessageType::SyncRoute => "SyncRoute",
+            OutboxMessageType::ReconcileOwnerBlock => "ReconcileOwnerBlock",
         }
     }
 
@@ -93,6 +97,7 @@ impl OutboxMessageType {
             "ReconcileEntitlements" => Some(OutboxMessageType::ReconcileEntitlements),
             "SyncDomainRoutes" => Some(OutboxMessageType::SyncDomainRoutes),
             "SyncRoute" => Some(OutboxMessageType::SyncRoute),
+            "ReconcileOwnerBlock" => Some(OutboxMessageType::ReconcileOwnerBlock),
             _ => None,
         }
     }
@@ -248,6 +253,17 @@ impl OutboxMessage {
         message
     }
 
+    /// Create a message to re-send the routes of every workspace `user_id`
+    /// owns, after their block changed. Retried until delivered.
+    pub fn reconcile_owner_block(user_id: &str) -> Self {
+        let mut message = Self::new(
+            OutboxMessageType::ReconcileOwnerBlock,
+            serde_json::json!({ "user_id": user_id }),
+        );
+        message.max_retries = i32::MAX;
+        message
+    }
+
     /// Create a message to publish a notification event. `idempotency_key`
     /// is set to this outbox message's own id if not already set on `event`.
     pub fn publish_notification_event(event: NotificationEvent) -> Self {
@@ -373,10 +389,12 @@ mod tests {
         let domain = OutboxMessage::sync_domain_routes(domain_id);
         let route_id = Uuid::new_v4();
         let route = OutboxMessage::sync_route(route_id);
+        let owner_block = OutboxMessage::reconcile_owner_block("user-2");
         for (message, kind) in [
             (&owner, OutboxMessageType::ReconcileEntitlements),
             (&domain, OutboxMessageType::SyncDomainRoutes),
             (&route, OutboxMessageType::SyncRoute),
+            (&owner_block, OutboxMessageType::ReconcileOwnerBlock),
         ] {
             assert_eq!(message.message_type, kind);
             assert_eq!(OutboxMessageType::from_str(kind.as_str()), Some(kind));
@@ -385,5 +403,6 @@ mod tests {
         assert_eq!(owner.payload["owner_id"], "user-1");
         assert_eq!(domain.payload["domain_id"], domain_id.to_string());
         assert_eq!(route.payload["route_id"], route_id.to_string());
+        assert_eq!(owner_block.payload["user_id"], "user-2");
     }
 }

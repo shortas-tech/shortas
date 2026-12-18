@@ -9,9 +9,9 @@ use tracing::warn;
 use uuid::Uuid;
 
 use super::conversion_repo::queue_propagation;
-use super::{plan_limits, route_coverage};
+use super::{audit_log, plan_limits, route_coverage};
 use crate::domain::entities::{
-    ApiError, BillingInterval, EntitlementGrant, EntitlementKey, EntitlementValue, Entitlements,
+    actions, Actor, ApiError, AuditEntry, AuditTarget, BillingInterval, EntitlementGrant, EntitlementKey, EntitlementValue, Entitlements,
     OutboxMessage, Plan, PlanPrice, ResourceUsage, Result,
 };
 use crate::domain::traits::{PlanInput, PlanRepository, SuspendableKind, SuspensionChanges, UserPlan};
@@ -75,6 +75,27 @@ fn is_violation(e: &sqlx::Error, code: &str) -> bool {
 
 const UNIQUE_VIOLATION: &str = "23505";
 const FOREIGN_KEY_VIOLATION: &str = "23503";
+
+/// A plan as an admin submitted it, for the audit log.
+fn input_json(input: &PlanInput) -> serde_json::Value {
+    let entitlements: serde_json::Map<String, serde_json::Value> =
+        input.entitlements.iter().map(|(k, v)| (k.as_str().to_string(), v.to_json())).collect();
+    serde_json::json!({
+        "key": input.key,
+        "name": input.name,
+        "price": input.price.as_ref().map(|p| serde_json::json!({
+            "amountCents": p.amount_cents,
+            "currency": p.currency,
+            "interval": p.interval.as_str(),
+        })),
+        "isDefault": input.is_default,
+        "entitlements": entitlements,
+    })
+}
+
+fn plan_json(plan: &Option<Plan>) -> Option<serde_json::Value> {
+    plan.as_ref().and_then(|p| serde_json::to_value(p).ok())
+}
 
 /// Queue an outbox message in the caller's transaction.
 pub(crate) async fn queue_message(tx: &mut Transaction<'_, Postgres>, message: &OutboxMessage) -> Result<()> {
@@ -220,7 +241,8 @@ impl PgPlanRepository {
         Ok(())
     }
 
-    async fn write_plan(&self, id: Uuid, input: &PlanInput, create: bool) -> Result<Plan> {
+    async fn write_plan(&self, id: Uuid, input: &PlanInput, create: bool, actor: &Actor) -> Result<Plan> {
+        let before = if create { None } else { plan_json(&self.get(id).await?) };
         let mut tx = self.pool.begin().await.map_err(db_err)?;
 
         if !create {
@@ -280,6 +302,9 @@ impl PgPlanRepository {
         if !create {
             queue_reconcile_for_plan(&mut tx, id).await?;
         }
+        let action = if create { actions::PLAN_CREATE } else { actions::PLAN_UPDATE };
+        let entry = AuditEntry::new(actor, action, AuditTarget::Plan, id.to_string(), before, Some(input_json(input)));
+        audit_log::record(&mut tx, &entry).await?;
         tx.commit().await.map_err(db_err)?;
 
         self.get(id).await?.ok_or_else(|| ApiError::internal("Plan vanished after save"))
@@ -322,15 +347,16 @@ impl PlanRepository for PgPlanRepository {
         Ok(self.plans_where("WHERE id = $1", Some(id)).await?.pop())
     }
 
-    async fn create(&self, input: &PlanInput) -> Result<Plan> {
-        self.write_plan(Uuid::new_v4(), input, true).await
+    async fn create(&self, input: &PlanInput, actor: &Actor) -> Result<Plan> {
+        self.write_plan(Uuid::new_v4(), input, true, actor).await
     }
 
-    async fn update(&self, id: Uuid, input: &PlanInput) -> Result<Plan> {
-        self.write_plan(id, input, false).await
+    async fn update(&self, id: Uuid, input: &PlanInput, actor: &Actor) -> Result<Plan> {
+        self.write_plan(id, input, false, actor).await
     }
 
-    async fn delete(&self, id: Uuid) -> Result<()> {
+    async fn delete(&self, id: Uuid, actor: &Actor) -> Result<()> {
+        let before = plan_json(&self.get(id).await?);
         let mut tx = self.pool.begin().await.map_err(db_err)?;
         let is_default: Option<bool> = sqlx::query_scalar("SELECT is_default FROM plans WHERE id = $1 FOR UPDATE")
             .bind(id)
@@ -353,6 +379,8 @@ impl PlanRepository for PgPlanRepository {
                     db_err(e)
                 }
             })?;
+        let entry = AuditEntry::new(actor, actions::PLAN_DELETE, AuditTarget::Plan, id.to_string(), before, None);
+        audit_log::record(&mut tx, &entry).await?;
         tx.commit().await.map_err(db_err)
     }
 
@@ -375,9 +403,15 @@ impl PlanRepository for PgPlanRepository {
         Ok(Some(UserPlan { plan, grants }))
     }
 
-    async fn set_user_plan(&self, user_id: &str, plan_id: Uuid) -> Result<()> {
+    async fn set_user_plan(&self, user_id: &str, plan_id: Uuid, actor: &Actor) -> Result<()> {
         let mut tx = self.pool.begin().await.map_err(db_err)?;
-        let updated = sqlx::query("UPDATE users SET plan_id = $2, updated_at = NOW() WHERE id = $1")
+        let before: Option<Uuid> = sqlx::query_scalar("SELECT plan_id FROM users WHERE id = $1 FOR UPDATE")
+            .bind(user_id)
+            .fetch_optional(&mut *tx)
+            .await
+            .map_err(db_err)?
+            .ok_or_else(|| ApiError::not_found("User", user_id))?;
+        sqlx::query("UPDATE users SET plan_id = $2, updated_at = NOW() WHERE id = $1")
             .bind(user_id)
             .bind(plan_id)
             .execute(&mut *tx)
@@ -389,10 +423,16 @@ impl PlanRepository for PgPlanRepository {
                     db_err(e)
                 }
             })?;
-        if updated.rows_affected() == 0 {
-            return Err(ApiError::not_found("User", user_id));
-        }
         queue_message(&mut tx, &OutboxMessage::reconcile_entitlements(user_id)).await?;
+        let entry = AuditEntry::new(
+            actor,
+            actions::USER_PLAN_SET,
+            AuditTarget::User,
+            user_id,
+            Some(serde_json::json!({ "planId": before })),
+            Some(serde_json::json!({ "planId": plan_id })),
+        );
+        audit_log::record(&mut tx, &entry).await?;
         tx.commit().await.map_err(db_err)
     }
 
@@ -401,9 +441,17 @@ impl PlanRepository for PgPlanRepository {
         user_id: &str,
         key: EntitlementKey,
         value: EntitlementValue,
-        created_by: &str,
+        actor: &Actor,
     ) -> Result<EntitlementGrant> {
+        let created_by = actor.id.as_str();
         let mut tx = self.pool.begin().await.map_err(db_err)?;
+        let before: Option<serde_json::Value> =
+            sqlx::query_scalar("SELECT value FROM user_entitlement_grants WHERE user_id = $1 AND key = $2 FOR UPDATE")
+                .bind(user_id)
+                .bind(key.as_str())
+                .fetch_optional(&mut *tx)
+                .await
+                .map_err(db_err)?;
         let row = sqlx::query(
             "INSERT INTO user_entitlement_grants (user_id, key, value, created_by) VALUES ($1, $2, $3, $4) \
              ON CONFLICT (user_id, key) DO UPDATE \
@@ -424,22 +472,40 @@ impl PlanRepository for PgPlanRepository {
             }
         })?;
         queue_message(&mut tx, &OutboxMessage::reconcile_entitlements(user_id)).await?;
+        let entry = AuditEntry::new(
+            actor,
+            actions::USER_GRANT_SET,
+            AuditTarget::User,
+            user_id,
+            Some(serde_json::json!({ key.as_str(): before })),
+            Some(serde_json::json!({ key.as_str(): value.to_json() })),
+        );
+        audit_log::record(&mut tx, &entry).await?;
         tx.commit().await.map_err(db_err)?;
         Self::map_grant(&row)?.ok_or_else(|| ApiError::internal("Saved grant could not be read"))
     }
 
-    async fn delete_grant(&self, user_id: &str, key: EntitlementKey) -> Result<bool> {
+    async fn delete_grant(&self, user_id: &str, key: EntitlementKey, actor: &Actor) -> Result<bool> {
         let mut tx = self.pool.begin().await.map_err(db_err)?;
-        let deleted = sqlx::query("DELETE FROM user_entitlement_grants WHERE user_id = $1 AND key = $2")
-            .bind(user_id)
-            .bind(key.as_str())
-            .execute(&mut *tx)
-            .await
-            .map_err(db_err)?
-            .rows_affected()
-            > 0;
+        let before: Option<serde_json::Value> =
+            sqlx::query_scalar("DELETE FROM user_entitlement_grants WHERE user_id = $1 AND key = $2 RETURNING value")
+                .bind(user_id)
+                .bind(key.as_str())
+                .fetch_optional(&mut *tx)
+                .await
+                .map_err(db_err)?;
+        let deleted = before.is_some();
         if deleted {
             queue_message(&mut tx, &OutboxMessage::reconcile_entitlements(user_id)).await?;
+            let entry = AuditEntry::new(
+                actor,
+                actions::USER_GRANT_DELETE,
+                AuditTarget::User,
+                user_id,
+                Some(serde_json::json!({ key.as_str(): before })),
+                None,
+            );
+            audit_log::record(&mut tx, &entry).await?;
         }
         tx.commit().await.map_err(db_err)?;
         Ok(deleted)
@@ -648,6 +714,66 @@ pub(crate) mod tests {
         id
     }
 
+    pub(crate) fn admin() -> Actor {
+        Actor::new("admin", Some("admin@example.test".into()))
+    }
+
+    /// The audit entries about one target, oldest first.
+    pub(crate) async fn audit_of(pool: &PgPool, target_id: &str) -> Vec<AuditEntry> {
+        let filters = crate::domain::traits::AuditFilters {
+            target_id: Some(target_id.into()),
+            limit: 100,
+            ..Default::default()
+        };
+        let mut entries = audit_log::list(pool, &filters).await.unwrap().items;
+        entries.reverse();
+        entries
+    }
+
+    #[tokio::test]
+    #[ignore = "needs PostgreSQL"]
+    async fn admin_writes_are_audited_with_before_and_after() {
+        let pool = test_pool().await;
+        let repo = PgPlanRepository::new(pool.clone());
+        let user = insert_user(&pool).await;
+
+        repo.set_grant(&user, EntitlementKey::Routes, EntitlementValue::Limit(Some(50)), &admin()).await.unwrap();
+        repo.set_grant(&user, EntitlementKey::Routes, EntitlementValue::Limit(Some(500)), &admin()).await.unwrap();
+        repo.delete_grant(&user, EntitlementKey::Routes, &admin()).await.unwrap();
+        let plan = repo.create(&input(&format!("p-{}", Uuid::new_v4()), false), &admin()).await.unwrap();
+        repo.set_user_plan(&user, plan.id, &admin()).await.unwrap();
+
+        let entries = audit_of(&pool, &user).await;
+        let summary: Vec<_> =
+            entries.iter().map(|e| (e.action.as_str(), e.before.clone(), e.after.clone())).collect();
+        assert_eq!(summary[0], ("user.grant.set", Some(serde_json::json!({ "routes": null })), Some(serde_json::json!({ "routes": 50 }))));
+        assert_eq!(summary[1], ("user.grant.set", Some(serde_json::json!({ "routes": 50 })), Some(serde_json::json!({ "routes": 500 }))));
+        assert_eq!(summary[2], ("user.grant.delete", Some(serde_json::json!({ "routes": 500 })), None));
+        assert_eq!(summary[3].0, "user.plan.set");
+        assert_eq!(summary[3].2, Some(serde_json::json!({ "planId": plan.id })));
+        assert!(entries.iter().all(|e| e.actor_id == "admin" && e.target_type == "user"));
+
+        let created = audit_of(&pool, &plan.id.to_string()).await;
+        assert_eq!(created.len(), 1);
+        assert_eq!(created[0].action, "plan.create");
+        assert_eq!(created[0].after.as_ref().unwrap()["key"], plan.key.as_str());
+    }
+
+    #[tokio::test]
+    #[ignore = "needs PostgreSQL"]
+    async fn a_change_whose_entry_cannot_be_stored_is_not_applied() {
+        let pool = test_pool().await;
+        let repo = PgPlanRepository::new(pool.clone());
+        let user = insert_user(&pool).await;
+        // Longer than the actor column allows, so recording fails.
+        let unrecordable = Actor::new("a".repeat(300), None);
+
+        assert!(repo.set_grant(&user, EntitlementKey::Routes, EntitlementValue::Limit(Some(9)), &unrecordable).await.is_err());
+        assert!(repo.user_plan(&user).await.unwrap().unwrap().grants.is_empty(), "the grant was rolled back");
+        assert_eq!(reconciles_queued(&pool, &user).await, 0);
+        assert!(audit_of(&pool, &user).await.is_empty());
+    }
+
     fn input(key: &str, is_default: bool) -> PlanInput {
         PlanInput {
             key: key.to_string(),
@@ -687,20 +813,20 @@ pub(crate) mod tests {
         let key = format!("p-{}", Uuid::new_v4());
 
         let guard = DEFAULT_PLAN.write().await;
-        let plan = repo.create(&input(&key, true)).await.unwrap();
+        let plan = repo.create(&input(&key, true), &admin()).await.unwrap();
         assert!(plan.is_default);
         assert_eq!(plan.entitlements, input(&key, true).entitlements);
         assert_eq!(plan.price.as_ref().unwrap().currency, "EUR");
         let defaults = repo.list().await.unwrap().into_iter().filter(|p| p.is_default).count();
         assert_eq!(defaults, 1, "the previous default was unset");
 
-        let err = repo.update(plan.id, &input(&key, false)).await.unwrap_err();
+        let err = repo.update(plan.id, &input(&key, false), &admin()).await.unwrap_err();
         assert_eq!(err.code, ErrorCode::ValidationError, "a default cannot just be unset");
-        assert_eq!(repo.create(&input(&key, false)).await.unwrap_err().code, ErrorCode::Conflict);
+        assert_eq!(repo.create(&input(&key, false), &admin()).await.unwrap_err().code, ErrorCode::Conflict);
 
         restore_default(&pool).await;
         drop(guard);
-        repo.delete(plan.id).await.unwrap();
+        repo.delete(plan.id, &admin()).await.unwrap();
         assert!(repo.get(plan.id).await.unwrap().is_none());
     }
 
@@ -710,12 +836,12 @@ pub(crate) mod tests {
         let pool = test_pool().await;
         let repo = PgPlanRepository::new(pool.clone());
         let default = repo.list().await.unwrap().into_iter().find(|p| p.is_default).unwrap();
-        assert_eq!(repo.delete(default.id).await.unwrap_err().code, ErrorCode::Conflict);
+        assert_eq!(repo.delete(default.id, &admin()).await.unwrap_err().code, ErrorCode::Conflict);
 
-        let plan = repo.create(&input(&format!("p-{}", Uuid::new_v4()), false)).await.unwrap();
+        let plan = repo.create(&input(&format!("p-{}", Uuid::new_v4()), false), &admin()).await.unwrap();
         let user = insert_user(&pool).await;
-        repo.set_user_plan(&user, plan.id).await.unwrap();
-        assert_eq!(repo.delete(plan.id).await.unwrap_err().code, ErrorCode::Conflict);
+        repo.set_user_plan(&user, plan.id, &admin()).await.unwrap();
+        assert_eq!(repo.delete(plan.id, &admin()).await.unwrap_err().code, ErrorCode::Conflict);
     }
 
     #[tokio::test]
@@ -724,31 +850,31 @@ pub(crate) mod tests {
         let pool = test_pool().await;
         let repo = PgPlanRepository::new(pool.clone());
         let user = insert_user(&pool).await;
-        let plan = repo.create(&input(&format!("p-{}", Uuid::new_v4()), false)).await.unwrap();
+        let plan = repo.create(&input(&format!("p-{}", Uuid::new_v4()), false), &admin()).await.unwrap();
 
-        repo.set_user_plan(&user, plan.id).await.unwrap();
+        repo.set_user_plan(&user, plan.id, &admin()).await.unwrap();
         assert_eq!(reconciles_queued(&pool, &user).await, 1);
         assert_eq!(repo.user_plan(&user).await.unwrap().unwrap().plan.id, plan.id);
 
-        let grant = repo.set_grant(&user, EntitlementKey::CustomDomains, EntitlementValue::Limit(Some(10)), "admin").await.unwrap();
+        let grant = repo.set_grant(&user, EntitlementKey::CustomDomains, EntitlementValue::Limit(Some(10)), &admin()).await.unwrap();
         assert_eq!(grant.value, EntitlementValue::Limit(Some(10)));
-        repo.set_grant(&user, EntitlementKey::CustomDomains, EntitlementValue::Limit(Some(7)), "admin").await.unwrap();
+        repo.set_grant(&user, EntitlementKey::CustomDomains, EntitlementValue::Limit(Some(7)), &admin()).await.unwrap();
         let grants = repo.user_plan(&user).await.unwrap().unwrap().grants;
         assert_eq!(grants.len(), 1);
         assert_eq!(grants[0].value, EntitlementValue::Limit(Some(7)));
         assert_eq!(reconciles_queued(&pool, &user).await, 3);
 
-        assert!(repo.delete_grant(&user, EntitlementKey::CustomDomains).await.unwrap());
-        assert!(!repo.delete_grant(&user, EntitlementKey::CustomDomains).await.unwrap());
+        assert!(repo.delete_grant(&user, EntitlementKey::CustomDomains, &admin()).await.unwrap());
+        assert!(!repo.delete_grant(&user, EntitlementKey::CustomDomains, &admin()).await.unwrap());
         assert_eq!(reconciles_queued(&pool, &user).await, 4, "a no-op delete queues nothing");
 
         let mut changed = input(&plan.key, false);
         changed.entitlements.insert(EntitlementKey::Workspaces, EntitlementValue::Limit(Some(2)));
-        repo.update(plan.id, &changed).await.unwrap();
+        repo.update(plan.id, &changed, &admin()).await.unwrap();
         assert_eq!(reconciles_queued(&pool, &user).await, 5, "plan edits fan out to its users");
 
-        assert_eq!(repo.set_user_plan("nobody", plan.id).await.unwrap_err().code, ErrorCode::NotFound);
-        assert_eq!(repo.set_user_plan(&user, Uuid::new_v4()).await.unwrap_err().code, ErrorCode::NotFound);
+        assert_eq!(repo.set_user_plan("nobody", plan.id, &admin()).await.unwrap_err().code, ErrorCode::NotFound);
+        assert_eq!(repo.set_user_plan(&user, Uuid::new_v4(), &admin()).await.unwrap_err().code, ErrorCode::NotFound);
         assert!(repo.user_plan("nobody").await.unwrap().is_none());
     }
 

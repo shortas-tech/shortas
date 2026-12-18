@@ -38,6 +38,12 @@ pub struct User {
     pub name: Option<String>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+    /// Set while a system admin has blocked the user.
+    #[serde(default)]
+    pub blocked_at: Option<DateTime<Utc>>,
+    /// Whether the user's last token carried the realm role `admin`.
+    #[serde(default)]
+    pub is_admin: bool,
 }
 
 /// User initialization/onboarding state.

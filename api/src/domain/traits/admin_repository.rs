@@ -1,0 +1,286 @@
+//! Reads and writes across all tenants, for system admins only.
+//!
+//! Kept apart from the tenant-scoped repositories so that no tenant query can
+//! lose its workspace filter by sharing code with these.
+
+use async_trait::async_trait;
+use chrono::{DateTime, Utc};
+use salvo::oapi::ToSchema;
+use serde::Serialize;
+use uuid::Uuid;
+
+use crate::domain::entities::{Actor, ApiError, AuditEntry, Result};
+
+/// One page of a list, and where the next one starts.
+#[derive(Debug, Clone, PartialEq, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Page<T> {
+    pub items: Vec<T>,
+    /// Pass back as `cursor` for the next page; absent on the last page.
+    pub next_cursor: Option<String>,
+}
+
+/// A position in a list ordered by time, newest first, then by id: a UUID,
+/// or the sign-in id of a user.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Cursor<Id = Uuid> {
+    pub at: DateTime<Utc>,
+    pub id: Id,
+}
+
+impl<Id: std::fmt::Display + std::str::FromStr> Cursor<Id> {
+    pub fn encode(&self) -> String {
+        format!("{}_{}", self.at.timestamp_micros(), self.id)
+    }
+
+    pub fn parse(value: &str) -> Result<Self> {
+        let invalid = || ApiError::validation("Invalid cursor");
+        let (micros, id) = value.split_once('_').ok_or_else(invalid)?;
+        let at = DateTime::from_timestamp_micros(micros.parse().map_err(|_| invalid())?).ok_or_else(invalid)?;
+        if id.is_empty() {
+            return Err(invalid());
+        }
+        Ok(Self { at, id: id.parse().map_err(|_| invalid())? })
+    }
+}
+
+/// Whether a route is served, and if not, why. Precedence as the router
+/// gets it: `admin` (the route or its Owner blocked by a system admin), then
+/// `plan`, then `safety`. A route with several blocks counts once.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, serde::Deserialize, ToSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum EffectiveStatus {
+    Active,
+    Safety,
+    Admin,
+    Plan,
+}
+
+impl EffectiveStatus {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Active => "active",
+            Self::Safety => "safety",
+            Self::Admin => "admin",
+            Self::Plan => "plan",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        [Self::Active, Self::Safety, Self::Admin, Self::Plan].into_iter().find(|s| s.as_str() == value)
+    }
+}
+
+/// Users on one plan.
+#[derive(Debug, Clone, PartialEq, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct PlanUsers {
+    pub plan_id: Uuid,
+    pub key: String,
+    pub name: String,
+    pub users: i64,
+}
+
+/// Main routes (variants are not counted) by effective status.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct RouteCounts {
+    pub total: i64,
+    pub active: i64,
+    pub safety: i64,
+    pub admin: i64,
+    pub plan: i64,
+}
+
+/// The state of the whole service.
+#[derive(Debug, Clone, PartialEq, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Overview {
+    pub users: i64,
+    pub blocked_users: i64,
+    /// Every plan, with the users on it; most users first.
+    pub users_by_plan: Vec<PlanUsers>,
+    pub workspaces: i64,
+    pub domains: i64,
+    pub routes: RouteCounts,
+    pub generated_at: DateTime<Utc>,
+}
+
+/// A user as admins see them.
+#[derive(Debug, Clone, PartialEq, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct AdminUser {
+    pub id: String,
+    pub email: String,
+    pub name: Option<String>,
+    pub plan_id: Uuid,
+    pub plan_key: String,
+    pub plan_name: String,
+    pub created_at: DateTime<Utc>,
+    /// Has the realm role `admin` (as of their last request).
+    pub is_admin: bool,
+    pub blocked_at: Option<DateTime<Utc>>,
+    pub blocked_reason: Option<String>,
+    pub blocked_by: Option<String>,
+    /// Workspaces they are the Owner of.
+    pub owned_workspaces: i64,
+    /// Main routes in those workspaces, plus theirs without a workspace.
+    pub routes: i64,
+}
+
+/// A workspace a user owns.
+#[derive(Debug, Clone, PartialEq, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct OwnedWorkspace {
+    pub id: Uuid,
+    pub name: String,
+    #[serde(rename = "type")]
+    pub kind: String,
+    pub members: i64,
+    pub routes: i64,
+}
+
+/// A user with the workspaces they own. Plan, grants and effective
+/// entitlements are at `admin/users/{id}/plan`.
+#[derive(Debug, Clone, PartialEq, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct AdminUserDetail {
+    #[serde(flatten)]
+    pub user: AdminUser,
+    pub workspaces: Vec<OwnedWorkspace>,
+}
+
+/// Filters of the users list, newest first.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct UserFilters {
+    /// Part of the email or name, any case.
+    pub q: Option<String>,
+    pub plan_id: Option<Uuid>,
+    pub blocked: Option<bool>,
+    pub cursor: Option<Cursor<String>>,
+    pub limit: i64,
+}
+
+/// A main route as admins see it, from any workspace.
+#[derive(Debug, Clone, PartialEq, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct AdminRoute {
+    pub id: Uuid,
+    pub link: String,
+    pub dest: Option<String>,
+    pub domain_id: Option<Uuid>,
+    pub domain: Option<String>,
+    pub status: EffectiveStatus,
+    /// The safety check's threat type, such as `MALWARE`, while its block stands.
+    pub threat: Option<String>,
+    pub admin_blocked_at: Option<DateTime<Utc>>,
+    pub admin_block_reason: Option<String>,
+    pub admin_blocked_by: Option<String>,
+    /// The Owner of its workspace is blocked.
+    pub owner_blocked: bool,
+    pub workspace_id: Option<String>,
+    pub workspace: Option<String>,
+    /// The Owner of its workspace, or its creator without a workspace.
+    pub owner_id: Option<String>,
+    pub owner_email: Option<String>,
+    pub created_at: DateTime<Utc>,
+}
+
+/// Filters of the routes list, newest first.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct RouteFiltersAdmin {
+    pub status: Option<EffectiveStatus>,
+    /// The safety check's threat type, such as `MALWARE`.
+    pub threat: Option<String>,
+    /// Routes this user owns (see `AdminRoute::owner_id`).
+    pub owner_id: Option<String>,
+    pub domain_id: Option<Uuid>,
+    /// Part of the short link or the destination, any case.
+    pub q: Option<String>,
+    pub cursor: Option<Cursor>,
+    pub limit: i64,
+}
+
+/// Filters of the audit log. Entries come newest first.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct AuditFilters {
+    pub actor_id: Option<String>,
+    pub action: Option<String>,
+    pub target_type: Option<String>,
+    pub target_id: Option<String>,
+    pub from: Option<DateTime<Utc>>,
+    pub to: Option<DateTime<Utc>>,
+    pub cursor: Option<Cursor>,
+    pub limit: i64,
+}
+
+#[cfg_attr(any(test, feature = "mocks"), mockall::automock)]
+#[async_trait]
+pub trait AdminRepository: Send + Sync {
+    /// Audit entries matching `filters`, newest first.
+    async fn audit(&self, filters: AuditFilters) -> Result<Page<AuditEntry>>;
+
+    /// Users, workspaces, domains and routes across the service.
+    async fn overview(&self) -> Result<Overview>;
+
+    /// Users matching `filters`, newest first.
+    async fn users(&self, filters: UserFilters) -> Result<Page<AdminUser>>;
+
+    /// One user with the workspaces they own; `None` if unknown.
+    async fn user(&self, user_id: &str) -> Result<Option<AdminUserDetail>>;
+
+    /// Main routes of every workspace matching `filters`, newest first.
+    async fn routes(&self, filters: RouteFiltersAdmin) -> Result<Page<AdminRoute>>;
+
+    /// One main route; `None` if unknown or a variant.
+    async fn route(&self, route_id: Uuid) -> Result<Option<AdminRoute>>;
+
+    /// Block a main route (and with it its variants) for `by.reason`, which
+    /// is required. Kept apart from the route's own status, so a safety check
+    /// or a plan restore cannot lift it. Recorded in the audit log and queued
+    /// for the router in the same transaction. `NotFound` for an unknown id
+    /// or a variant's id.
+    async fn block_route(&self, route_id: Uuid, by: &Actor) -> Result<()>;
+
+    /// Lift an administrator's block and any safety block of a main route;
+    /// a plan suspension stays. Otherwise as `block_route`.
+    async fn unblock_route(&self, route_id: Uuid, by: &Actor) -> Result<()>;
+
+    /// Block a user for `by.reason`, which is required: the API refuses
+    /// them, and the routes of every workspace they own are served blocked.
+    /// Refused (403) for a system admin and for `by` themselves. Recorded in
+    /// the audit log, and the routes queued for the router, in the same
+    /// transaction. `NotFound` for an unknown user.
+    async fn block_user(&self, user_id: &str, by: &Actor) -> Result<()>;
+
+    /// Lift a user's block; their routes are served by their own status
+    /// again. Otherwise as `block_user`.
+    async fn unblock_user(&self, user_id: &str, by: &Actor) -> Result<()>;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cursors_round_trip_and_reject_garbage() {
+        let cursor = Cursor { at: DateTime::from_timestamp_micros(1_700_000_000_123_456).unwrap(), id: Uuid::new_v4() };
+        assert_eq!(Cursor::parse(&cursor.encode()).unwrap(), cursor);
+        for bad in ["", "123", "abc_def", "1_not-a-uuid"] {
+            assert!(Cursor::<Uuid>::parse(bad).is_err(), "{bad}");
+        }
+        // User ids are any text, underscores included.
+        let user = Cursor { at: cursor.at, id: "user_with_underscores".to_string() };
+        assert_eq!(Cursor::<String>::parse(&user.encode()).unwrap(), user);
+        assert!(Cursor::<String>::parse("1_").is_err());
+    }
+
+    #[test]
+    fn effective_statuses_round_trip() {
+        for s in [EffectiveStatus::Active, EffectiveStatus::Safety, EffectiveStatus::Admin, EffectiveStatus::Plan] {
+            assert_eq!(EffectiveStatus::parse(s.as_str()), Some(s));
+            assert_eq!(serde_json::to_value(s).unwrap(), s.as_str());
+        }
+        assert_eq!(EffectiveStatus::parse("blocked"), None);
+    }
+}
