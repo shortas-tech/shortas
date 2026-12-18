@@ -152,6 +152,9 @@ impl OutboxProcessor {
                     self.process_sync_domain_routes(&message.payload).await
                 }
                 OutboxMessageType::SyncRoute => self.process_sync_route(&message.payload).await,
+                OutboxMessageType::ReconcileOwnerBlock => {
+                    self.process_reconcile_owner_block(&message.payload).await
+                }
             };
 
             match result {
@@ -312,6 +315,12 @@ impl OutboxProcessor {
     async fn process_sync_route(&self, payload: &serde_json::Value) -> anyhow::Result<()> {
         let route_id: uuid::Uuid = serde_json::from_value(payload["route_id"].clone())?;
         self.route_service.sync_route(route_id).await?;
+        Ok(())
+    }
+
+    async fn process_reconcile_owner_block(&self, payload: &serde_json::Value) -> anyhow::Result<()> {
+        let user_id: String = serde_json::from_value(payload["user_id"].clone())?;
+        self.route_service.sync_owner_routes(&user_id).await?;
         Ok(())
     }
 

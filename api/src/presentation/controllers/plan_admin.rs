@@ -12,7 +12,7 @@ use uuid::Uuid;
 use super::cors_preflight;
 use super::plans::{caller, respond, services, uuid_param};
 use crate::domain::entities::{
-    parse_entitlements, ApiError, BillingInterval, EntitlementKey, EntitlementValue, PlanPrice, Result,
+    parse_entitlements, Actor, ApiError, BillingInterval, EntitlementKey, EntitlementValue, PlanPrice, Result,
 };
 use crate::domain::traits::PlanInput;
 use crate::presentation::middleware::{render_created, render_error, render_no_content, UserExt};
@@ -108,21 +108,22 @@ struct GrantDto {
     value: Value,
 }
 
-/// The caller's id, if they are a system admin.
-fn require_admin(depot: &Depot) -> Result<String> {
+/// The caller, if they are a system admin (realm role `admin`). Workspace
+/// roles do not count.
+pub(crate) fn require_admin(depot: &Depot) -> Result<Actor> {
     let profile = depot.user_profile().map_err(|e| ApiError::unauthorized(e.to_string()))?;
     if profile.is_admin() {
-        caller(depot)
+        Ok(Actor::new(caller(depot)?, profile.email.clone()))
     } else {
         Err(ApiError::forbidden())
     }
 }
 
-async fn body<T: serde::de::DeserializeOwned>(req: &mut Request) -> Result<T> {
+pub(super) async fn body<T: serde::de::DeserializeOwned>(req: &mut Request) -> Result<T> {
     req.parse_json().await.map_err(|e| ApiError::validation(e.to_string()))
 }
 
-fn user_param(req: &Request) -> Result<String> {
+pub(super) fn user_param(req: &Request) -> Result<String> {
     req.param::<String>("user_id")
         .filter(|u| !u.is_empty() && u.len() <= 255)
         .ok_or_else(|| ApiError::validation("Invalid user ID"))
@@ -156,9 +157,9 @@ pub async fn get_plan(req: &mut Request, depot: &mut Depot, res: &mut Response) 
 #[endpoint(operation_id = "admin_create_plan", summary = "Create a plan", tags("Plans admin"))]
 pub async fn create_plan(req: &mut Request, depot: &mut Depot, res: &mut Response) {
     let result = async {
-        require_admin(depot)?;
+        let admin = require_admin(depot)?;
         let input = body::<PlanDto>(req).await?.into_input()?;
-        services(depot)?.plans.create(&input).await
+        services(depot)?.plans.create(&input, &admin).await
     }
     .await;
     match result {
@@ -171,10 +172,10 @@ pub async fn create_plan(req: &mut Request, depot: &mut Depot, res: &mut Respons
 #[endpoint(operation_id = "admin_update_plan", summary = "Replace a plan", tags("Plans admin"))]
 pub async fn update_plan(req: &mut Request, depot: &mut Depot, res: &mut Response) {
     let result = async {
-        require_admin(depot)?;
+        let admin = require_admin(depot)?;
         let id = uuid_param(req, "plan_id", "plan")?;
         let input = body::<PlanDto>(req).await?.into_input()?;
-        services(depot)?.plans.update(id, &input).await
+        services(depot)?.plans.update(id, &input, &admin).await
     }
     .await;
     respond(res, result);
@@ -183,9 +184,9 @@ pub async fn update_plan(req: &mut Request, depot: &mut Depot, res: &mut Respons
 #[endpoint(operation_id = "admin_delete_plan", summary = "Delete a plan nobody is on", tags("Plans admin"))]
 pub async fn delete_plan(req: &mut Request, depot: &mut Depot, res: &mut Response) {
     let result = async {
-        require_admin(depot)?;
+        let admin = require_admin(depot)?;
         let id = uuid_param(req, "plan_id", "plan")?;
-        services(depot)?.plans.delete(id).await
+        services(depot)?.plans.delete(id, &admin).await
     }
     .await;
     match result {
@@ -227,11 +228,11 @@ pub async fn get_user_plan(req: &mut Request, depot: &mut Depot, res: &mut Respo
 #[endpoint(operation_id = "admin_set_user_plan", summary = "Move a user to a plan", tags("Plans admin"))]
 pub async fn set_user_plan(req: &mut Request, depot: &mut Depot, res: &mut Response) {
     let result = async {
-        require_admin(depot)?;
+        let admin = require_admin(depot)?;
         let user = user_param(req)?;
         let dto: AssignPlanDto = body(req).await?;
         let s = services(depot)?;
-        s.plans.set_user_plan(&user, dto.plan_id).await?;
+        s.plans.set_user_plan(&user, dto.plan_id, &admin).await?;
         s.entitlements.summary(&user).await
     }
     .await;
@@ -256,10 +257,10 @@ pub async fn set_grant(req: &mut Request, depot: &mut Depot, res: &mut Response)
 #[endpoint(operation_id = "admin_delete_grant", summary = "Remove a user grant", tags("Plans admin"))]
 pub async fn delete_grant(req: &mut Request, depot: &mut Depot, res: &mut Response) {
     let result = async {
-        require_admin(depot)?;
+        let admin = require_admin(depot)?;
         let user = user_param(req)?;
         let key = key_param(req)?;
-        if services(depot)?.plans.delete_grant(&user, key).await? {
+        if services(depot)?.plans.delete_grant(&user, key, &admin).await? {
             Ok(())
         } else {
             Err(ApiError::not_found("Grant", key.as_str()))
@@ -326,12 +327,12 @@ mod tests {
         let mut plans = MockPlanRepository::new();
         plans
             .expect_create()
-            .withf(|input| {
-                input.key == "team"
+            .withf(|input, by| {
+                by.id == "admin" && input.key == "team"
                     && input.price.as_ref().is_some_and(|p| p.currency == "EUR" && p.amount_cents == 2900)
                     && input.entitlements.get(&EntitlementKey::CustomDomains) == Some(&EntitlementValue::Limit(None))
             })
-            .returning(|_| Ok(pro_plan()));
+            .returning(|_, _| Ok(pro_plan()));
         let service = router(profile("admin", true), plans, MockWorkspaceRepository::new());
         let res = TestClient::post(format!("{BASE}/plans"))
             .json(&json!({
@@ -396,12 +397,12 @@ mod tests {
         plans
             .expect_set_grant()
             .withf(|user, key, value, by| {
-                user == "u1" && *key == EntitlementKey::CustomDomains && *value == EntitlementValue::Limit(Some(10)) && by == "admin"
+                user == "u1" && *key == EntitlementKey::CustomDomains && *value == EntitlementValue::Limit(Some(10)) && by.id == "admin"
             })
             .returning(|user, key, value, by| {
-                Ok(EntitlementGrant { user_id: user.into(), key, value, created_by: by.into(), created_at: Utc::now() })
+                Ok(EntitlementGrant { user_id: user.into(), key, value, created_by: by.id.clone(), created_at: Utc::now() })
             });
-        plans.expect_delete_grant().returning(|_, _| Ok(false));
+        plans.expect_delete_grant().returning(|_, _, _| Ok(false));
         let service = router(profile("admin", true), plans, MockWorkspaceRepository::new());
 
         let res = TestClient::put(format!("{BASE}/users/u1/grants/custom_domains")).json(&json!({ "value": 10 })).send(&service).await;

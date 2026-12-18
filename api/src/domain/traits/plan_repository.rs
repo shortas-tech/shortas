@@ -6,7 +6,7 @@ use async_trait::async_trait;
 use uuid::Uuid;
 
 use crate::domain::entities::{
-    EntitlementGrant, EntitlementKey, EntitlementValue, Entitlements, Plan, PlanPrice, ResourceUsage, Result,
+    Actor, EntitlementGrant, EntitlementKey, EntitlementValue, Entitlements, Plan, PlanPrice, ResourceUsage, Result,
 };
 
 /// What an admin submits to create or replace a plan.
@@ -61,6 +61,9 @@ pub struct UserPlan {
 /// Every write that can change someone's entitlements queues a
 /// `ReconcileEntitlements` message for each affected user in the same
 /// transaction, so suspensions always catch up.
+///
+/// The writes below are made by a system admin (`actor`): each records an
+/// audit entry with the values before and after, in the same transaction.
 #[cfg_attr(any(test, feature = "mocks"), mockall::automock)]
 #[async_trait]
 pub trait PlanRepository: Send + Sync {
@@ -69,30 +72,31 @@ pub trait PlanRepository: Send + Sync {
     async fn get(&self, id: Uuid) -> Result<Option<Plan>>;
 
     /// Making a plan the default unsets the previous default.
-    async fn create(&self, input: &PlanInput) -> Result<Plan>;
+    async fn create(&self, input: &PlanInput, actor: &Actor) -> Result<Plan>;
 
     /// Replaces the plan's fields and values. A plan cannot stop being the
     /// default except by making another plan the default.
-    async fn update(&self, id: Uuid, input: &PlanInput) -> Result<Plan>;
+    async fn update(&self, id: Uuid, input: &PlanInput, actor: &Actor) -> Result<Plan>;
 
     /// Refused (conflict) for the default plan and for plans users are on.
-    async fn delete(&self, id: Uuid) -> Result<()>;
+    async fn delete(&self, id: Uuid, actor: &Actor) -> Result<()>;
 
     /// `None` when the user is unknown.
     async fn user_plan(&self, user_id: &str) -> Result<Option<UserPlan>>;
 
-    async fn set_user_plan(&self, user_id: &str, plan_id: Uuid) -> Result<()>;
+    async fn set_user_plan(&self, user_id: &str, plan_id: Uuid, actor: &Actor) -> Result<()>;
 
+    /// The grant is recorded as made by `actor`.
     async fn set_grant(
         &self,
         user_id: &str,
         key: EntitlementKey,
         value: EntitlementValue,
-        created_by: &str,
+        actor: &Actor,
     ) -> Result<EntitlementGrant>;
 
     /// Returns whether a grant existed.
-    async fn delete_grant(&self, user_id: &str, key: EntitlementKey) -> Result<bool>;
+    async fn delete_grant(&self, user_id: &str, key: EntitlementKey, actor: &Actor) -> Result<bool>;
 
     /// The default plan.
     async fn default_plan(&self) -> Result<Plan>;

@@ -25,6 +25,30 @@ services:
       retries: 3
       start_period: 10s
 
+  # System administration (realm role `admin`); see docs/deployment/admin-panel.md.
+  admin:
+    build:
+      context: ./admin
+      dockerfile: Dockerfile
+    container_name: shortas-admin
+    ports:
+      - "3003:80"
+    environment:
+      REACT_APP_KEYCLOAK_URL: ${REACT_APP_KEYCLOAK_URL:-http://localhost:8080}
+      REACT_APP_KEYCLOAK_CLIENT_ID: ${REACT_APP_ADMIN_KEYCLOAK_CLIENT_ID:-shortas-admin}
+      REACT_APP_KEYCLOAK_REALM: ${REACT_APP_KEYCLOAK_REALM:-shortas-dev}
+      REACT_APP_PROXY_API_URL: ${REACT_APP_PROXY_API_URL:-http://localhost:8090}
+      REACT_APP_DASHBOARD_URL: ${REACT_APP_DASHBOARD_URL:-http://localhost:3000}
+    networks:
+      - shortas-net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:80"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
   landing:
     build:
       context: ./landing

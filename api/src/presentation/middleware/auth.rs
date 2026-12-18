@@ -11,8 +11,8 @@ use std::time::{Duration, Instant};
 use tokio::sync::RwLock;
 use tracing::{debug, error, warn};
 
-use super::DepotExt;
-use crate::domain::entities::UserProfile;
+use super::{render_error, DepotExt};
+use crate::domain::entities::{ApiError, UserProfile};
 use crate::settings::JwtSettings;
 
 /// How often to re-upsert a seen user into the local directory table.
@@ -122,7 +122,7 @@ impl JwtAuth {
 
         if let Ok(app_state) = depot.app_state() {
             let user_repo = app_state.user_repo.clone();
-            if let Err(e) = user_repo.upsert(&profile.id, email, profile.name.as_deref()).await {
+            if let Err(e) = user_repo.upsert(&profile.id, email, profile.name.as_deref(), profile.is_admin()).await {
                 warn!("Failed to upsert user directory entry for {}: {}", profile.id, e);
                 return;
             }
@@ -202,6 +202,22 @@ impl JwtAuth {
     }
 }
 
+/// The one request a blocked user may still make: reading their own profile,
+/// which says they are blocked, so the dashboard can tell them.
+pub const SUSPENDED_USER_PATH: &str = "/api/v1/user/me";
+
+/// Whether a system admin blocked the caller and this request is refused.
+/// Covers the MCP server too, which goes through this middleware.
+async fn is_suspended(req: &Request, depot: &Depot, profile: &UserProfile) -> bool {
+    if req.method() == salvo::http::Method::GET && req.uri().path() == SUSPENDED_USER_PATH {
+        return false;
+    }
+    match depot.app_state() {
+        Ok(state) => state.blocked_users.is_blocked(&profile.id).await,
+        Err(_) => false,
+    }
+}
+
 #[async_trait]
 impl Handler for JwtAuth {
     async fn handle(
@@ -254,6 +270,11 @@ impl Handler for JwtAuth {
                 let user_profile: UserProfile = token_data.claims.into();
                 debug!("Authenticated user: {}", user_profile.id);
                 self.touch_user_directory(depot, &user_profile).await;
+                if is_suspended(req, depot, &user_profile).await {
+                    render_error(res, ApiError::account_suspended());
+                    ctrl.skip_rest();
+                    return;
+                }
                 depot.inject(user_profile);
                 ctrl.call_next(req, depot, res).await;
             }
@@ -292,5 +313,68 @@ impl UserExt for Depot {
             .email
             .clone()
             .ok_or_else(|| anyhow::anyhow!("User email not found"))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use salvo::test::{ResponseExt, TestClient};
+    use serde_json::{json, Value};
+    use wiremock::MockServer;
+
+    use crate::presentation::controllers::{routes_controller, user_controller};
+    use crate::presentation::mcp::test_support::{jwt_auth, token, AUDIENCE};
+    use crate::presentation::mcp::test_world::{World, ME};
+    use crate::presentation::middleware::AppStateMiddleware;
+    use salvo::prelude::*;
+
+    async fn api(world: &World, server: &MockServer) -> Service {
+        let state = world.app_state(server).await;
+        Service::new(
+            Router::with_path("api/v1")
+                .hoop(AppStateMiddleware::new(state))
+                .hoop(jwt_auth())
+                .push(user_controller())
+                .push(routes_controller()),
+        )
+    }
+
+    async fn send(service: &Service, req: salvo::test::RequestBuilder) -> (u16, Value) {
+        let mut res = req.bearer_auth(token(ME, AUDIENCE, 300)).send(service).await;
+        (res.status_code.unwrap().as_u16(), res.take_json().await.unwrap_or(Value::Null))
+    }
+
+    #[tokio::test]
+    async fn a_blocked_user_can_only_read_their_own_profile() {
+        let world = World { blocked: true, ..World::default() };
+        let server = MockServer::start().await;
+        let service = api(&world, &server).await;
+
+        let (status, body) = send(&service, TestClient::get("http://localhost/api/v1/user/me")).await;
+        assert_eq!(status, 200);
+        assert_eq!(body["is_blocked"], true);
+
+        let create = TestClient::post("http://localhost/api/v1/routes")
+            .json(&json!({ "dest": "https://me.test/x", "domainId": world.my_domain.id }));
+        for (what, req) in [
+            ("list routes", TestClient::get("http://localhost/api/v1/routes")),
+            ("create a route", create),
+            ("initialize", TestClient::post("http://localhost/api/v1/user/initialize")),
+        ] {
+            let (status, body) = send(&service, req).await;
+            assert_eq!(status, 403, "{what}");
+            assert_eq!(body["code"], "ACCOUNT_SUSPENDED", "{what}: {body}");
+        }
+        assert!(world.saved.lock().unwrap().is_empty(), "no route was created");
+    }
+
+    #[tokio::test]
+    async fn other_users_are_let_through_and_not_marked_blocked() {
+        let world = World::default();
+        let server = MockServer::start().await;
+        let service = api(&world, &server).await;
+        let (status, body) = send(&service, TestClient::get("http://localhost/api/v1/user/me")).await;
+        assert_eq!(status, 200);
+        assert_eq!(body["is_blocked"], false);
     }
 }

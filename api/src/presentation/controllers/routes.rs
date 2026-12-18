@@ -34,7 +34,6 @@ pub fn routes_controller() -> Router {
                 .put(update_route)
                 .delete(delete_route)
                 .options(cors_preflight)
-                .push(Router::with_path("unblock").post(unblock_route).options(cors_preflight))
                 .push(
                     Router::with_path("qr")
                         .options(cors_preflight)
@@ -410,52 +409,6 @@ pub async fn delete_route(req: &mut Request, depot: &mut Depot, res: &mut Respon
 
     match app_state.route_service.delete(id, &user_id).await {
         Ok(()) => render_no_content(res),
-        Err(e) => render_error(res, e),
-    }
-}
-
-/// Unblock a route.
-#[endpoint(
-    operation_id = "unblock_route",
-    summary = "Unblock route",
-    description = "Reset a blocked route's status to active",
-    tags("Routes"),
-    parameters(
-        ("id" = String, Path, description = "Route ID")
-    ),
-    responses(
-        (status_code = 200, description = "Route unblocked", body = RouteDto),
-        (status_code = 404, description = "Route not found")
-    )
-)]
-pub async fn unblock_route(req: &mut Request, depot: &mut Depot, res: &mut Response) {
-    let app_state = match depot.app_state() {
-        Ok(state) => state,
-        Err(e) => {
-            render_error(res, ApiError::internal(e.to_string()));
-            return;
-        }
-    };
-
-    let user_id = match depot.user_id() {
-        Ok(id) => id,
-        Err(e) => {
-            render_error(res, ApiError::unauthorized(e.to_string()));
-            return;
-        }
-    };
-
-    let id_str: String = req.param("id").unwrap_or_default();
-    let id = match Uuid::parse_str(&id_str) {
-        Ok(id) => id,
-        Err(_) => {
-            render_error(res, ApiError::validation("Invalid route ID"));
-            return;
-        }
-    };
-
-    match app_state.route_service.unblock(id, &user_id).await {
-        Ok(route) => render_success(res, RouteDto::from_entity(route, None)),
         Err(e) => render_error(res, e),
     }
 }

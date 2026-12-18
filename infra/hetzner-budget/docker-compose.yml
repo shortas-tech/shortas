@@ -443,6 +443,7 @@ services:
       - ../custom/keycloak/mcp-setup.sh:/mcp-setup.sh:ro
       - ../custom/keycloak/profile-setup.sh:/profile-setup.sh:ro
       - ../custom/keycloak/theme-setup.sh:/theme-setup.sh:ro
+      - ../custom/keycloak/admin-setup.sh:/admin-setup.sh:ro
     environment:
       KEYCLOAK_URL: http://keycloak:8080
       KEYCLOAK_REALM: ${KEYCLOAK_REALM}
@@ -454,6 +455,8 @@ services:
       SMTP_PASSWORD: ${SMTP_PASSWORD}
       SMTP_FROM: ${EMAIL_FROM_ADDRESS}
       DASHBOARD_HOSTNAME: ${DASHBOARD_HOSTNAME}
+      ADMIN_HOSTNAME: ${ADMIN_HOSTNAME}
+      ADMIN_EMAILS: ${ADMIN_EMAILS:-}
     command:
       - /bin/sh
       - -c
@@ -492,6 +495,8 @@ services:
         # Admin console uses the Shortas admin theme, and the account console menu
         # shows the email: see theme-setup.sh.
         TOKEN="$$TOKEN" sh /theme-setup.sh
+        # Admin panel sign-in and who holds the admin role: see admin-setup.sh.
+        TOKEN="$$TOKEN" sh /admin-setup.sh
     networks:
       - shortas-net
 
@@ -821,7 +826,22 @@ services:
     networks:
       - shortas-net
 
-  # Terminates TLS for this box's own hostnames (dashboard/landing/api/auth
+  # System administration, for users with the `admin` realm role. See
+  # docs/deployment/admin-panel.md.
+  admin:
+    image: ${IMAGE_REGISTRY}/admin:${IMAGE_TAG}
+    container_name: shortas-admin
+    restart: unless-stopped
+    environment:
+      REACT_APP_KEYCLOAK_URL: https://${KEYCLOAK_HOSTNAME}
+      REACT_APP_KEYCLOAK_CLIENT_ID: shortas-admin
+      REACT_APP_KEYCLOAK_REALM: ${KEYCLOAK_REALM}
+      REACT_APP_PROXY_API_URL: https://${API_HOSTNAME}
+      REACT_APP_DASHBOARD_URL: https://${DASHBOARD_HOSTNAME}
+    networks:
+      - shortas-net
+
+  # Terminates TLS for this box's own hostnames (dashboard/admin/landing/api/auth
   # [+grafana if observability is enabled]) and reverse-proxies to the
   # containers above by service name. click-router keeps its own ports
   # (4433/5800) published directly — it does its own per-customer-domain TLS.
@@ -847,8 +867,10 @@ services:
       - KEYCLOAK_HOSTNAME=${KEYCLOAK_HOSTNAME}
       - GRAFANA_HOSTNAME=${GRAFANA_HOSTNAME}
       - S3_PUBLIC_HOSTNAME=${S3_PUBLIC_HOSTNAME}
+      - ADMIN_HOSTNAME=${ADMIN_HOSTNAME}
     depends_on:
       - dashboard
+      - admin
       - landing
       - api
       - keycloak

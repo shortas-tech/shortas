@@ -12,6 +12,14 @@
   "resetPasswordAllowed": true,
   "editUsernameAllowed": false,
   "bruteForceProtected": true,
+  "roles": {
+    "realm": [
+      {
+        "name": "admin",
+        "description": "System administrator: uses the admin panel and the /api/v1/admin endpoints"
+      }
+    ]
+  },
   "users": [
     {
       "username": "testuser",
@@ -20,6 +28,7 @@
       "enabled": true,
       "firstName": "Test",
       "lastName": "User",
+      "realmRoles": ["default-roles-shortas-dev", "admin"],
       "credentials": [
         {
           "type": "password",
@@ -69,6 +78,34 @@
       "attributes": {
         "pkce.code.challenge.method": "S256",
         "access.token.lifespan": "300"
+      },
+      "protocolMappers": [
+        {
+          "name": "shortas-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "shortas-api",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "shortas-admin",
+      "name": "Shortas Admin",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": ["http://localhost:3003/*"],
+      "webOrigins": ["http://localhost:3003"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "access.token.lifespan": "300",
+        "post.logout.redirect.uris": "http://localhost:3003/*"
       },
       "protocolMappers": [
         {

@@ -40,7 +40,11 @@ pub async fn get_current_user(depot: &mut Depot, res: &mut Response) {
         }
     };
 
-    render_success(res, UserProfileDto::from_entity(user_profile.clone()));
+    let mut dto = UserProfileDto::from_entity(user_profile.clone());
+    if let Ok(state) = depot.app_state() {
+        dto.is_blocked = state.blocked_users.is_blocked(&dto.id).await;
+    }
+    render_success(res, dto);
 }
 
 /// Initialize user (create system workspace and user settings if needed).

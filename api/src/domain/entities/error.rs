@@ -13,6 +13,8 @@ pub enum ErrorCode {
     Unauthorized,
     /// 403 Forbidden - Insufficient permissions.
     Forbidden,
+    /// 403 Forbidden - A system admin blocked this account.
+    AccountSuspended,
     /// 404 Not Found - Resource doesn't exist.
     NotFound,
     /// 402 Payment Required - The owner's plan does not allow this.
@@ -39,6 +41,7 @@ impl ErrorCode {
             ErrorCode::Unauthorized => 401,
             ErrorCode::UpgradeRequired => 402,
             ErrorCode::Forbidden => 403,
+            ErrorCode::AccountSuspended => 403,
             ErrorCode::NotFound => 404,
             ErrorCode::Conflict => 409,
             ErrorCode::UnprocessableEntity => 422,
@@ -56,6 +59,7 @@ impl ErrorCode {
             ErrorCode::Unauthorized => "UNAUTHORIZED",
             ErrorCode::UpgradeRequired => "UPGRADE_REQUIRED",
             ErrorCode::Forbidden => "FORBIDDEN",
+            ErrorCode::AccountSuspended => "ACCOUNT_SUSPENDED",
             ErrorCode::NotFound => "NOT_FOUND",
             ErrorCode::Conflict => "CONFLICT",
             ErrorCode::UnprocessableEntity => "UNPROCESSABLE_ENTITY",
@@ -125,6 +129,14 @@ impl ApiError {
             entitlement: Some(Box::new(EntitlementDenial { key: key.to_string(), value, usage })),
             ..Self::new(ErrorCode::UpgradeRequired, message)
         }
+    }
+
+    /// The caller's account is blocked by a system admin.
+    pub fn account_suspended() -> Self {
+        Self::new(
+            ErrorCode::AccountSuspended,
+            "This account is suspended. Contact support to have it reviewed.",
+        )
     }
 
     /// Create a validation error.

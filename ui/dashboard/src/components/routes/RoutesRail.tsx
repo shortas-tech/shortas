@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { ChevronLeft } from 'lucide-react';
 import { RouteDto } from '../../services/api';
 import RouteIcon from './RouteIcon';
-import { statusBadgeClass, statusLabel } from './routeHelpers';
+import { effectiveStatus, statusBadgeClass, statusLabel } from './routeHelpers';
 
 interface RoutesRailProps {
   routes: RouteDto[];
@@ -58,7 +58,7 @@ const RoutesRail: React.FC<RoutesRailProps> = ({
             <span className="rp-rail-item-details">
               <span className="rp-rail-item-name">
                 <span className="rp-rail-link">{route.link}</span>
-                <span className={`badge ${statusBadgeClass(route.status)}`}>{statusLabel(route.status)}</span>
+                <span className={`badge ${statusBadgeClass(effectiveStatus(route))}`}>{statusLabel(effectiveStatus(route))}</span>
               </span>
               {route.domain?.name && (
                 <span className="rp-rail-item-short">{route.domain.name}/{route.link}</span>

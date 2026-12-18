@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::time::Duration;
 
-use crate::domain::entities::{Conversion, Route, RoutingPolicy};
+use crate::domain::entities::{Conversion, Route, RouteStatus, RoutingPolicy};
 use crate::domain::traits::CertificateLookup;
 use crate::settings::ClickRouterSettings;
 
@@ -94,6 +94,16 @@ fn convert_policy_for_click_router(policy: &RoutingPolicy) -> serde_json::Value 
     }
 }
 
+/// The status as click-router-api reads it: `Active`, or `Blocked: <reason>`,
+/// which the router passes to its blocked page. A bare `Blocked` is read as
+/// blocked for an unknown reason.
+fn router_status(status: &RouteStatus) -> String {
+    match status.reason() {
+        Some(reason) => format!("Blocked: {reason}"),
+        None => status.as_str().to_string(),
+    }
+}
+
 impl From<&Route> for ClickRouterRouteDto {
     fn from(route: &Route) -> Self {
         Self {
@@ -103,7 +113,7 @@ impl From<&Route> for ClickRouterRouteDto {
             dest_format: format!("{:?}", route.dest_format),
             code: route.code,
             ttl: route.ttl,
-            status: route.status.as_str().to_string(),
+            status: router_status(&route.status),
             terminal: format!("{:?}", route.terminal),
             // Not camelCased: click-router-api's policy types (conditions,
             // challenge, file) use snake_case fields and ignore unknown ones,
@@ -247,10 +257,19 @@ impl ClickRouterClient {
     }
 
     /// Bulk upsert routes.
-    pub async fn bulk_upsert(&self, _domain: &str, routes: &[Route]) -> anyhow::Result<()> {
+    pub async fn bulk_upsert(&self, domain: &str, routes: &[Route]) -> anyhow::Result<()> {
         let url = format!("{}/v1/routes/bulk", self.base_url);
 
-        let dtos: Vec<ClickRouterRouteDto> = routes.iter().map(ClickRouterRouteDto::from).collect();
+        // The router keys routes by `domain%2Flink`, as upsert_route sends
+        // them: a bare link would be stored where no request looks it up.
+        let dtos: Vec<ClickRouterRouteDto> = routes
+            .iter()
+            .map(|route| {
+                let mut dto = ClickRouterRouteDto::from(route);
+                dto.link = Self::encode_link(domain, &route.link);
+                dto
+            })
+            .collect();
 
         let response = self
             .client
@@ -427,6 +446,18 @@ mod tests {
     use wiremock::matchers::{method, path};
     use wiremock::{Mock, MockServer, ResponseTemplate};
 
+    /// click-router-api reads `Blocked: <reason>` and hands the reason to the
+    /// blocked page; a bare `Blocked` loses it.
+    #[test]
+    fn blocked_routes_are_sent_with_their_reason() {
+        use crate::domain::entities::BlockedReason;
+        let status = |s: RouteStatus| ClickRouterRouteDto::from(&Route { status: s, ..Default::default() }).status;
+        assert_eq!(status(RouteStatus::Active), "Active");
+        assert_eq!(status(RouteStatus::Blocked(BlockedReason::Reasoned("admin".into()))), "Blocked: admin");
+        assert_eq!(status(RouteStatus::Blocked(BlockedReason::Reasoned("MALWARE".into()))), "Blocked: MALWARE");
+        assert_eq!(status(RouteStatus::Blocked(BlockedReason::Unknown)), "Blocked");
+    }
+
     fn test_client(base_url: String) -> ClickRouterClient {
         ClickRouterClient::new(&ClickRouterSettings { base_url, timeout_ms: 5000 }).unwrap()
     }
@@ -445,7 +476,7 @@ mod tests {
             policy: RoutingPolicy::Basic,
             properties: RouteProperties::default(),
             domain_id: None,
-            suspended_by_plan: false,
+            ..Default::default()
         }
     }
 
@@ -517,6 +548,28 @@ mod tests {
     }
 
     // --- HTTP behavior against a wiremock server ---
+
+    /// Found by the admin panel's end-to-end check: a blocked user's routes
+    /// were sent with bare links, so the router stored them under keys no
+    /// request reads and kept serving the old ones.
+    #[tokio::test]
+    async fn bulk_upserts_key_each_route_by_its_domain_like_single_upserts() {
+        let server = MockServer::start().await;
+        let mut variant = sample_route();
+        variant.switch = "b".into();
+        Mock::given(method("PUT"))
+            .and(path("/v1/routes/bulk"))
+            .and(wiremock::matchers::body_partial_json(serde_json::json!([
+                { "link": "go.acme.com%2Fabc123", "switch": "main" },
+                { "link": "go.acme.com%2Fabc123", "switch": "b" },
+            ])))
+            .respond_with(ResponseTemplate::new(200))
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        test_client(server.uri()).bulk_upsert("go.acme.com", &[sample_route(), variant]).await.unwrap();
+    }
 
     #[tokio::test]
     async fn test_upsert_route_uses_route_id_endpoint_when_present() {

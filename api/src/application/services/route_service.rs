@@ -1,7 +1,7 @@
 //! Route service for orchestrating route operations.
 
 use rand::Rng;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use tracing::{debug, error, warn};
 use uuid::Uuid;
@@ -223,6 +223,8 @@ impl RouteService {
         route.properties.owner_id = existing.properties.owner_id.clone();
         route.properties.creator_id = existing.properties.creator_id.clone();
         route.properties.route_id = existing.properties.route_id.clone();
+        // Only safety checks and system admins change a route's status.
+        route.status = existing.status.clone();
         self.check_workspace_move(&existing, &mut route, user_id).await?;
 
         check_destinations(&route, Some(&existing))?;
@@ -382,10 +384,18 @@ impl RouteService {
     }
 
     /// Bulk update routes.
-    pub async fn bulk_update(&self, routes: Vec<Route>, user_id: &str) -> Result<Vec<Route>> {
-        // Validate ownership of all routes
-        for route in &routes {
+    pub async fn bulk_update(&self, mut routes: Vec<Route>, user_id: &str) -> Result<Vec<Route>> {
+        // Validate ownership of all routes, as stored and as sent
+        for route in &mut routes {
+            let existing = self
+                .route_repo
+                .get_by_id(route.id)
+                .await?
+                .ok_or_else(|| ApiError::not_found("Route", &route.id.to_string()))?;
+            self.validate_write_access(&existing, user_id).await?;
             self.validate_write_access(route, user_id).await?;
+            // Only safety checks and system admins change a route's status.
+            route.status = existing.status;
             check_destinations(route, None)?;
             check_preview(route)?;
         }
@@ -450,30 +460,6 @@ impl RouteService {
         }
 
         Ok(())
-    }
-
-    /// Unblock a route (reset status to Active).
-    pub async fn unblock(&self, id: Uuid, user_id: &str) -> Result<Route> {
-        let mut route = self
-            .route_repo
-            .get_by_id(id)
-            .await?
-            .ok_or_else(|| ApiError::not_found("Route", &id.to_string()))?;
-
-        self.validate_write_access(&route, user_id).await?;
-
-        route.status = RouteStatus::Active;
-
-        let saved = self.route_repo.update(&route).await?;
-
-        // Propagate to click-router
-        if let Some(domain_id) = saved.domain_id {
-            if let Ok(Some(domain)) = self.domain_repo.get_by_id(domain_id).await {
-                self.propagate_route(&saved, &domain).await?;
-            }
-        }
-
-        Ok(saved)
     }
 
     /// Suggest a unique link for a domain.
@@ -767,6 +753,41 @@ impl RouteService {
         }
     }
 
+    /// Re-send every main route `user_id` owns, as it should now be served:
+    /// after a system admin blocked or unblocked them. `served()` reads the
+    /// Owner's block from each route, so unblocking leaves a route blocked by
+    /// an admin, a safety check or the plan as it was.
+    pub async fn sync_owner_routes(&self, user_id: &str) -> Result<()> {
+        const PAGE: i64 = 200;
+        let mut domains: HashMap<Uuid, Option<RouteDomain>> = HashMap::new();
+        let mut after = None;
+        loop {
+            let ids = self.route_repo.owned_route_ids(user_id, after, PAGE).await?;
+            let mut by_domain: HashMap<Uuid, Vec<Route>> = HashMap::new();
+            for id in &ids {
+                let Some(route) = self.route_repo.get_by_id(*id).await? else { continue };
+                let Some(domain_id) = route.domain_id else { continue };
+                if !domains.contains_key(&domain_id) {
+                    domains.insert(domain_id, self.domain_repo.get_by_id(domain_id).await?);
+                }
+                if let Some(Some(domain)) = domains.get(&domain_id) {
+                    by_domain.entry(domain_id).or_default().extend(served(&route, domain).build_family());
+                }
+            }
+            for (domain_id, batch) in by_domain {
+                let Some(Some(domain)) = domains.get(&domain_id) else { continue };
+                self.click_router
+                    .bulk_upsert(&domain.name, &batch)
+                    .await
+                    .map_err(|e| ApiError::external_service(e.to_string()))?;
+            }
+            if (ids.len() as i64) < PAGE {
+                return Ok(());
+            }
+            after = ids.last().copied();
+        }
+    }
+
     /// Send changed conversion coverage to the router, one page of routes
     /// after `after`. What was sent is recorded per route, so an interrupted
     /// run continues where it stopped.
@@ -903,12 +924,20 @@ fn check_not_reserved(route: &Route) -> Result<()> {
     Ok(())
 }
 
-/// The route as the router should serve it: blocked while it or its domain
-/// is suspended by plan. The stored status is left alone, so a user's
-/// unblock cannot lift the suspension and a restore keeps any safety block.
-fn served(route: &Route, domain: &RouteDomain) -> Route {
+/// The route as the router should serve it. In order:
+///
+/// 1. blocked by a system admin, or its workspace Owner is blocked: `admin`;
+/// 2. it or its domain is suspended by plan: `plan`;
+/// 3. otherwise its stored status (active, or blocked by a safety check).
+///
+/// The stored status is left alone, so a passing safety check or a plan
+/// restore cannot lift an admin's block, and lifting either overlay brings
+/// back any safety block.
+pub(crate) fn served(route: &Route, domain: &RouteDomain) -> Route {
     let mut route = route.clone();
-    if domain.suspended_by_plan || route.suspended_by_plan {
+    if route.admin_blocked || route.owner_blocked {
+        route.status = RouteStatus::Blocked(BlockedReason::Reasoned(ADMIN_BLOCK_REASON.to_string()));
+    } else if domain.suspended_by_plan || route.suspended_by_plan {
         route.status = RouteStatus::Blocked(BlockedReason::Reasoned(PLAN_BLOCK_REASON.to_string()));
     }
     route
@@ -916,6 +945,10 @@ fn served(route: &Route, domain: &RouteDomain) -> Route {
 
 /// Shown by the router's blocked page for routes on a suspended domain.
 pub const PLAN_BLOCK_REASON: &str = "plan";
+
+/// Shown by the router's blocked page for routes a system admin disabled,
+/// directly or by blocking their Owner. The admin's own reason is never sent.
+pub const ADMIN_BLOCK_REASON: &str = "admin";
 
 #[cfg(test)]
 mod tests {
@@ -960,7 +993,7 @@ mod tests {
             policy: RoutingPolicy::Basic,
             properties: RouteProperties::default(),
             domain_id: Some(domain_id),
-            suspended_by_plan: false,
+            ..Default::default()
         }
     }
 
@@ -1419,6 +1452,37 @@ mod tests {
         assert_eq!(saved.properties.owner_id, Some("owner-1".to_string()));
     }
 
+    /// Only safety checks and system admins change a route's status: an edit
+    /// or bulk edit that sends another status keeps the stored one.
+    #[tokio::test]
+    async fn owners_cannot_unblock_by_editing() {
+        let mut blocked = route_with_domain(Uuid::new_v4(), "spam");
+        blocked.properties.owner_id = Some("owner-1".to_string());
+        blocked.status = RouteStatus::Blocked(BlockedReason::Reasoned("MALWARE".into()));
+        let mut route_repo = MockRouteRepository::new();
+        let stored = blocked.clone();
+        route_repo.expect_get_by_id().returning(move |_| Ok(Some(stored.clone())));
+        route_repo.expect_update().returning(|r| Ok(r.clone()));
+        route_repo.expect_bulk_update().returning(|r| Ok(r.to_vec()));
+        let (svc, _) = recording_service(route_repo).await;
+
+        let attempt = Route { status: RouteStatus::Active, ..blocked.clone() };
+        let saved = svc.update(blocked.id, attempt.clone(), "owner-1").await.unwrap();
+        assert_eq!(saved.status, blocked.status);
+        let saved = svc.bulk_update(vec![attempt], "owner-1").await.unwrap();
+        assert_eq!(saved[0].status, blocked.status);
+
+        // Nor block one: a block is a safety check's or an admin's to set.
+        let mut active = blocked.clone();
+        active.status = RouteStatus::Active;
+        let mut route_repo = MockRouteRepository::new();
+        route_repo.expect_get_by_id().returning(move |_| Ok(Some(active.clone())));
+        route_repo.expect_update().returning(|r| Ok(r.clone()));
+        let (svc, _) = recording_service(route_repo).await;
+        let saved = svc.update(blocked.id, blocked.clone(), "owner-1").await.unwrap();
+        assert!(saved.status.is_active());
+    }
+
     fn with_condition(mut route: Route, rule: serde_json::Value, dest: Option<&str>) -> Route {
         route.policy = serde_json::from_value(serde_json::json!({
             "type": "Conditional",
@@ -1604,6 +1668,8 @@ mod tests {
         let mut route_repo = MockRouteRepository::new();
         route_repo.expect_bulk_create().returning(|r, _| Ok(r.to_vec()));
         route_repo.expect_bulk_update().returning(|r| Ok(r.to_vec()));
+        let stored = route.clone();
+        route_repo.expect_get_by_id().returning(move |_| Ok(Some(stored.clone())));
         let (svc, queued) = recording_service(route_repo).await;
 
         svc.bulk_create(vec![route.clone(), without_dest], "owner-1").await.unwrap();
@@ -1823,16 +1889,15 @@ mod tests {
         assert_eq!(active.status, RouteStatus::Active, "the stored route is untouched");
     }
 
+    /// After an administrator's unblock the route is stored active.
     #[tokio::test]
-    async fn unblock_on_a_suspended_domain_still_sends_blocked() {
+    async fn admin_unblock_on_a_suspended_domain_still_sends_blocked() {
         let server = MockServer::start().await;
         Mock::given(method("PUT")).respond_with(ResponseTemplate::new(200)).mount(&server).await;
-        let mut blocked = in_workspace(Uuid::new_v4(), "u");
-        blocked.status = RouteStatus::Blocked(BlockedReason::Reasoned("spam".into()));
+        let unblocked = in_workspace(Uuid::new_v4(), "u");
         let mut route_repo = MockRouteRepository::new();
-        let found = blocked.clone();
+        let found = unblocked.clone();
         route_repo.expect_get_by_id().returning(move |_| Ok(Some(found.clone())));
-        route_repo.expect_update().returning(|r| Ok(r.clone()));
         route_repo.expect_mark_coverage_sent().returning(|_, _| Ok(None));
         let mut domain_repo = MockDomainRepository::new();
         domain_repo.expect_get_by_id().returning(|_| Ok(Some(suspended_domain())));
@@ -1847,9 +1912,8 @@ mod tests {
             Arc::new(workspaces),
             crate::application::services::entitlement_service::tests::no_entitlements(),
         );
-        let saved = svc.unblock(blocked.id, "u").await.unwrap();
-        assert_eq!(saved.status, RouteStatus::Active, "the user's unblock is stored");
-        assert_eq!(sent_statuses(&server).await, ["Blocked"], "but the router still blocks it");
+        svc.sync_route(unblocked.id).await.unwrap();
+        assert_eq!(sent_statuses(&server).await, ["Blocked: plan"], "the router still blocks it");
     }
 
     #[tokio::test]
@@ -1876,7 +1940,7 @@ mod tests {
         svc.sync_domain_routes(Uuid::new_v4()).await.unwrap();
         let statuses = sent_statuses(&server).await;
         assert_eq!(statuses.len(), 203);
-        assert!(statuses.iter().all(|s| s == "Blocked"));
+        assert!(statuses.iter().all(|s| s == "Blocked: plan"));
         assert_eq!(server.received_requests().await.unwrap().len(), 2, "sent in two batches");
     }
 
@@ -1884,6 +1948,81 @@ mod tests {
 
     fn suspended_route() -> Route {
         Route { suspended_by_plan: true, ..in_workspace(Uuid::new_v4(), "u") }
+    }
+
+    /// The service over `routes`, all owned by "owner", sending to `server`.
+    fn owner_service(server: &MockServer, routes: Vec<Route>) -> RouteService {
+        let mut route_repo = MockRouteRepository::new();
+        let ids: Vec<Uuid> = routes.iter().map(|r| r.id).collect();
+        route_repo.expect_owned_route_ids().returning(move |owner, after, _| {
+            assert_eq!(owner, "owner");
+            Ok(if after.is_none() { ids.clone() } else { vec![] })
+        });
+        route_repo.expect_get_by_id().returning(move |id| Ok(routes.iter().find(|r| r.id == id).cloned()));
+        let mut domain_repo = MockDomainRepository::new();
+        domain_repo.expect_get_by_id().times(1).returning(|_| Ok(Some(sample_domain("owner"))));
+        RouteService::new(
+            Arc::new(route_repo),
+            Arc::new(domain_repo),
+            Arc::new(MockOutboxRepository::new()),
+            Arc::new(ClickRouterClient::new(&ClickRouterSettings { base_url: server.uri(), timeout_ms: 5000 }).unwrap()),
+            Arc::new(MockWorkspaceRepository::new()),
+            crate::application::services::entitlement_service::tests::no_entitlements(),
+        )
+    }
+
+    /// An owner's active, safety-blocked and plan-suspended routes, on one domain.
+    fn owner_routes(owner_blocked: bool) -> Vec<Route> {
+        let domain = Uuid::new_v4();
+        let route = |link: &str| Route { owner_blocked, ..route_with_domain(domain, link) };
+        vec![
+            route("active"),
+            Route { status: RouteStatus::Blocked(BlockedReason::Reasoned("MALWARE".into())), ..route("unsafe") },
+            Route { suspended_by_plan: true, ..route("over-plan") },
+        ]
+    }
+
+    async fn sent_by_link(server: &MockServer) -> Vec<(String, String)> {
+        let mut sent: Vec<(String, String)> = server.received_requests().await.unwrap().iter()
+            .flat_map(|r| match r.body_json::<serde_json::Value>().unwrap() {
+                serde_json::Value::Array(items) => items,
+                one => vec![one],
+            })
+            .map(|r| (r["link"].as_str().unwrap().to_string(), r["status"].as_str().unwrap().to_string()))
+            .collect();
+        sent.sort();
+        sent
+    }
+
+    #[tokio::test]
+    async fn blocking_an_owner_sends_all_their_routes_blocked_by_admin() {
+        let server = MockServer::start().await;
+        Mock::given(wiremock::matchers::any()).respond_with(ResponseTemplate::new(200)).mount(&server).await;
+        owner_service(&server, owner_routes(true)).sync_owner_routes("owner").await.unwrap();
+        assert_eq!(
+            sent_by_link(&server).await,
+            [
+                ("example.com%2Factive".into(), "Blocked: admin".into()),
+                ("example.com%2Fover-plan".into(), "Blocked: admin".into()),
+                ("example.com%2Funsafe".into(), "Blocked: admin".into()),
+            ]
+        );
+        assert_eq!(server.received_requests().await.unwrap().len(), 1, "one batch per domain");
+    }
+
+    #[tokio::test]
+    async fn unblocking_an_owner_keeps_safety_and_plan_blocks() {
+        let server = MockServer::start().await;
+        Mock::given(wiremock::matchers::any()).respond_with(ResponseTemplate::new(200)).mount(&server).await;
+        owner_service(&server, owner_routes(false)).sync_owner_routes("owner").await.unwrap();
+        assert_eq!(
+            sent_by_link(&server).await,
+            [
+                ("example.com%2Factive".into(), "Active".into()),
+                ("example.com%2Fover-plan".into(), "Blocked: plan".into()),
+                ("example.com%2Funsafe".into(), "Blocked: MALWARE".into()),
+            ]
+        );
     }
 
     fn sending_service(server: &MockServer, route: Route) -> RouteService {
@@ -1904,6 +2043,70 @@ mod tests {
             Arc::new(workspaces),
             crate::application::services::entitlement_service::tests::no_entitlements(),
         )
+    }
+
+    /// Every combination of admin block, blocked owner, plan suspension and
+    /// safety block, and the reason the router gets.
+    #[test]
+    fn served_puts_admin_blocks_first_then_plan_then_the_stored_status() {
+        let admin = RouteStatus::Blocked(BlockedReason::Reasoned(ADMIN_BLOCK_REASON.into()));
+        let plan = RouteStatus::Blocked(BlockedReason::Reasoned(PLAN_BLOCK_REASON.into()));
+        let malware = RouteStatus::Blocked(BlockedReason::Reasoned("MALWARE".into()));
+        for admin_blocked in [false, true] {
+            for owner_blocked in [false, true] {
+                for suspended in [false, true] {
+                    for domain_suspended in [false, true] {
+                        for safety in [false, true] {
+                            let route = Route {
+                                admin_blocked,
+                                owner_blocked,
+                                suspended_by_plan: suspended,
+                                status: if safety { malware.clone() } else { RouteStatus::Active },
+                                ..route_with_domain(Uuid::new_v4(), "x")
+                            };
+                            let domain = RouteDomain { suspended_by_plan: domain_suspended, ..sample_domain("u") };
+                            let expected = if admin_blocked || owner_blocked {
+                                &admin
+                            } else if suspended || domain_suspended {
+                                &plan
+                            } else {
+                                &route.status
+                            };
+                            let sent = served(&route, &domain);
+                            assert_eq!(
+                                &sent.status, expected,
+                                "admin={admin_blocked} owner={owner_blocked} plan={suspended}/{domain_suspended} safety={safety}"
+                            );
+                            // The variants go out blocked with their main route.
+                            assert!(sent.build_family().iter().all(|r| &r.status == expected));
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn admin_blocks_are_never_sent_as_fields() {
+        let route = Route { admin_blocked: true, owner_blocked: true, ..route_with_domain(Uuid::new_v4(), "x") };
+        let json = serde_json::to_value(&route).unwrap();
+        for field in ["admin_blocked", "adminBlocked", "owner_blocked", "ownerBlocked"] {
+            assert!(json.get(field).is_none(), "{field}");
+        }
+    }
+
+    /// A safety check that passes, or a plan restore, keeps an admin's block.
+    #[tokio::test]
+    async fn sync_route_sends_an_admin_blocked_route_as_blocked_by_admin() {
+        let server = MockServer::start().await;
+        Mock::given(method("PUT")).respond_with(ResponseTemplate::new(200)).mount(&server).await;
+        // Active (its safety check passed), not suspended (the plan restored it).
+        let route = Route { admin_blocked: true, ..in_workspace(Uuid::new_v4(), "u") };
+        let id = route.id;
+        let svc = sending_service(&server, route);
+        svc.sync_route(id).await.unwrap();
+        let body: serde_json::Value = server.received_requests().await.unwrap()[0].body_json().unwrap();
+        assert_eq!(body["status"], "Blocked: admin");
     }
 
     #[test]
@@ -1931,20 +2134,19 @@ mod tests {
         Mock::given(method("PUT")).respond_with(ResponseTemplate::new(200)).mount(&server).await;
         let svc = sending_service(&server, suspended_route());
         svc.sync_route(Uuid::new_v4()).await.unwrap();
-        assert_eq!(sent_statuses(&server).await, ["Blocked"]);
+        assert_eq!(sent_statuses(&server).await, ["Blocked: plan"]);
     }
 
+    /// After an administrator's unblock the route is stored active.
     #[tokio::test]
-    async fn unblock_on_a_suspended_route_still_sends_blocked() {
+    async fn admin_unblock_on_a_suspended_route_still_sends_blocked() {
         let server = MockServer::start().await;
         Mock::given(method("PUT")).respond_with(ResponseTemplate::new(200)).mount(&server).await;
-        let mut route = suspended_route();
-        route.status = RouteStatus::Blocked(BlockedReason::Reasoned("spam".into()));
+        let route = suspended_route();
         let id = route.id;
         let svc = sending_service(&server, route);
-        let saved = svc.unblock(id, "u").await.unwrap();
-        assert_eq!(saved.status, RouteStatus::Active, "the user's unblock is stored");
-        assert_eq!(sent_statuses(&server).await, ["Blocked"], "but the router still blocks it");
+        svc.sync_route(id).await.unwrap();
+        assert_eq!(sent_statuses(&server).await, ["Blocked: plan"], "the router still blocks it");
     }
 
     #[tokio::test]

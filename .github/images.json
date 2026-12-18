@@ -75,6 +75,11 @@
     "context": "ui/dashboard"
   },
   {
+    "service": "admin",
+    "dockerfile": "ui/admin/Dockerfile",
+    "context": "ui/admin"
+  },
+  {
     "service": "landing",
     "dockerfile": "ui/landing/Dockerfile",
     "context": "ui/landing"

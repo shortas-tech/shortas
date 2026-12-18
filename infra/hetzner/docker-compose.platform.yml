@@ -84,6 +84,7 @@ services:
       - ../../infra/custom/keycloak/mcp-setup.sh:/mcp-setup.sh:ro
       - ../../infra/custom/keycloak/profile-setup.sh:/profile-setup.sh:ro
       - ../../infra/custom/keycloak/theme-setup.sh:/theme-setup.sh:ro
+      - ../../infra/custom/keycloak/admin-setup.sh:/admin-setup.sh:ro
     environment:
       KEYCLOAK_URL: http://keycloak:8080
       KEYCLOAK_REALM: ${KEYCLOAK_REALM}
@@ -95,6 +96,8 @@ services:
       SMTP_PASSWORD: ${SMTP_PASSWORD}
       SMTP_FROM: ${EMAIL_FROM_ADDRESS}
       DASHBOARD_HOSTNAME: ${DASHBOARD_HOSTNAME}
+      ADMIN_HOSTNAME: ${ADMIN_HOSTNAME}
+      ADMIN_EMAILS: ${ADMIN_EMAILS:-}
     command:
       - /bin/sh
       - -c
@@ -133,6 +136,8 @@ services:
         # Admin console uses the Shortas admin theme, and the account console menu
         # shows the email: see theme-setup.sh.
         TOKEN="$$TOKEN" sh /theme-setup.sh
+        # Admin panel sign-in and who holds the admin role: see admin-setup.sh.
+        TOKEN="$$TOKEN" sh /admin-setup.sh
     networks:
       - shortas-net
 

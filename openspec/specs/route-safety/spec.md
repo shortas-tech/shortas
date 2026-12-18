@@ -65,7 +65,7 @@ The system SHALL check a route soon after it is created and soon after any of it
 - **THEN** its former destinations are no longer checked
 
 ### Requirement: Regular re-checks
-The system SHALL check each active route again every 24 hours and each blocked route every hour by default. A blocked route that passes a later check SHALL stay blocked until a user unblocks it.
+The system SHALL check each active route again every 24 hours and each blocked route every hour by default. A blocked route that passes a later check SHALL stay blocked until a system administrator unblocks it.
 
 #### Scenario: Destination becomes unsafe
 - **GIVEN** an active route that passed its last check
@@ -76,6 +76,11 @@ The system SHALL check each active route again every 24 hours and each blocked r
 - **GIVEN** a blocked route whose destination has left the threat list
 - **WHEN** the route is checked again
 - **THEN** it stays blocked
+
+#### Scenario: Owner cannot lift a safety block
+- **GIVEN** a route blocked by a safety check
+- **WHEN** its owner tries to unblock it
+- **THEN** the route stays blocked until a system administrator unblocks it
 
 ### Requirement: An incomplete check is not a pass
 When a destination can't be looked up, the system SHALL NOT record the route as having passed, and SHALL check it again within 10 minutes by default. The route SHALL keep its current status meanwhile. If another of its destinations is found unsafe, the route SHALL still be blocked.

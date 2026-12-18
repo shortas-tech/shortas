@@ -32,6 +32,10 @@ The same compose services are split across four hosts on a private network:
 
 Workers that must run only once (Click Tracker, Click Aggregator, Cert Bot) run on the first app node only. Moving up from the budget tier means adding nodes, not changing the setup.
 
+## Admin panel
+
+System administrators use a separate web app, served at `ADMIN_HOSTNAME` on both Hetzner targets and at `http://localhost:3003` locally. It needs the `admin` realm role in Keycloak. The [admin panel](/deployment/admin-panel/) page covers setting it up and granting the role.
+
 ## AWS
 
 Terraform provisions a VPC, ECS Fargate services and managed data stores. MongoDB is replaced by DynamoDB and Keycloak by Cognito. The `dev` and `prod` environments differ mainly in redundancy: NAT per AZ, Multi-AZ RDS, Redis replicas, no Spot in prod. Deployment uses three scripts:

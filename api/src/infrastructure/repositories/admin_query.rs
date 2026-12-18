@@ -1,0 +1,275 @@
+//! Cross-tenant reads for the admin panel. Kept apart from the
+//! tenant-scoped repositories so no tenant query can lose its workspace
+//! filter by sharing code with these.
+
+use sqlx::postgres::PgRow;
+use sqlx::{PgPool, Row};
+use uuid::Uuid;
+
+use crate::domain::entities::{ApiError, Result};
+use crate::domain::traits::{
+    AdminRoute, AdminUser, AdminUserDetail, Cursor, EffectiveStatus, Overview, OwnedWorkspace, Page, PlanUsers,
+    RouteCounts, RouteFiltersAdmin, UserFilters,
+};
+
+fn db_err(e: sqlx::Error) -> ApiError {
+    ApiError::internal(e.to_string())
+}
+
+/// Every main route with its Owner and effective status, as `admin_routes`.
+///
+/// The status uses the precedence of `served()` in the route service: an
+/// admin block on the route or its Owner, then a plan suspension of the route
+/// or its domain, then the stored status (a safety block). Keep the two in
+/// step.
+const ADMIN_ROUTES: &str = "\
+WITH base AS ( \
+    SELECT r.id, r.link, r.dest, r.domain_id, r.status, r.status_reason, r.created_at, \
+           r.admin_blocked_at, r.admin_block_reason, r.admin_blocked_by, \
+           (SELECT au.email FROM users au WHERE au.id = r.admin_blocked_by) AS admin_blocked_by_email, \
+           r.suspended_by_plan OR COALESCE(d.suspended_by_plan, FALSE) AS plan_suspended, \
+           d.name AS domain_name, p.workspace_id, w.name AS workspace_name, \
+           COALESCE( \
+               (SELECT uw.user_id FROM user_workspaces uw \
+                WHERE uw.workspace_id::text = LOWER(p.workspace_id) AND uw.role = 'Owner' LIMIT 1), \
+               p.owner_id) AS owner_id \
+    FROM routes r \
+    JOIN route_properties p ON p.route_id = r.id \
+    LEFT JOIN route_domains d ON d.id = r.domain_id \
+    LEFT JOIN workspaces w ON w.id::text = LOWER(p.workspace_id) \
+    WHERE r.switch = 'main' \
+), admin_routes AS ( \
+    SELECT b.*, ou.email AS owner_email, ou.blocked_at IS NOT NULL AS owner_blocked, \
+           CASE \
+               WHEN b.admin_blocked_at IS NOT NULL OR ou.blocked_at IS NOT NULL THEN 'admin' \
+               WHEN b.plan_suspended THEN 'plan' \
+               WHEN b.status <> 'Active' THEN 'safety' \
+               ELSE 'active' \
+           END AS effective \
+    FROM base b LEFT JOIN users ou ON ou.id = b.owner_id \
+) ";
+
+fn route_row(row: &PgRow) -> Result<AdminRoute> {
+    let effective: String = row.try_get("effective").map_err(db_err)?;
+    let status = EffectiveStatus::parse(&effective).ok_or_else(|| ApiError::internal("Unknown route status"))?;
+    let stored: String = row.try_get("status").map_err(db_err)?;
+    Ok(AdminRoute {
+        id: row.try_get("id").map_err(db_err)?,
+        link: row.try_get("link").map_err(db_err)?,
+        dest: row.try_get("dest").map_err(db_err)?,
+        domain_id: row.try_get("domain_id").map_err(db_err)?,
+        domain: row.try_get("domain_name").map_err(db_err)?,
+        status,
+        threat: if stored == "Active" { None } else { row.try_get("status_reason").map_err(db_err)? },
+        admin_blocked_at: row.try_get("admin_blocked_at").map_err(db_err)?,
+        admin_block_reason: row.try_get("admin_block_reason").map_err(db_err)?,
+        admin_blocked_by: row.try_get("admin_blocked_by").map_err(db_err)?,
+        admin_blocked_by_email: row.try_get("admin_blocked_by_email").map_err(db_err)?,
+        owner_blocked: row.try_get("owner_blocked").map_err(db_err)?,
+        workspace_id: row.try_get("workspace_id").map_err(db_err)?,
+        workspace: row.try_get("workspace_name").map_err(db_err)?,
+        owner_id: row.try_get("owner_id").map_err(db_err)?,
+        owner_email: row.try_get("owner_email").map_err(db_err)?,
+        created_at: row.try_get("created_at").map_err(db_err)?,
+    })
+}
+
+pub(crate) async fn overview(pool: &PgPool) -> Result<Overview> {
+    let users = sqlx::query("SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE blocked_at IS NOT NULL) AS blocked FROM users")
+        .fetch_one(pool)
+        .await
+        .map_err(db_err)?;
+    let users_by_plan = sqlx::query(
+        "SELECT p.id, p.key, p.name, COUNT(u.id) AS users \
+         FROM plans p LEFT JOIN users u ON u.plan_id = p.id \
+         GROUP BY p.id, p.key, p.name ORDER BY users DESC, p.key",
+    )
+    .fetch_all(pool)
+    .await
+    .map_err(db_err)?
+    .iter()
+    .map(|r| {
+        Ok(PlanUsers {
+            plan_id: r.try_get("id").map_err(db_err)?,
+            key: r.try_get("key").map_err(db_err)?,
+            name: r.try_get("name").map_err(db_err)?,
+            users: r.try_get("users").map_err(db_err)?,
+        })
+    })
+    .collect::<Result<Vec<_>>>()?;
+    let workspaces: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM workspaces").fetch_one(pool).await.map_err(db_err)?;
+    let domains: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM route_domains").fetch_one(pool).await.map_err(db_err)?;
+
+    let mut routes = RouteCounts::default();
+    let rows = sqlx::query(&format!("{ADMIN_ROUTES} SELECT effective, COUNT(*) AS n FROM admin_routes GROUP BY effective"))
+        .fetch_all(pool)
+        .await
+        .map_err(db_err)?;
+    for row in rows {
+        let n: i64 = row.try_get("n").map_err(db_err)?;
+        let effective: String = row.try_get("effective").map_err(db_err)?;
+        match EffectiveStatus::parse(&effective) {
+            Some(EffectiveStatus::Active) => routes.active = n,
+            Some(EffectiveStatus::Safety) => routes.safety = n,
+            Some(EffectiveStatus::Admin) => routes.admin = n,
+            Some(EffectiveStatus::Plan) => routes.plan = n,
+            None => {}
+        }
+        routes.total += n;
+    }
+
+    Ok(Overview {
+        users: users.try_get("total").map_err(db_err)?,
+        blocked_users: users.try_get("blocked").map_err(db_err)?,
+        users_by_plan,
+        workspaces,
+        domains,
+        routes,
+        generated_at: chrono::Utc::now(),
+    })
+}
+
+/// Users with their plan, block and what they own, as `u.*` plus columns.
+const ADMIN_USERS: &str = "\
+SELECT u.id, u.email, u.name, u.created_at, u.is_admin, u.blocked_at, u.blocked_reason, u.blocked_by, \
+       (SELECT bu.email FROM users bu WHERE bu.id = u.blocked_by) AS blocked_by_email, \
+       u.plan_id, pl.key AS plan_key, pl.name AS plan_name, \
+       (SELECT COUNT(*) FROM user_workspaces uw WHERE uw.user_id = u.id AND uw.role = 'Owner') AS owned_workspaces, \
+       (SELECT COUNT(*) FROM routes r JOIN route_properties p ON p.route_id = r.id \
+        WHERE r.switch = 'main' AND ( \
+            LOWER(p.workspace_id) IN (SELECT workspace_id::text FROM user_workspaces WHERE user_id = u.id AND role = 'Owner') \
+            OR (p.workspace_id IS NULL AND p.owner_id = u.id))) AS routes \
+FROM users u JOIN plans pl ON pl.id = u.plan_id ";
+
+fn user_row(row: &PgRow) -> Result<AdminUser> {
+    Ok(AdminUser {
+        id: row.try_get("id").map_err(db_err)?,
+        email: row.try_get("email").map_err(db_err)?,
+        name: row.try_get("name").map_err(db_err)?,
+        plan_id: row.try_get("plan_id").map_err(db_err)?,
+        plan_key: row.try_get("plan_key").map_err(db_err)?,
+        plan_name: row.try_get("plan_name").map_err(db_err)?,
+        created_at: row.try_get("created_at").map_err(db_err)?,
+        is_admin: row.try_get("is_admin").map_err(db_err)?,
+        blocked_at: row.try_get("blocked_at").map_err(db_err)?,
+        blocked_reason: row.try_get("blocked_reason").map_err(db_err)?,
+        blocked_by: row.try_get("blocked_by").map_err(db_err)?,
+        blocked_by_email: row.try_get("blocked_by_email").map_err(db_err)?,
+        owned_workspaces: row.try_get("owned_workspaces").map_err(db_err)?,
+        routes: row.try_get("routes").map_err(db_err)?,
+    })
+}
+
+/// `%q%` for `ILIKE`, with the pattern characters in `q` taken literally.
+fn contains(q: &Option<String>) -> Option<String> {
+    q.as_ref().map(|q| format!("%{}%", q.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_")))
+}
+
+pub(crate) async fn users(pool: &PgPool, filters: &UserFilters) -> Result<Page<AdminUser>> {
+    let limit = filters.limit.clamp(1, 200);
+    let rows = sqlx::query(&format!(
+        "{ADMIN_USERS} \
+         WHERE ($1::text IS NULL OR u.email ILIKE $1 OR u.name ILIKE $1) \
+           AND ($2::uuid IS NULL OR u.plan_id = $2) \
+           AND ($3::bool IS NULL OR (u.blocked_at IS NOT NULL) = $3) \
+           AND ($4::timestamptz IS NULL OR (u.created_at, u.id) < ($4, $5)) \
+         ORDER BY u.created_at DESC, u.id DESC LIMIT $6"
+    ))
+    .bind(contains(&filters.q))
+    .bind(filters.plan_id)
+    .bind(filters.blocked)
+    .bind(filters.cursor.as_ref().map(|c| c.at))
+    .bind(filters.cursor.as_ref().map(|c| c.id.clone()))
+    .bind(limit + 1)
+    .fetch_all(pool)
+    .await
+    .map_err(db_err)?;
+    let mut items = rows.iter().map(user_row).collect::<Result<Vec<_>>>()?;
+    let next_cursor = if items.len() as i64 > limit {
+        items.truncate(limit as usize);
+        items.last().map(|u| Cursor { at: u.created_at, id: u.id.clone() }.encode())
+    } else {
+        None
+    };
+    Ok(Page { items, next_cursor })
+}
+
+pub(crate) async fn user(pool: &PgPool, user_id: &str) -> Result<Option<AdminUserDetail>> {
+    let Some(row) = sqlx::query(&format!("{ADMIN_USERS} WHERE u.id = $1"))
+        .bind(user_id)
+        .fetch_optional(pool)
+        .await
+        .map_err(db_err)?
+    else {
+        return Ok(None);
+    };
+    let user = user_row(&row)?;
+    let workspaces = sqlx::query(
+        "SELECT w.id, w.name, w.type, \
+                (SELECT COUNT(*) FROM user_workspaces m WHERE m.workspace_id = w.id) AS members, \
+                (SELECT COUNT(*) FROM routes r JOIN route_properties p ON p.route_id = r.id \
+                 WHERE r.switch = 'main' AND LOWER(p.workspace_id) = w.id::text) AS routes \
+         FROM workspaces w JOIN user_workspaces uw ON uw.workspace_id = w.id \
+         WHERE uw.user_id = $1 AND uw.role = 'Owner' ORDER BY w.created_at",
+    )
+    .bind(user_id)
+    .fetch_all(pool)
+    .await
+    .map_err(db_err)?
+    .iter()
+    .map(|r| {
+        Ok(OwnedWorkspace {
+            id: r.try_get("id").map_err(db_err)?,
+            name: r.try_get("name").map_err(db_err)?,
+            kind: r.try_get("type").map_err(db_err)?,
+            members: r.try_get("members").map_err(db_err)?,
+            routes: r.try_get("routes").map_err(db_err)?,
+        })
+    })
+    .collect::<Result<Vec<_>>>()?;
+    Ok(Some(AdminUserDetail { user, workspaces }))
+}
+
+pub(crate) async fn routes(pool: &PgPool, filters: &RouteFiltersAdmin) -> Result<Page<AdminRoute>> {
+    let limit = filters.limit.clamp(1, 200);
+    let rows = sqlx::query(&format!(
+        "{ADMIN_ROUTES} SELECT * FROM admin_routes \
+         WHERE ($1::text IS NULL OR effective = $1) \
+           AND ($2::text IS NULL OR (status <> 'Active' AND status_reason = $2)) \
+           AND ($3::text IS NULL OR owner_id = $3) \
+           AND ($4::uuid IS NULL OR domain_id = $4) \
+           AND ($5::text IS NULL OR link ILIKE $5 OR dest ILIKE $5) \
+           AND ($6::timestamptz IS NULL OR (created_at, id) < ($6, $7)) \
+         ORDER BY created_at DESC, id DESC LIMIT $8"
+    ))
+    .bind(filters.status.map(|s| s.as_str()))
+    .bind(&filters.threat)
+    .bind(&filters.owner_id)
+    .bind(filters.domain_id)
+    .bind(contains(&filters.q))
+    .bind(filters.cursor.map(|c| c.at))
+    .bind(filters.cursor.map(|c| c.id))
+    .bind(limit + 1)
+    .fetch_all(pool)
+    .await
+    .map_err(db_err)?;
+    let mut items = rows.iter().map(route_row).collect::<Result<Vec<_>>>()?;
+    let next_cursor = if items.len() as i64 > limit {
+        items.truncate(limit as usize);
+        items.last().map(|r| Cursor { at: r.created_at, id: r.id }.encode())
+    } else {
+        None
+    };
+    Ok(Page { items, next_cursor })
+}
+
+pub(crate) async fn route(pool: &PgPool, route_id: Uuid) -> Result<Option<AdminRoute>> {
+    sqlx::query(&format!("{ADMIN_ROUTES} SELECT * FROM admin_routes WHERE id = $1"))
+        .bind(route_id)
+        .fetch_optional(pool)
+        .await
+        .map_err(db_err)?
+        .as_ref()
+        .map(route_row)
+        .transpose()
+}

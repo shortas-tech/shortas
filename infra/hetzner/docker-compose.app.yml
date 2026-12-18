@@ -339,8 +339,25 @@ services:
     networks:
       - shortas-net
 
+  # System administration, for users with the `admin` realm role. See
+  # docs/deployment/admin-panel.md.
+  admin:
+    image: ${IMAGE_REGISTRY}/admin:${IMAGE_TAG}
+    container_name: shortas-admin
+    restart: unless-stopped
+    environment:
+      REACT_APP_KEYCLOAK_URL: https://${KEYCLOAK_HOSTNAME}
+      REACT_APP_KEYCLOAK_CLIENT_ID: shortas-admin
+      REACT_APP_KEYCLOAK_REALM: ${KEYCLOAK_REALM}
+      REACT_APP_PROXY_API_URL: https://${API_HOSTNAME}
+      REACT_APP_DASHBOARD_URL: https://${DASHBOARD_HOSTNAME}
+    expose:
+      - "80"
+    networks:
+      - shortas-net
+
   # Reverse-proxies + auto-TLS for this node's own public hostnames
-  # (dashboard, landing, api). Does NOT touch click-router's ports
+  # (dashboard, admin, landing, api). Does NOT touch click-router's ports
   # (4433/5800) — those go straight to the LB, since click-router terminates
   # TLS itself per customer short-domain.
   caddy:
@@ -358,8 +375,10 @@ services:
       - DASHBOARD_HOSTNAME=${DASHBOARD_HOSTNAME}
       - LANDING_HOSTNAME=${LANDING_HOSTNAME}
       - API_HOSTNAME=${API_HOSTNAME}
+      - ADMIN_HOSTNAME=${ADMIN_HOSTNAME}
     depends_on:
       - dashboard
+      - admin
       - landing
       - api
     networks:

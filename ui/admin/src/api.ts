@@ -1,0 +1,237 @@
+import axios from 'axios';
+import { apiUrl } from './config/runtimeEnv';
+import { token } from './config/keycloak';
+
+const http = axios.create({ baseURL: apiUrl() });
+
+http.interceptors.request.use(async (config) => {
+  const bearer = await token();
+  if (bearer) config.headers.Authorization = `Bearer ${bearer}`;
+  return config;
+});
+
+/** The API's message for a failed request, or a generic one. */
+export function errorMessage(error: unknown): string {
+  const data = (error as { response?: { data?: { message?: string } } })?.response?.data;
+  if (data?.message) return data.message;
+  return error instanceof Error ? error.message : 'Something went wrong';
+}
+
+export interface Page<T> {
+  items: T[];
+  nextCursor?: string | null;
+}
+
+/** How visitors are served, in order of precedence. */
+export type RouteStatus = 'active' | 'safety' | 'admin' | 'plan';
+
+export const STATUS_LABELS: Record<RouteStatus, string> = {
+  active: 'Active',
+  safety: 'Blocked by safety check',
+  admin: 'Blocked by administrator',
+  plan: 'Suspended by plan',
+};
+
+export interface Overview {
+  users: number;
+  blockedUsers: number;
+  usersByPlan: { planId: string; key: string; name: string; users: number }[];
+  workspaces: number;
+  domains: number;
+  routes: { total: number } & Record<RouteStatus, number>;
+  generatedAt: string;
+}
+
+export interface AdminUser {
+  id: string;
+  email: string;
+  name?: string | null;
+  planId: string;
+  planKey: string;
+  planName: string;
+  createdAt: string;
+  isAdmin: boolean;
+  blockedAt?: string | null;
+  blockedReason?: string | null;
+  blockedBy?: string | null;
+  blockedByEmail?: string | null;
+  ownedWorkspaces: number;
+  routes: number;
+}
+
+export interface AdminUserDetail extends AdminUser {
+  workspaces: { id: string; name: string; type: string; members: number; routes: number }[];
+}
+
+export interface AdminRoute {
+  id: string;
+  link: string;
+  dest?: string | null;
+  domainId?: string | null;
+  domain?: string | null;
+  status: RouteStatus;
+  threat?: string | null;
+  adminBlockedAt?: string | null;
+  adminBlockReason?: string | null;
+  adminBlockedBy?: string | null;
+  adminBlockedByEmail?: string | null;
+  ownerBlocked: boolean;
+  workspaceId?: string | null;
+  workspace?: string | null;
+  ownerId?: string | null;
+  ownerEmail?: string | null;
+  createdAt: string;
+}
+
+export interface AuditEntry {
+  id: string;
+  at: string;
+  actorId: string;
+  actorEmail?: string | null;
+  action: string;
+  targetType: 'plan' | 'user' | 'route';
+  targetId: string;
+  before?: unknown;
+  after?: unknown;
+  reason?: string | null;
+}
+
+export type EntitlementKey =
+  | 'conversions'
+  | 'mcp'
+  | 'custom_domains'
+  | 'workspaces'
+  | 'workspace_members'
+  | 'routes'
+  | 'monthly_clicks';
+
+/** true/false for flags; a count, or null for unlimited, for limits. */
+export type EntitlementValue = boolean | number | null;
+
+/** Flags are on or off; limits are counts. As the API defines them. */
+export const ENTITLEMENT_KINDS: Record<EntitlementKey, 'flag' | 'limit'> = {
+  conversions: 'flag',
+  mcp: 'flag',
+  custom_domains: 'limit',
+  workspaces: 'limit',
+  workspace_members: 'limit',
+  routes: 'limit',
+  monthly_clicks: 'limit',
+};
+
+export const ENTITLEMENT_KEYS = Object.keys(ENTITLEMENT_KINDS) as EntitlementKey[];
+
+/**
+ * A grant's value from what an administrator typed, checked as the API
+ * checks it: `true` or `false` for a flag; a whole number of 0 or more, or
+ * `unlimited`, for a limit. Throws a message naming the key otherwise.
+ */
+export function parseGrant(key: EntitlementKey, raw: string): EntitlementValue {
+  const value = raw.trim().toLowerCase();
+  if (ENTITLEMENT_KINDS[key] === 'flag') {
+    if (value === 'true' || value === 'on') return true;
+    if (value === 'false' || value === 'off') return false;
+    throw new Error(`'${key}' is a feature: enter true or false`);
+  }
+  if (value === 'unlimited' || value === 'null') return null;
+  if (/^\d+$/.test(value)) return Number(value);
+  throw new Error(`'${key}' is a limit: enter a whole number of 0 or more, or unlimited`);
+}
+
+export function formatValue(value: EntitlementValue | undefined): string {
+  if (value === undefined) return '—';
+  if (value === null) return 'unlimited';
+  if (typeof value === 'boolean') return value ? 'on' : 'off';
+  return value.toLocaleString();
+}
+
+export interface Plan {
+  id: string;
+  key: string;
+  name: string;
+  isDefault: boolean;
+  entitlements: Partial<Record<EntitlementKey, EntitlementValue>>;
+}
+
+export interface Grant {
+  key: EntitlementKey;
+  value: EntitlementValue;
+  createdBy: string;
+  createdAt: string;
+}
+
+/** A user's plan, effective entitlements and grants (`admin/users/{id}/plan`). */
+export interface UserPlan {
+  plan: Plan;
+  entitlements: { planKey: string; values: Partial<Record<EntitlementKey, EntitlementValue>> };
+  grants: Grant[];
+  managedByBilling: boolean;
+  billingNote?: string;
+}
+
+type Query = Record<string, string | boolean | undefined | null>;
+
+function params(query: Query): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(query)
+      .filter(([, v]) => v !== undefined && v !== null && v !== '')
+      .map(([k, v]) => [k, String(v)])
+  );
+}
+
+const path = (value: string) => encodeURIComponent(value);
+
+export const api = {
+  overview: async (): Promise<Overview> => (await http.get('/admin/overview')).data,
+
+  users: async (query: { q?: string; plan?: string; blocked?: boolean; cursor?: string }): Promise<Page<AdminUser>> =>
+    (await http.get('/admin/users', { params: params(query) })).data,
+  user: async (id: string): Promise<AdminUserDetail> => (await http.get(`/admin/users/${path(id)}`)).data,
+  userPlan: async (id: string): Promise<UserPlan> => (await http.get(`/admin/users/${path(id)}/plan`)).data,
+  plans: async (): Promise<Plan[]> => (await http.get('/admin/plans')).data,
+  setPlan: async (id: string, planId: string): Promise<void> => {
+    await http.put(`/admin/users/${path(id)}/plan`, { planId });
+  },
+  setGrant: async (id: string, key: EntitlementKey, value: EntitlementValue): Promise<void> => {
+    await http.put(`/admin/users/${path(id)}/grants/${key}`, { value });
+  },
+  deleteGrant: async (id: string, key: EntitlementKey): Promise<void> => {
+    await http.delete(`/admin/users/${path(id)}/grants/${key}`);
+  },
+  blockUser: async (id: string, reason: string): Promise<void> => {
+    await http.post(`/admin/users/${path(id)}/block`, { reason });
+  },
+  unblockUser: async (id: string, reason: string): Promise<void> => {
+    await http.post(`/admin/users/${path(id)}/unblock`, { reason });
+  },
+
+  routes: async (query: {
+    status?: RouteStatus | '';
+    threat?: string;
+    owner?: string;
+    domain?: string;
+    q?: string;
+    cursor?: string;
+  }): Promise<Page<AdminRoute>> => (await http.get('/admin/routes', { params: params(query) })).data,
+  route: async (id: string): Promise<AdminRoute> => (await http.get(`/admin/routes/${path(id)}`)).data,
+  blockRoute: async (id: string, reason: string): Promise<void> => {
+    await http.post(`/admin/routes/${path(id)}/block`, { reason });
+  },
+  unblockRoute: async (id: string, reason: string): Promise<void> => {
+    await http.post(`/admin/routes/${path(id)}/unblock`, { reason });
+  },
+
+  audit: async (query: {
+    actor?: string;
+    action?: string;
+    targetType?: string;
+    targetId?: string;
+    from?: string;
+    to?: string;
+    cursor?: string;
+  }): Promise<Page<AuditEntry>> => (await http.get('/admin/audit', { params: params(query) })).data,
+};
+
+/** The short URL of a route. */
+export const shortUrl = (route: Pick<AdminRoute, 'domain' | 'link'>): string =>
+  route.domain ? `https://${route.domain}/${route.link.replace(/^\//, "")}` : route.link;

@@ -501,6 +501,8 @@ mod tests {
                 name: None,
                 created_at: chrono::Utc::now(),
                 updated_at: chrono::Utc::now(),
+                blocked_at: None,
+                is_admin: false,
             }))
         });
         let user_repo: Arc<dyn UserRepository> = Arc::new(user_repo);

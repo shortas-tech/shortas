@@ -1,0 +1,89 @@
+---
+title: Admin panel
+permalink: /deployment/admin-panel/
+---
+
+# Admin panel
+
+The admin panel (`ui/admin`) is a separate web app for the people who run Shortas. It shows:
+
+- users, in total and per plan;
+- routes by how they are served;
+- the [audit log](/api/#audit-log) of administrators' changes.
+
+From it an administrator can change a user's plan, grant extra features or limits, and block a user or a route. Customers never see it; it uses the [administration endpoints](/api/#administration) of the API.
+
+Only users with the `admin` realm role in Keycloak can use it. The API checks the role on every request, so the panel being reachable gives nobody access. Workspace Owners and Admins are customers, not system administrators: the role is separate.
+
+## Where it runs
+
+| Target | Address | Image |
+|---|---|---|
+| Local | `http://localhost:3003` (`ui/docker-compose.yml`, or `npm start` in `ui/admin`) | built from `ui/admin` |
+| Hetzner budget | `https://$ADMIN_HOSTNAME` (`infra/hetzner-budget`) | `${IMAGE_REGISTRY}/admin` |
+| Hetzner | `https://$ADMIN_HOSTNAME`, on both app nodes (`infra/hetzner/docker-compose.app.yml`) | `${IMAGE_REGISTRY}/admin` |
+| AWS | not available yet (see [AWS](#aws)) | |
+
+The image is published with the others (`.github/images.json`, service `admin`). Like the dashboard, it reads its settings when the container starts:
+
+| Variable | What |
+|---|---|
+| `REACT_APP_KEYCLOAK_URL` | Keycloak's public URL |
+| `REACT_APP_KEYCLOAK_REALM` | The realm, `shortas-dev` unless you renamed it |
+| `REACT_APP_KEYCLOAK_CLIENT_ID` | `shortas-admin` |
+| `REACT_APP_PROXY_API_URL` | The API's public URL, without `/api/v1` |
+| `REACT_APP_DASHBOARD_URL` | The customer dashboard's URL |
+
+On Hetzner, Caddy serves it at `ADMIN_HOSTNAME` with automatic TLS, like the dashboard. Point that hostname's DNS at the same address as the dashboard's. The panel asks search engines not to index it. If you can, also limit who can reach the hostname, for example with a Caddy `remote_ip` matcher or a firewall rule for your office or VPN.
+
+## Signing in
+
+The panel has its own Keycloak client, `shortas-admin`. It is public, uses PKCE, and its tokens carry the `shortas-api` audience. Because it is a separate client, signing out of the dashboard does not sign you out of the panel, and the reverse.
+
+- **New realms** get the client and the `admin` role from `infra/custom/keycloak/realm-export.json`.
+- **Realms that already exist** are not changed by the import. The realm setup container runs `infra/custom/keycloak/admin-setup.sh` on every Keycloak start, which creates the role and the client if they are missing.
+
+On Hetzner, the same script lets the client redirect only to `https://$ADMIN_HOSTNAME`. Set `ADMIN_HOSTNAME` in `.env.platform` (Hetzner) or `.env` (Hetzner budget). Without it, the client only accepts `localhost:3003` and signing in on the server fails with "Invalid parameter: redirect_uri".
+
+Someone without the role who signs in sees "Not a system administrator" and nothing else.
+
+## Making someone an administrator
+
+1. They sign up on the dashboard like any customer.
+2. Add their email to `ADMIN_EMAILS` (comma-separated) in `.env.platform` (Hetzner) or `.env` (Hetzner budget), then restart the realm setup container:
+
+   ```bash
+   docker compose up -d --force-recreate keycloak-realm-setup
+   ```
+
+   Its log shows `admin: <email> has the admin role`, or that no user has that email yet.
+
+3. They sign out of the panel and in again, so their token carries the role.
+
+You can also do it by hand in the Keycloak admin console: **Users**, the user, **Role mapping**, **Assign role**, then filter by realm roles and choose `admin`.
+
+**To revoke the role,** unassign it in the same place. Removing an email from `ADMIN_EMAILS` does not remove the role. The user keeps access until their access token expires, which takes at most 5 minutes.
+
+Locally, the seeded `testuser` (password `testpassword`) already has the role. If your local Keycloak was created before the admin panel existed, recreate the setup container as in step 2 to add the client, the role and `testuser`'s role. Without a fresh realm, `testuser` gets the role from `ADMIN_EMAILS` in `infra/custom/docker-compose.yml`. On Hetzner the realm setup deletes `testuser`, so grant the role to real accounts.
+
+Administrators cannot be blocked from the panel, and nobody can block themselves.
+
+## Blocks
+
+Blocks set from the panel are served by Click Router within a minute:
+
+- **A blocked route** shows visitors the blocked page, with the reason `admin`. Its owner sees in the dashboard that an administrator blocked it and cannot unblock it.
+- **A blocked user** has every route in the workspaces they own served as blocked. The API refuses their requests with `403 ACCOUNT_SUSPENDED`, and the dashboard tells them to contact support. They can still sign in.
+
+The dashboard's support address is `REACT_APP_SUPPORT_EMAIL`, `support@shortas.com` by default.
+
+Every change made from the panel is in the audit log with who made it, when, the reason and the values before and after. If the audit entry cannot be written, the change is not made.
+
+## AWS
+
+The AWS deployment signs users in with Cognito. Two things are missing there:
+
+- The panel, like the dashboard, signs in only through Keycloak.
+- The API reads administrators from Keycloak's realm roles, not from Cognito groups.
+
+So the admin panel, and the plan administration endpoints, cannot be used on AWS yet. Run Shortas on Hetzner if you need them.

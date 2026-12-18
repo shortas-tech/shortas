@@ -108,7 +108,7 @@ Each route card SHALL show the route's total clicks over a period chosen in the 
 - **THEN** its card shows 0 clicks
 
 ### Requirement: Route actions menu
-Each route card SHALL have an actions menu button, always visible, that opens the actions allowed for that route: Copy URL and QR Code always; Edit and Delete unless the workspace is read-only; Unblock for a blocked route; and, for the Owner, Swap for a route suspended by the plan. Opening the menu SHALL NOT open the route.
+Each route card SHALL have an actions menu button, always visible, that opens the actions allowed for that route: Copy URL and QR Code always; Edit and Delete unless the workspace is read-only; and, for the Owner, Swap for a route suspended by the plan. The menu SHALL NOT offer Unblock; a blocked route's card SHALL instead say that only an administrator can lift the block. Opening the menu SHALL NOT open the route.
 
 #### Scenario: Actions on an active route
 - **GIVEN** a workspace that is not read-only and an active route
@@ -119,6 +119,11 @@ Each route card SHALL have an actions menu button, always visible, that opens th
 - **GIVEN** a workspace suspended by the Owner's plan
 - **WHEN** the user opens a card's actions menu
 - **THEN** it offers Copy URL and QR Code only
+
+#### Scenario: Actions on a blocked route
+- **GIVEN** a workspace that is not read-only and a route blocked by a safety check
+- **WHEN** the Owner opens that card's actions menu
+- **THEN** it offers Copy URL, QR Code, Edit and Delete and no Unblock, and the card says only an administrator can lift the block
 
 ### Requirement: Create route from the page header
 The Routes page header SHALL include a New route button that opens `/routes/new`. When the Owner's plan allows no more routes, the button SHALL be disabled and the page SHALL explain the limit. When the workspace is read-only, the button SHALL NOT be offered.

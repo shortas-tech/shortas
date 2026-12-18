@@ -66,6 +66,8 @@ pub struct World {
     pub plans: Plans,
     /// Whether "me" has a personal workspace yet.
     pub set_up: bool,
+    /// Whether a system admin blocked "me".
+    pub blocked: bool,
     /// Routes the repository saved, by ID.
     pub saved: Arc<Mutex<HashMap<Uuid, Route>>>,
 }
@@ -123,6 +125,7 @@ impl Default for World {
             stranger_link,
             plans: Plans::default(),
             set_up: true,
+            blocked: false,
             saved: Arc::default(),
         }
     }
@@ -236,6 +239,7 @@ impl World {
             stranger_link: self.stranger_link.clone(),
             plans: self.plans.clone(),
             set_up: self.set_up,
+            blocked: self.blocked,
             saved: self.saved.clone(),
         }
     }
@@ -353,7 +357,9 @@ impl World {
         settings.minio.bucket = BUCKET.into();
 
         let mut users = MockUserRepository::new();
-        users.expect_upsert().returning(|_, _, _| Err(ApiError::internal("not stored in tests")));
+        users.expect_upsert().returning(|_, _, _, _| Err(ApiError::internal("not stored in tests")));
+        let blocked = self.blocked;
+        users.expect_is_blocked().returning(move |id| Ok(blocked && id == ME));
         let mut outbox = MockOutboxRepository::new();
         outbox.expect_create().returning(|m| Ok(m.clone()));
         let mut conversions = MockConversionRepository::new();
@@ -374,6 +380,7 @@ impl World {
             plan: Arc::new(self.plan_repo()),
             conversion: Arc::new(conversions),
             subscription: Arc::new(crate::domain::traits::MockSubscriptionRepository::new()),
+            admin: Arc::new(crate::domain::traits::MockAdminRepository::new()),
         };
         AppState::assemble(settings, repos, Arc::new(MockEmailSender::new()), Some(Arc::new(clicks)))
             .await
@@ -430,6 +437,20 @@ impl Mcp {
         let body: Value = res.take_json().await.expect("JSON-RPC response");
         assert!(body.get("error").is_none(), "protocol error: {body}");
         body["result"].clone()
+    }
+
+    /// A `tools/call` as an HTTP exchange: its status and body, for requests
+    /// refused before they reach the MCP server.
+    pub async fn http_call(&self, tool: &str, args: Value) -> (u16, Value) {
+        let mut res = TestClient::post("http://localhost/mcp")
+            .add_header("accept", "application/json, text/event-stream", true)
+            .add_header("mcp-protocol-version", "2025-06-18", true)
+            .bearer_auth(token(ME, AUDIENCE, 300))
+            .json(&json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": { "name": tool, "arguments": args } }))
+            .send(&self.0)
+            .await;
+        let status = res.status_code.map(|s| s.as_u16()).unwrap_or_default();
+        (status, res.take_json().await.unwrap_or(Value::Null))
     }
 
     pub async fn call(&self, tool: &str, args: Value) -> Called {

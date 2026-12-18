@@ -783,6 +783,7 @@ mod tests {
             plan: Arc::new(plans),
             conversion: Arc::new(MockConversionRepository::new()),
             subscription: Arc::new(MockSubscriptionRepository::new()),
+            admin: Arc::new(crate::domain::traits::MockAdminRepository::new()),
         };
         let app = AppState::assemble(settings, repos, Arc::new(MockEmailSender::new()), None)
             .await

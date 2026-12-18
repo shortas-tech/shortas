@@ -17,6 +17,10 @@ pub struct UserProfileDto {
     pub preferred_username: Option<String>,
     pub email_verified: bool,
     pub is_admin: bool,
+    /// A system admin blocked this account: every other request is refused
+    /// with `ACCOUNT_SUSPENDED`.
+    #[serde(default)]
+    pub is_blocked: bool,
 }
 
 impl UserProfileDto {
@@ -29,6 +33,7 @@ impl UserProfileDto {
             preferred_username: profile.preferred_username,
             email_verified: profile.email_verified,
             is_admin,
+            is_blocked: false,
         }
     }
 }

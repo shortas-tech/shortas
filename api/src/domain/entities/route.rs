@@ -112,6 +112,22 @@ impl RouteStatus {
             RouteStatus::Blocked(_) => "Blocked",
         }
     }
+
+    /// Why the route is blocked, as stored next to the status.
+    pub fn reason(&self) -> Option<&str> {
+        match self {
+            RouteStatus::Blocked(BlockedReason::Reasoned(reason)) => Some(reason),
+            _ => None,
+        }
+    }
+
+    /// The status as stored: `Blocked` with its reason, if it has one.
+    pub fn from_stored(status: &str, reason: Option<String>) -> Self {
+        match status {
+            "Blocked" => RouteStatus::Blocked(reason.map(BlockedReason::Reasoned).unwrap_or_default()),
+            _ => RouteStatus::Active,
+        }
+    }
 }
 
 /// QR code settings for a route.
@@ -226,6 +242,14 @@ pub struct Route {
     /// route as blocked instead (see `RouteService`'s `served`).
     #[serde(default, skip_serializing)]
     pub suspended_by_plan: bool,
+    /// Blocked by a system administrator. Read only: set and cleared through
+    /// the admin API, never sent to the router (see `served`).
+    #[serde(default, skip_serializing)]
+    pub admin_blocked: bool,
+    /// The Owner of the route's workspace is blocked. Read only, computed
+    /// when the route is loaded; never sent to the router.
+    #[serde(default, skip_serializing)]
+    pub owner_blocked: bool,
 }
 
 impl Route {
@@ -283,6 +307,8 @@ impl Route {
                         properties: child_properties,
                         domain_id: self.domain_id,
                         suspended_by_plan: self.suspended_by_plan,
+                        admin_blocked: self.admin_blocked,
+                        owner_blocked: self.owner_blocked,
                     };
                     family.push(child);
                 }

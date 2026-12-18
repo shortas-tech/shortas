@@ -77,11 +77,13 @@ services:
       - ./keycloak/mcp-setup.sh:/mcp-setup.sh:ro
       - ./keycloak/profile-setup.sh:/profile-setup.sh:ro
       - ./keycloak/theme-setup.sh:/theme-setup.sh:ro
+      - ./keycloak/admin-setup.sh:/admin-setup.sh:ro
     environment:
       KEYCLOAK_URL: http://keycloak:8080
       KEYCLOAK_REALM: shortas-dev
       KEYCLOAK_ADMIN_USER: admin
       KEYCLOAK_ADMIN_PASSWORD: admin
+      ADMIN_EMAILS: testuser@shortas.dev
     command:
       - /bin/sh
       - -c
@@ -104,6 +106,8 @@ services:
         # Admin console uses the Shortas admin theme, and the account console menu
         # shows the email: see theme-setup.sh.
         TOKEN="$$TOKEN" sh /theme-setup.sh
+        # Admin panel sign-in and who holds the admin role: see admin-setup.sh.
+        TOKEN="$$TOKEN" sh /admin-setup.sh
     networks:
       - shortas-net
 
