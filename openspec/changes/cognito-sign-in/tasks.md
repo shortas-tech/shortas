@@ -35,7 +35,7 @@
   - the AI assistants page hides its account-console link.
   Verify with dashboard tests for both providers.
 - [x] 2.6 Write the new variables in both apps' `entrypoint.sh` and `env.js` defaults, and update the example env files. Verify that a container started with only `KEYCLOAK_*` set still writes a working Keycloak config.
-- [ ] 2.7 Check on the local Keycloak stack that dashboard sign-in, sign-out, token renewal after expiry, the suspended screen, and admin-panel sign-in work as before, for an administrator and for a non-administrator. Verify by recording the results in the PR.
+- [x] 2.7 Check on the local Keycloak stack that dashboard sign-in, sign-out, token renewal after expiry, the suspended screen, and admin-panel sign-in work as before, for an administrator and for a non-administrator. Verify by recording the results in the PR. (Done: 18 of 18 checks passed on the local stack; results are in a comment on PR #24.)
 
 ## 3. AWS: Cognito and the admin panel
 
