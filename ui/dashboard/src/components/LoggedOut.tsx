@@ -1,6 +1,6 @@
 import React from 'react';
 import { LogIn, Home } from 'lucide-react';
-import keycloak, { keycloakLoginOptions } from '../config/keycloak';
+import { login } from '../config/auth';
 import Logo from './Logo';
 import './LoggedOut.css';
 
@@ -11,7 +11,7 @@ interface LoggedOutProps {
 const LoggedOut: React.FC<LoggedOutProps> = ({ onLogin }) => {
   const handleKeycloakLogin = async () => {
     try {
-      await keycloak.login(keycloakLoginOptions);
+      await login();
     } catch (error) {
       console.error('Login failed:', error);
     }

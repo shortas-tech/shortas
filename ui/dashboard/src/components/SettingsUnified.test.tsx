@@ -101,4 +101,16 @@ describe('SettingsUnified', () => {
       delete window.__APP_ENV__;
     }
   });
+
+  it('explains how to reset the password on Cognito, which has no account console', () => {
+    window.__APP_ENV__ = { REACT_APP_AUTH_PROVIDER: 'cognito', REACT_APP_KEYCLOAK_URL: 'https://auth.example.com' };
+    try {
+      render(<Settings />);
+      expect(screen.getByTestId('password-reset-guidance')).toHaveTextContent(/Forgot password.*sign-in page/);
+      expect(screen.queryByRole('link', { name: /change password/i })).not.toBeInTheDocument();
+      expect(document.querySelector('a[href*="/account"]')).toBeNull();
+    } finally {
+      delete window.__APP_ENV__;
+    }
+  });
 });

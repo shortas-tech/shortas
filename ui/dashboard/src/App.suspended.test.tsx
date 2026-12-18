@@ -1,14 +1,12 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import App from './App';
 import { apiService, ACCOUNT_SUSPENDED_EVENT } from './services/api';
-import keycloak, { initializeKeycloak } from './config/keycloak';
+import { initAuth, updateToken } from './config/auth';
 
-jest.mock('./config/keycloak', () => ({
+jest.mock('./config/auth', () => ({
   __esModule: true,
-  default: { login: jest.fn(), logout: jest.fn(), updateToken: jest.fn(() => Promise.resolve(true)) },
-  keycloakInitOptions: {},
-  keycloakLoginOptions: {},
-  initializeKeycloak: jest.fn(() => Promise.resolve(true)),
+  login: jest.fn(),
+  initAuth: jest.fn(() => Promise.resolve(true)),
   getToken: jest.fn(),
   getRefreshToken: jest.fn(),
   getUserInfo: () => ({ name: 'Blocked User', email: 'blocked@example.com' }),
@@ -37,8 +35,8 @@ const workspaces = apiService.workspaces.list as jest.Mock;
 
 // react-scripts resets mock implementations before each test.
 beforeEach(() => {
-  (initializeKeycloak as jest.Mock).mockResolvedValue(true);
-  (keycloak.updateToken as jest.Mock).mockResolvedValue(true);
+  (initAuth as jest.Mock).mockResolvedValue(true);
+  (updateToken as jest.Mock).mockResolvedValue(true);
   workspaces.mockResolvedValue([]);
   (apiService.plans.mine as jest.Mock).mockReturnValue(new Promise(() => {}));
   window.matchMedia = jest.fn().mockImplementation((query: string) => ({

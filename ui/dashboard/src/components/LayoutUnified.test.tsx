@@ -1,9 +1,9 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import Layout from './LayoutUnified';
-import { logout, getUserInfo } from '../config/keycloak';
+import { logout, getUserInfo } from '../config/auth';
 
-jest.mock('../config/keycloak', () => ({
+jest.mock('../config/auth', () => ({
   logout: jest.fn(),
   getUserInfo: jest.fn(),
 }));

@@ -1,6 +1,6 @@
 import MockAdapter from 'axios-mock-adapter';
 
-jest.mock('../config/keycloak', () => ({
+jest.mock('../config/auth', () => ({
   getToken: jest.fn(),
   updateToken: jest.fn(),
   isAuthenticated: jest.fn(),
@@ -8,7 +8,7 @@ jest.mock('../config/keycloak', () => ({
 }));
 
 describe('api instance interceptors', () => {
-  let keycloak: typeof import('../config/keycloak');
+  let auth: typeof import('../config/auth');
   let routerApi: typeof import('./api').routerApi;
   let publicApi: typeof import('./api').publicApi;
   let mock: MockAdapter;
@@ -17,16 +17,16 @@ describe('api instance interceptors', () => {
   beforeEach(() => {
     jest.resetModules();
     // eslint-disable-next-line @typescript-eslint/no-var-requires
-    keycloak = require('../config/keycloak');
+    auth = require('../config/auth');
     // eslint-disable-next-line @typescript-eslint/no-var-requires
     const api = require('./api');
     routerApi = api.routerApi;
     publicApi = api.publicApi;
 
-    (keycloak.isInitialized as jest.Mock).mockReturnValue(true);
-    (keycloak.isAuthenticated as jest.Mock).mockReturnValue(true);
-    (keycloak.getToken as jest.Mock).mockReturnValue('access-token');
-    (keycloak.updateToken as jest.Mock).mockResolvedValue(true);
+    (auth.isInitialized as jest.Mock).mockReturnValue(true);
+    (auth.isAuthenticated as jest.Mock).mockReturnValue(true);
+    (auth.getToken as jest.Mock).mockReturnValue('access-token');
+    (auth.updateToken as jest.Mock).mockResolvedValue(true);
 
     mock = new MockAdapter(routerApi);
     publicMock = new MockAdapter(publicApi);
@@ -74,32 +74,32 @@ describe('api instance interceptors', () => {
   });
 
   it('refreshes the token before attaching it, falling back to the current token if refresh fails', async () => {
-    (keycloak.updateToken as jest.Mock).mockRejectedValue(new Error('refresh failed'));
+    (auth.updateToken as jest.Mock).mockRejectedValue(new Error('refresh failed'));
     mock.onGet('/ping').reply((config) => {
       expect(config.headers?.Authorization).toBe('Bearer access-token');
       return [200, {}];
     });
 
     await routerApi.get('/ping');
-    expect(keycloak.updateToken).toHaveBeenCalledWith(30);
+    expect(auth.updateToken).toHaveBeenCalledWith(30);
   });
 
-  it('rejects the request when keycloak is not initialized', async () => {
-    (keycloak.isInitialized as jest.Mock).mockReturnValue(false);
+  it('rejects the request when auth is not initialized', async () => {
+    (auth.isInitialized as jest.Mock).mockReturnValue(false);
     mock.onGet('/ping').reply(200, {});
 
     await expect(routerApi.get('/ping')).rejects.toThrow(/not initialized/);
   });
 
   it('rejects the request when the user is not authenticated', async () => {
-    (keycloak.isAuthenticated as jest.Mock).mockReturnValue(false);
+    (auth.isAuthenticated as jest.Mock).mockReturnValue(false);
     mock.onGet('/ping').reply(200, {});
 
     await expect(routerApi.get('/ping')).rejects.toThrow(/not authenticated/);
   });
 
   it('rejects the request when no token is available', async () => {
-    (keycloak.getToken as jest.Mock).mockReturnValue(undefined);
+    (auth.getToken as jest.Mock).mockReturnValue(undefined);
     mock.onGet('/ping').reply(200, {});
 
     await expect(routerApi.get('/ping')).rejects.toThrow(/No authentication token/);
@@ -126,7 +126,7 @@ describe('api instance interceptors', () => {
     });
     await publicApi.get('/public-thing');
 
-    (keycloak.isAuthenticated as jest.Mock).mockReturnValue(false);
+    (auth.isAuthenticated as jest.Mock).mockReturnValue(false);
     publicMock.onGet('/public-thing-2').reply((config) => {
       expect(config.headers?.Authorization).toBeUndefined();
       return [200, {}];
@@ -136,7 +136,7 @@ describe('api instance interceptors', () => {
 });
 
 describe('apiService (real network path)', () => {
-  let keycloak: typeof import('../config/keycloak');
+  let auth: typeof import('../config/auth');
   let api: typeof import('./api');
   let mock: MockAdapter;
 
@@ -144,14 +144,14 @@ describe('apiService (real network path)', () => {
     jest.resetModules();
     process.env.REACT_APP_USE_MOCK_DATA = 'false';
     // eslint-disable-next-line @typescript-eslint/no-var-requires
-    keycloak = require('../config/keycloak');
+    auth = require('../config/auth');
     // eslint-disable-next-line @typescript-eslint/no-var-requires
     api = require('./api');
 
-    (keycloak.isInitialized as jest.Mock).mockReturnValue(true);
-    (keycloak.isAuthenticated as jest.Mock).mockReturnValue(true);
-    (keycloak.getToken as jest.Mock).mockReturnValue('access-token');
-    (keycloak.updateToken as jest.Mock).mockResolvedValue(true);
+    (auth.isInitialized as jest.Mock).mockReturnValue(true);
+    (auth.isAuthenticated as jest.Mock).mockReturnValue(true);
+    (auth.getToken as jest.Mock).mockReturnValue('access-token');
+    (auth.updateToken as jest.Mock).mockResolvedValue(true);
 
     mock = new MockAdapter(api.routerApi);
   });

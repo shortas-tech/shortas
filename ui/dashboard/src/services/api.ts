@@ -1,5 +1,5 @@
 import axios, { AxiosInstance, AxiosRequestConfig } from 'axios';
-import { getToken, updateToken, isAuthenticated, isInitialized } from '../config/keycloak';
+import { getToken, updateToken, isAuthenticated, isInitialized } from '../config/auth';
 import { getProxyApiUrl } from '../config/runtimeEnv';
 import { useMockData, mockAnalytics, mockRoutes, mockUserSettings } from '../config/development';
 import { getCountryDisplayName } from '../utils/countries';
