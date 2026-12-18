@@ -1,0 +1,57 @@
+# Tasks
+
+## 1. API: Cognito tokens
+
+- [ ] 1.1 Add `jwt.provider` (default `keycloak`) and `jwt.allowed_clients` to the API settings, with `APP__JWT__*` overrides. Verify with a settings test that the defaults leave Keycloak validation unchanged.
+- [ ] 1.2 In `middleware/auth.rs`, for Cognito:
+  - check the issuer and signature;
+  - require `token_use == "access"`;
+  - require `client_id` to be in `allowed_clients`;
+  - skip the audience check;
+  - read roles from `cognito:groups`.
+  Verify with unit tests on Cognito-shaped tokens signed with a test key: dashboard access token accepted; ID token, unknown client, wrong issuer and expired token refused with unauthorized; a token with `cognito:groups: ["admin"]` gives `is_admin`.
+- [ ] 1.3 Fill email and name from the pool's userinfo endpoint when a Cognito token has none. Cache per `sub` for 10 minutes, in a bounded cache, and continue without an email if the call fails. Verify with wiremock tests: one userinfo call for two requests by the same user; a userinfo failure still authenticates; `touch_user_directory` stores the email and `is_admin`.
+- [ ] 1.4 Check that invitations, billing, domains and the admin audit actor get the email on Cognito, with a controller test each using a Cognito-shaped profile. Verify that `cargo test -p api` passes.
+- [ ] 1.5 Find which machine clients call the API on AWS today (the `api` client-credentials client) and include them in `allowed_clients`, or record that none do. Verify the decision is written in this file.
+
+## 2. Web apps: one OIDC client for both providers
+
+- [ ] 2.1 Add `oidc-client-ts` to the dashboard and the admin panel and remove `keycloak-js`. Verify that `npm ls keycloak-js` finds nothing in either app.
+- [ ] 2.2 Add an `auth` module to each app:
+  - `init` (silent sign-in on load in the dashboard, required sign-in in the admin panel), `login`, `logout`;
+  - `getToken`, renewing through the refresh token;
+  - `profile` and `isAdmin` (`realm_access.roles` or `cognito:groups`);
+  - Cognito logout through `metadataSeed`.
+  Settings come from `AUTH_PROVIDER`, `AUTH_AUTHORITY`, `AUTH_CLIENT_ID` and `AUTH_COGNITO_DOMAIN`, with the old `KEYCLOAK_*` variables still accepted. Verify with unit tests for both providers: authority and logout URL built correctly, admin detection, and the old variables mapped.
+- [ ] 2.3 Move every `keycloak.*` call site in the dashboard to the `auth` module: App startup, the API client's token, profile fields, the suspended screen and sign-out. Verify that the dashboard test suite passes and that `grep -rn "keycloak\." ui/dashboard/src` finds only the module.
+- [ ] 2.4 Move the admin panel's call sites (App, Layout, api.ts) to its `auth` module. Verify that the admin test suite passes and `tsc` is clean.
+- [ ] 2.5 On Cognito:
+  - Settings → Security shows the Forgot-password guidance instead of the account-console link;
+  - the AI assistants page hides its account-console link.
+  Verify with dashboard tests for both providers.
+- [ ] 2.6 Write the new variables in both apps' `entrypoint.sh` and `env.js` defaults, and update the example env files. Verify that a container started with only `KEYCLOAK_*` set still writes a working Keycloak config.
+- [ ] 2.7 Check on the local Keycloak stack that dashboard sign-in, sign-out, token renewal after expiry, the suspended screen, and admin-panel sign-in work as before, for an administrator and for a non-administrator. Verify by recording the results in the PR.
+
+## 3. AWS: Cognito and the admin panel
+
+- [ ] 3.1 In the Cognito module, add a public `admin` app client: code flow with PKCE, scopes `openid email profile`, callback and logout URLs on `https://admin.<domain>` (plus localhost in dev and budget). Output its id. Add logout URLs to the dashboard client. Fix the scope name in the module README. Verify that `terraform validate` passes for dev, prod and budget.
+- [ ] 3.2 In each environment:
+  - add `admin` to `service_names`, with an ECS service, an ALB target group and host rule for `admin.<domain>`, and a Route53 record;
+  - give the dashboard and admin services the `AUTH_*` env vars, replacing the unused `REACT_APP_COGNITO_*`;
+  - give the API `APP__JWT__PROVIDER=cognito` and `APP__JWT__ALLOWED_CLIENTS`.
+  Verify that `terraform plan` for dev shows only these additions and changes.
+- [ ] 3.3 Add `admin` to `build-push-images.sh` and to `DEPLOYMENT_ORDER` in `deploy-services.sh`. Verify with a dry run (`bash -n`) and by listing the services each script would handle.
+- [ ] 3.4 Write `infra/aws/scripts/grant-admins.sh`. It reads the pool id from Terraform outputs, looks up each `ADMIN_EMAILS` user by email, and adds them to the `admin` group, only adding and safe to re-run. Verify with `bash -n` and a run against the dev pool.
+
+## 4. Docs
+
+- [ ] 4.1 Update `docs/deployment/admin-panel.md`: AWS is available, with its setup steps (apply, deploy, `grant-admins.sh`) and the note that removing the group takes effect when the token expires. Update `docs/deployment/index.md` for Cognito sign-in. Verify that the docs mention no "not available on AWS".
+- [ ] 4.2 Correct `ui/dashboard/README.md` and `docs/api/index.md` on how sign-in works on each provider. Verify by reading them against the code.
+
+## 5. Integration
+
+- [ ] 5.1 On the AWS dev environment, after deploying: a user signs in to the dashboard through Cognito and creates a route; an invitation to their email is accepted; a member of `admin` uses the admin panel, and the audit log shows their email; a non-member is refused; sign-out asks for sign-in on the next visit. Verify by recording the results in the PR.
+
+## Workflow follow-up
+
+- Archive the change after review, syncing the `identity-providers`, `admin-panel` and `user-blocking` specs.
