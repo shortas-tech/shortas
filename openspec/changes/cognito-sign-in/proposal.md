@@ -48,3 +48,4 @@ Out of scope:
 - **Docs:** `docs/deployment/index.md`, `docs/deployment/admin-panel.md`, `ui/dashboard/README.md` and `infra/aws/terraform/modules/cognito/README.md`, whose scope name is wrong.
 - **Keycloak environments:** no behavior change, but sign-in in both apps moves to a new client library, so local and Hetzner sign-in must be checked again.
 - **Depends on:** the admin panel (PR #22), on which this branch is based.
+- **Not verified on AWS yet:** AWS is not deployed, so `terraform plan`, a real `grant-admins.sh` run and the AWS integration check wait for the first deployment (`tasks.md`, section 5).
