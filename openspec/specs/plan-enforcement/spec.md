@@ -98,7 +98,7 @@ Suspending or restoring a resource because of the plan SHALL NOT change any stat
 - **THEN** the conversion is still paused
 
 #### Scenario: Route unblock does not bypass suspension
-- **WHEN** a user unblocks a route on a plan-suspended domain
+- **WHEN** a system administrator unblocks a route on a plan-suspended domain
 - **THEN** the route still does not redirect until the domain is restored
 
 ### Requirement: Behavior of suspended resources
@@ -128,7 +128,7 @@ Creating routes SHALL be refused when the routes in all workspaces the owner own
 - **THEN** creating a route in either workspace is refused with upgrade required
 
 ### Requirement: Suspended routes
-A plan-suspended route SHALL be served as blocked and SHALL stay visible, editable and deletable, marked as suspended by plan. Unblocking it SHALL NOT make it redirect until the plan restores it, and restoring it SHALL keep any block the user or a safety check set.
+A plan-suspended route SHALL be served as blocked and SHALL stay visible, editable and deletable, marked as suspended by plan. A system administrator unblocking it SHALL NOT make it redirect until the plan restores it, and restoring it SHALL keep any block a safety check or a system administrator set.
 
 #### Scenario: Downgrade over the route limit
 - **WHEN** an owner with 80 routes moves to a plan allowing 50
@@ -141,6 +141,10 @@ A plan-suspended route SHALL be served as blocked and SHALL stay visible, editab
 #### Scenario: Swap a route
 - **WHEN** an owner swaps a suspended route with an active route
 - **THEN** the suspended route redirects again and the active route is suspended in its place
+
+#### Scenario: Restored route keeps an administrator block
+- **WHEN** a route blocked by a system administrator is plan-suspended and later restored
+- **THEN** the route is still blocked by the administrator
 
 ### Requirement: Deleting a route frees its place
 When a route of an owner who has plan-suspended routes is deleted, the system SHALL restore suspended routes, oldest first, until the owner's active routes reach the limit again.
