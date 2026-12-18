@@ -206,12 +206,58 @@ impl Default for DatabaseSettings {
     }
 }
 
+/// Who issues the tokens the API accepts. One per environment.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum IdentityProvider {
+    /// Keycloak: tokens carry `aud`, `email` and `realm_access.roles`.
+    #[default]
+    Keycloak,
+    /// Cognito: access tokens carry `client_id` and `cognito:groups`, but no
+    /// `aud` and no email, which comes from `userinfo_url`.
+    Cognito,
+}
+
 /// JWT authentication settings.
 #[derive(Debug, Clone, Deserialize)]
 pub struct JwtSettings {
     pub issuer: String,
+    /// The required `aud`. Keycloak only: Cognito access tokens have none.
+    #[serde(default)]
     pub audience: String,
     pub jwks_url: String,
+    #[serde(default)]
+    pub provider: IdentityProvider,
+    /// Cognito: the app client ids whose access tokens are accepted, comma
+    /// separated (`APP__JWT__ALLOWED_CLIENTS=dashboardid,adminid`).
+    #[serde(default)]
+    pub allowed_clients: String,
+    /// Cognito: the user pool's `/oauth2/userInfo` endpoint.
+    #[serde(default)]
+    pub userinfo_url: String,
+}
+
+impl JwtSettings {
+    /// The app client ids in `allowed_clients`.
+    pub fn allowed_client_ids(&self) -> Vec<&str> {
+        self.allowed_clients.split(',').map(str::trim).filter(|c| !c.is_empty()).collect()
+    }
+
+    /// Reject a Cognito setup that would refuse every token or lose emails.
+    pub fn validate(&self) -> Result<(), ConfigError> {
+        match self.provider {
+            IdentityProvider::Keycloak if self.audience.trim().is_empty() => Err(ConfigError::Message(
+                "jwt.audience is required with the keycloak provider (set APP__JWT__AUDIENCE)".into(),
+            )),
+            IdentityProvider::Cognito if self.allowed_client_ids().is_empty() => Err(ConfigError::Message(
+                "jwt.allowed_clients is required with the cognito provider (set APP__JWT__ALLOWED_CLIENTS)".into(),
+            )),
+            IdentityProvider::Cognito if self.userinfo_url.trim().is_empty() => Err(ConfigError::Message(
+                "jwt.userinfo_url is required with the cognito provider (set APP__JWT__USERINFO_URL)".into(),
+            )),
+            _ => Ok(()),
+        }
+    }
 }
 
 impl Default for JwtSettings {
@@ -220,6 +266,9 @@ impl Default for JwtSettings {
             issuer: "https://auth.shortas.work/realms/shortas".to_string(),
             audience: "shortas-api".to_string(),
             jwks_url: "https://auth.shortas.work/realms/shortas/protocol/openid-connect/certs".to_string(),
+            provider: IdentityProvider::Keycloak,
+            allowed_clients: String::new(),
+            userinfo_url: String::new(),
         }
     }
 }
@@ -527,6 +576,7 @@ impl Settings {
     /// Reject settings the API cannot run with.
     pub fn validate(&self) -> Result<(), ConfigError> {
         self.validate_billing()?;
+        self.jwt.validate()?;
         if self.mcp.enabled {
             let ok = url::Url::parse(&self.mcp.resource_url)
                 .is_ok_and(|u| matches!(u.scheme(), "http" | "https") && u.host_str().is_some());
@@ -595,6 +645,35 @@ impl Default for Settings {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn keycloak_is_the_default_provider_and_its_config_is_unchanged() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/config");
+        for mode in ["development", "production"] {
+            let jwt = Settings::load_unvalidated(Some(mode), Some(path)).expect("config loads").jwt;
+            assert_eq!(jwt.provider, IdentityProvider::Keycloak, "{mode}");
+            assert!(!jwt.audience.is_empty(), "{mode}");
+            jwt.validate().unwrap();
+        }
+        assert_eq!(JwtSettings::default().provider, IdentityProvider::Keycloak);
+    }
+
+    #[test]
+    fn cognito_needs_its_app_clients_and_userinfo() {
+        let mut jwt = JwtSettings { provider: IdentityProvider::Cognito, audience: String::new(), ..Default::default() };
+        assert!(jwt.validate().unwrap_err().to_string().contains("allowed_clients"));
+        jwt.allowed_clients = " dash , admin,".into();
+        assert_eq!(jwt.allowed_client_ids(), ["dash", "admin"]);
+        assert!(jwt.validate().unwrap_err().to_string().contains("userinfo_url"));
+        jwt.userinfo_url = "https://pool.auth.eu-west-1.amazoncognito.com/oauth2/userInfo".into();
+        jwt.validate().unwrap();
+    }
+
+    #[test]
+    fn keycloak_needs_an_audience() {
+        let jwt = JwtSettings { audience: " ".into(), ..Default::default() };
+        assert!(jwt.validate().unwrap_err().to_string().contains("audience"));
+    }
 
     #[test]
     fn mcp_is_off_by_default() {

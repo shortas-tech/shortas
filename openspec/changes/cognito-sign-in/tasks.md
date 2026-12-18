@@ -2,17 +2,21 @@
 
 ## 1. API: Cognito tokens
 
-- [ ] 1.1 Add `jwt.provider` (default `keycloak`) and `jwt.allowed_clients` to the API settings, with `APP__JWT__*` overrides. Verify with a settings test that the defaults leave Keycloak validation unchanged.
-- [ ] 1.2 In `middleware/auth.rs`, for Cognito:
+- [x] 1.1 Add `jwt.provider` (default `keycloak`) and `jwt.allowed_clients` to the API settings, with `APP__JWT__*` overrides. Verify with a settings test that the defaults leave Keycloak validation unchanged.
+- [x] 1.2 In `middleware/auth.rs`, for Cognito:
   - check the issuer and signature;
   - require `token_use == "access"`;
   - require `client_id` to be in `allowed_clients`;
   - skip the audience check;
   - read roles from `cognito:groups`.
   Verify with unit tests on Cognito-shaped tokens signed with a test key: dashboard access token accepted; ID token, unknown client, wrong issuer and expired token refused with unauthorized; a token with `cognito:groups: ["admin"]` gives `is_admin`.
-- [ ] 1.3 Fill email and name from the pool's userinfo endpoint when a Cognito token has none. Cache per `sub` for 10 minutes, in a bounded cache, and continue without an email if the call fails. Verify with wiremock tests: one userinfo call for two requests by the same user; a userinfo failure still authenticates; `touch_user_directory` stores the email and `is_admin`.
-- [ ] 1.4 Check that invitations, billing, domains and the admin audit actor get the email on Cognito, with a controller test each using a Cognito-shaped profile. Verify that `cargo test -p api` passes.
-- [ ] 1.5 Find which machine clients call the API on AWS today (the `api` client-credentials client) and include them in `allowed_clients`, or record that none do. Verify the decision is written in this file.
+- [x] 1.3 Fill email and name from the pool's userinfo endpoint when a Cognito token has none. Cache per `sub` for 10 minutes, in a bounded cache, and continue without an email if the call fails. Verify with wiremock tests: one userinfo call for two requests by the same user; a userinfo failure still authenticates; `touch_user_directory` stores the email and `is_admin`.
+- [x] 1.4 Check that invitations, billing, domains and the admin audit actor get the email on Cognito. Verify that `cargo test -p api` passes.
+  - Done by audit instead of one controller test each. Every one of these reads the email from the `UserProfile` in the depot (`user_email()` or `profile.email`), and only `JwtAuth` puts it there, after `authenticate` has filled the email from userinfo. Controller tests inject a `UserProfile` directly, below the provider, so a Cognito copy of each would test nothing new.
+  - End to end, `the_user_directory_gets_the_email_and_admin_flag` sends a Cognito token through the middleware to `/user/me`, which reads `user_email()`, and checks that it returns the userinfo email.
+- [x] 1.5 Find which machine clients call the API on AWS today (the `api` client-credentials client) and include them in `allowed_clients`, or record that none do. Verify the decision is written in this file.
+  - **Decided 2026-12-18: none do, so `allowed_clients` lists only the dashboard and admin panel clients.** The Cognito `api` client (`client_credentials`) is created by Terraform and output as `api_client_id`, but no service, worker or script reads it.
+  - A client-credentials token has no user behind it: its `sub` is the client id. If a machine caller is added later, it needs its own handling rather than a place in `allowed_clients`.
 
 ## 2. Web apps: one OIDC client for both providers
 

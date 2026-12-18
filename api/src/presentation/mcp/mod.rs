@@ -160,11 +160,16 @@ pub(crate) mod test_support {
     const SECRET: &[u8] = b"mcp-test-secret-mcp-test-secret!";
 
     pub fn jwt_auth() -> JwtAuth {
-        let settings = JwtSettings {
+        jwt_auth_with(JwtSettings {
             issuer: ISSUER.into(),
             audience: AUDIENCE.into(),
             jwks_url: "http://unused.invalid/certs".into(),
-        };
+            ..Default::default()
+        })
+    }
+
+    /// A handler with `settings` that trusts the test key.
+    pub fn jwt_auth_with(settings: JwtSettings) -> JwtAuth {
         let jwk = Jwk {
             common: CommonParameters { key_id: Some("test".into()), ..Default::default() },
             algorithm: AlgorithmParameters::OctetKey(OctetKeyParameters {
@@ -178,10 +183,14 @@ pub(crate) mod test_support {
     /// A token for `sub`, signed with the test key; `exp_in` seconds from now.
     pub fn token(sub: &str, audience: &str, exp_in: i64) -> String {
         let now = chrono::Utc::now().timestamp();
-        let claims = serde_json::json!({
+        sign(serde_json::json!({
             "sub": sub, "email": format!("{sub}@example.com"),
             "iss": ISSUER, "aud": audience, "iat": now, "exp": now + exp_in,
-        });
+        }))
+    }
+
+    /// `claims`, signed with the test key.
+    pub fn sign(claims: serde_json::Value) -> String {
         let mut header = Header::new(Algorithm::HS256);
         header.kid = Some("test".into());
         encode(&header, &claims, &EncodingKey::from_secret(SECRET)).unwrap()
