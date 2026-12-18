@@ -120,7 +120,7 @@ The API's `jwt.allowed_clients` gets both client ids. The build and deploy scrip
 
 - Settings → Security shows the Forgot-password guidance in place of the account-console link (spec: identity-providers).
 - The AI assistants page hides its account-console link on Cognito. MCP is off on AWS anyway.
-- Sign-out builds Cognito's logout URL itself, since discovery lacks `end_session_endpoint`. `oidc-client-ts` takes it through `metadataSeed`.
+- Sign-out builds Cognito's logout URL itself, since discovery lacks `end_session_endpoint`: the app removes the local session and sends the browser to `/logout?client_id=…&logout_uri=…`.
 
 ## Risks / Trade-offs
 

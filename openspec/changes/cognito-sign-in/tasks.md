@@ -20,20 +20,21 @@
 
 ## 2. Web apps: one OIDC client for both providers
 
-- [ ] 2.1 Add `oidc-client-ts` to the dashboard and the admin panel and remove `keycloak-js`. Verify that `npm ls keycloak-js` finds nothing in either app.
-- [ ] 2.2 Add an `auth` module to each app:
+- [x] 2.1 Add `oidc-client-ts` to the dashboard and the admin panel and remove `keycloak-js`. Verify that `npm ls keycloak-js` finds nothing in either app.
+- [x] 2.2 Add an `auth` module to each app:
   - `init` (silent sign-in on load in the dashboard, required sign-in in the admin panel), `login`, `logout`;
   - `getToken`, renewing through the refresh token;
   - `profile` and `isAdmin` (`realm_access.roles` or `cognito:groups`);
-  - Cognito logout through `metadataSeed`.
+  - Cognito logout to its `/logout` URL (built directly: `oidc-client-ts`'s sign-out needs an end-session endpoint, which Cognito does not publish).
   Settings come from `AUTH_PROVIDER`, `AUTH_AUTHORITY`, `AUTH_CLIENT_ID` and `AUTH_COGNITO_DOMAIN`, with the old `KEYCLOAK_*` variables still accepted. Verify with unit tests for both providers: authority and logout URL built correctly, admin detection, and the old variables mapped.
-- [ ] 2.3 Move every `keycloak.*` call site in the dashboard to the `auth` module: App startup, the API client's token, profile fields, the suspended screen and sign-out. Verify that the dashboard test suite passes and that `grep -rn "keycloak\." ui/dashboard/src` finds only the module.
-- [ ] 2.4 Move the admin panel's call sites (App, Layout, api.ts) to its `auth` module. Verify that the admin test suite passes and `tsc` is clean.
-- [ ] 2.5 On Cognito:
+- [x] 2.3 Move every `keycloak.*` call site in the dashboard to the `auth` module: App startup, the API client's token, profile fields, the suspended screen and sign-out. Verify that the dashboard test suite passes and that `grep -rn "keycloak\." ui/dashboard/src` finds only the module.
+  - The grep also finds a comment about the Keycloak account console (`keycloak.v3`) and the dev script name `test-keycloak.sh` in the Keycloak error screen; neither is a call.
+- [x] 2.4 Move the admin panel's call sites (App, Layout, api.ts) to its `auth` module. Verify that the admin test suite passes and `tsc` is clean.
+- [x] 2.5 On Cognito:
   - Settings → Security shows the Forgot-password guidance instead of the account-console link;
   - the AI assistants page hides its account-console link.
   Verify with dashboard tests for both providers.
-- [ ] 2.6 Write the new variables in both apps' `entrypoint.sh` and `env.js` defaults, and update the example env files. Verify that a container started with only `KEYCLOAK_*` set still writes a working Keycloak config.
+- [x] 2.6 Write the new variables in both apps' `entrypoint.sh` and `env.js` defaults, and update the example env files. Verify that a container started with only `KEYCLOAK_*` set still writes a working Keycloak config.
 - [ ] 2.7 Check on the local Keycloak stack that dashboard sign-in, sign-out, token renewal after expiry, the suspended screen, and admin-panel sign-in work as before, for an administrator and for a non-administrator. Verify by recording the results in the PR.
 
 ## 3. AWS: Cognito and the admin panel

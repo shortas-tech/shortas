@@ -13,7 +13,7 @@ import {
 import { useLoad } from '../components/useLoad';
 import ReasonDialog from '../components/ReasonDialog';
 import AuditHistory from '../components/AuditHistory';
-import { currentUser } from '../config/keycloak';
+import { currentUser } from '../config/auth';
 
 /** One user: their block, plan, grants, workspaces and history. */
 const UserDetail: React.FC = () => {
