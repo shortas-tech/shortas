@@ -21,7 +21,7 @@
 
 - [x] 4.1 Extend `served()` with the precedence admin block, owner blocked, plan, then stored status (design 1); verify with unit tests for each combination, including that a passing safety check and a plan restore keep an administrator's block
 - [x] 4.2 Add `POST /admin/routes/{id}/block|unblock` with a required reason (1 to 500 characters). Each blocks or unblocks the main route and its variants, propagates the change to the router and writes an audit entry. Unblock also clears a safety block (design 2). Verify with service and controller tests for each route-blocking scenario, including forbidden for a workspace Owner
-- [x] 4.3 Add wording for reason `admin` to the click router's blocked page; verify with a router test that a route blocked with reason `admin` renders it and does not redirect
+- [x] 4.3 The click router sends a route blocked by an administrator to the pages service's blocked page with the reason `admin` and does not redirect it. No reason-specific wording or router changes: the blocked page stays as it is, like the 404 and index pages (dropped on 2026-12-18 at the user's request)
 - [x] 4.4 Show "blocked by an administrator" with a contact-support note on dashboard route cards and the route page, without the administrator's free-text reason; verify with a dashboard component test
 
 ## 5. User block

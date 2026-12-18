@@ -36,7 +36,7 @@ otherwise             -> stored status          (safety or Active)
 
 *Why:* writing `status = Blocked` would be overwritten by the safety pipeline, and the spec requires that a passing check doesn't lift an administrator's block. The overlay is already proven for plans and keeps the router unchanged. *Alternative:* a third `RouteStatus` variant. That would change the router's data model and every consumer of the status.
 
-The router receives the fixed reason `admin`, never the administrator's free-text reason, which stays private (route-blocking spec). The router's blocked page gets wording for `admin`.
+The router receives the fixed reason `admin`, never the administrator's free-text reason, which stays private (route-blocking spec). The router proxies the pages service's blocked page as it is, like the 404 and index pages; no router or page change.
 
 ### 2. Administrator unblock clears both blocks
 `POST /admin/routes/{id}/unblock` clears the `admin_*` columns and, if `status` is `Blocked`, sets it to `Active`. The next regular check (24 h) re-blocks a route whose destination is still unsafe. *Alternative:* queue an immediate safety check on unblock. That would make it impossible to override a Safe Browsing false positive, which is the main reason an administrator would unblock a safety-blocked route.

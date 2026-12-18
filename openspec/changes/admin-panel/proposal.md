@@ -34,7 +34,7 @@ System administrators have no way to see the state of the service or act on it. 
 
 - **API** (`api/`): new `/admin/*` endpoints for overview, users, routes, blocks and audit, next to `plan_admin.rs`. Blocked-user check in the auth middleware. Owner unblock removed from `routes.rs` and `route_service.rs`. `served()` gains the administrator and owner-blocked overlays. Audit entries are written for the existing plan and grant endpoints.
 - **Database**: migrations for administrator block columns on `routes`, a blocked state on `users`, and an `admin_audit_log` table.
-- **Router**: no protocol change. Routes reach it as blocked with a new reason, so the blocked page needs wording for it.
+- **Router**: no protocol change. Routes reach it as blocked with a new reason, `admin`; it proxies the existing blocked page from the pages service, unchanged.
 - **Dashboard** (`ui/dashboard`): remove Unblock from the routes page and `api.ts`, show the administrator block reason, and handle the "account suspended" response.
 - **New app** (`ui/admin`): its own Keycloak client in the existing realm, plus build, Docker image and compose and deploy wiring.
 - **MCP server**: no change. It already exposes no unblock or admin tools.

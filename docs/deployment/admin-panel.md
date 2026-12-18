@@ -72,7 +72,7 @@ Administrators cannot be blocked from the panel, and nobody can block themselves
 
 Blocks set from the panel are served by Click Router within a minute:
 
-- **A blocked route** shows visitors the blocked page: "Disabled by the Shortas team for violating our terms of service." Its owner sees in the dashboard that an administrator blocked it and cannot unblock it.
+- **A blocked route** shows visitors the blocked page, with the reason `admin`. Its owner sees in the dashboard that an administrator blocked it and cannot unblock it.
 - **A blocked user** has every route in the workspaces they own served as blocked. The API refuses their requests with `403 ACCOUNT_SUSPENDED`, and the dashboard tells them to contact support. They can still sign in.
 
 The dashboard's support address is `REACT_APP_SUPPORT_EMAIL`, `support@shortas.com` by default.

@@ -62,7 +62,7 @@ The dashboard SHALL show a blocked route as blocked with its reason (the threat 
 - **THEN** the change is saved and the route stays blocked
 
 ### Requirement: Visitors of a blocked route
-A visitor of a route blocked by an administrator SHALL see the blocked page with a reason saying the link was disabled, and SHALL NOT be redirected.
+A visitor of a route blocked by an administrator SHALL see the blocked page, served by the pages service with the reason `admin`, and SHALL NOT be redirected.
 
 #### Scenario: Visit an administrator-blocked route
 - **WHEN** a visitor opens the short URL of a route blocked by an administrator
