@@ -39,19 +39,19 @@
 
 ## 3. AWS: Cognito and the admin panel
 
-- [ ] 3.1 In the Cognito module, add a public `admin` app client: code flow with PKCE, scopes `openid email profile`, callback and logout URLs on `https://admin.<domain>` (plus localhost in dev and budget). Output its id. Add logout URLs to the dashboard client. Fix the scope name in the module README. Verify that `terraform validate` passes for dev, prod and budget.
+- [x] 3.1 In the Cognito module, add a public `admin` app client: code flow with PKCE, scopes `openid email profile`, callback and logout URLs on `https://admin.<domain>` (plus localhost in dev and budget). Output its id. Add logout URLs to the dashboard client. Fix the scope name in the module README. Verify that `terraform validate` passes for dev, prod and budget.
 - [ ] 3.2 In each environment:
   - add `admin` to `service_names`, with an ECS service, an ALB target group and host rule for `admin.<domain>`, and a Route53 record;
   - give the dashboard and admin services the `AUTH_*` env vars, replacing the unused `REACT_APP_COGNITO_*`;
   - give the API `APP__JWT__PROVIDER=cognito` and `APP__JWT__ALLOWED_CLIENTS`.
-  Verify that `terraform plan` for dev shows only these additions and changes.
-- [ ] 3.3 Add `admin` to `build-push-images.sh` and to `DEPLOYMENT_ORDER` in `deploy-services.sh`. Verify with a dry run (`bash -n`) and by listing the services each script would handle.
-- [ ] 3.4 Write `infra/aws/scripts/grant-admins.sh`. It reads the pool id from Terraform outputs, looks up each `ADMIN_EMAILS` user by email, and adds them to the `admin` group, only adding and safe to re-run. Verify with `bash -n` and a run against the dev pool.
+  Verify that `terraform plan` for dev shows only these additions and changes. (Done so far: the changes are in all three environments, and `terraform validate` passes for each. Also set: `APP__JWT__USERINFO_URL`, and an `admin` target group and listener rule in the ALB module. The plan needs AWS credentials and state.)
+- [x] 3.3 Add `admin` to `build-push-images.sh` and to `DEPLOYMENT_ORDER` in `deploy-services.sh`. Verify with a dry run (`bash -n`) and by listing the services each script would handle.
+- [ ] 3.4 Write `infra/aws/scripts/grant-admins.sh`. It reads the pool id from Terraform outputs, looks up each `ADMIN_EMAILS` user by email, and adds them to the `admin` group, only adding and safe to re-run. Verify with `bash -n` and a run against the dev pool. (Done so far: `bash -n` and a run against a stubbed `aws` CLI covering an existing member, a new member and an email with no account. The dev-pool run needs AWS access.)
 
 ## 4. Docs
 
-- [ ] 4.1 Update `docs/deployment/admin-panel.md`: AWS is available, with its setup steps (apply, deploy, `grant-admins.sh`) and the note that removing the group takes effect when the token expires. Update `docs/deployment/index.md` for Cognito sign-in. Verify that the docs mention no "not available on AWS".
-- [ ] 4.2 Correct `ui/dashboard/README.md` and `docs/api/index.md` on how sign-in works on each provider. Verify by reading them against the code.
+- [x] 4.1 Update `docs/deployment/admin-panel.md`: AWS is available, with its setup steps (apply, deploy, `grant-admins.sh`) and the note that removing the group takes effect when the token expires. Update `docs/deployment/index.md` for Cognito sign-in. Verify that the docs mention no "not available on AWS".
+- [x] 4.2 Correct `ui/dashboard/README.md` and `docs/api/index.md` on how sign-in works on each provider. Verify by reading them against the code.
 
 ## 5. Integration
 

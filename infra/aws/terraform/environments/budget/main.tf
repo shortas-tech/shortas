@@ -47,6 +47,7 @@ locals {
     "api",
     "notification-worker",
     "dashboard",
+    "admin",
     "landing",
     "pages",
     "fluvio-sc",
@@ -212,8 +213,18 @@ module "cognito" {
     "http://localhost:3000/callback"
   ]
   dashboard_logout_urls = [
-    "https://app.${var.domain_name}",
-    "http://localhost:3000"
+    "https://app.${var.domain_name}/logged-out",
+    "http://localhost:3000/logged-out"
+  ]
+
+  # Callback and logout URLs for the admin panel
+  admin_callback_urls = [
+    "https://admin.${var.domain_name}/callback",
+    "http://localhost:3003/callback"
+  ]
+  admin_logout_urls = [
+    "https://admin.${var.domain_name}/",
+    "http://localhost:3003/"
   ]
 
   # Token validity
@@ -236,6 +247,7 @@ module "alb" {
 
   api_host_headers       = ["api.${var.domain_name}"]
   dashboard_host_headers = ["app.${var.domain_name}"]
+  admin_host_headers     = ["admin.${var.domain_name}"]
   landing_host_headers   = ["www.${var.domain_name}", var.domain_name]
   # Keycloak removed - using AWS Cognito instead
 }
@@ -443,9 +455,11 @@ module "ecs" {
       environment_variables = [
         { name = "APP__DATABASE__MAX_CONNECTIONS", value = "10" },
         { name = "APP__JWT__ISSUER", value = module.cognito.issuer_url },
-        # Matches the Cognito resource-server identifier (modules/cognito) - an
-        # OAuth contract, intentionally still "management-api" after the rename.
-        { name = "APP__JWT__AUDIENCE", value = "management-api" },
+        # Cognito access tokens have no audience: the API accepts those issued
+        # to the dashboard and admin panel clients, and reads email from userinfo.
+        { name = "APP__JWT__PROVIDER", value = "cognito" },
+        { name = "APP__JWT__ALLOWED_CLIENTS", value = "${module.cognito.dashboard_client_id},${module.cognito.admin_client_id}" },
+        { name = "APP__JWT__USERINFO_URL", value = module.cognito.userinfo_url },
         { name = "APP__JWT__JWKS_URL", value = module.cognito.jwks_url },
         { name = "APP__CLICK_ROUTER__BASE_URL", value = "http://click-router-api.${local.environment}.shortas.local:5810" },
         { name = "APP__ROUTE_VERIFIER__BASE_URL", value = "http://route-verifier.${local.environment}.shortas.local:5831" },
@@ -494,10 +508,29 @@ module "ecs" {
       container_port   = 3000
       target_group_arn = module.alb.dashboard_target_group_arn
       environment_variables = [
-        { name = "REACT_APP_COGNITO_ISSUER_URL", value = module.cognito.issuer_url },
-        { name = "REACT_APP_COGNITO_CLIENT_ID", value = module.cognito.dashboard_client_id },
+        { name = "REACT_APP_AUTH_PROVIDER", value = "cognito" },
+        { name = "REACT_APP_AUTH_AUTHORITY", value = module.cognito.issuer_url },
+        { name = "REACT_APP_AUTH_CLIENT_ID", value = module.cognito.dashboard_client_id },
+        { name = "REACT_APP_AUTH_COGNITO_DOMAIN", value = module.cognito.login_url },
         { name = "REACT_APP_PROXY_API_URL", value = "https://api.${var.domain_name}" },
         { name = "REACT_APP_ROUTE_IMAGES_BASE_URL", value = module.s3.route_images_bucket_url },
+      ]
+    },
+    {
+      # System administrators only: one small task is enough.
+      name             = "admin"
+      cpu              = 256
+      memory           = 512
+      desired_count    = 1
+      container_port   = 80
+      target_group_arn = module.alb.admin_target_group_arn
+      environment_variables = [
+        { name = "REACT_APP_AUTH_PROVIDER", value = "cognito" },
+        { name = "REACT_APP_AUTH_AUTHORITY", value = module.cognito.issuer_url },
+        { name = "REACT_APP_AUTH_CLIENT_ID", value = module.cognito.admin_client_id },
+        { name = "REACT_APP_AUTH_COGNITO_DOMAIN", value = module.cognito.login_url },
+        { name = "REACT_APP_PROXY_API_URL", value = "https://api.${var.domain_name}" },
+        { name = "REACT_APP_DASHBOARD_URL", value = "https://app.${var.domain_name}" },
       ]
     },
     {
@@ -548,8 +581,9 @@ module "route53" {
   create_health_check = false # Disable for budget
 
   subdomain_records = {
-    api = { target_dns_name = module.alb.public_alb_dns_name, target_zone_id = module.alb.public_alb_zone_id }
-    app = { target_dns_name = module.alb.public_alb_dns_name, target_zone_id = module.alb.public_alb_zone_id }
+    api   = { target_dns_name = module.alb.public_alb_dns_name, target_zone_id = module.alb.public_alb_zone_id }
+    app   = { target_dns_name = module.alb.public_alb_dns_name, target_zone_id = module.alb.public_alb_zone_id }
+    admin = { target_dns_name = module.alb.public_alb_dns_name, target_zone_id = module.alb.public_alb_zone_id }
     # auth subdomain removed - using AWS Cognito hosted UI
   }
 }

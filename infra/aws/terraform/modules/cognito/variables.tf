@@ -84,7 +84,19 @@ variable "dashboard_callback_urls" {
 variable "dashboard_logout_urls" {
   description = "Allowed logout URLs for dashboard app"
   type        = list(string)
-  default     = ["http://localhost:3000"]
+  default     = ["http://localhost:3000/logged-out"]
+}
+
+variable "admin_callback_urls" {
+  description = "Allowed callback URLs for the admin panel"
+  type        = list(string)
+  default     = ["http://localhost:3003/callback"]
+}
+
+variable "admin_logout_urls" {
+  description = "Allowed logout URLs for the admin panel"
+  type        = list(string)
+  default     = ["http://localhost:3003/"]
 }
 
 # Token Validity

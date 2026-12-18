@@ -34,7 +34,7 @@ Workers that must run only once (Click Tracker, Click Aggregator, Cert Bot) run 
 
 ## Admin panel
 
-System administrators use a separate web app, served at `ADMIN_HOSTNAME` on both Hetzner targets and at `http://localhost:3003` locally. It needs the `admin` realm role in Keycloak. The [admin panel](/deployment/admin-panel/) page covers setting it up and granting the role.
+System administrators use a separate web app, served at `ADMIN_HOSTNAME` on both Hetzner targets, at `https://admin.<domain>` on AWS and at `http://localhost:3003` locally. It needs the `admin` realm role in Keycloak, or membership of the Cognito group `admin` on AWS. The [admin panel](/deployment/admin-panel/) page covers setting it up and granting access.
 
 ## AWS
 
@@ -45,6 +45,14 @@ infra/aws/scripts/deploy-infra.sh dev apply
 infra/aws/scripts/build-push-images.sh dev
 infra/aws/scripts/deploy-services.sh dev
 ```
+
+Sign-in goes through Cognito. Terraform sets it up for every part of the service:
+
+- **Dashboard:** `REACT_APP_AUTH_PROVIDER=cognito` and the user pool, app client and login domain.
+- **Admin panel:** the same settings, with its own app client.
+- **API:** `APP__JWT__PROVIDER=cognito`. The API accepts access tokens issued to the dashboard and admin panel clients (`APP__JWT__ALLOWED_CLIENTS`), takes roles from Cognito groups, and reads users' email and name from the user pool's userinfo endpoint (`APP__JWT__USERINFO_URL`), because Cognito access tokens carry neither.
+
+Keycloak environments need none of these settings: the provider defaults to Keycloak.
 
 ## Remote MCP server
 
