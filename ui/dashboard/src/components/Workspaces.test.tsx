@@ -15,7 +15,7 @@ const mockShowToast = jest.fn();
 jest.mock('../contexts/AlertContext', () => ({
   useAlert: () => ({ showToast: mockShowToast, showConfirm: jest.fn() }),
 }));
-jest.mock('../config/keycloak', () => ({ getUserInfo: () => ({ sub: 'me' }) }));
+jest.mock('../config/auth', () => ({ getUserInfo: () => ({ sub: 'me' }) }));
 let mockPlan: any = null;
 const mockRefreshEntitlements = jest.fn();
 jest.mock('../contexts/WorkspaceContext', () => ({

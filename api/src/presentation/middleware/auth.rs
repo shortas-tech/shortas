@@ -1,7 +1,7 @@
-//! JWT authentication middleware for Keycloak integration.
+//! JWT authentication middleware for Keycloak and Cognito.
 
 use async_trait::async_trait;
-use jsonwebtoken::{decode, decode_header, jwk::JwkSet, DecodingKey, TokenData, Validation};
+use jsonwebtoken::{decode, decode_header, jwk::JwkSet, DecodingKey, Validation};
 use reqwest::Client;
 use salvo::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -13,12 +13,18 @@ use tracing::{debug, error, warn};
 
 use super::{render_error, DepotExt};
 use crate::domain::entities::{ApiError, UserProfile};
-use crate::settings::JwtSettings;
+use crate::settings::{IdentityProvider, JwtSettings};
 
 /// How often to re-upsert a seen user into the local directory table.
 const USER_DIRECTORY_TTL: Duration = Duration::from_secs(600);
 
-/// JWT claims from Keycloak.
+/// How long a Cognito userinfo answer is reused for the same user.
+const USERINFO_TTL: Duration = Duration::from_secs(600);
+
+/// Most users whose userinfo is kept at once.
+const USERINFO_CACHE_MAX: usize = 10_000;
+
+/// JWT claims from Keycloak or Cognito. Each provider fills only some.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct JwtClaims {
     pub sub: String,
@@ -31,7 +37,21 @@ pub struct JwtClaims {
     pub exp: i64,
     pub iat: i64,
     pub iss: String,
-    pub aud: serde_json::Value,
+    /// Keycloak only: Cognito access tokens have no audience.
+    #[serde(default)]
+    pub aud: Option<serde_json::Value>,
+    /// Cognito: `access` or `id`.
+    #[serde(default)]
+    pub token_use: Option<String>,
+    /// Cognito: the app client the access token was issued to.
+    #[serde(default)]
+    pub client_id: Option<String>,
+    /// Cognito: the user's username.
+    #[serde(default)]
+    pub username: Option<String>,
+    /// Cognito: the groups the user belongs to.
+    #[serde(default, rename = "cognito:groups")]
+    pub cognito_groups: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -39,20 +59,43 @@ pub struct RealmAccess {
     pub roles: Vec<String>,
 }
 
-impl From<JwtClaims> for UserProfile {
-    fn from(claims: JwtClaims) -> Self {
-        let roles = claims
-            .realm_access
-            .map(|ra| ra.roles)
-            .unwrap_or_default();
-
-        Self {
-            id: claims.sub,
-            email: claims.email,
-            name: claims.name,
-            preferred_username: claims.preferred_username,
-            email_verified: claims.email_verified.unwrap_or(false),
+impl JwtClaims {
+    /// The user these claims describe. Roles come from where the provider
+    /// puts them, and from nowhere else.
+    fn into_profile(self, provider: IdentityProvider) -> UserProfile {
+        let (roles, preferred_username) = match provider {
+            IdentityProvider::Keycloak => {
+                (self.realm_access.map(|ra| ra.roles).unwrap_or_default(), self.preferred_username)
+            }
+            IdentityProvider::Cognito => (self.cognito_groups.unwrap_or_default(), self.username),
+        };
+        UserProfile {
+            id: self.sub,
+            email: self.email,
+            name: self.name,
+            preferred_username,
+            email_verified: self.email_verified.unwrap_or(false),
             roles,
+        }
+    }
+}
+
+/// What Cognito's userinfo endpoint says about the user.
+#[derive(Debug, Clone, Default, Deserialize)]
+struct UserInfo {
+    email: Option<String>,
+    name: Option<String>,
+    /// Cognito sends `"true"`/`"false"` as strings.
+    #[serde(default)]
+    email_verified: Option<serde_json::Value>,
+}
+
+impl UserInfo {
+    fn email_verified(&self) -> bool {
+        match &self.email_verified {
+            Some(serde_json::Value::Bool(b)) => *b,
+            Some(serde_json::Value::String(s)) => s == "true",
+            _ => false,
         }
     }
 }
@@ -70,13 +113,14 @@ impl JwksCache {
     }
 }
 
-/// JWT authentication handler. Clones share the JWKS cache.
+/// JWT authentication handler. Clones share the JWKS and userinfo caches.
 #[derive(Clone)]
 pub struct JwtAuth {
     settings: JwtSettings,
     http_client: Client,
     jwks_cache: Arc<RwLock<Option<JwksCache>>>,
     user_seen_cache: Arc<RwLock<HashMap<String, Instant>>>,
+    userinfo_cache: Arc<RwLock<HashMap<String, (Instant, UserInfo)>>>,
 }
 
 impl JwtAuth {
@@ -87,6 +131,7 @@ impl JwtAuth {
             http_client: Client::new(),
             jwks_cache: Arc::new(RwLock::new(None)),
             user_seen_cache: Arc::new(RwLock::new(HashMap::new())),
+            userinfo_cache: Arc::new(RwLock::new(HashMap::new())),
         }
     }
 
@@ -173,32 +218,104 @@ impl JwtAuth {
         Ok(jwks)
     }
 
-    /// Validate and decode a JWT token.
-    async fn validate_token(&self, token: &str) -> anyhow::Result<TokenData<JwtClaims>> {
-        // Decode header to get kid
+    /// Check the token's signature, expiry and issuer, then what the
+    /// provider says makes it one of ours: the audience on Keycloak; on
+    /// Cognito, an access token issued to one of the allowed app clients.
+    async fn validate_token(&self, token: &str) -> anyhow::Result<JwtClaims> {
         let header = decode_header(token)?;
         let kid = header
             .kid
             .ok_or_else(|| anyhow::anyhow!("Token missing kid"))?;
 
-        // Get JWKS and find matching key
         let jwks = self.get_jwks().await?;
         let jwk = jwks
             .find(&kid)
             .ok_or_else(|| anyhow::anyhow!("Key not found in JWKS"))?;
-
-        // Create decoding key
         let decoding_key = DecodingKey::from_jwk(jwk)?;
 
-        // Configure validation
         let mut validation = Validation::new(header.alg);
         validation.set_issuer(&[&self.settings.issuer]);
-        validation.set_audience(&[&self.settings.audience]);
+        match self.settings.provider {
+            IdentityProvider::Keycloak => validation.set_audience(&[&self.settings.audience]),
+            IdentityProvider::Cognito => validation.validate_aud = false,
+        }
+        let claims = decode::<JwtClaims>(token, &decoding_key, &validation)?.claims;
 
-        // Decode and validate
-        let token_data = decode::<JwtClaims>(token, &decoding_key, &validation)?;
+        if self.settings.provider == IdentityProvider::Cognito {
+            // ID tokens carry the client as `aud` and are not for APIs.
+            if claims.token_use.as_deref() != Some("access") {
+                anyhow::bail!("Not a Cognito access token");
+            }
+            let client = claims.client_id.as_deref().unwrap_or_default();
+            if !self.settings.allowed_client_ids().contains(&client) {
+                anyhow::bail!("Token issued to an app client that is not allowed: {client}");
+            }
+        }
+        Ok(claims)
+    }
 
-        Ok(token_data)
+    /// The user a valid token stands for. Cognito access tokens carry no
+    /// email or name, so those come from the user pool's userinfo endpoint.
+    async fn authenticate(&self, token: &str) -> anyhow::Result<UserProfile> {
+        let claims = self.validate_token(token).await?;
+        let mut profile = claims.into_profile(self.settings.provider);
+        if self.settings.provider == IdentityProvider::Cognito && profile.email.is_none() {
+            if let Some(info) = self.userinfo(&profile.id, token).await {
+                profile.email_verified = info.email_verified();
+                profile.email = info.email;
+                profile.name = profile.name.or(info.name);
+            }
+        }
+        Ok(profile)
+    }
+
+    /// The user's userinfo, cached per user. `None` when it can't be had:
+    /// the request then goes on without an email, as a Keycloak token
+    /// without one does.
+    async fn userinfo(&self, sub: &str, token: &str) -> Option<UserInfo> {
+        {
+            let cache = self.userinfo_cache.read().await;
+            if let Some((at, info)) = cache.get(sub) {
+                if at.elapsed() < USERINFO_TTL {
+                    return Some(info.clone());
+                }
+            }
+        }
+
+        let response = self
+            .http_client
+            .get(&self.settings.userinfo_url)
+            .bearer_auth(token)
+            .timeout(Duration::from_secs(5))
+            .send()
+            .await;
+        let info = match response {
+            Ok(r) if r.status().is_success() => match r.json::<UserInfo>().await {
+                Ok(info) => info,
+                Err(e) => {
+                    warn!("Unreadable userinfo for {}: {}", sub, e);
+                    return None;
+                }
+            },
+            Ok(r) => {
+                warn!("Userinfo for {} answered {}", sub, r.status());
+                return None;
+            }
+            Err(e) => {
+                warn!("Userinfo for {} failed: {}", sub, e);
+                return None;
+            }
+        };
+
+        let mut cache = self.userinfo_cache.write().await;
+        if cache.len() >= USERINFO_CACHE_MAX {
+            cache.retain(|_, (at, _)| at.elapsed() < USERINFO_TTL);
+            if cache.len() >= USERINFO_CACHE_MAX {
+                cache.clear();
+            }
+        }
+        cache.insert(sub.to_string(), (Instant::now(), info.clone()));
+        Some(info)
     }
 }
 
@@ -265,9 +382,8 @@ impl Handler for JwtAuth {
         };
 
         // Validate token
-        match self.validate_token(token).await {
-            Ok(token_data) => {
-                let user_profile: UserProfile = token_data.claims.into();
+        match self.authenticate(token).await {
+            Ok(user_profile) => {
                 debug!("Authenticated user: {}", user_profile.id);
                 self.touch_user_directory(depot, &user_profile).await;
                 if is_suspended(req, depot, &user_profile).await {
@@ -376,5 +492,171 @@ mod tests {
         let (status, body) = send(&service, TestClient::get("http://localhost/api/v1/user/me")).await;
         assert_eq!(status, 200);
         assert_eq!(body["is_blocked"], false);
+    }
+
+    mod cognito {
+        use super::super::JwtAuth;
+        use crate::presentation::mcp::test_support::{jwt_auth_with, sign};
+        use crate::presentation::mcp::test_world::{World, ME};
+        use crate::presentation::controllers::user_controller;
+        use crate::presentation::middleware::AppStateMiddleware;
+        use crate::settings::{IdentityProvider, JwtSettings};
+        use salvo::prelude::*;
+        use salvo::test::{ResponseExt, TestClient};
+        use serde_json::{json, Value};
+        use wiremock::matchers::{header, method, path};
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+
+        const ISSUER: &str = "https://cognito-idp.eu-west-1.amazonaws.com/eu-west-1_test";
+        const DASHBOARD: &str = "dashboard-client";
+        const USERINFO: &str = "/oauth2/userInfo";
+
+        fn auth(server: &MockServer) -> JwtAuth {
+            jwt_auth_with(JwtSettings {
+                issuer: ISSUER.into(),
+                audience: String::new(),
+                jwks_url: "http://unused.invalid/jwks".into(),
+                provider: IdentityProvider::Cognito,
+                allowed_clients: format!("{DASHBOARD}, admin-client"),
+                userinfo_url: format!("{}{USERINFO}", server.uri()),
+            })
+        }
+
+        /// A Cognito access token for `sub` from the dashboard client, with
+        /// `changes` applied (a `null` removes the claim).
+        fn token(sub: &str, changes: Value) -> String {
+            let now = chrono::Utc::now().timestamp();
+            let mut claims = json!({
+                "sub": sub, "iss": ISSUER, "token_use": "access", "client_id": DASHBOARD,
+                "username": sub, "scope": "openid email profile", "iat": now, "exp": now + 300,
+            });
+            for (k, v) in changes.as_object().unwrap() {
+                if v.is_null() {
+                    claims.as_object_mut().unwrap().remove(k);
+                } else {
+                    claims[k] = v.clone();
+                }
+            }
+            sign(claims)
+        }
+
+        async fn userinfo(server: &MockServer, email: &str, times: u64) {
+            Mock::given(method("GET"))
+                .and(path(USERINFO))
+                .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                    "sub": "ignored", "email": email, "email_verified": "true", "name": "Ana Lima",
+                })))
+                .expect(times)
+                .mount(server)
+                .await;
+        }
+
+        #[tokio::test]
+        async fn a_dashboard_access_token_is_accepted_with_the_email_from_userinfo() {
+            let server = MockServer::start().await;
+            let t = token("ana", json!({}));
+            Mock::given(method("GET"))
+                .and(path(USERINFO))
+                .and(header("authorization", format!("Bearer {t}").as_str()))
+                .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                    "email": "ana@example.com", "email_verified": "true", "name": "Ana Lima",
+                })))
+                .expect(1)
+                .mount(&server)
+                .await;
+
+            let profile = auth(&server).authenticate(&t).await.unwrap();
+            assert_eq!(profile.id, "ana");
+            assert_eq!(profile.email.as_deref(), Some("ana@example.com"));
+            assert_eq!(profile.name.as_deref(), Some("Ana Lima"));
+            assert_eq!(profile.preferred_username.as_deref(), Some("ana"));
+            assert!(profile.email_verified);
+            assert!(!profile.is_admin());
+        }
+
+        #[tokio::test]
+        async fn tokens_that_are_not_ours_are_refused() {
+            let server = MockServer::start().await;
+            userinfo(&server, "x@example.com", 0).await;
+            let auth = auth(&server);
+            let now = chrono::Utc::now().timestamp();
+            for (what, t) in [
+                ("an ID token", token("ana", json!({"token_use": "id", "aud": DASHBOARD}))),
+                ("no token_use", token("ana", json!({"token_use": null}))),
+                ("another app client", token("ana", json!({"client_id": "someone-else"}))),
+                ("no app client", token("ana", json!({"client_id": null}))),
+                ("another issuer", token("ana", json!({"iss": "https://cognito-idp.eu-west-1.amazonaws.com/other"}))),
+                ("an expired token", token("ana", json!({"iat": now - 900, "exp": now - 300}))),
+            ] {
+                assert!(auth.authenticate(&t).await.is_err(), "{what} was accepted");
+            }
+        }
+
+        #[tokio::test]
+        async fn the_admin_group_makes_a_system_administrator() {
+            let server = MockServer::start().await;
+            userinfo(&server, "root@example.com", 2).await;
+            let auth = auth(&server);
+            let admin = auth.authenticate(&token("root", json!({"cognito:groups": ["admin"]}))).await.unwrap();
+            assert!(admin.is_admin());
+            let user = auth.authenticate(&token("joe", json!({"cognito:groups": ["user"]}))).await.unwrap();
+            assert!(!user.is_admin());
+        }
+
+        #[tokio::test]
+        async fn realm_roles_mean_nothing_on_cognito() {
+            let server = MockServer::start().await;
+            userinfo(&server, "eve@example.com", 1).await;
+            let t = token("eve", json!({"realm_access": {"roles": ["admin"]}}));
+            assert!(!auth(&server).authenticate(&t).await.unwrap().is_admin());
+        }
+
+        #[tokio::test]
+        async fn userinfo_is_asked_once_per_user_while_cached() {
+            let server = MockServer::start().await;
+            userinfo(&server, "ana@example.com", 1).await;
+            let auth = auth(&server);
+            for _ in 0..2 {
+                let profile = auth.authenticate(&token("ana", json!({}))).await.unwrap();
+                assert_eq!(profile.email.as_deref(), Some("ana@example.com"));
+            }
+        }
+
+        #[tokio::test]
+        async fn a_userinfo_failure_still_authenticates_without_an_email() {
+            let server = MockServer::start().await;
+            Mock::given(method("GET"))
+                .and(path(USERINFO))
+                .respond_with(ResponseTemplate::new(503))
+                .mount(&server)
+                .await;
+            let profile = auth(&server).authenticate(&token("ana", json!({}))).await.unwrap();
+            assert_eq!(profile.id, "ana");
+            assert!(profile.email.is_none());
+        }
+
+        #[tokio::test]
+        async fn the_user_directory_gets_the_email_and_admin_flag() {
+            let world = World::default();
+            let server = MockServer::start().await;
+            userinfo(&server, "me@example.com", 1).await;
+            let state = world.app_state(&server).await;
+            let service = Service::new(
+                Router::with_path("api/v1")
+                    .hoop(AppStateMiddleware::new(state))
+                    .hoop(auth(&server))
+                    .push(user_controller()),
+            );
+            let mut res = TestClient::get("http://localhost/api/v1/user/me")
+                .bearer_auth(token(ME, json!({"cognito:groups": ["admin"]})))
+                .send(&service)
+                .await;
+            assert_eq!(res.status_code.unwrap().as_u16(), 200);
+            // Controllers read the email from the profile, as on Keycloak.
+            let body: Value = res.take_json().await.unwrap();
+            assert_eq!(body["email"], "me@example.com", "{body}");
+            let directory = world.directory.lock().unwrap().clone();
+            assert_eq!(directory, [(ME.to_string(), "me@example.com".to_string(), Some("Ana Lima".to_string()), true)]);
+        }
     }
 }

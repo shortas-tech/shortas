@@ -1,6 +1,6 @@
 import axios from 'axios';
 import { apiUrl } from './config/runtimeEnv';
-import { token } from './config/keycloak';
+import { token } from './config/auth';
 
 const http = axios.create({ baseURL: apiUrl() });
 

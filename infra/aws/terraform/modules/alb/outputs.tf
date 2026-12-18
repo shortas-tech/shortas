@@ -59,6 +59,11 @@ output "api_target_group_arn" {
   value       = aws_lb_target_group.api.arn
 }
 
+output "admin_target_group_arn" {
+  description = "Target group ARN for the admin panel"
+  value       = aws_lb_target_group.admin.arn
+}
+
 output "dashboard_target_group_arn" {
   description = "Target group ARN for dashboard"
   value       = aws_lb_target_group.dashboard.arn
@@ -93,6 +98,7 @@ output "target_groups" {
       aggregator_api   = aws_lb_target_group.aggregator_api.arn
       api              = aws_lb_target_group.api.arn
       dashboard        = aws_lb_target_group.dashboard.arn
+      admin            = aws_lb_target_group.admin.arn
       landing          = aws_lb_target_group.landing.arn
       pages            = aws_lb_target_group.pages.arn
       domain_verifier  = aws_lb_target_group.domain_verifier.arn

@@ -34,6 +34,7 @@ ALL_SERVICES=(
     "api"
     "notification-worker"
     "dashboard"
+    "admin"
     "landing"
     "pages"
 )
@@ -107,6 +108,10 @@ build_service() {
         dashboard)
             dockerfile="${PROJECT_ROOT}/ui/dashboard/Dockerfile"
             context="${PROJECT_ROOT}/ui/dashboard"
+            ;;
+        admin)
+            dockerfile="${PROJECT_ROOT}/ui/admin/Dockerfile"
+            context="${PROJECT_ROOT}/ui/admin"
             ;;
         landing)
             dockerfile="${PROJECT_ROOT}/ui/landing/Dockerfile"

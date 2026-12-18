@@ -109,6 +109,11 @@ output "cognito_dashboard_client_id" {
   value       = module.cognito.dashboard_client_id
 }
 
+output "cognito_admin_client_id" {
+  description = "Cognito admin panel app client ID"
+  value       = module.cognito.admin_client_id
+}
+
 output "cognito_issuer_url" {
   description = "Cognito OIDC issuer URL"
   value       = module.cognito.issuer_url
