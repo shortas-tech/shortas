@@ -43,7 +43,7 @@
 ## 7. Admin app
 
 - [x] 7.1 Scaffold `ui/admin` (CRA and TypeScript, keycloak-js, API client, layout with Overview, Users, Routes and Audit), with a Dockerfile and a service in `ui/docker-compose.yml` on port 3003 (3000 to 3002 are the dashboard, Grafana and the landing page); verify `npm test` and `npm run build` pass and the container serves the app
-- [ ] 7.2 Add the `shortas-admin` client to `infra/custom/keycloak/realm-export.json` and give `testuser` the `admin` realm role in the local seed; verify that signing in locally reaches the overview, and that a non-administrator sees the restricted message
+- [x] 7.2 Add the `shortas-admin` client to `infra/custom/keycloak/realm-export.json` and give `testuser` the `admin` realm role in the local seed; verify that signing in locally reaches the overview, and that a non-administrator sees the restricted message
 - [x] 7.3 Build the Overview page; verify with a component test that renders users per plan and routes by status from a mocked response
 - [x] 7.4 Build the Users list and the user page: plan change, grant editor validated like the API, block and unblock with required reason and confirmation, audit history, and a link to their routes. Verify with component tests for granting a feature, removing a grant, an invalid grant and blocking without a reason
 - [x] 7.5 Build the Routes list and the route page with block and unblock (reason and confirmation) and audit history; verify with component tests for the status filter and blocking
@@ -53,7 +53,8 @@
 
 ## 8. Integration
 
-- [ ] 8.1 On the local stack, block a route and a user from the admin app and confirm the short URLs show the blocked page within a minute, the owner's dashboard shows the block with no Unblock, and the audit page lists both actions; then unblock both and confirm the routes redirect again
+- [x] 8.1 On the local stack, block a route and a user from the admin app and confirm the short URLs show the blocked page within a minute, the owner's dashboard shows the block with no Unblock, and the audit page lists both actions; then unblock both and confirm the routes redirect again
+  - Run on 2026-12-18 in headless Chromium against the local stack, with a throwaway second user. Route block: blocked page (410, `reason=admin`) after 8 s; owner's dashboard says an administrator blocked it, with no Unblock. User block: API returns `403 ACCOUNT_SUSPENDED`, `/user/me` returns `is_blocked: true`, and the dashboard shows the suspension screen. Their route was **not** blocked at first: `ClickRouterClient::bulk_upsert` sent bare links and the router keys routes by `domain%2Flink`. That also affected plan suspensions, and is now fixed and tested. After the fix the route was blocked within 6 s. Audit page listed every action; after unblocking, both routes redirected again at once. A non-administrator sees only "Not a system administrator".
 
 ## Workflow follow-up
 

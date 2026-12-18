@@ -2002,9 +2002,9 @@ mod tests {
         assert_eq!(
             sent_by_link(&server).await,
             [
-                ("active".into(), "Blocked: admin".into()),
-                ("over-plan".into(), "Blocked: admin".into()),
-                ("unsafe".into(), "Blocked: admin".into()),
+                ("example.com%2Factive".into(), "Blocked: admin".into()),
+                ("example.com%2Fover-plan".into(), "Blocked: admin".into()),
+                ("example.com%2Funsafe".into(), "Blocked: admin".into()),
             ]
         );
         assert_eq!(server.received_requests().await.unwrap().len(), 1, "one batch per domain");
@@ -2018,9 +2018,9 @@ mod tests {
         assert_eq!(
             sent_by_link(&server).await,
             [
-                ("active".into(), "Active".into()),
-                ("over-plan".into(), "Blocked: plan".into()),
-                ("unsafe".into(), "Blocked: MALWARE".into()),
+                ("example.com%2Factive".into(), "Active".into()),
+                ("example.com%2Fover-plan".into(), "Blocked: plan".into()),
+                ("example.com%2Funsafe".into(), "Blocked: MALWARE".into()),
             ]
         );
     }

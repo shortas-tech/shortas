@@ -257,10 +257,19 @@ impl ClickRouterClient {
     }
 
     /// Bulk upsert routes.
-    pub async fn bulk_upsert(&self, _domain: &str, routes: &[Route]) -> anyhow::Result<()> {
+    pub async fn bulk_upsert(&self, domain: &str, routes: &[Route]) -> anyhow::Result<()> {
         let url = format!("{}/v1/routes/bulk", self.base_url);
 
-        let dtos: Vec<ClickRouterRouteDto> = routes.iter().map(ClickRouterRouteDto::from).collect();
+        // The router keys routes by `domain%2Flink`, as upsert_route sends
+        // them: a bare link would be stored where no request looks it up.
+        let dtos: Vec<ClickRouterRouteDto> = routes
+            .iter()
+            .map(|route| {
+                let mut dto = ClickRouterRouteDto::from(route);
+                dto.link = Self::encode_link(domain, &route.link);
+                dto
+            })
+            .collect();
 
         let response = self
             .client
@@ -539,6 +548,28 @@ mod tests {
     }
 
     // --- HTTP behavior against a wiremock server ---
+
+    /// Found by the admin panel's end-to-end check: a blocked user's routes
+    /// were sent with bare links, so the router stored them under keys no
+    /// request reads and kept serving the old ones.
+    #[tokio::test]
+    async fn bulk_upserts_key_each_route_by_its_domain_like_single_upserts() {
+        let server = MockServer::start().await;
+        let mut variant = sample_route();
+        variant.switch = "b".into();
+        Mock::given(method("PUT"))
+            .and(path("/v1/routes/bulk"))
+            .and(wiremock::matchers::body_partial_json(serde_json::json!([
+                { "link": "go.acme.com%2Fabc123", "switch": "main" },
+                { "link": "go.acme.com%2Fabc123", "switch": "b" },
+            ])))
+            .respond_with(ResponseTemplate::new(200))
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        test_client(server.uri()).bulk_upsert("go.acme.com", &[sample_route(), variant]).await.unwrap();
+    }
 
     #[tokio::test]
     async fn test_upsert_route_uses_route_id_endpoint_when_present() {
