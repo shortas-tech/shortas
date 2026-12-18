@@ -26,6 +26,7 @@ const ADMIN_ROUTES: &str = "\
 WITH base AS ( \
     SELECT r.id, r.link, r.dest, r.domain_id, r.status, r.status_reason, r.created_at, \
            r.admin_blocked_at, r.admin_block_reason, r.admin_blocked_by, \
+           (SELECT au.email FROM users au WHERE au.id = r.admin_blocked_by) AS admin_blocked_by_email, \
            r.suspended_by_plan OR COALESCE(d.suspended_by_plan, FALSE) AS plan_suspended, \
            d.name AS domain_name, p.workspace_id, w.name AS workspace_name, \
            COALESCE( \
@@ -63,6 +64,7 @@ fn route_row(row: &PgRow) -> Result<AdminRoute> {
         admin_blocked_at: row.try_get("admin_blocked_at").map_err(db_err)?,
         admin_block_reason: row.try_get("admin_block_reason").map_err(db_err)?,
         admin_blocked_by: row.try_get("admin_blocked_by").map_err(db_err)?,
+        admin_blocked_by_email: row.try_get("admin_blocked_by_email").map_err(db_err)?,
         owner_blocked: row.try_get("owner_blocked").map_err(db_err)?,
         workspace_id: row.try_get("workspace_id").map_err(db_err)?,
         workspace: row.try_get("workspace_name").map_err(db_err)?,
@@ -130,6 +132,7 @@ pub(crate) async fn overview(pool: &PgPool) -> Result<Overview> {
 /// Users with their plan, block and what they own, as `u.*` plus columns.
 const ADMIN_USERS: &str = "\
 SELECT u.id, u.email, u.name, u.created_at, u.is_admin, u.blocked_at, u.blocked_reason, u.blocked_by, \
+       (SELECT bu.email FROM users bu WHERE bu.id = u.blocked_by) AS blocked_by_email, \
        u.plan_id, pl.key AS plan_key, pl.name AS plan_name, \
        (SELECT COUNT(*) FROM user_workspaces uw WHERE uw.user_id = u.id AND uw.role = 'Owner') AS owned_workspaces, \
        (SELECT COUNT(*) FROM routes r JOIN route_properties p ON p.route_id = r.id \
@@ -151,6 +154,7 @@ fn user_row(row: &PgRow) -> Result<AdminUser> {
         blocked_at: row.try_get("blocked_at").map_err(db_err)?,
         blocked_reason: row.try_get("blocked_reason").map_err(db_err)?,
         blocked_by: row.try_get("blocked_by").map_err(db_err)?,
+        blocked_by_email: row.try_get("blocked_by_email").map_err(db_err)?,
         owned_workspaces: row.try_get("owned_workspaces").map_err(db_err)?,
         routes: row.try_get("routes").map_err(db_err)?,
     })

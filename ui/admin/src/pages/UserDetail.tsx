@@ -89,7 +89,7 @@ const UserDetail: React.FC = () => {
         {u.blockedAt ? (
           <>
             <p className="badge badge-danger">
-              Blocked {new Date(u.blockedAt).toLocaleString()} by {u.blockedBy}: {u.blockedReason}
+              Blocked {new Date(u.blockedAt).toLocaleString()} by {u.blockedByEmail ?? u.blockedBy}: {u.blockedReason}
             </p>
             <p className="muted small">
               Their routes are served as blocked and the API refuses their requests. They can still sign in.

@@ -579,6 +579,7 @@ pub(crate) mod tests {
             blocked_at: blocked.then(Utc::now),
             blocked_reason: blocked.then(|| "spam campaign".into()),
             blocked_by: blocked.then(|| "admin".into()),
+            blocked_by_email: blocked.then(|| "admin@shortas.com".into()),
             owned_workspaces: 1,
             routes: 40,
         }

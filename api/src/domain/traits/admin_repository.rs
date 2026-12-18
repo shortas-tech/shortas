@@ -122,6 +122,8 @@ pub struct AdminUser {
     pub blocked_at: Option<DateTime<Utc>>,
     pub blocked_reason: Option<String>,
     pub blocked_by: Option<String>,
+    /// Email of the administrator who blocked them, if still a user.
+    pub blocked_by_email: Option<String>,
     /// Workspaces they are the Owner of.
     pub owned_workspaces: i64,
     /// Main routes in those workspaces, plus theirs without a workspace.
@@ -176,6 +178,8 @@ pub struct AdminRoute {
     pub admin_blocked_at: Option<DateTime<Utc>>,
     pub admin_block_reason: Option<String>,
     pub admin_blocked_by: Option<String>,
+    /// Email of the administrator who blocked it, if still a user.
+    pub admin_blocked_by_email: Option<String>,
     /// The Owner of its workspace is blocked.
     pub owner_blocked: bool,
     pub workspace_id: Option<String>,

@@ -384,6 +384,31 @@ mod tests {
             .unwrap()
     }
 
+    /// The admin panel shows who blocked a user or route by email, not by id.
+    #[tokio::test]
+    #[ignore = "needs PostgreSQL"]
+    async fn blocks_name_the_administrator_by_email() {
+        let pool = test_pool().await;
+        let repo = PgAdminRepository::new(pool.clone());
+        let (route, _) = saved_route(&pool, RouteStatus::Active).await;
+        let user = route.properties.owner_id.clone().unwrap();
+        let admin_id = insert_user(&pool).await;
+        let by = Actor::new(&admin_id, None).with_reason("phishing").unwrap();
+
+        repo.block_route(route.id, &by).await.unwrap();
+        repo.block_user(&user, &by).await.unwrap();
+        let email = Some(format!("{admin_id}@example.test"));
+        assert_eq!(repo.route(route.id).await.unwrap().unwrap().admin_blocked_by_email, email);
+        let blocked = repo.user(&user).await.unwrap().unwrap();
+        assert_eq!(blocked.user.blocked_by_email, email);
+        assert_eq!(blocked.user.blocked_by.as_deref(), Some(admin_id.as_str()));
+
+        // An administrator with no user record (yet) is named by id only.
+        repo.unblock_user(&user, &by).await.unwrap();
+        repo.block_user(&user, &admin("spam")).await.unwrap();
+        assert_eq!(repo.user(&user).await.unwrap().unwrap().user.blocked_by_email, None);
+    }
+
     /// Blocking the Owner of a workspace blocks its routes, a member's
     /// included; a workspace the user is only a member of is untouched.
     #[tokio::test]

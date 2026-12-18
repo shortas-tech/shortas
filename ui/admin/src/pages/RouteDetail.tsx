@@ -54,7 +54,7 @@ const RouteDetail: React.FC = () => {
           <>
             <dt>Blocked by administrator</dt>
             <dd>
-              {new Date(r.adminBlockedAt!).toLocaleString()} by {r.adminBlockedBy}: {r.adminBlockReason}
+              {new Date(r.adminBlockedAt!).toLocaleString()} by {r.adminBlockedByEmail ?? r.adminBlockedBy}: {r.adminBlockReason}
             </dd>
           </>
         )}

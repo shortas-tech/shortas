@@ -148,11 +148,17 @@ describe('Users', () => {
 
   it('unblocks a blocked user and shows the API refusal', async () => {
     mocked.user.mockResolvedValue(
-      userDetail({ blockedAt: '2026-12-17T00:00:00Z', blockedReason: 'spam campaign', blockedBy: 'admin-1' })
+      userDetail({
+        blockedAt: '2026-12-17T00:00:00Z',
+        blockedReason: 'spam campaign',
+        blockedBy: 'admin-1',
+        blockedByEmail: 'alice@shortas.com',
+      })
     );
     mocked.unblockUser.mockRejectedValue({ response: { data: { message: 'Audit log unavailable' } } });
     renderAt('/users/u1');
-    expect(await screen.findByText(/spam campaign/)).toBeInTheDocument();
+    expect(await screen.findByText(/by alice@shortas\.com: spam campaign/)).toBeInTheDocument();
+    expect(screen.queryByText(/by admin-1/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Unblock user' }));
     const dialog = screen.getByRole('dialog');
     fireEvent.change(within(dialog).getByLabelText('Reason'), { target: { value: 'appeal accepted' } });
@@ -225,7 +231,8 @@ describe('Routes', () => {
       route({ status: 'admin', adminBlockedAt: '2026-12-18T09:00:00Z', adminBlockedBy: 'admin-1', adminBlockReason: 'phishing' })
     );
     renderAt('/routes/11111111-1111-1111-1111-111111111111');
-    expect(await screen.findByText(/phishing/)).toBeInTheDocument();
+    // No email (the administrator has no user record): the id is shown.
+    expect(await screen.findByText(/by admin-1: phishing/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Block route' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Unblock route' }));
     fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'false positive' } });

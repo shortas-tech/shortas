@@ -54,6 +54,7 @@ export interface AdminUser {
   blockedAt?: string | null;
   blockedReason?: string | null;
   blockedBy?: string | null;
+  blockedByEmail?: string | null;
   ownedWorkspaces: number;
   routes: number;
 }
@@ -73,6 +74,7 @@ export interface AdminRoute {
   adminBlockedAt?: string | null;
   adminBlockReason?: string | null;
   adminBlockedBy?: string | null;
+  adminBlockedByEmail?: string | null;
   ownerBlocked: boolean;
   workspaceId?: string | null;
   workspace?: string | null;
