@@ -14,6 +14,13 @@ use crate::model::route::Route;
 /// and cannot be managed through the routes API
 const INTERNAL_SWITCH: &str = "internal";
 
+/// The key a route is stored and looked up under: `<domain>%2F<path>`, as the
+/// management API sends it and the router reads it. Every handler builds it
+/// here: keys compare case-sensitively, so a lookup spelled `%2f` misses.
+fn route_link(domain: &str, path: &str) -> String {
+    format!("{}%2F{}", domain, path)
+}
+
 pub fn api_routes() -> Router {
     Router::with_path("/routes")
         .get(list_routes)
@@ -122,7 +129,7 @@ pub async fn get_route(req: &mut Request, depot: &mut Depot, res: &mut Response)
 
     let route = app_state
         .routes_store
-        .get_route(switch.as_str(), format!("{}%2F{}", domain, path).as_str())
+        .get_route(switch.as_str(), route_link(&domain, &path).as_str())
         .await;
 
     match route {
@@ -210,7 +217,7 @@ pub async fn create_route(req: &mut Request, depot: &mut Depot, res: &mut Respon
     };
     // Set path parameters in the route DTO
     route_dto.switch = switch;
-    route_dto.link = format!("{}%2F{}", domain, path);
+    route_dto.link = route_link(&domain, &path);
     // Note: domain and path are used for routing but not stored in the route object
     // The route object contains the actual route configuration
 
@@ -313,7 +320,7 @@ pub async fn update_route(req: &mut Request, depot: &mut Depot, res: &mut Respon
     let app_state = depot.obtain::<std::sync::Arc<AppState>>().unwrap();
 
     // Get existing route to capture previous dest
-    let link = format!("{}%2F{}", domain, path);
+    let link = route_link(&domain, &path);
     let previous_dest = app_state
         .routes_store
         .get_route(&switch, &link)
@@ -440,7 +447,7 @@ pub async fn delete_route(req: &mut Request, depot: &mut Depot, res: &mut Respon
     // First, get the route to delete
     let route = app_state
         .routes_store
-        .get_route(switch.as_str(), format!("{}%2f{}", domain, path).as_str())
+        .get_route(switch.as_str(), route_link(&domain, &path).as_str())
         .await;
 
     match route {
@@ -829,7 +836,7 @@ pub async fn bulk_delete_routes(req: &mut Request, depot: &mut Depot, res: &mut 
         // First, get the route to delete
         let route = app_state
             .routes_store
-            .get_route(switch, format!("{}%2f{}", domain, path).as_str())
+            .get_route(switch, route_link(&domain, &path).as_str())
             .await;
 
         match route {
@@ -1253,5 +1260,17 @@ pub async fn delete_route_by_id(req: &mut Request, depot: &mut Depot, res: &mut 
             res.status_code(error_response.status_code);
             res.render(error_response);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::route_link;
+
+    /// Deletes once looked routes up under `%2f` and found nothing, so the
+    /// router kept serving deleted routes.
+    #[test]
+    fn routes_are_keyed_with_an_uppercase_encoded_slash() {
+        assert_eq!(route_link("shortas.space", "summer-sale"), "shortas.space%2Fsummer-sale");
     }
 }
