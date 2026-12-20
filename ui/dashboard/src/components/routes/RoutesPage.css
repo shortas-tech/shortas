@@ -555,6 +555,7 @@
 .rp-cards-grid .rp-route-card {
   display: grid;
   grid-template-columns: auto 38px minmax(0, 1fr) auto;
+  grid-template-rows: auto 1fr auto;
   grid-template-areas:
     "check icon name actions"
     "meta meta meta meta"
@@ -563,6 +564,15 @@
   column-gap: 0.875rem;
   row-gap: 0.75rem;
   padding: 1.25rem;
+}
+
+.rp-cards-grid .rp-route-card:has(.rp-block-note) {
+  grid-template-rows: auto auto 1fr auto;
+  grid-template-areas:
+    "check icon name actions"
+    "meta meta meta meta"
+    "note note note note"
+    "clicks clicks clicks clicks";
 }
 
 .rp-cards-grid .rp-route-card-details {
@@ -574,15 +584,23 @@
 .rp-cards-grid .rp-route-card-name { grid-area: name; gap: 0.5rem; }
 .rp-cards-grid .rp-route-card-actions { grid-area: actions; }
 
-.rp-cards-grid .rp-route-card-name .badge {
+.rp-cards-grid .rp-route-card-name .badge,
+.rp-cards-grid .rp-route-card-name .rp-code {
   flex-shrink: 0;
 }
 
 .rp-cards-grid .rp-route-card-meta {
   grid-area: meta;
+  align-self: start;
   flex-direction: column;
   align-items: stretch;
   gap: 0.25rem;
+}
+
+.rp-cards-grid .rp-block-note {
+  grid-area: note;
+  align-self: start;
+  margin-top: 0;
 }
 
 .rp-cards-grid .rp-route-card-short {
@@ -636,7 +654,11 @@
 /* Why a blocked route is blocked, and who can lift the block. */
 .rp-block-note {
   margin-top: 0.25rem;
+  padding: 0.35rem 0.6rem;
+  border-radius: var(--radius-md);
+  background: var(--color-error-light);
   font-size: 0.75rem;
+  line-height: 1.4;
   color: var(--color-error, var(--text-muted));
 }
 
