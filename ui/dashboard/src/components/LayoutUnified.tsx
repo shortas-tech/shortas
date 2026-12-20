@@ -61,15 +61,19 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
 
   const conversionsLocked = useEntitlement('conversions').locked;
   const mcpLocked = useEntitlement('mcp').locked;
-  const navigation: { name: string; href: string; icon: typeof Home; locked?: EntitlementKey }[] = [
-    { name: 'Dashboard', href: '/dashboard', icon: Home },
-    { name: 'Routes', href: '/routes', icon: LinkIcon },
-    { name: 'Domains', href: '/domains', icon: Globe },
-    { name: 'Workspaces', href: '/workspaces', icon: Briefcase },
-    { name: 'Clickstream', href: '/clickstream', icon: Activity },
-    { name: 'Conversions', href: '/conversions', icon: Target, locked: conversionsLocked ? 'conversions' : undefined },
-    { name: 'AI assistants', href: '/ai', icon: Bot, locked: mcpLocked ? 'mcp' : undefined },
+  const navigation: { name: string; href: string; icon: typeof Home; shortcut?: string; locked?: EntitlementKey }[] = [
+    { name: 'Dashboard', href: '/dashboard', icon: Home, shortcut: 'Alt+1' },
+    { name: 'Routes', href: '/routes', icon: LinkIcon, shortcut: 'Alt+2' },
+    { name: 'Domains', href: '/domains', icon: Globe, shortcut: 'Alt+3' },
+    { name: 'Workspaces', href: '/workspaces', icon: Briefcase, shortcut: 'Alt+4' },
+    { name: 'Clickstream', href: '/clickstream', icon: Activity, shortcut: 'Alt+5' },
+    { name: 'Conversions', href: '/conversions', icon: Target, shortcut: 'Alt+7', locked: conversionsLocked ? 'conversions' : undefined },
+    { name: 'AI assistants', href: '/ai', icon: Bot, shortcut: 'Alt+8', locked: mcpLocked ? 'mcp' : undefined },
   ];
+
+  const userDisplay = userInfo?.email || userInfo?.username || 'User';
+  const userInitial = (userInfo?.username || userInfo?.email || 'U').trim().charAt(0).toUpperCase();
+  const topLevelRouteKey = location.pathname.split('/')[1] || 'dashboard';
 
   const isActive = (path: string) =>
     location.pathname === path || location.pathname.startsWith(`${path}/`);
@@ -189,6 +193,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
                 <Link
                   key={item.name}
                   to={item.href}
+                  title={item.shortcut ? `${item.name} (${item.shortcut})` : item.name}
                   className={`sidebar-nav-item ${isActive(item.href) ? 'active' : ''}`}
                 >
                   <Icon size={18} />
@@ -272,92 +277,53 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
                 <button
                   className="btn btn-outline btn-sm topbar-user-btn"
                   onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
-                  aria-label={`Account menu: ${userInfo?.email || userInfo?.username || 'User'}`}
+                  aria-label={`Account menu: ${userDisplay}`}
                   aria-haspopup="menu"
                   aria-expanded={isUserMenuOpen}
-                  style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}
+                  style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', borderRadius: 'var(--radius-lg)' }}
                 >
-                  <User size={16} />
-                  <span className="topbar-user-label">{userInfo?.email || userInfo?.username || 'User'}</span>
-                  <ChevronDown size={14} className="topbar-user-chevron" />
+                  <span className="topbar-user-avatar" aria-hidden="true">
+                    {userInfo?.email || userInfo?.username ? userInitial : <User size={13} />}
+                  </span>
+                  <span className="topbar-user-label">{userDisplay}</span>
+                  <ChevronDown size={14} className={`topbar-user-chevron app-select-chevron ${isUserMenuOpen ? 'app-select-chevron-open' : ''}`} />
                 </button>
 
                 {isUserMenuOpen && (
-                  <div style={{
-                    position: 'absolute',
-                    top: 'calc(100% + 0.5rem)',
-                    right: 0,
-                    backgroundColor: 'var(--bg-secondary)',
-                    border: '1px solid var(--border-primary)',
-                    borderRadius: '4px',
-                    boxShadow: 'var(--shadow-md)',
-                    minWidth: '200px',
-                    zIndex: 1000,
-                    overflow: 'hidden'
-                  }}>
+                  <div className="app-user-menu">
                     {/* User Info Header */}
-                    <div style={{
-                      padding: '0.75rem 1rem',
-                      borderBottom: '1px solid var(--border-primary)',
-                      backgroundColor: 'var(--bg-tertiary)'
-                    }}>
-                      <div style={{ fontWeight: 600, fontSize: '0.875rem', marginBottom: '0.25rem' }}>
+                    <div className="app-user-menu-header">
+                      <div style={{ fontWeight: 600, fontSize: '0.875rem', marginBottom: '0.15rem', color: 'var(--text-primary)' }}>
                         {userInfo?.username || 'User'}
                       </div>
-                      <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                        {userInfo?.email || ''}
-                      </div>
+                      {userInfo?.email && (
+                        <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                          {userInfo.email}
+                        </div>
+                      )}
                     </div>
 
                     {/* Menu Items */}
-                    <div style={{ padding: '0.5rem 0' }}>
+                    <div style={{ padding: '0.375rem' }}>
                       <button
+                        className="app-user-menu-item"
                         onClick={() => {
                           setIsUserMenuOpen(false);
                           navigate('/settings');
                         }}
-                        style={{
-                          width: '100%',
-                          padding: '0.625rem 1rem',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '0.75rem',
-                          border: 'none',
-                          backgroundColor: 'transparent',
-                          color: 'var(--text-primary)',
-                          cursor: 'pointer',
-                          fontSize: '0.875rem',
-                          transition: 'background-color 0.2s'
-                        }}
-                        onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--bg-tertiary)'}
-                        onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
                       >
-                        <Settings size={16} />
+                        <Settings size={15} />
                         <span>Settings</span>
                       </button>
 
                       <button
+                        className="app-user-menu-item danger"
                         onClick={() => {
                           setIsUserMenuOpen(false);
                           logout();
                         }}
-                        style={{
-                          width: '100%',
-                          padding: '0.625rem 1rem',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '0.75rem',
-                          border: 'none',
-                          backgroundColor: 'transparent',
-                          color: 'var(--color-error)',
-                          cursor: 'pointer',
-                          fontSize: '0.875rem',
-                          transition: 'background-color 0.2s'
-                        }}
-                        onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--bg-tertiary)'}
-                        onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
                       >
-                        <LogOut size={16} />
+                        <LogOut size={15} />
                         <span>Logout</span>
                       </button>
                     </div>
@@ -369,7 +335,9 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
 
           {/* Main Content */}
           <main className="app-main">
-            {children}
+            <div key={topLevelRouteKey} className="app-page-transition">
+              {children}
+            </div>
           </main>
 
           {/* Footer */}
@@ -380,26 +348,24 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
       {/* Keyboard shortcuts help */}
       {showShortcutHelp && (
         <div
-          style={{
-            position: 'fixed', inset: 0, background: 'var(--theme-bg-overlay, rgba(0,0,0,0.5))',
-            display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1060, padding: 16
-          }}
+          className="modal-overlay"
+          style={{ zIndex: 1060 }}
           onClick={() => setShowShortcutHelp(false)}
           role="dialog"
           aria-label="Keyboard shortcuts"
         >
           <div
-            style={{
-              background: 'var(--theme-bg-elevated)', borderRadius: 8, boxShadow: 'var(--theme-shadow-xl)',
-              maxWidth: 360, width: '100%', overflow: 'hidden'
-            }}
+            className="modal"
+            style={{ maxWidth: 380 }}
             onClick={(e) => e.stopPropagation()}
           >
-            <div style={{ padding: '0.75rem 1rem', borderBottom: '1px solid var(--theme-border-primary)', display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.9375rem', fontWeight: 600 }}>
-              <Keyboard size={18} />
-              Keyboard shortcuts
+            <div className="modal-header" style={{ padding: '0.875rem 1.25rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.9375rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                <Keyboard size={18} />
+                Keyboard shortcuts
+              </div>
             </div>
-            <div style={{ padding: 16, fontSize: '0.8125rem' }}>
+            <div className="modal-body" style={{ padding: '1rem 1.25rem', fontSize: '0.8125rem' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                 <tbody>
                   <tr><td style={{ padding: '0.35rem 0.5rem 0.35rem 0' }}><kbd className="shortcut-kbd">Alt</kbd> + <kbd className="shortcut-kbd">1</kbd></td><td style={{ padding: '0.35rem 0' }}>Dashboard</td></tr>

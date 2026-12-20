@@ -3,6 +3,10 @@ import { Link } from 'react-router-dom';
 import {
   AreaChart,
   Area,
+  BarChart,
+  Bar,
+  LineChart,
+  Line,
   XAxis,
   YAxis,
   Tooltip,
@@ -18,11 +22,14 @@ import {
   Target,
   RefreshCw,
   BarChart3,
+  TrendingUp,
   AlertTriangle,
   Ban,
   ShieldAlert,
   ArrowUp,
   ArrowDown,
+  ArrowUpDown,
+  ExternalLink,
   Layers,
 } from 'lucide-react';
 import {
@@ -34,6 +41,7 @@ import {
   SummaryStatsDto,
 } from '../services/api';
 import { clicksByBrowser, clicksByCountry, clicksByDeviceType } from '../utils/clickStats';
+import { getCountryTopologyKey } from '../utils/countries';
 import { deviceTypeIcon } from './UserAgentIcons';
 import { useWorkspace } from '../contexts/WorkspaceContext';
 import LoadingSpinner from './LoadingSpinner';
@@ -53,17 +61,20 @@ const dashboardStyles = `
 .db-tooltip {
   background: var(--bg-elevated);
   border: 1px solid var(--border-primary);
-  border-radius: var(--radius-md);
-  padding: 0.75rem;
+  border-radius: var(--radius-lg);
+  padding: 0.625rem 0.875rem;
   box-shadow: var(--shadow-lg);
+  font-variant-numeric: tabular-nums;
 }
 
 .db-tooltip-label {
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   font-weight: 600;
-  color: var(--text-primary);
-  margin-bottom: 0.5rem;
-  padding-bottom: 0.5rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  margin-bottom: 0.375rem;
+  padding-bottom: 0.375rem;
   border-bottom: 1px solid var(--border-primary);
 }
 
@@ -71,7 +82,7 @@ const dashboardStyles = `
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.25rem 0;
+  padding: 0.2rem 0;
   font-size: 0.8125rem;
 }
 
@@ -88,41 +99,228 @@ const dashboardStyles = `
 }
 
 .db-tooltip-value {
-  font-weight: 600;
+  font-weight: 700;
   color: var(--text-primary);
 }
 
+.db-chart-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
 
+.db-chart-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
 
+.db-metric-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.25rem 0.625rem;
+  border-radius: 999px;
+  background: var(--bg-tertiary);
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+}
 
+.db-metric-chip strong {
+  color: var(--text-primary);
+  font-weight: 700;
+}
 
+.db-mode-toggle {
+  display: inline-flex;
+  padding: 2px;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-primary);
+  border-radius: var(--radius-lg);
+  gap: 2px;
+}
+
+.db-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.28rem 0.625rem;
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--transition-fast), color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.db-mode-btn:hover:not(.active) {
+  color: var(--text-primary);
+}
+
+.db-mode-btn.active {
+  background: var(--bg-elevated);
+  color: var(--color-primary);
+  box-shadow: var(--shadow-sm);
+}
+
+.db-sort-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  border: none;
+  background: transparent;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  font-weight: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+  transition: color var(--transition-fast);
+}
+
+.db-sort-btn:hover,
+.db-sort-btn.active {
+  color: var(--color-primary);
+}
+
+.db-route-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--text-primary);
+  text-decoration: none;
+  font-weight: 600;
+  transition: color var(--transition-fast);
+}
+
+.db-route-link:hover {
+  color: var(--color-primary);
+}
+
+.db-route-link svg {
+  opacity: 0;
+  transition: opacity var(--transition-fast), transform var(--transition-fast);
+}
+
+.unified-table tbody tr:hover .db-route-link svg,
+.db-route-link:focus-visible svg {
+  opacity: 0.75;
+  transform: translate(1px, -1px);
+}
+
+.db-clicks-cell {
+  min-width: 110px;
+}
+
+.db-clicks-bar {
+  margin-top: 0.25rem;
+  height: 4px;
+  background: var(--bg-tertiary);
+  border-radius: 999px;
+  overflow: hidden;
+  max-width: 110px;
+}
+
+.db-clicks-bar-fill {
+  height: 100%;
+  background: var(--color-primary);
+  border-radius: 999px;
+  transition: width 0.3s ease;
+}
+
+.db-rank-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--bg-tertiary);
+  color: var(--text-muted);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.db-rank-pill.top-1 {
+  background: rgba(245, 158, 11, 0.16);
+  color: #b45309;
+}
+
+.db-rank-pill.top-2 {
+  background: rgba(148, 163, 184, 0.2);
+  color: var(--text-secondary);
+}
+
+.db-rank-pill.top-3 {
+  background: rgba(59, 130, 246, 0.14);
+  color: var(--primary-600);
+}
+
+[data-theme="dark"] .db-rank-pill.top-1 { color: #fbbf24; }
+[data-theme="dark"] .db-rank-pill.top-3 { color: var(--primary-400); }
 
 .db-country-list {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: 0.25rem;
 }
 
 .db-country-row {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  padding: 0.5rem 0;
+  padding: 0.45rem 0.5rem;
+  margin: 0 -0.5rem;
+  border-radius: var(--radius-lg);
+  cursor: default;
+  transition: background var(--transition-fast), transform var(--transition-fast);
+}
+
+.db-country-row:hover,
+.db-country-row.highlighted {
+  background: var(--bg-tertiary);
 }
 
 .db-country-rank {
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
   background: var(--bg-tertiary);
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 0.6875rem;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--text-muted);
   flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
 }
+
+.db-country-rank.top-1 {
+  background: rgba(245, 158, 11, 0.16);
+  color: #b45309;
+}
+
+.db-country-rank.top-2 {
+  background: rgba(148, 163, 184, 0.22);
+  color: var(--text-secondary);
+}
+
+.db-country-rank.top-3 {
+  background: rgba(59, 130, 246, 0.14);
+  color: var(--primary-600);
+}
+
+[data-theme="dark"] .db-country-rank.top-1 { color: #fbbf24; }
+[data-theme="dark"] .db-country-rank.top-3 { color: var(--primary-400); }
 
 .db-country-name {
   flex: 1;
@@ -137,21 +335,26 @@ const dashboardStyles = `
 
 .db-country-bar-wrap {
   flex: 1;
-  max-width: 120px;
+  max-width: 140px;
 }
 
 .db-country-bar {
-  height: 6px;
+  height: 7px;
   background: var(--bg-tertiary);
-  border-radius: 3px;
+  border-radius: 999px;
   overflow: hidden;
+}
+
+.db-country-row:hover .db-country-bar,
+.db-country-row.highlighted .db-country-bar {
+  background: var(--border-primary);
 }
 
 .db-country-bar-fill {
   height: 100%;
-  background: var(--color-primary);
-  border-radius: 3px;
-  transition: width var(--transition-normal);
+  background: linear-gradient(90deg, var(--primary-500), var(--primary-400));
+  border-radius: 999px;
+  transition: width 0.35s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .db-country-value {
@@ -160,32 +363,57 @@ const dashboardStyles = `
   color: var(--text-primary);
   min-width: 50px;
   text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
 .db-country-pct {
   font-size: 0.75rem;
   color: var(--text-muted);
-  min-width: 40px;
+  min-width: 38px;
   text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.db-map-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.db-map-legend-swatch {
+  width: 14px;
+  height: 8px;
+  border-radius: 2px;
+  display: inline-block;
 }
 
 .db-attention-strip {
   margin-bottom: var(--space-lg);
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--warning-200, var(--border-primary));
+  padding: 0.75rem 1rem;
+  border: 1px solid rgba(245, 158, 11, 0.32);
   border-left: 3px solid var(--warning-500);
-  border-radius: var(--radius-md);
-  background: var(--bg-primary);
+  border-radius: var(--radius-lg);
+  background: var(--color-warning-light);
 }
 
 .db-attention-title {
   display: flex;
   align-items: center;
-  gap: 0.375rem;
-  margin: 0 0 0.25rem;
+  gap: 0.45rem;
+  margin: 0 0 0.375rem;
   font-size: 0.8125rem;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--text-primary);
+}
+
+.db-attention-title svg {
+  color: var(--warning-600);
+}
+
+[data-theme="dark"] .db-attention-title svg {
+  color: var(--warning-400);
 }
 
 .db-attention-list {
@@ -198,7 +426,8 @@ const dashboardStyles = `
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  padding: 0.375rem 0.5rem;
+  padding: 0.4rem 0.5rem;
+  margin: 0 -0.5rem;
   border-radius: var(--radius-md);
   text-decoration: none;
   color: inherit;
@@ -206,7 +435,11 @@ const dashboardStyles = `
 }
 
 .db-attention-row:hover {
-  background: var(--bg-tertiary);
+  background: rgba(255, 255, 255, 0.45);
+}
+
+[data-theme="dark"] .db-attention-row:hover {
+  background: rgba(255, 255, 255, 0.05);
 }
 
 .db-attention-label {
@@ -223,12 +456,18 @@ const dashboardStyles = `
 .db-attention-arrow {
   color: var(--text-muted);
   flex-shrink: 0;
+  transition: transform var(--transition-fast), color var(--transition-fast);
+}
+
+.db-attention-row:hover .db-attention-arrow {
+  color: var(--text-primary);
+  transform: rotate(45deg) translate(1px, -1px);
 }
 
 .db-attention-more {
-  padding: 0.5rem 0.5rem 0;
+  padding: 0.5rem 0 0;
   font-size: 0.75rem;
-  color: var(--text-muted);
+  color: var(--text-secondary);
   display: flex;
   gap: 1rem;
 }
@@ -322,6 +561,9 @@ const dateRanges = [
   { value: '90d', label: '90D', periodLabel: '90d' },
 ];
 
+type ChartMode = 'area' | 'bar' | 'line';
+type RouteSortKey = 'total_clicks' | 'unique_visitors' | 'human_clicks' | 'bot_clicks' | 'countries_reached' | 'device_types';
+
 const Dashboard: React.FC = () => {
   const { currentWorkspaceId, workspaces } = useWorkspace();
   const analyticsPaused = useAnalyticsPaused();
@@ -336,9 +578,45 @@ const Dashboard: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [dateRange, setDateRange] = useState('7d');
+  const [chartMode, setChartMode] = useState<ChartMode>('area');
+  const [routeSort, setRouteSort] = useState<{ key: RouteSortKey; dir: 'asc' | 'desc' }>({
+    key: 'total_clicks',
+    dir: 'desc',
+  });
+  const [highlightedCountry, setHighlightedCountry] = useState<string | null>(null);
   // Bumped on every load so the widgets that fetch their own figures reload too.
   const [refreshKey, setRefreshKey] = useState(0);
   const insightScope = useMemo(() => ({ workspaceId: currentWorkspaceId }), [currentWorkspaceId]);
+
+  const toggleRouteSort = (key: RouteSortKey) => {
+    setRouteSort((prev) =>
+      prev.key === key ? { key, dir: prev.dir === 'desc' ? 'asc' : 'desc' } : { key, dir: 'desc' }
+    );
+  };
+
+  const sortedRoutes = useMemo(() => {
+    const list = [...routePerformance];
+    list.sort((a, b) => {
+      const diff = (a[routeSort.key] ?? 0) - (b[routeSort.key] ?? 0);
+      return routeSort.dir === 'desc' ? -diff : diff;
+    });
+    return list.slice(0, 5);
+  }, [routePerformance, routeSort]);
+
+  const maxRouteClicks = useMemo(
+    () => Math.max(1, ...routePerformance.map((r) => r.total_clicks)),
+    [routePerformance]
+  );
+
+  const chartStats = useMemo(() => {
+    const points = analytics?.clicks_by_date || [];
+    if (!points.length) return null;
+    const values = points.map((p) => p.clicks);
+    const total = values.reduce((sum, v) => sum + v, 0);
+    const peak = Math.max(...values);
+    const avg = Math.round(total / values.length);
+    return { total, peak, avg };
+  }, [analytics?.clicks_by_date]);
 
   const periodLabel = dateRanges.find((r) => r.value === dateRange)?.periodLabel || dateRange;
   const canManageConversions = workspaces.find((w) => w.id === currentWorkspaceId)?.userRole !== 'Member';
@@ -701,52 +979,156 @@ const Dashboard: React.FC = () => {
         {/* Clicks Over Time - Full Width */}
         <div className="section">
           <div className="chart-card">
-            <div className="chart-header">
-              <h3 className="chart-title">
-                <BarChart3 size={16} />
-                Clicks Over Time
-              </h3>
-              <p className="chart-desc">Daily click trends for the selected period</p>
+            <div className="chart-header chart-header-split">
+              <div>
+                <h3 className="chart-title">
+                  <BarChart3 size={16} />
+                  Clicks Over Time
+                </h3>
+                <p className="chart-desc">Daily click trends for the selected period</p>
+              </div>
+              <div className="db-chart-controls">
+                {chartStats && chartStats.total > 0 && (
+                  <div className="db-chart-summary" aria-label="Chart summary">
+                    <span className="db-metric-chip">Peak <strong>{chartStats.peak.toLocaleString()}</strong></span>
+                    <span className="db-metric-chip">Avg <strong>{chartStats.avg.toLocaleString()}/day</strong></span>
+                  </div>
+                )}
+                <div className="db-mode-toggle" role="group" aria-label="Chart type">
+                  <button
+                    type="button"
+                    className={`db-mode-btn ${chartMode === 'area' ? 'active' : ''}`}
+                    onClick={() => setChartMode('area')}
+                    aria-pressed={chartMode === 'area'}
+                    title="Area chart"
+                  >
+                    <Activity size={13} />
+                    Area
+                  </button>
+                  <button
+                    type="button"
+                    className={`db-mode-btn ${chartMode === 'bar' ? 'active' : ''}`}
+                    onClick={() => setChartMode('bar')}
+                    aria-pressed={chartMode === 'bar'}
+                    title="Bar chart"
+                  >
+                    <BarChart3 size={13} />
+                    Bar
+                  </button>
+                  <button
+                    type="button"
+                    className={`db-mode-btn ${chartMode === 'line' ? 'active' : ''}`}
+                    onClick={() => setChartMode('line')}
+                    aria-pressed={chartMode === 'line'}
+                    title="Line chart"
+                  >
+                    <TrendingUp size={13} />
+                    Line
+                  </button>
+                </div>
+              </div>
             </div>
             <div className="chart-body" style={{ height: '300px' }}>
               <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={analytics?.clicks_by_date || []}>
-                  <defs>
-                    <linearGradient id="clicksGradient" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#3b82f6" stopOpacity={0.15} />
-                      <stop offset="100%" stopColor="#3b82f6" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border-secondary)" vertical={false} />
-                  <XAxis
-                    dataKey="date"
-                    stroke="var(--text-muted)"
-                    fontSize={11}
-                    tickLine={false}
-                    axisLine={false}
-                    interval="preserveStartEnd"
-                    minTickGap={16}
-                  />
-                  <YAxis
-                    stroke="var(--text-muted)"
-                    fontSize={11}
-                    tickLine={false}
-                    axisLine={false}
-                    width={45}
-                    tickFormatter={formatAxisNumber}
-                  />
-                  <Tooltip content={<CustomTooltip />} />
-                  <Area
-                    type="monotone"
-                    dataKey="clicks"
-                    name="Clicks"
-                    stroke="var(--primary-500)"
-                    fill="url(#clicksGradient)"
-                    strokeWidth={2}
-                    dot={false}
-                    activeDot={{ r: 4, fill: 'var(--primary-500)', stroke: 'var(--bg-primary)', strokeWidth: 2 }}
-                  />
-                </AreaChart>
+                {chartMode === 'bar' ? (
+                  <BarChart data={analytics?.clicks_by_date || []}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border-primary)" vertical={false} />
+                    <XAxis
+                      dataKey="date"
+                      stroke="var(--text-muted)"
+                      fontSize={11}
+                      tickLine={false}
+                      axisLine={false}
+                      interval="preserveStartEnd"
+                      minTickGap={16}
+                    />
+                    <YAxis
+                      stroke="var(--text-muted)"
+                      fontSize={11}
+                      tickLine={false}
+                      axisLine={false}
+                      width={45}
+                      tickFormatter={formatAxisNumber}
+                    />
+                    <Tooltip content={<CustomTooltip />} cursor={{ fill: 'var(--color-primary-alpha)' }} />
+                    <Bar
+                      dataKey="clicks"
+                      name="Clicks"
+                      fill="var(--primary-500)"
+                      radius={[6, 6, 0, 0]}
+                      maxBarSize={42}
+                    />
+                  </BarChart>
+                ) : chartMode === 'line' ? (
+                  <LineChart data={analytics?.clicks_by_date || []}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border-primary)" vertical={false} />
+                    <XAxis
+                      dataKey="date"
+                      stroke="var(--text-muted)"
+                      fontSize={11}
+                      tickLine={false}
+                      axisLine={false}
+                      interval="preserveStartEnd"
+                      minTickGap={16}
+                    />
+                    <YAxis
+                      stroke="var(--text-muted)"
+                      fontSize={11}
+                      tickLine={false}
+                      axisLine={false}
+                      width={45}
+                      tickFormatter={formatAxisNumber}
+                    />
+                    <Tooltip content={<CustomTooltip />} />
+                    <Line
+                      type="monotone"
+                      dataKey="clicks"
+                      name="Clicks"
+                      stroke="var(--primary-500)"
+                      strokeWidth={2.5}
+                      dot={{ r: 3, fill: 'var(--bg-elevated)', stroke: 'var(--primary-500)', strokeWidth: 2 }}
+                      activeDot={{ r: 5, fill: 'var(--primary-500)', stroke: 'var(--bg-elevated)', strokeWidth: 2 }}
+                    />
+                  </LineChart>
+                ) : (
+                  <AreaChart data={analytics?.clicks_by_date || []}>
+                    <defs>
+                      <linearGradient id="clicksGradient" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#3b82f6" stopOpacity={0.22} />
+                        <stop offset="100%" stopColor="#3b82f6" stopOpacity={0} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border-primary)" vertical={false} />
+                    <XAxis
+                      dataKey="date"
+                      stroke="var(--text-muted)"
+                      fontSize={11}
+                      tickLine={false}
+                      axisLine={false}
+                      interval="preserveStartEnd"
+                      minTickGap={16}
+                    />
+                    <YAxis
+                      stroke="var(--text-muted)"
+                      fontSize={11}
+                      tickLine={false}
+                      axisLine={false}
+                      width={45}
+                      tickFormatter={formatAxisNumber}
+                    />
+                    <Tooltip content={<CustomTooltip />} />
+                    <Area
+                      type="monotone"
+                      dataKey="clicks"
+                      name="Clicks"
+                      stroke="var(--primary-500)"
+                      fill="url(#clicksGradient)"
+                      strokeWidth={2.25}
+                      dot={false}
+                      activeDot={{ r: 5, fill: 'var(--primary-500)', stroke: 'var(--bg-elevated)', strokeWidth: 2 }}
+                    />
+                  </AreaChart>
+                )}
               </ResponsiveContainer>
             </div>
           </div>
@@ -755,35 +1137,82 @@ const Dashboard: React.FC = () => {
         {/* Top Performing Routes */}
         <div className="section">
           <div className="chart-card">
-            <div className="chart-header">
-              <h3 className="chart-title">
-                <Target size={16} />
-                Top Performing Routes
-              </h3>
-              <p className="chart-desc">Routes ranked by total clicks</p>
+            <div className="chart-header chart-header-split">
+              <div>
+                <h3 className="chart-title">
+                  <Target size={16} />
+                  Top Performing Routes
+                </h3>
+                <p className="chart-desc">Routes ranked by performance — click a column to sort</p>
+              </div>
+              {routePerformance.length > 0 && (
+                <Link to="/routes" className="btn btn-outline btn-xs">
+                  View all routes
+                </Link>
+              )}
             </div>
             <div className="table-container">
               <div className="table-wrapper">
-                {routePerformance.length > 0 ? (
+                {sortedRoutes.length > 0 ? (
                   <table className="unified-table">
                     <thead>
                       <tr>
+                        <th style={{ width: '40px' }}>#</th>
                         <th>Domain</th>
                         <th>Route</th>
-                        <th>Clicks</th>
-                        <th>Sessions</th>
-                        <th>Human</th>
-                        <th>Bot</th>
-                        <th>Countries</th>
-                        <th>Devices</th>
+                        {([
+                          ['total_clicks', 'Clicks'],
+                          ['unique_visitors', 'Sessions'],
+                          ['human_clicks', 'Human'],
+                          ['bot_clicks', 'Bot'],
+                          ['countries_reached', 'Countries'],
+                          ['device_types', 'Devices'],
+                        ] as [RouteSortKey, string][]).map(([key, label]) => {
+                          const isActive = routeSort.key === key;
+                          return (
+                            <th key={key}>
+                              <button
+                                type="button"
+                                className={`db-sort-btn ${isActive ? 'active' : ''}`}
+                                onClick={() => toggleRouteSort(key)}
+                                aria-label={`Sort by ${label}`}
+                              >
+                                {label}
+                                {isActive ? (
+                                  routeSort.dir === 'desc' ? <ArrowDown size={12} /> : <ArrowUp size={12} />
+                                ) : (
+                                  <ArrowUpDown size={12} style={{ opacity: 0.45 }} />
+                                )}
+                              </button>
+                            </th>
+                          );
+                        })}
                       </tr>
                     </thead>
                     <tbody>
-                      {routePerformance.slice(0, 5).map((route) => (
+                      {sortedRoutes.map((route, idx) => (
                         <tr key={route.route_id}>
+                          <td>
+                            <span className={`db-rank-pill ${idx < 3 ? `top-${idx + 1}` : ''}`}>
+                              {idx + 1}
+                            </span>
+                          </td>
                           <td className="table-cell-secondary">{route.route_domain_name ?? '—'}</td>
-                          <td className="table-cell-primary">{route.route_name ?? '—'}</td>
-                          <td className="table-metric-large">{route.total_clicks.toLocaleString()}</td>
+                          <td className="table-cell-primary">
+                            <Link to={`/routes/${encodeURIComponent(route.route_id)}`} className="db-route-link">
+                              <span>{route.route_name ?? '—'}</span>
+                              <ExternalLink size={12} aria-hidden="true" />
+                            </Link>
+                          </td>
+                          <td className="db-clicks-cell">
+                            <span className="table-metric-large">{route.total_clicks.toLocaleString()}</span>
+                            <div className="db-clicks-bar" aria-hidden="true">
+                              <div
+                                className="db-clicks-bar-fill"
+                                style={{ width: `${Math.max(4, (route.total_clicks / maxRouteClicks) * 100)}%` }}
+                              />
+                            </div>
+                          </td>
                           <td className="table-cell-text">{route.unique_visitors.toLocaleString()}</td>
                           <td className="status-success">{route.human_clicks.toLocaleString()}</td>
                           <td className="status-error">{route.bot_clicks.toLocaleString()}</td>
@@ -824,9 +1253,18 @@ const Dashboard: React.FC = () => {
                   {(analytics?.clicks_by_country || []).map((country: any, index: number) => {
                     const totalClicks = stats?.totalClicks || 1;
                     const percentage = Math.round((country.clicks / totalClicks) * 100);
+                    const countryKey = getCountryTopologyKey(country.country);
+                    const isHighlighted = !!highlightedCountry && highlightedCountry === countryKey;
                     return (
-                      <div key={country.country} className="db-country-row">
-                        <span className="db-country-rank">{index + 1}</span>
+                      <div
+                        key={country.country}
+                        className={`db-country-row ${isHighlighted ? 'highlighted' : ''}`}
+                        onMouseEnter={() => setHighlightedCountry(countryKey)}
+                        onMouseLeave={() => setHighlightedCountry(null)}
+                      >
+                        <span className={`db-country-rank ${index < 3 ? `top-${index + 1}` : ''}`}>
+                          {index + 1}
+                        </span>
                         <span className="db-country-name">{country.country}</span>
                         <div className="db-country-bar-wrap">
                           <div className="db-country-bar">
@@ -881,12 +1319,23 @@ const Dashboard: React.FC = () => {
         {/* Geographic Distribution */}
         <div className="section">
           <div className="chart-card">
-            <div className="chart-header">
-              <h3 className="chart-title">
-                <Globe size={16} />
-                Geographic Distribution
-              </h3>
-              <p className="chart-desc">Hover to see details</p>
+            <div className="chart-header chart-header-split">
+              <div>
+                <h3 className="chart-title">
+                  <Globe size={16} />
+                  Geographic Distribution
+                </h3>
+                <p className="chart-desc">Hover a country or list row to inspect click volume</p>
+              </div>
+              <div className="db-map-legend" aria-hidden="true">
+                <span>Low</span>
+                <span className="db-map-legend-swatch" style={{ background: '#93c5fd' }} />
+                <span className="db-map-legend-swatch" style={{ background: '#60a5fa' }} />
+                <span className="db-map-legend-swatch" style={{ background: '#3b82f6' }} />
+                <span className="db-map-legend-swatch" style={{ background: '#2563eb' }} />
+                <span className="db-map-legend-swatch" style={{ background: '#1e3a8a' }} />
+                <span>High</span>
+              </div>
             </div>
             <div className="chart-body">
               <WorldMap
@@ -899,6 +1348,8 @@ const Dashboard: React.FC = () => {
                   };
                 })}
                 height={300}
+                highlightedCountry={highlightedCountry}
+                onCountryHover={setHighlightedCountry}
               />
             </div>
           </div>
