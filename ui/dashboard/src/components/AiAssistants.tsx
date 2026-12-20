@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Bot, Plug, ShieldOff, Sparkles } from 'lucide-react';
+import { Bot, Check, Copy, Plug, ShieldOff, Sparkles } from 'lucide-react';
 import { getAccountUrl, getProxyApiUrl } from '../config/runtimeEnv';
 import { useEntitlement } from '../hooks/useEntitlement';
 import { UpgradeHint } from './plans/PlanHints';
@@ -125,8 +125,19 @@ const EXAMPLES = [
 const AiAssistants: React.FC = () => {
   const { loaded, locked } = useEntitlement('mcp');
   const [client, setClient] = useState<ClientId>('claude');
+  const [copiedExample, setCopiedExample] = useState<string | null>(null);
   const url = mcpServerUrl();
   const guide = CLIENTS.find((c) => c.id === client) ?? CLIENTS[0];
+
+  const copyExample = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedExample(text);
+      setTimeout(() => setCopiedExample((cur) => (cur === text ? null : cur)), 1800);
+    } catch {
+      // Clipboard may be unavailable in insecure contexts.
+    }
+  };
 
   return (
     <>
@@ -173,14 +184,16 @@ const AiAssistants: React.FC = () => {
                     type="button"
                     role="tab"
                     aria-selected={c.id === client}
-                    className={`btn btn-sm ${c.id === client ? 'btn-primary' : 'btn-outline'}`}
+                    className={`ai-client-tab ${c.id === client ? 'active' : ''}`}
                     onClick={() => setClient(c.id)}
                   >
                     {c.name}
                   </button>
                 ))}
               </div>
-              <div role="tabpanel" aria-label={guide.name}>{guide.steps(url)}</div>
+              <div key={guide.id} className="ai-tabpanel" role="tabpanel" aria-label={guide.name}>
+                {guide.steps(url)}
+              </div>
             </div>
           </div>
 
@@ -189,12 +202,29 @@ const AiAssistants: React.FC = () => {
               <h3 className="card-title"><Sparkles size={20} />What to ask</h3>
               <p className="card-subtitle">
                 The assistant acts in your personal workspace unless you name another one, within your role and
-                your plan's limits.
+                your plan's limits. Click any example to copy it.
               </p>
             </div>
             <div className="card-body">
               <ul className="ai-examples">
-                {EXAMPLES.map((e) => <li key={e}>“{e}”</li>)}
+                {EXAMPLES.map((e) => {
+                  const isCopied = copiedExample === e;
+                  return (
+                    <li key={e} className="ai-example-item">
+                      <button
+                        type="button"
+                        className={`ai-example-btn${isCopied ? ' copied' : ''}`}
+                        onClick={() => copyExample(e)}
+                        title={isCopied ? 'Copied!' : 'Click to copy prompt'}
+                      >
+                        <span className="ai-example-text">“{e}”</span>
+                        <span className="ai-example-copy" aria-hidden="true">
+                          {isCopied ? <Check size={14} /> : <Copy size={14} />}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
               <p className="ai-note">
                 It cannot delete links, block them, change their short path or domain, or manage domains,
@@ -227,12 +257,86 @@ const styles = `
   /* Bootstrap's .card sets its own dark text colour, which ignores the theme. */
   .ai-page .card { color: var(--text-primary); }
   .ai-page .cv-snippet pre { color: var(--text-primary); }
-  .ai-clients { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1.25rem; }
+  .ai-clients {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    padding: 3px;
+    margin-bottom: 1.25rem;
+    background: var(--bg-tertiary);
+    border: 1px solid var(--border-primary);
+    border-radius: var(--radius-lg);
+  }
+  .ai-client-tab {
+    padding: 0.4rem 0.85rem;
+    border: none;
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background var(--transition-fast), color var(--transition-fast), box-shadow var(--transition-fast);
+  }
+  .ai-client-tab:hover:not(.active) {
+    color: var(--text-primary);
+  }
+  .ai-client-tab.active {
+    background: var(--bg-elevated);
+    color: var(--color-primary);
+    box-shadow: var(--shadow-sm);
+  }
+  .ai-tabpanel {
+    animation: fadeSlideUp 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  }
   .ai-steps { padding-left: 1.25rem; margin: 0 0 1rem; }
-  .ai-steps li { margin-bottom: 0.4rem; }
-  .ai-note { font-size: 0.875rem; margin: 0.75rem 0 0; color: var(--text-secondary); }
-  .ai-examples { padding-left: 1.25rem; margin: 0; }
-  .ai-examples li { margin-bottom: 0.4rem; }
+  .ai-steps li { margin-bottom: 0.5rem; line-height: 1.55; }
+  .ai-note { font-size: 0.84rem; margin: 0.75rem 0 0; color: var(--text-muted); line-height: 1.5; }
+  .ai-examples {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 0.5rem;
+  }
+  .ai-example-item { margin: 0; }
+  .ai-example-btn {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.625rem;
+    padding: 0.65rem 0.8rem;
+    border: 1px solid var(--border-primary);
+    border-radius: var(--radius-lg);
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color var(--transition-fast), background var(--transition-fast), transform var(--transition-fast);
+  }
+  .ai-example-btn:hover {
+    border-color: var(--color-primary);
+    background: var(--bg-tertiary);
+    transform: translateY(-1px);
+  }
+  .ai-example-btn.copied {
+    border-color: var(--color-success);
+    background: var(--color-success-light);
+  }
+  .ai-example-text { flex: 1; }
+  .ai-example-copy {
+    flex-shrink: 0;
+    color: var(--text-muted);
+    margin-top: 2px;
+    transition: color var(--transition-fast);
+  }
+  .ai-example-btn:hover .ai-example-copy { color: var(--color-primary); }
+  .ai-example-btn.copied .ai-example-copy { color: var(--color-success); }
 `;
 
 export default AiAssistants;

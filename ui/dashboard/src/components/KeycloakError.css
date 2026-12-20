@@ -4,7 +4,9 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background-color: var(--bg-primary);
+  background:
+    radial-gradient(ellipse 65% 50% at 50% 0%, rgba(239, 68, 68, 0.08), transparent 70%),
+    var(--bg-primary);
   padding: 2rem;
 }
 
@@ -14,11 +16,12 @@
 }
 
 .error-content {
-  background: var(--bg-secondary);
+  background: var(--bg-elevated);
   border: 1px solid var(--border-primary);
-  border-radius: 6px;
+  border-radius: var(--radius-2xl);
   padding: 2rem;
-  box-shadow: var(--shadow-lg);
+  box-shadow: var(--shadow-xl);
+  animation: scaleIn 0.24s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .error-header {

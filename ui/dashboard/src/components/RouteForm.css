@@ -3,7 +3,9 @@
   background: var(--bg-elevated, #fff);
   border: 1px solid var(--border-primary, #e4e4e7);
   border-radius: var(--radius-xl, 12px);
+  box-shadow: var(--shadow-sm);
   overflow: hidden;
+  transition: box-shadow var(--transition-normal);
 }
 
 /* Header */
@@ -80,7 +82,7 @@
 .rf-select:focus {
   outline: none;
   border-color: var(--border-focus, #3b82f6);
-  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+  box-shadow: 0 0 0 3px var(--color-primary-light);
 }
 
 .rf-input:disabled,

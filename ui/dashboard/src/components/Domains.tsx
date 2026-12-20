@@ -14,41 +14,49 @@ const domainStyles = `
 .dom-list {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: 0.75rem;
 }
 
 .dom-item {
   display: flex;
   flex-direction: column;
-  background: var(--bg-primary);
+  background: var(--bg-elevated);
   border: 1px solid var(--border-primary);
-  border-radius: var(--radius-lg);
-  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-sm);
+  transition: transform var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-normal);
   overflow: hidden;
+  animation: fadeSlideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .dom-item:hover {
+  transform: translateY(-2px);
   border-color: var(--border-secondary);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-md);
 }
 
 .dom-item-main {
   display: flex;
   align-items: center;
   gap: 1rem;
-  padding: 1rem 1.25rem;
+  padding: 1.125rem 1.25rem;
 }
 
 .dom-icon {
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   display: flex;
   align-items: center;
   justify-content: center;
   background: var(--color-primary-light);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   color: var(--color-primary);
   flex-shrink: 0;
+  transition: transform var(--transition-fast);
+}
+
+.dom-item:hover .dom-icon {
+  transform: scale(1.06);
 }
 
 .dom-details {
@@ -100,15 +108,19 @@ const domainStyles = `
   height: 32px;
   border: none;
   background: transparent;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   color: var(--text-muted);
   cursor: pointer;
-  transition: all var(--transition-fast);
+  transition: background var(--transition-fast), color var(--transition-fast), transform var(--transition-fast);
 }
 
 .dom-action-btn:hover {
   background: var(--bg-tertiary);
   color: var(--text-primary);
+}
+
+.dom-action-btn:active:not(:disabled) {
+  transform: scale(0.92);
 }
 
 .dom-action-btn.danger:hover {
@@ -117,6 +129,7 @@ const domainStyles = `
 }
 
 .dom-action-btn.copied {
+  background: var(--color-success-light);
   color: var(--color-success);
 }
 
@@ -145,19 +158,20 @@ const domainStyles = `
   align-items: center;
   gap: 0.5rem;
   width: 100%;
-  padding: 0.625rem 1.25rem;
+  padding: 0.65rem 1.25rem;
   border: none;
   background: transparent;
   color: var(--text-secondary);
   font-size: 0.75rem;
-  font-weight: 500;
+  font-weight: 600;
   cursor: pointer;
   text-align: left;
-  transition: color var(--transition-fast);
+  transition: color var(--transition-fast), background var(--transition-fast);
 }
 
 .dom-dns-toggle:hover {
   color: var(--text-primary);
+  background: var(--bg-tertiary);
 }
 
 .dom-dns-toggle svg {
@@ -165,7 +179,8 @@ const domainStyles = `
 }
 
 .dom-dns-content {
-  padding: 0 1.25rem 1rem;
+  padding: 0.5rem 1.25rem 1.125rem;
+  animation: fadeSlideUp 0.18s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .dom-dns-section {
@@ -180,7 +195,7 @@ const domainStyles = `
   margin: 0 0 0.5rem;
   font-size: 0.6875rem;
   font-weight: 600;
-  color: var(--text-secondary);
+  color: var(--text-muted);
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
@@ -189,10 +204,10 @@ const domainStyles = `
   display: flex;
   flex-direction: column;
   gap: 0.375rem;
-  padding: 0.625rem 0.75rem;
+  padding: 0.75rem 0.875rem;
   background: var(--bg-primary);
   border: 1px solid var(--border-primary);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   font-family: var(--font-family-mono);
   font-size: 0.75rem;
 }
@@ -200,7 +215,7 @@ const domainStyles = `
 .dom-dns-record-row {
   display: flex;
   gap: 0.5rem;
-  align-items: baseline;
+  align-items: center;
 }
 
 .dom-dns-record-label {
@@ -215,16 +230,16 @@ const domainStyles = `
 }
 
 .dom-dns-record-copy {
-  padding: 0.25rem;
+  padding: 0.3rem;
   border: none;
   background: transparent;
   color: var(--text-muted);
   cursor: pointer;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: all var(--transition-fast);
+  transition: background var(--transition-fast), color var(--transition-fast), transform var(--transition-fast);
 }
 
 .dom-dns-record-copy:hover {
@@ -232,7 +247,12 @@ const domainStyles = `
   color: var(--text-primary);
 }
 
+.dom-dns-record-copy:active {
+  transform: scale(0.9);
+}
+
 .dom-dns-record-copy.copied {
+  background: var(--color-success-light);
   color: var(--color-success);
 }
 

@@ -30,17 +30,23 @@ const clickstreamStyles = `
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.5rem 1rem;
-  border-radius: var(--radius-2xl);
-  font-size: 0.8125rem;
+  padding: 0.425rem 0.9rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
   font-weight: 600;
-  transition: all var(--transition-fast);
+  letter-spacing: 0.01em;
+  transition: background var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
 
 .cs-live-badge.live {
-  background: linear-gradient(135deg, rgba(34, 197, 94, 0.15), rgba(34, 197, 94, 0.05));
-  color: var(--color-success);
-  border: 1px solid rgba(34, 197, 94, 0.3);
+  background: var(--color-success-light);
+  color: var(--success-700);
+  border: 1px solid rgba(34, 197, 94, 0.32);
+  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.08);
+}
+
+[data-theme="dark"] .cs-live-badge.live {
+  color: var(--success-400);
 }
 
 .cs-live-badge.paused {
@@ -63,7 +69,7 @@ const clickstreamStyles = `
 
 @keyframes cs-pulse {
   0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.5; transform: scale(0.85); }
+  50% { opacity: 0.45; transform: scale(0.8); }
 }
 
 .cs-events-header {
@@ -72,23 +78,48 @@ const clickstreamStyles = `
   justify-content: space-between;
   gap: 1rem;
   flex-wrap: wrap;
-  margin-bottom: var(--space-lg);
+  margin-bottom: var(--space-md);
 }
 
 .cs-events-meta {
   font-size: 0.75rem;
   color: var(--text-muted);
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 0.375rem;
+  padding: 0.25rem 0.625rem;
+  border-radius: 999px;
+  background: var(--bg-tertiary);
   white-space: nowrap;
 }
 
 .cs-cell-url {
-  max-width: 220px;
+  max-width: 240px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.cs-event-row {
+  animation: fadeIn 0.2s ease-out;
+}
+
+.cs-event-row.is-bot {
+  opacity: 0.62;
+}
+
+.cs-event-row.is-bot:hover {
+  opacity: 0.92;
+}
+
+.cs-ip-pill {
+  font-family: var(--font-family-mono);
+  font-size: 0.72rem;
+  padding: 0.15rem 0.45rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-tertiary);
+  color: var(--text-secondary);
+  display: inline-block;
 }
 
 .cs-ua-line {
@@ -606,7 +637,7 @@ const Clickstream: React.FC = () => {
                       const BrowserIcon = browserIcon(event.browser);
                       const OsIcon = osIcon(event.osFamily);
                       return (
-                      <tr key={event.id} style={event.isBot ? { opacity: 0.6 } : undefined}>
+                      <tr key={event.id} className={`cs-event-row${event.isBot ? ' is-bot' : ''}`}>
                         <td>
                           <div className="table-cell-content">
                             <Clock size={14} className="table-cell-icon" />
@@ -637,8 +668,8 @@ const Clickstream: React.FC = () => {
                           <div className="table-device-name cs-ua-line"><BrowserIcon size={14} />{event.browser}</div>
                           <div className="table-device cs-ua-line"><OsIcon size={14} />{event.os}</div>
                         </td>
-                        <td className="table-cell-muted" style={{ fontFamily: 'var(--font-family-mono)', fontSize: '0.75rem' }}>
-                          {event.ip}
+                        <td>
+                          <span className="cs-ip-pill">{event.ip}</span>
                         </td>
                         <td>
                           <div className="table-action-buttons">
