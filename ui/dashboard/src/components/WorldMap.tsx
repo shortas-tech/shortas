@@ -20,6 +20,10 @@ interface WorldMapProps {
   height?: number;
   /** What the values count, in the tooltip. */
   valueLabel?: string;
+  /** Optional country name (code or label) highlighted from an adjacent list. */
+  highlightedCountry?: string | null;
+  /** Optional callback fired when the user hovers/leaves a country on the map. */
+  onCountryHover?: (countryKey: string | null) => void;
 }
 
 /** The ComposableMap viewBox below is 800x400. */
@@ -58,10 +62,20 @@ function dataKeyForTopology(item: CountryData): string {
   return getCountryTopologyKey(item.name);
 }
 
-const WorldMap: React.FC<WorldMapProps> = ({ data, height = 400, valueLabel = 'Clicks' }) => {
+const WorldMap: React.FC<WorldMapProps> = ({
+  data,
+  height = 400,
+  valueLabel = 'Clicks',
+  highlightedCountry = null,
+  onCountryHover,
+}) => {
   const [hoveredCountry, setHoveredCountry] = useState<string | null>(null);
   const [mousePosition, setMousePosition] = useState<{ x: number; y: number } | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const highlightedKey = useMemo(
+    () => (highlightedCountry ? getCountryTopologyKey(highlightedCountry) : null),
+    [highlightedCountry]
+  );
 
   // Key by topology name (lowercase) so geography lookups match. Resolves ISO codes from API.
   const countryDataMap = useMemo(
@@ -87,7 +101,7 @@ const WorldMap: React.FC<WorldMapProps> = ({ data, height = 400, valueLabel = 'C
     <div
       ref={containerRef}
       className="world-map-container"
-      style={{ width: '100%', aspectRatio: MAP_ASPECT_RATIO, maxHeight: `${height}px` }}
+      style={{ width: '100%', aspectRatio: MAP_ASPECT_RATIO, maxHeight: `${height}px`, position: 'relative' }}
     >
       <ComposableMap
         projection="geoEqualEarth"
@@ -100,12 +114,15 @@ const WorldMap: React.FC<WorldMapProps> = ({ data, height = 400, valueLabel = 'C
           {({ geographies }: { geographies: GeographyFeature[] }) =>
             geographies.map((geo: GeographyFeature) => {
               const countryName = geo.properties.name || '';
+              const geoKey = getCountryTopologyKey(countryName);
+              const isHighlighted = !!highlightedKey && geoKey === highlightedKey;
               return (
                 <Geography
                   key={geo.rsmKey}
                   geography={geo}
                   onMouseEnter={(event) => {
                     setHoveredCountry(countryName);
+                    onCountryHover?.(geoKey);
                     const rect = containerRef.current?.getBoundingClientRect();
                     if (rect) {
                       setMousePosition({
@@ -116,21 +133,26 @@ const WorldMap: React.FC<WorldMapProps> = ({ data, height = 400, valueLabel = 'C
                   }}
                   onMouseLeave={() => {
                     setHoveredCountry(null);
+                    onCountryHover?.(null);
                     setMousePosition(null);
                   }}
                   style={{
                     default: {
                       fill: getCountryColor(countryName),
-                      stroke: 'var(--border-primary)',
-                      strokeWidth: 0.5,
+                      stroke: isHighlighted ? '#f59e0b' : 'var(--border-primary)',
+                      strokeWidth: isHighlighted ? 1.8 : 0.5,
                       outline: 'none',
+                      transition: 'fill 160ms ease, stroke 160ms ease, filter 160ms ease',
+                      filter: isHighlighted ? 'brightness(1.12)' : 'none',
                     },
                     hover: {
                       fill: getCountryColor(countryName),
                       stroke: '#1e40af',
                       strokeWidth: 1.5,
                       outline: 'none',
+                      cursor: 'pointer',
                       filter: 'brightness(1.1)',
+                      transition: 'fill 160ms ease, stroke 160ms ease, filter 160ms ease',
                     },
                     pressed: {
                       fill: getCountryColor(countryName),
@@ -155,15 +177,16 @@ const WorldMap: React.FC<WorldMapProps> = ({ data, height = 400, valueLabel = 'C
               height: containerRef.current?.clientHeight ?? 0,
             }),
             zIndex: 1000,
-            backgroundColor: 'var(--bg-primary)',
+            backgroundColor: 'var(--bg-elevated)',
             border: '1px solid var(--border-primary)',
-            borderRadius: '6px',
-            padding: '0.75rem',
-            boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)',
+            borderRadius: 'var(--radius-lg)',
+            padding: '0.75rem 0.875rem',
+            boxShadow: 'var(--shadow-lg)',
             pointerEvents: 'none',
             boxSizing: 'border-box',
             minWidth: `min(180px, calc(100% - ${2 * TOOLTIP_INSET}px))`,
-            maxWidth: `calc(100% - ${2 * TOOLTIP_INSET}px)`
+            maxWidth: `calc(100% - ${2 * TOOLTIP_INSET}px)`,
+            fontVariantNumeric: 'tabular-nums',
           }}
           data-testid="world-map-tooltip"
         >

@@ -170,31 +170,42 @@ export const ActivityHeatmap: React.FC<{ scope: StatsScope; range: StatsRange; r
     body = max === 0 ? (
       <Empty icon={CalendarClock} text="No clicks in this period" />
     ) : (
-      <div className="ci-heatmap" role="table" aria-label={`Clicks by weekday and hour, ${data.tz}`}>
-        <div className="ci-heatmap-row" role="row">
-          <span className="ci-heatmap-day" />
-          {grid[0].map((_, hour) => (
-            <span key={hour} className="ci-heatmap-hour" role="columnheader">
-              {hour % 3 === 0 ? hour : ''}
-            </span>
-          ))}
-        </div>
-        {grid.map((hours, day) => (
-          <div key={WEEKDAYS[day]} className="ci-heatmap-row" role="row">
-            <span className="ci-heatmap-day" role="rowheader">{WEEKDAYS[day]}</span>
-            {hours.map((clicks, hour) => (
-              <span
-                key={hour}
-                role="cell"
-                className="ci-heatmap-cell"
-                data-clicks={clicks}
-                title={`${WEEKDAYS[day]} ${String(hour).padStart(2, '0')}:00 · ${clicks.toLocaleString()} clicks`}
-                style={clicks > 0 ? { opacity: 0.15 + 0.85 * (clicks / max) } : undefined}
-              />
+      <>
+        <div className="ci-heatmap" role="table" aria-label={`Clicks by weekday and hour, ${data.tz}`}>
+          <div className="ci-heatmap-row" role="row">
+            <span className="ci-heatmap-day" />
+            {grid[0].map((_, hour) => (
+              <span key={hour} className="ci-heatmap-hour" role="columnheader">
+                {hour % 3 === 0 ? hour : ''}
+              </span>
             ))}
           </div>
-        ))}
-      </div>
+          {grid.map((hours, day) => (
+            <div key={WEEKDAYS[day]} className="ci-heatmap-row" role="row">
+              <span className="ci-heatmap-day" role="rowheader">{WEEKDAYS[day]}</span>
+              {hours.map((clicks, hour) => (
+                <span
+                  key={hour}
+                  role="cell"
+                  className="ci-heatmap-cell"
+                  data-clicks={clicks}
+                  title={`${WEEKDAYS[day]} ${String(hour).padStart(2, '0')}:00 · ${clicks.toLocaleString()} clicks`}
+                  style={clicks > 0 ? { opacity: 0.15 + 0.85 * (clicks / max) } : undefined}
+                />
+              ))}
+            </div>
+          ))}
+        </div>
+        <div className="ci-heatmap-legend" aria-hidden="true">
+          <span>Less</span>
+          <span className="ci-heatmap-swatch" />
+          <span className="ci-heatmap-swatch filled" style={{ opacity: 0.25 }} />
+          <span className="ci-heatmap-swatch filled" style={{ opacity: 0.5 }} />
+          <span className="ci-heatmap-swatch filled" style={{ opacity: 0.75 }} />
+          <span className="ci-heatmap-swatch filled" style={{ opacity: 1 }} />
+          <span>More</span>
+        </div>
+      </>
     );
   }
   return (

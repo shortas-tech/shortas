@@ -137,19 +137,24 @@ export function AlertProvider({ children }: AlertProviderProps) {
               position: fixed;
               inset: 0;
               background: var(--theme-bg-overlay, rgba(0,0,0,0.5));
+              backdrop-filter: blur(4px);
+              -webkit-backdrop-filter: blur(4px);
               display: flex;
               align-items: center;
               justify-content: center;
               z-index: 1050;
               padding: 1rem;
+              animation: fadeIn 0.14s ease-out;
             }
             .alert-msgbox {
               background: var(--theme-bg-elevated, #fff);
-              border-radius: var(--radius-lg, 8px);
-              box-shadow: var(--theme-shadow-xl, 0 8px 24px rgba(0,0,0,0.15));
-              max-width: 380px;
+              border: 1px solid var(--theme-border-primary, #e4e4e7);
+              border-radius: var(--radius-2xl, 16px);
+              box-shadow: var(--theme-shadow-2xl, 0 24px 48px rgba(0,0,0,0.18));
+              max-width: 400px;
               width: 100%;
               overflow: hidden;
+              animation: scaleIn 0.16s cubic-bezier(0.16, 1, 0.3, 1);
             }
             .alert-msgbox-header {
               padding: 0.75rem 1rem;
@@ -224,13 +229,19 @@ export function AlertProvider({ children }: AlertProviderProps) {
               gap: 0.75rem;
               padding: 0.75rem 1rem;
               background: var(--theme-bg-elevated, #fff);
-              border-radius: var(--radius-md, 6px);
-              box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+              border: 1px solid var(--theme-border-primary, #e2e8f0);
+              border-left-width: 3px;
+              border-radius: var(--radius-lg, 8px);
+              box-shadow: var(--theme-shadow-lg, 0 10px 24px rgba(0, 0, 0, 0.12));
               min-width: 280px;
               max-width: 400px;
               pointer-events: auto;
-              animation: toast-slide-in 0.2s ease-out;
+              animation: toast-slide-in 0.2s cubic-bezier(0.16, 1, 0.3, 1);
             }
+            .toast-success { border-left-color: #16a34a; }
+            .toast-error { border-left-color: #dc2626; }
+            .toast-warning { border-left-color: #f59e0b; }
+            .toast-info { border-left-color: #3b82f6; }
             @keyframes toast-slide-in {
               from {
                 opacity: 0;
