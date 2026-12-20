@@ -1,6 +1,6 @@
 import React from 'react';
 import './Pricing.css';
-import { CheckIcon, MinusIcon } from './Icons';
+import { ArrowRightIcon, CheckIcon, MinusIcon } from './Icons';
 import { getDashboardUrl, getSalesEmail } from '../config/runtimeEnv';
 
 interface PlanItem {
@@ -89,11 +89,24 @@ const Pricing: React.FC = () => {
   const cta = (option: PricingOption) => {
     switch (option.id) {
       case 'free':
-        return <a href={dashboardUrl} className="btn btn-secondary">Get started</a>;
+        return (
+          <a href={dashboardUrl} className="btn btn-secondary">
+            Get started
+          </a>
+        );
       case 'pro':
-        return <a href={buyProUrl} className="btn btn-primary">Get Pro</a>;
+        return (
+          <a href={buyProUrl} className="btn btn-brand">
+            Get Pro
+            <ArrowRightIcon width={16} height={16} />
+          </a>
+        );
       case 'dedicated':
-        return <a href={salesHref} className="btn btn-secondary">Contact sales</a>;
+        return (
+          <a href={salesHref} className="btn btn-secondary">
+            Contact sales
+          </a>
+        );
     }
   };
 
@@ -114,12 +127,16 @@ const Pricing: React.FC = () => {
               aria-labelledby={`pricing-${option.id}-name`}
             >
               {option.popular && <span className="pricing-badge">Most popular</span>}
-              <h3 id={`pricing-${option.id}-name`} className="pricing-name">{option.name}</h3>
-              <p className="pricing-price" data-testid={`pricing-${option.id}-price`}>
+              <h3 id={`pricing-${option.id}-name`} className="pricing-name">
+                {option.name}
+              </h3>
+              <p className="pricing-price tabular" data-testid={`pricing-${option.id}-price`}>
                 <span className="pricing-amount">{option.price}</span>
                 {option.period && <span className="pricing-period"> {option.period}</span>}
               </p>
               <p className="pricing-description">{option.description}</p>
+
+              <div className="pricing-divider" aria-hidden="true" />
 
               <ul className="pricing-items">
                 {option.items.map((item) => (
@@ -127,13 +144,27 @@ const Pricing: React.FC = () => {
                     key={item.label}
                     className={item.included ? 'pricing-item' : 'pricing-item pricing-item-excluded'}
                   >
-                    {item.included ? (
-                      <CheckIcon width={16} height={16} aria-hidden="true" />
-                    ) : (
-                      <MinusIcon width={16} height={16} aria-hidden="true" />
-                    )}
+                    <span
+                      className={
+                        item.included ? 'pricing-check pricing-check-yes' : 'pricing-check pricing-check-no'
+                      }
+                      aria-hidden="true"
+                    >
+                      {item.included ? (
+                        <CheckIcon width={13} height={13} />
+                      ) : (
+                        <MinusIcon width={13} height={13} />
+                      )}
+                    </span>
                     <span>
-                      {item.included ? item.label : <><span className="visually-hidden">Not included: </span>{item.label}</>}
+                      {item.included ? (
+                        item.label
+                      ) : (
+                        <>
+                          <span className="visually-hidden">Not included: </span>
+                          {item.label}
+                        </>
+                      )}
                     </span>
                   </li>
                 ))}

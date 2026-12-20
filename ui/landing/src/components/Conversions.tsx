@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import './Conversions.css';
 import { ArrowRightIcon, CheckIcon } from './Icons';
 import { DOCS_URL, EXTERNAL } from '../config/links';
@@ -18,15 +18,70 @@ const POINTS = [
   },
 ];
 
+interface FunnelSegment {
+  id: 'all' | 'desktop' | 'mobile';
+  label: string;
+  delta: string;
+  netRevenue: string;
+  refunds: string;
+  avgValue: string;
+  steps: Array<{
+    name: string;
+    count: string;
+    share: number;
+    timing?: string;
+  }>;
+}
+
 // Made-up figures for the illustration, which is labelled "Example". Each
 // share is the step's count divided by the clicks.
-const EXAMPLE_STEPS = [
-  { name: 'Clicks', count: '1,240', share: 100 },
-  { name: 'Added to cart', count: '310', share: 25 },
-  { name: 'Purchase', count: '62', share: 5 },
+const FUNNEL_SEGMENTS: FunnelSegment[] = [
+  {
+    id: 'all',
+    label: 'All traffic',
+    delta: '+18% vs previous 30d',
+    netRevenue: '€3,038',
+    refunds: '€98 refunded',
+    avgValue: '€49',
+    steps: [
+      { name: 'Clicks', count: '1,240', share: 100 },
+      { name: 'Added to cart', count: '310', share: 25, timing: '1m 40s median' },
+      { name: 'Purchase', count: '62', share: 5, timing: '4m 15s median' },
+    ],
+  },
+  {
+    id: 'desktop',
+    label: 'Desktop',
+    delta: '+24% vs previous 30d',
+    netRevenue: '€2,288',
+    refunds: '€49 refunded',
+    avgValue: '€52',
+    steps: [
+      { name: 'Clicks', count: '710', share: 100 },
+      { name: 'Added to cart', count: '206', share: 29, timing: '1m 18s median' },
+      { name: 'Purchase', count: '44', share: 6.2, timing: '3m 50s median' },
+    ],
+  },
+  {
+    id: 'mobile',
+    label: 'Mobile',
+    delta: '+9% vs previous 30d',
+    netRevenue: '€750',
+    refunds: '€49 refunded',
+    avgValue: '€42',
+    steps: [
+      { name: 'Clicks', count: '530', share: 100 },
+      { name: 'Added to cart', count: '104', share: 19.6, timing: '2m 05s median' },
+      { name: 'Purchase', count: '18', share: 3.4, timing: '5m 10s median' },
+    ],
+  },
 ];
 
 const Conversions: React.FC = () => {
+  const [segmentId, setSegmentId] = useState<FunnelSegment['id']>('all');
+  const activeSegment =
+    FUNNEL_SEGMENTS.find((s) => s.id === segmentId) || FUNNEL_SEGMENTS[0];
+
   return (
     <section id="conversions" className="conversions section">
       <div className="container">
@@ -41,7 +96,9 @@ const Conversions: React.FC = () => {
             <ul className="conversions-points">
               {POINTS.map((point) => (
                 <li key={point.title} className="conversions-point">
-                  <CheckIcon width={20} height={20} aria-hidden="true" />
+                  <span className="conversions-point-icon" aria-hidden="true">
+                    <CheckIcon width={16} height={16} />
+                  </span>
                   <div>
                     <h3>{point.title}</h3>
                     <p>{point.text}</p>
@@ -49,41 +106,75 @@ const Conversions: React.FC = () => {
                 </li>
               ))}
             </ul>
-            <p className="conversions-setup">
-              To set it up, add a small script to your website or send events from your server.{' '}
-              <a href={`${DOCS_URL}/api/conversion-tracking`} {...EXTERNAL}>Read the setup guide</a>
-            </p>
-            <p className="pro-label">Included in the Pro plan</p>
+
+            <div className="conversions-footer-box">
+              <p className="conversions-setup">
+                To set it up, add a small script to your website or send events from your server.{' '}
+                <a href={`${DOCS_URL}/api/conversion-tracking`} {...EXTERNAL}>
+                  Read the setup guide
+                </a>
+              </p>
+              <p className="pro-label">Included in the Pro plan</p>
+            </div>
           </div>
 
           <figure className="funnel" aria-label="Example funnel from click to purchase">
             <figcaption className="funnel-header">
-              <span className="funnel-title">go.yourbrand.com/newsletter</span>
+              <div className="funnel-title-group">
+                <span className="funnel-title">go.yourbrand.com/newsletter</span>
+                <span className="funnel-delta tabular">{activeSegment.delta}</span>
+              </div>
               <span className="example-label">Example</span>
             </figcaption>
-            <ol className="funnel-steps">
-              {EXAMPLE_STEPS.map((step) => (
-                <li key={step.name}>
-                  <p className="funnel-step">
-                    <span>{step.name}</span>
-                    <span>
-                      <strong>{step.count}</strong> <span className="funnel-share">{step.share}%</span>
+
+            <div className="funnel-tabs" role="group" aria-label="Filter example funnel by device">
+              {FUNNEL_SEGMENTS.map((segment) => (
+                <button
+                  key={segment.id}
+                  type="button"
+                  className={`funnel-tab${segment.id === activeSegment.id ? ' is-active' : ''}`}
+                  aria-pressed={segment.id === activeSegment.id}
+                  onClick={() => setSegmentId(segment.id)}
+                >
+                  {segment.label}
+                </button>
+              ))}
+            </div>
+
+            <ol className="funnel-steps tabular">
+              {activeSegment.steps.map((step, index) => (
+                <li key={step.name} className="funnel-step-item">
+                  <div className="funnel-step">
+                    <span className="funnel-step-name">
+                      <span className="funnel-step-index">{index + 1}</span>
+                      {step.name}
+                      {step.timing && <span className="funnel-timing">{step.timing}</span>}
                     </span>
-                  </p>
+                    <span className="funnel-step-values">
+                      <strong>{step.count}</strong>{' '}
+                      <span className="funnel-share">{step.share}%</span>
+                    </span>
+                  </div>
                   <div className="funnel-track" aria-hidden="true">
-                    <div className="funnel-bar" style={{ width: `${step.share}%` }} />
+                    <div
+                      className={`funnel-bar funnel-bar-step-${index}`}
+                      style={{ width: `${Math.max(step.share, 5)}%` }}
+                    />
                   </div>
                 </li>
               ))}
             </ol>
-            <dl className="funnel-totals">
-              <div>
+
+            <dl className="funnel-totals tabular">
+              <div className="funnel-total-card funnel-total-revenue">
                 <dt>Net revenue</dt>
-                <dd>€3,038</dd>
+                <dd>{activeSegment.netRevenue}</dd>
+                <span className="funnel-total-sub">{activeSegment.refunds}</span>
               </div>
-              <div>
+              <div className="funnel-total-card">
                 <dt>Average value</dt>
-                <dd>€49</dd>
+                <dd>{activeSegment.avgValue}</dd>
+                <span className="funnel-total-sub">Per completed order</span>
               </div>
             </dl>
           </figure>

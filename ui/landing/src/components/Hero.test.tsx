@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import Hero from './Hero';
 
 describe('Hero', () => {
@@ -37,5 +37,21 @@ describe('Hero', () => {
   it('is anchored at #top for the header logo link to target', () => {
     const { container } = render(<Hero />);
     expect(container.querySelector('section#top')).not.toBeNull();
+  });
+
+  it('lets visitors re-sort links by clicks and inspect a selected link', () => {
+    render(<Hero />);
+    const report = within(screen.getByRole('figure'));
+
+    const getOrder = () =>
+      report.getAllByRole('listitem').map((item) => item.textContent);
+
+    expect(getOrder()[0]).toContain('/newsletter');
+
+    fireEvent.click(report.getByRole('button', { name: 'Sort by clicks' }));
+    expect(getOrder()[0]).toContain('/instagram');
+
+    fireEvent.click(report.getByRole('button', { name: /\/instagram/i }));
+    expect(report.getByText('€0.09')).toBeInTheDocument();
   });
 });

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import AiAssistants from './AiAssistants';
 
 describe('AiAssistants', () => {
@@ -39,5 +39,11 @@ describe('AiAssistants', () => {
     ['Claude', 'Claude Code', 'Cursor', 'VS Code'].forEach((name) => {
       expect(screen.getByText(name, { selector: 'li' })).toBeInTheDocument();
     });
+  });
+
+  it('lets visitors switch between example AI prompts', () => {
+    render(<AiAssistants />);
+    fireEvent.click(screen.getByRole('button', { name: 'Bulk create' }));
+    expect(screen.getByRole('figure')).toHaveTextContent('shortas · create_links');
   });
 });

@@ -1,6 +1,7 @@
 .pricing {
-  background: var(--color-bg);
+  background: var(--color-bg-secondary);
   border-top: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
 }
 
 .pricing-grid {
@@ -14,66 +15,85 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  background: var(--color-bg-secondary);
+  background: #ffffff;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   padding: 36px 28px 28px;
+  box-shadow: var(--shadow-xs);
   transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
 }
 
 .pricing-card:hover {
-  border-color: rgba(37, 99, 235, 0.4);
-  transform: translateY(-4px);
+  border-color: var(--color-border-strong);
+  transform: translateY(-3px);
   box-shadow: var(--shadow-md);
 }
 
 .pricing-card-popular {
-  border-color: rgba(96, 165, 250, 0.55);
-  box-shadow: var(--shadow-glow);
+  border-color: var(--color-primary);
+  box-shadow: 0 20px 50px -20px rgba(37, 99, 235, 0.28), 0 0 0 1px rgba(37, 99, 235, 0.15);
+}
+
+.pricing-card-popular:hover {
+  border-color: var(--color-primary-dark);
 }
 
 .pricing-badge {
   position: absolute;
-  top: -12px;
+  top: -13px;
   left: 28px;
   padding: 4px 12px;
   border-radius: 999px;
   background: var(--gradient-brand);
   color: #ffffff;
-  font-size: 0.75rem;
-  font-weight: 600;
+  font-size: 0.725rem;
+  font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.28);
 }
 
 .pricing-name {
   font-size: 1.1875rem;
   font-weight: 700;
   color: var(--color-text);
-  letter-spacing: -0.01em;
+  letter-spacing: -0.015em;
   margin-bottom: 12px;
 }
 
 .pricing-price {
   margin-bottom: 10px;
   color: var(--color-text);
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
 }
 
 .pricing-amount {
-  font-size: 2rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-family: var(--font-display);
+  font-size: 2.15rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
 }
 
 .pricing-period {
   font-size: 0.9375rem;
-  color: var(--color-text-secondary);
+  font-weight: 500;
+  color: var(--color-text-muted);
 }
 
 .pricing-description {
   color: var(--color-text-secondary);
-  font-size: 0.9375rem;
-  margin-bottom: 24px;
+  font-size: 0.925rem;
+  line-height: 1.55;
+  min-height: 44px;
+}
+
+.pricing-divider {
+  height: 1px;
+  background: var(--color-border);
+  margin: 22px 0;
 }
 
 .pricing-items {
@@ -89,21 +109,38 @@
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  font-size: 0.9375rem;
+  font-size: 0.925rem;
   color: var(--color-text);
+  line-height: 1.45;
 }
 
-.pricing-item svg {
+.pricing-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
   flex-shrink: 0;
-  margin-top: 4px;
-  color: var(--color-primary-light);
+  margin-top: 1px;
 }
 
-.pricing-item-excluded {
+.pricing-check-yes {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
+.pricing-card-popular .pricing-check-yes {
+  background: var(--color-emerald-soft);
+  color: var(--color-emerald);
+}
+
+.pricing-check-no {
+  background: var(--color-bg-subtle);
   color: var(--color-text-muted);
 }
 
-.pricing-item-excluded svg {
+.pricing-item-excluded {
   color: var(--color-text-muted);
 }
 
@@ -118,26 +155,33 @@
 }
 
 .pricing-note {
-  font-size: 0.8125rem;
+  font-size: 0.8rem;
   color: var(--color-text-muted);
   text-align: center;
+  line-height: 1.45;
 }
 
 .pricing-email {
   color: var(--color-text-secondary);
+  font-weight: 600;
   user-select: all;
   overflow-wrap: anywhere;
 }
 
 .pricing-self-host {
-  margin-top: 40px;
+  margin: 40px auto 0;
+  max-width: 680px;
+  padding: 14px 22px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1px solid var(--color-border);
   text-align: center;
   color: var(--color-text-secondary);
-  font-size: 0.9375rem;
+  font-size: 0.9rem;
 }
 
 .pricing-self-host a {
-  color: var(--color-primary-light);
+  color: var(--color-primary);
   font-weight: 600;
   text-decoration: none;
 }
@@ -146,11 +190,19 @@
   text-decoration: underline;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 960px) {
   .pricing-grid {
     grid-template-columns: 1fr;
     max-width: 480px;
     margin: 0 auto;
-    gap: 32px;
+    gap: 28px;
+  }
+
+  .pricing-description {
+    min-height: 0;
+  }
+
+  .pricing-self-host {
+    border-radius: var(--radius-md);
   }
 }
