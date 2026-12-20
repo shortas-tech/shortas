@@ -22,29 +22,35 @@ const securityStyles = `
 .sec-link {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  padding: 0.75rem 1rem;
+  gap: 0.875rem;
+  padding: 0.875rem 1rem;
   border: 1px solid var(--border-primary);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   background: var(--bg-primary);
   color: var(--text-primary);
   text-decoration: none;
-  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+  transition: border-color var(--transition-fast), background var(--transition-fast), box-shadow var(--transition-fast), transform var(--transition-fast);
 }
 .sec-link:hover {
   border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px var(--color-primary-light);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-sm), 0 0 0 3px var(--color-primary-alpha);
+  transform: translateY(-1px);
 }
 .sec-link-icon {
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--bg-tertiary);
-  border-radius: var(--radius-sm);
-  color: var(--text-secondary);
+  background: var(--color-primary-light);
+  border-radius: var(--radius-lg);
+  color: var(--color-primary);
   flex-shrink: 0;
+  transition: transform var(--transition-fast);
+}
+.sec-link:hover .sec-link-icon {
+  transform: scale(1.06);
 }
 .sec-link-text {
   flex: 1;
@@ -62,6 +68,79 @@ const securityStyles = `
 .sec-link-arrow {
   color: var(--text-muted);
   flex-shrink: 0;
+  transition: transform var(--transition-fast), color var(--transition-fast);
+}
+.sec-link:hover .sec-link-arrow {
+  color: var(--color-primary);
+  transform: translate(2px, -2px);
+}
+.theme-preview {
+  width: 72px;
+  height: 44px;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  overflow: hidden;
+  display: flex;
+  margin-bottom: 0.25rem;
+}
+.theme-preview-light {
+  background: #f5f7fa;
+}
+.theme-preview-light .theme-preview-nav {
+  width: 18px;
+  background: #ffffff;
+  border-right: 1px solid #e2e8f0;
+}
+.theme-preview-light .theme-preview-body {
+  flex: 1;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.theme-preview-light .theme-preview-bar {
+  height: 6px;
+  border-radius: 3px;
+  background: #3b82f6;
+  width: 60%;
+}
+.theme-preview-light .theme-preview-card {
+  flex: 1;
+  border-radius: 3px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+}
+.theme-preview-dark {
+  background: #0b0e14;
+}
+.theme-preview-dark .theme-preview-nav {
+  width: 18px;
+  background: #11151f;
+  border-right: 1px solid #21293a;
+}
+.theme-preview-dark .theme-preview-body {
+  flex: 1;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.theme-preview-dark .theme-preview-bar {
+  height: 6px;
+  border-radius: 3px;
+  background: #60a5fa;
+  width: 60%;
+}
+.theme-preview-dark .theme-preview-card {
+  flex: 1;
+  border-radius: 3px;
+  background: #141926;
+  border: 1px solid #21293a;
+}
+.theme-option-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
 }
 `;
 
@@ -102,18 +181,38 @@ const Settings: React.FC = () => {
                 <div className="theme-selector">
                   <div className="theme-options">
                     <button
+                      type="button"
                       className={`theme-option ${theme === 'light' ? 'active' : ''}`}
                       onClick={() => setTheme('light')}
                     >
-                      <Sun size={20} />
-                      <span>Light</span>
+                      <span className="theme-preview theme-preview-light" aria-hidden="true">
+                        <span className="theme-preview-nav" />
+                        <span className="theme-preview-body">
+                          <span className="theme-preview-bar" />
+                          <span className="theme-preview-card" />
+                        </span>
+                      </span>
+                      <span className="theme-option-label">
+                        <Sun size={15} />
+                        <span>Light</span>
+                      </span>
                     </button>
                     <button
+                      type="button"
                       className={`theme-option ${theme === 'dark' ? 'active' : ''}`}
                       onClick={() => setTheme('dark')}
                     >
-                      <Moon size={20} />
-                      <span>Dark</span>
+                      <span className="theme-preview theme-preview-dark" aria-hidden="true">
+                        <span className="theme-preview-nav" />
+                        <span className="theme-preview-body">
+                          <span className="theme-preview-bar" />
+                          <span className="theme-preview-card" />
+                        </span>
+                      </span>
+                      <span className="theme-option-label">
+                        <Moon size={15} />
+                        <span>Dark</span>
+                      </span>
                     </button>
                   </div>
                   <p className="text-sm text-muted">

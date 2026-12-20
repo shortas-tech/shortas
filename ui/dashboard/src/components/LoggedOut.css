@@ -1,20 +1,23 @@
-/* Auth pages — centered card layout */
+/* Auth pages — centered elevated card with soft ambient backdrop */
 .auth-page {
   min-height: 100vh;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--bg-primary);
-  padding: 1rem;
+  background:
+    radial-gradient(ellipse 65% 50% at 50% 0%, var(--color-primary-alpha), transparent 70%),
+    var(--bg-primary);
+  padding: 1.5rem;
 }
 
 .auth-card {
   width: 100%;
-  max-width: 380px;
-  background: var(--bg-secondary);
+  max-width: 400px;
+  background: var(--bg-elevated);
   border: 1px solid var(--border-primary);
-  border-radius: 6px;
-  box-shadow: var(--shadow-sm);
+  border-radius: var(--radius-2xl);
+  box-shadow: var(--shadow-xl);
+  animation: scaleIn 0.24s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .auth-card-body {
