@@ -1,14 +1,91 @@
 .open-source {
+  background: var(--color-bg);
   padding-bottom: 32px;
 }
 
+.open-source-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 40px;
+  padding: 40px 44px;
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-secondary);
+  border: 1px solid var(--color-border);
+}
+
+.open-source-body {
+  max-width: 640px;
+}
+
+.open-source-badges {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.open-source .section-eyebrow {
+  margin: 0;
+  text-align: left;
+}
+
+.open-source-license {
+  font-family: var(--font-mono);
+  font-size: 0.725rem;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  background: #ffffff;
+  border: 1px solid var(--color-border);
+  padding: 2px 9px;
+  border-radius: 999px;
+}
+
+.open-source .section-title {
+  text-align: left;
+  font-size: clamp(1.5rem, 1.2rem + 1.1vw, 2rem);
+  margin-bottom: 12px;
+}
+
 .open-source .section-subtitle {
-  margin-bottom: 32px;
+  text-align: left;
+  margin: 0;
+  font-size: 0.96875rem;
+  max-width: none;
 }
 
 .open-source-actions {
   display: flex;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 14px;
+  flex-direction: column;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.open-source-actions .btn {
+  min-width: 196px;
+}
+
+@media (max-width: 860px) {
+  .open-source-card {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 32px 24px;
+    gap: 28px;
+  }
+
+  .open-source-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    width: 100%;
+  }
+}
+
+@media (max-width: 520px) {
+  .open-source-actions {
+    flex-direction: column;
+  }
+
+  .open-source-actions .btn {
+    width: 100%;
+  }
 }

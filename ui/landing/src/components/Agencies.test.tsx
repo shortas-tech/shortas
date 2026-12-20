@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import Agencies from './Agencies';
 
 describe('Agencies', () => {
@@ -18,5 +18,13 @@ describe('Agencies', () => {
   it('says which plan includes several workspaces', () => {
     const { container } = render(<Agencies />);
     expect(container).toHaveTextContent(/pro includes 10 workspaces/i);
+  });
+
+  it('switches client workspaces in the interactive preview', () => {
+    render(<Agencies />);
+    expect(screen.getByText('henrik@nordicroast.example')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /velvet studio/i }));
+    expect(screen.getByText('claire@velvetstudio.example')).toBeInTheDocument();
   });
 });
