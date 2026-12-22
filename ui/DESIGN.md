@@ -40,6 +40,9 @@ Use the names of the surface you are working on, and never copy across.
 | Brand amber | `#f59e0b`; for amber text on white use `#b45309` |
 
 On landing, emerald `#059669` means revenue and indigo `#4f46e5` marks Pro.
+Emerald `#059669` is only 3.8:1 on white: use it for bars and large figures,
+and `#047857` for small text. Muted text drops below 4.5:1 on tinted
+backgrounds: use `#475569` there.
 Never use colour as the only signal.
 
 ## Type

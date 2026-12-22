@@ -63,12 +63,19 @@ agy -p "Read BRIEF.md and everything in context/, then write mockup.html as the 
 node .claude/skills/agy-explore/scripts/shot.mjs <url or file> <output prefix>
 ```
 
-It saves the full page at 1440px and 360px as numbered slices, and reports
-sideways overflow, elements past the right edge and console errors. Look at every screenshot, then read the HTML for:
+It saves the full page at 1440px and 360px as numbered slices, and reports page
+height, sideways overflow, elements past the right edge and console errors.
+Look at every screenshot, compare the heights with the baseline, then read the
+HTML for:
 
 - invented claims, missing "Example" or Pro labels, wrong section order
+- product details that are not in the current copy, such as tool names, limits
+  or how a feature behaves: check each against the specs and the code
 - colours, fonts or a logo that differ from `ui/DESIGN.md`
 - missing focus styles, poor contrast, controls that do nothing
+
+Then use the mockup in a browser at both widths: open the mobile menu, tabs and
+FAQ, and go through the page with the keyboard only.
 
 Send problems back with `--conversation <id>`, two rounds at most. Report
 whatever is still wrong instead of hiding it.
