@@ -124,7 +124,7 @@ async fn queue_reconcile_for_plan(tx: &mut Transaction<'_, Postgres>, plan_id: U
 }
 
 /// Parse stored values, skipping keys the code no longer knows.
-fn parse_value(key: &str, value: &serde_json::Value) -> Option<(EntitlementKey, EntitlementValue)> {
+pub(super) fn parse_value(key: &str, value: &serde_json::Value) -> Option<(EntitlementKey, EntitlementValue)> {
     let parsed = key
         .parse::<EntitlementKey>()
         .and_then(|k| EntitlementValue::from_json(k, value).map(|v| (k, v)));
@@ -477,7 +477,11 @@ impl PlanRepository for PgPlanRepository {
             actions::USER_GRANT_SET,
             AuditTarget::User,
             user_id,
-            Some(serde_json::json!({ key.as_str(): before })),
+            // Null is an unlimited grant, so no grant leaves the key out.
+            Some(match before {
+                Some(before) => serde_json::json!({ key.as_str(): before }),
+                None => serde_json::json!({}),
+            }),
             Some(serde_json::json!({ key.as_str(): value.to_json() })),
         );
         audit_log::record(&mut tx, &entry).await?;
@@ -746,12 +750,19 @@ pub(crate) mod tests {
         let entries = audit_of(&pool, &user).await;
         let summary: Vec<_> =
             entries.iter().map(|e| (e.action.as_str(), e.before.clone(), e.after.clone())).collect();
-        assert_eq!(summary[0], ("user.grant.set", Some(serde_json::json!({ "routes": null })), Some(serde_json::json!({ "routes": 50 }))));
+        assert_eq!(summary[0], ("user.grant.set", Some(serde_json::json!({})), Some(serde_json::json!({ "routes": 50 }))));
         assert_eq!(summary[1], ("user.grant.set", Some(serde_json::json!({ "routes": 50 })), Some(serde_json::json!({ "routes": 500 }))));
         assert_eq!(summary[2], ("user.grant.delete", Some(serde_json::json!({ "routes": 500 })), None));
         assert_eq!(summary[3].0, "user.plan.set");
         assert_eq!(summary[3].2, Some(serde_json::json!({ "planId": plan.id })));
         assert!(entries.iter().all(|e| e.actor_id == "admin" && e.target_type == "user"));
+
+        // Over an unlimited grant: null, unlike no grant at all.
+        repo.set_grant(&user, EntitlementKey::Workspaces, EntitlementValue::Limit(None), &admin()).await.unwrap();
+        repo.set_grant(&user, EntitlementKey::Workspaces, EntitlementValue::Limit(Some(3)), &admin()).await.unwrap();
+        let entries = audit_of(&pool, &user).await;
+        assert_eq!(entries[4].before, Some(serde_json::json!({})));
+        assert_eq!(entries[5].before, Some(serde_json::json!({ "workspaces": null })));
 
         let created = audit_of(&pool, &plan.id.to_string()).await;
         assert_eq!(created.len(), 1);

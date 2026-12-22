@@ -1,48 +1,34 @@
-import React, { useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { AlertCircle, Search, Users as UsersIcon, X } from 'lucide-react';
-import { api, AdminUser, errorMessage } from '../api';
+import { api, formatValue } from '../api';
+import Pager from '../components/Pager';
 import { useLoad } from '../components/useLoad';
+import { useFilters, useUrlPages } from '../components/usePages';
 
 /** Every user, searchable by email or name, filterable by plan and block. */
 const Users: React.FC = () => {
-  const [search, setSearch] = useSearchParams();
-  const q = search.get('q') ?? '';
-  const plan = search.get('plan') ?? '';
-  const blocked = search.get('blocked') ?? '';
+  const [filter, setFilters] = useFilters();
+  const [q, plan, blocked] = [filter('q'), filter('plan'), filter('blocked')];
   const [draft, setDraft] = useState(q);
-  const [more, setMore] = useState<{ items: AdminUser[]; next?: string | null; error?: string }>({ items: [] });
+  useEffect(() => setDraft(q), [q]);
 
   const plans = useLoad(api.plans, []);
-  const page = useLoad(async () => {
-    setMore({ items: [] });
-    return api.users({ q, plan, blocked: blocked === '' ? undefined : blocked === 'true' });
-  }, [q, plan, blocked]);
-
-  const set = (key: string, value: string) => {
-    const next = new URLSearchParams(search);
-    if (value) next.set(key, value);
-    else next.delete(key);
-    setSearch(next);
-  };
+  const {
+    items: users,
+    error,
+    loading,
+    pager,
+  } = useUrlPages(
+    (cursor) => api.users({ q, plan, blocked: blocked === '' ? undefined : blocked === 'true', cursor }),
+    [q, plan, blocked]
+  );
 
   const hasFilters = Boolean(q || plan || blocked);
   const clearFilters = () => {
     setDraft('');
-    setSearch({});
+    setFilters({ q: '', plan: '', blocked: '' });
   };
-
-  const next = more.next !== undefined ? more.next : page.data?.nextCursor;
-  const loadMore = async () => {
-    if (!next) return;
-    try {
-      const p = await api.users({ q, plan, blocked: blocked === '' ? undefined : blocked === 'true', cursor: next });
-      setMore((m) => ({ items: [...m.items, ...p.items], next: p.nextCursor ?? null }));
-    } catch (e) {
-      setMore((m) => ({ ...m, error: errorMessage(e) }));
-    }
-  };
-  const users = [...(page.data?.items ?? []), ...more.items];
 
   return (
     <>
@@ -59,7 +45,7 @@ const Users: React.FC = () => {
           role="search"
           onSubmit={(e) => {
             e.preventDefault();
-            set('q', draft.trim());
+            setFilters({ q: draft.trim() });
           }}
         >
           <div className="search-field">
@@ -72,7 +58,7 @@ const Users: React.FC = () => {
               onChange={(e) => setDraft(e.target.value)}
             />
           </div>
-          <select aria-label="Plan" value={plan} onChange={(e) => set('plan', e.target.value)}>
+          <select aria-label="Plan" value={plan} onChange={(e) => setFilters({ plan: e.target.value })}>
             <option value="">All plans</option>
             {plans.data?.map((p) => (
               <option key={p.id} value={p.id}>
@@ -80,7 +66,7 @@ const Users: React.FC = () => {
               </option>
             ))}
           </select>
-          <select aria-label="Blocked" value={blocked} onChange={(e) => set('blocked', e.target.value)}>
+          <select aria-label="Blocked" value={blocked} onChange={(e) => setFilters({ blocked: e.target.value })}>
             <option value="">Blocked or not</option>
             <option value="true">Blocked</option>
             <option value="false">Not blocked</option>
@@ -96,19 +82,19 @@ const Users: React.FC = () => {
         </form>
       </div>
 
-      {page.error && (
+      {error && (
         <div className="alert alert-error" role="alert">
           <AlertCircle size={16} aria-hidden="true" />
-          <span>{page.error}</span>
+          <span>{error}</span>
         </div>
       )}
-      {page.loading && !page.data && (
+      {loading && !users && (
         <div className="loading-state">
           <span className="spinner" aria-hidden="true" />
           <span>Loading…</span>
         </div>
       )}
-      {page.data && users.length === 0 && (
+      {users && users.length === 0 && (
         <div className="table-card">
           <div className="empty-state">
             <div className="empty-state-icon" aria-hidden="true">
@@ -118,14 +104,15 @@ const Users: React.FC = () => {
           </div>
         </div>
       )}
-      {users.length > 0 && (
+      {users && users.length > 0 && (
         <div className="table-card">
           <div className="table-scroll">
-            <table>
+            <table className="table-cards">
               <thead>
                 <tr>
                   <th>User</th>
                   <th>Plan</th>
+                  <th>Grants</th>
                   <th className="num">Workspaces</th>
                   <th className="num">Routes</th>
                   <th>Signed up</th>
@@ -146,17 +133,32 @@ const Users: React.FC = () => {
                         {u.name && <span className="muted small">{u.name}</span>}
                       </div>
                     </td>
-                    <td>
+                    <td data-label="Plan">
                       <span className="badge badge-neutral">{u.planName}</span>
                     </td>
-                    <td className="num">{u.ownedWorkspaces.toLocaleString()}</td>
-                    <td className="num">{u.routes.toLocaleString()}</td>
-                    <td className="nowrap muted small">{new Date(u.createdAt).toLocaleDateString()}</td>
-                    <td>
+                    <td data-label="Grants">
+                      {u.grants && u.grants.length > 0 ? (
+                        <div className="badge-list">
+                          {u.grants.map((g) => (
+                            <span key={g.key} className="badge">
+                              {g.key}: {formatValue(g.value)}
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        <span className="muted">—</span>
+                      )}
+                    </td>
+                    <td data-label="Workspaces" className="num">{u.ownedWorkspaces.toLocaleString()}</td>
+                    <td data-label="Routes" className="num">{u.routes.toLocaleString()}</td>
+                    <td data-label="Signed up" className="nowrap muted small">{new Date(u.createdAt).toLocaleDateString()}</td>
+                    <td data-label="Blocked">
                       {u.blockedAt ? (
                         <span className="badge badge-danger badge-wrap" title={u.blockedReason ?? undefined}>
                           <span className="badge-dot" aria-hidden="true" />
-                          Blocked {new Date(u.blockedAt).toLocaleDateString()}: {u.blockedReason}
+                          <span className="clamp">
+                            Blocked {new Date(u.blockedAt).toLocaleDateString()}: {u.blockedReason}
+                          </span>
                         </span>
                       ) : (
                         <span className="muted">—</span>
@@ -169,19 +171,7 @@ const Users: React.FC = () => {
           </div>
         </div>
       )}
-      {more.error && (
-        <div className="alert alert-error" role="alert">
-          <AlertCircle size={16} aria-hidden="true" />
-          <span>{more.error}</span>
-        </div>
-      )}
-      {next && (
-        <div className="load-more-row">
-          <button type="button" className="btn" onClick={loadMore}>
-            Load more
-          </button>
-        </div>
-      )}
+      <Pager label="Users" {...pager} />
     </>
   );
 };

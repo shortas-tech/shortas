@@ -708,6 +708,12 @@ tbody tr:hover {
   flex-wrap: wrap;
 }
 
+.cell-break {
+  min-width: 180px;
+  max-width: 340px;
+  overflow-wrap: anywhere;
+}
+
 .truncate {
   max-width: 280px;
   overflow: hidden;
@@ -800,6 +806,10 @@ tbody tr:hover {
 .search-field input[type='search'] {
   width: 100%;
   padding-left: 2.15rem;
+}
+
+.domain-field {
+  flex: 0 1 210px;
 }
 
 .date-field {
@@ -954,10 +964,28 @@ textarea {
   flex-wrap: wrap;
 }
 
-.load-more-row {
+.pager {
   display: flex;
-  justify-content: center;
-  padding-top: 0.25rem;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+}
+
+.pager-range {
+  font-size: 0.8125rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.pager-buttons {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.panel > .pager {
+  padding: 0.75rem 1.25rem;
+  border-top: 1px solid var(--line-subtle);
 }
 
 /* Active filter chip banner */
@@ -1036,6 +1064,30 @@ textarea {
   background: var(--surface-subtle);
   border-color: var(--line);
   color: var(--text-secondary);
+}
+
+.cell-url {
+  min-width: 250px;
+}
+
+.cell-break .btn-link {
+  white-space: normal;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.clamp {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  min-width: 160px;
+}
+
+.badge-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
 }
 
 .badge-wrap {
@@ -1190,7 +1242,7 @@ textarea {
   flex-direction: column;
 }
 
-.history li {
+.history > li {
   position: relative;
   padding: 0.85rem 0 0.85rem 1.5rem;
   border-bottom: 1px solid var(--line-subtle);
@@ -1199,16 +1251,16 @@ textarea {
   gap: 0.35rem;
 }
 
-.history li:last-child {
+.history > li:last-child {
   border-bottom: none;
   padding-bottom: 0.25rem;
 }
 
-.history li:first-child {
+.history > li:first-child {
   padding-top: 0.25rem;
 }
 
-.history li::before {
+.history > li::before {
   content: '';
   position: absolute;
   left: 5px;
@@ -1218,15 +1270,15 @@ textarea {
   background: var(--line);
 }
 
-.history li:first-child::before {
+.history > li:first-child::before {
   top: 0.85rem;
 }
 
-.history li:last-child::before {
+.history > li:last-child::before {
   bottom: calc(100% - 1.35rem);
 }
 
-.history li::after {
+.history > li::after {
   content: '';
   position: absolute;
   left: 1px;
@@ -1238,7 +1290,7 @@ textarea {
   border: 2px solid var(--accent);
 }
 
-.history li:first-child::after {
+.history > li:first-child::after {
   top: 0.55rem;
 }
 
@@ -1251,6 +1303,8 @@ textarea {
 }
 
 .history-summary {
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-size: 0.875rem;
   color: var(--text-secondary);
 }
@@ -1275,18 +1329,13 @@ textarea {
   border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
 }
 
-.diff-chip {
-  display: inline-block;
-  font-family: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Monaco, Consolas, monospace;
-  font-size: 0.75rem;
-  color: var(--muted);
-  background: var(--surface-subtle);
-  border: 1px solid var(--line-subtle);
-  border-radius: var(--radius-sm);
-  padding: 0.2rem 0.45rem;
-  word-break: break-all;
-  width: fit-content;
-  max-width: 100%;
+.change-lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
 }
 
 /* ==========================================================================
@@ -1384,6 +1433,29 @@ textarea {
   font-size: 0.875rem;
   color: var(--text-secondary);
   line-height: 1.5;
+}
+
+.detail-hero h1 {
+  overflow-wrap: anywhere;
+}
+
+/* Keys stay whole: their tables scroll or fit. */
+.panel-table-wrap .mono,
+.change-table .mono {
+  word-break: normal;
+}
+
+.change-table {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  border-collapse: separate;
+  border-spacing: 0;
+  overflow: hidden;
+}
+
+.change-table th,
+.change-table td {
+  padding: 0.45rem 0.7rem;
 }
 
 .dialog-field {
@@ -1564,6 +1636,8 @@ textarea {
   }
 
   .sidebar {
+    flex-flow: row wrap;
+    align-items: center;
     position: static;
     width: 100%;
     height: auto;
@@ -1587,12 +1661,21 @@ textarea {
     display: none;
   }
 
+  /* Brand and sign-out share the first row; the pages get the second. */
   .sidebar-footer {
-    margin-top: 0;
-    padding-top: 0.65rem;
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
+    order: 1;
+    margin: 0 0 0 auto;
+    padding: 0;
+    border: none;
+  }
+
+  .sidebar-user {
+    display: none;
+  }
+
+  .nav-section {
+    order: 2;
+    width: 100%;
   }
 
   .sidebar-signout {
@@ -1618,5 +1701,64 @@ textarea {
 
   .facts dd {
     padding-top: 0;
+  }
+}
+
+/* On a phone each row is a card: the first cell heads it, the others have labels. */
+@media (max-width: 640px) {
+  .table-cards,
+  .table-cards tbody,
+  .table-cards tr,
+  .table-cards td {
+    display: block;
+  }
+
+  .table-cards thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .table-cards tr {
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .table-cards tbody tr:last-child {
+    border-bottom: none;
+  }
+
+  .table-cards td {
+    min-width: 0;
+    max-width: none;
+    padding: 0.2rem 0;
+    border: none;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .table-cards td[data-label] {
+    display: grid;
+    grid-template-columns: 7rem minmax(0, 1fr);
+    gap: 0.75rem;
+    justify-items: start;
+  }
+
+  .table-cards td[data-label]::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: 0.8125rem;
+    font-weight: 400;
+  }
+
+  .table-cards .badge {
+    white-space: normal;
+  }
+
+  .table-cards td:empty {
+    display: none;
   }
 }

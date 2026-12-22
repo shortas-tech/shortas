@@ -49,6 +49,8 @@ export interface AdminUser {
   planId: string;
   planKey: string;
   planName: string;
+  /** Absent from an API older than the panel. */
+  grants?: Pick<Grant, 'key' | 'value'>[];
   createdAt: string;
   isAdmin: boolean;
   blockedAt?: string | null;
@@ -70,6 +72,9 @@ export interface AdminRoute {
   domainId?: string | null;
   domain?: string | null;
   status: RouteStatus;
+  /** These two stand whatever the status; absent from an API older than the panel. */
+  safetyBlocked?: boolean;
+  planSuspended?: boolean;
   threat?: string | null;
   adminBlockedAt?: string | null;
   adminBlockReason?: string | null;
@@ -91,6 +96,8 @@ export interface AuditEntry {
   action: string;
   targetType: 'plan' | 'user' | 'route';
   targetId: string;
+  /** The target's current name; absent when it is gone. */
+  targetLabel?: string | null;
   before?: unknown;
   after?: unknown;
   reason?: string | null;
@@ -169,7 +176,7 @@ export interface UserPlan {
   billingNote?: string;
 }
 
-type Query = Record<string, string | boolean | undefined | null>;
+type Query = Record<string, string | number | boolean | undefined | null>;
 
 function params(query: Query): Record<string, string> {
   return Object.fromEntries(
@@ -228,9 +235,13 @@ export const api = {
     targetId?: string;
     from?: string;
     to?: string;
+    limit?: number;
     cursor?: string;
   }): Promise<Page<AuditEntry>> => (await http.get('/admin/audit', { params: params(query) })).data,
 };
+
+/** "1 route", "40 routes". */
+export const count = (n: number, noun: string): string => `${n.toLocaleString()} ${noun}${n === 1 ? '' : 's'}`;
 
 /** The short URL of a route. */
 export const shortUrl = (route: Pick<AdminRoute, 'domain' | 'link'>): string =>

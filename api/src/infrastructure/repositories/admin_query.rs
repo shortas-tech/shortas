@@ -6,9 +6,10 @@ use sqlx::postgres::PgRow;
 use sqlx::{PgPool, Row};
 use uuid::Uuid;
 
+use super::plan_repo::parse_value;
 use crate::domain::entities::{ApiError, Result};
 use crate::domain::traits::{
-    AdminRoute, AdminUser, AdminUserDetail, Cursor, EffectiveStatus, Overview, OwnedWorkspace, Page, PlanUsers,
+    AdminGrant, AdminRoute, AdminUser, AdminUserDetail, Cursor, DomainFilter, EffectiveStatus, Overview, OwnedWorkspace, Page, PlanUsers,
     RouteCounts, RouteFiltersAdmin, UserFilters,
 };
 
@@ -60,6 +61,8 @@ fn route_row(row: &PgRow) -> Result<AdminRoute> {
         domain_id: row.try_get("domain_id").map_err(db_err)?,
         domain: row.try_get("domain_name").map_err(db_err)?,
         status,
+        safety_blocked: stored != "Active",
+        plan_suspended: row.try_get("plan_suspended").map_err(db_err)?,
         threat: if stored == "Active" { None } else { row.try_get("status_reason").map_err(db_err)? },
         admin_blocked_at: row.try_get("admin_blocked_at").map_err(db_err)?,
         admin_block_reason: row.try_get("admin_block_reason").map_err(db_err)?,
@@ -134,12 +137,25 @@ const ADMIN_USERS: &str = "\
 SELECT u.id, u.email, u.name, u.created_at, u.is_admin, u.blocked_at, u.blocked_reason, u.blocked_by, \
        (SELECT bu.email FROM users bu WHERE bu.id = u.blocked_by) AS blocked_by_email, \
        u.plan_id, pl.key AS plan_key, pl.name AS plan_name, \
+       (SELECT COALESCE(jsonb_agg(jsonb_build_object('key', g.key, 'value', g.value) ORDER BY g.key), '[]'::jsonb) \
+        FROM user_entitlement_grants g WHERE g.user_id = u.id) AS grants, \
        (SELECT COUNT(*) FROM user_workspaces uw WHERE uw.user_id = u.id AND uw.role = 'Owner') AS owned_workspaces, \
        (SELECT COUNT(*) FROM routes r JOIN route_properties p ON p.route_id = r.id \
         WHERE r.switch = 'main' AND ( \
             LOWER(p.workspace_id) IN (SELECT workspace_id::text FROM user_workspaces WHERE user_id = u.id AND role = 'Owner') \
             OR (p.workspace_id IS NULL AND p.owner_id = u.id))) AS routes \
 FROM users u JOIN plans pl ON pl.id = u.plan_id ";
+
+/// Stored grants, without keys the code no longer knows.
+fn known_grants(stored: &serde_json::Value) -> Vec<AdminGrant> {
+    stored
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|g| parse_value(g["key"].as_str()?, &g["value"]))
+        .map(|(key, value)| AdminGrant { key: key.as_str().to_string(), value: value.to_json() })
+        .collect()
+}
 
 fn user_row(row: &PgRow) -> Result<AdminUser> {
     Ok(AdminUser {
@@ -149,6 +165,7 @@ fn user_row(row: &PgRow) -> Result<AdminUser> {
         plan_id: row.try_get("plan_id").map_err(db_err)?,
         plan_key: row.try_get("plan_key").map_err(db_err)?,
         plan_name: row.try_get("plan_name").map_err(db_err)?,
+        grants: known_grants(&row.try_get("grants").map_err(db_err)?),
         created_at: row.try_get("created_at").map_err(db_err)?,
         is_admin: row.try_get("is_admin").map_err(db_err)?,
         blocked_at: row.try_get("blocked_at").map_err(db_err)?,
@@ -163,6 +180,15 @@ fn user_row(row: &PgRow) -> Result<AdminUser> {
 /// `%q%` for `ILIKE`, with the pattern characters in `q` taken literally.
 fn contains(q: &Option<String>) -> Option<String> {
     q.as_ref().map(|q| format!("%{}%", q.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_")))
+}
+
+/// The part of a search that can match a short URL: no scheme, query,
+/// fragment or trailing slash. `None` if nothing is left.
+fn short_url_text(q: &str) -> Option<String> {
+    let q = q.trim();
+    let q = q.split_once("://").map_or(q, |(_, rest)| rest);
+    let q = q.split(['?', '#']).next().unwrap_or_default().trim_end_matches('/');
+    (!q.is_empty()).then(|| q.to_string())
 }
 
 pub(crate) async fn users(pool: &PgPool, filters: &UserFilters) -> Result<Page<AdminUser>> {
@@ -232,24 +258,33 @@ pub(crate) async fn user(pool: &PgPool, user_id: &str) -> Result<Option<AdminUse
 
 pub(crate) async fn routes(pool: &PgPool, filters: &RouteFiltersAdmin) -> Result<Page<AdminRoute>> {
     let limit = filters.limit.clamp(1, 200);
+    let (domain_id, domain_name) = match &filters.domain {
+        Some(DomainFilter::Id(id)) => (Some(*id), None),
+        Some(DomainFilter::Name(name)) => (None, Some(name)),
+        None => (None, None),
+    };
     let rows = sqlx::query(&format!(
         "{ADMIN_ROUTES} SELECT * FROM admin_routes \
          WHERE ($1::text IS NULL OR effective = $1) \
            AND ($2::text IS NULL OR (status <> 'Active' AND status_reason = $2)) \
            AND ($3::text IS NULL OR owner_id = $3) \
            AND ($4::uuid IS NULL OR domain_id = $4) \
-           AND ($5::text IS NULL OR link ILIKE $5 OR dest ILIKE $5) \
+           AND ($5::text IS NULL OR link ILIKE $5 OR dest ILIKE $5 \
+                OR domain_name || '/' || LTRIM(link, '/') ILIKE $9) \
+           AND ($10::text IS NULL OR LOWER(domain_name) = LOWER($10)) \
            AND ($6::timestamptz IS NULL OR (created_at, id) < ($6, $7)) \
          ORDER BY created_at DESC, id DESC LIMIT $8"
     ))
     .bind(filters.status.map(|s| s.as_str()))
     .bind(&filters.threat)
     .bind(&filters.owner_id)
-    .bind(filters.domain_id)
+    .bind(domain_id)
     .bind(contains(&filters.q))
     .bind(filters.cursor.map(|c| c.at))
     .bind(filters.cursor.map(|c| c.id))
     .bind(limit + 1)
+    .bind(contains(&filters.q.as_deref().and_then(short_url_text)))
+    .bind(domain_name)
     .fetch_all(pool)
     .await
     .map_err(db_err)?;
@@ -272,4 +307,24 @@ pub(crate) async fn route(pool: &PgPool, route_id: Uuid) -> Result<Option<AdminR
         .as_ref()
         .map(route_row)
         .transpose()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_pasted_short_url_is_reduced_to_its_domain_and_path() {
+        for (q, text) in [
+            ("https://go.acme.com/Spring?utm_source=mail", Some("go.acme.com/Spring")),
+            ("HTTP://go.acme.com/spring/#top", Some("go.acme.com/spring")),
+            ("acme.com/spr", Some("acme.com/spr")),
+            ("spring", Some("spring")),
+            ("https://", None),
+            ("?id=7", None),
+            ("/", None),
+        ] {
+            assert_eq!(short_url_text(q).as_deref(), text, "{q}");
+        }
+    }
 }

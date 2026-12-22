@@ -105,9 +105,9 @@ The [admin panel](/deployment/admin-panel/) uses these endpoints. They are for u
 | Method | Path | Returns |
 |---|---|---|
 | `GET` | `admin/overview` | Users in total, per plan (`usersByPlan`) and blocked; workspaces; domains; main routes in total and by status. Up to 30 seconds old |
-| `GET` | `admin/users` | Users, newest first, with plan, block, owned workspaces and route count. Query: `q` (part of the email or name), `plan` (plan id), `blocked` (`true` or `false`) |
+| `GET` | `admin/users` | Users, newest first, with plan, grants (`[{ "key", "value" }]`), block, owned workspaces and route count. Query: `q` (part of the email or name), `plan` (plan id), `blocked` (`true` or `false`) |
 | `GET` | `admin/users/{user_id}` | One user with the workspaces they own. Their plan, grants and effective entitlements are at `admin/users/{user_id}/plan` |
-| `GET` | `admin/routes` | Main routes of every workspace, newest first, with status, threat type, admin block, workspace and Owner. Query: `status`, `threat` (such as `MALWARE`), `owner` (user id), `domain` (domain id), `q` (part of the short link or destination) |
+| `GET` | `admin/routes` | Main routes of every workspace, newest first, with status, `safetyBlocked`, threat type, `planSuspended`, admin block, workspace and Owner. Query: `status`, `threat` (such as `MALWARE`), `owner` (user id), `domain` (domain name or id), `q` (part of the short URL or destination; a pasted short URL matches without its scheme, query and fragment) |
 | `GET` | `admin/routes/{route_id}` | One main route, the same fields |
 
 A route's `status` is how visitors are served, in this order:
@@ -117,7 +117,7 @@ A route's `status` is how visitors are served, in this order:
 3. `safety`: blocked by a safety check; `threat` names the threat type.
 4. `active`: it redirects.
 
-A route with several blocks is counted and listed once, under the first that applies. Variants are not counted as routes.
+A route with several blocks is counted and listed once, under the first that applies. `safetyBlocked`, `planSuspended`, `adminBlockedAt` and `ownerBlocked` say which of them stand. Variants are not counted as routes.
 
 Lists return `{ "items": [...], "nextCursor" }`. Pass `nextCursor` back as `cursor` for the next page; it is absent on the last page. `limit` is 1 to 200, 50 by default.
 
@@ -138,7 +138,7 @@ A blocked user can still sign in. Every request they make gets 403 with code `AC
 
 `GET admin/audit` lists administrators' changes, newest first. Query: `actor` (administrator's user id), `action`, `targetType` (`plan`, `user` or `route`), `targetId`, and `from` and `to` (RFC 3339 times; `from` included, `to` excluded). Paged like the lists above.
 
-Each entry holds `at`, `actorId`, `actorEmail`, `action`, `targetType`, `targetId`, `before`, `after` and `reason`. Actions are `plan.create`, `plan.update`, `plan.delete`, `user.plan.set`, `user.grant.set`, `user.grant.delete`, `user.block`, `user.unblock`, `route.block` and `route.unblock`. Entries are never changed or deleted by the API.
+Each entry holds `at`, `actorId`, `actorEmail`, `action`, `targetType`, `targetId`, `targetLabel`, `before`, `after` and `reason`. `targetLabel` is the target's current name: a user's email, a route's short URL or a plan's name. It is absent when the target was deleted, except for plans, which keep their recorded name. Actions are `plan.create`, `plan.update`, `plan.delete`, `user.plan.set`, `user.grant.set`, `user.grant.delete`, `user.block`, `user.unblock`, `route.block` and `route.unblock`. Entries are never changed or deleted by the API.
 
 ## Conversions
 

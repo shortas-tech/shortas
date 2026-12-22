@@ -14,7 +14,7 @@ use super::plans::respond;
 use crate::application::services::BlockedUsers;
 use crate::domain::entities::{Actor, ApiError, AuditTarget, Result};
 use crate::domain::traits::{
-    AdminRepository, AuditFilters, Cursor, EffectiveStatus, Overview, RouteFiltersAdmin, UserFilters,
+    AdminRepository, AuditFilters, Cursor, DomainFilter, EffectiveStatus, Overview, RouteFiltersAdmin, UserFilters,
 };
 use crate::presentation::middleware::{render_error, render_no_content};
 
@@ -143,7 +143,7 @@ pub async fn get_user(req: &mut Request, depot: &mut Depot, res: &mut Response) 
 
 /// Main routes of every workspace, newest first. Filters: `status` (active,
 /// safety, admin or plan), `threat` (such as MALWARE), `owner` (user id),
-/// `domain` (domain id), `q` (part of the short link or destination), and
+/// `domain` (domain name or id), `q` (part of the short URL or destination), and
 /// `cursor` from the previous page.
 #[endpoint(operation_id = "admin_list_routes", summary = "List routes", tags("Admin"))]
 pub async fn list_routes(req: &mut Request, depot: &mut Depot, res: &mut Response) {
@@ -159,7 +159,7 @@ pub async fn list_routes(req: &mut Request, depot: &mut Depot, res: &mut Respons
             status,
             threat: text(req, "threat"),
             owner_id: text(req, "owner"),
-            domain_id: uuid_query(req, "domain")?,
+            domain: text(req, "domain").map(|d| DomainFilter::parse(&d)),
             q: text(req, "q"),
             cursor: cursor(req)?,
             limit: limit(req),
@@ -574,6 +574,7 @@ pub(crate) mod tests {
             plan_id: uuid::Uuid::nil(),
             plan_key: "free".into(),
             plan_name: "Free".into(),
+            grants: vec![crate::domain::traits::AdminGrant { key: "routes".into(), value: 500.into() }],
             created_at: Utc::now(),
             is_admin: false,
             blocked_at: blocked.then(Utc::now),
@@ -601,6 +602,7 @@ pub(crate) mod tests {
         assert_eq!(body["items"][0]["email"], "spammer@acme.com");
         assert_eq!(body["items"][0]["blockedReason"], "spam campaign");
         assert_eq!(body["items"][0]["routes"], 40);
+        assert_eq!(body["items"][0]["grants"], serde_json::json!([{ "key": "routes", "value": 500 }]));
         for bad in ["blocked=yes", "plan=free", "cursor=nope"] {
             let res = TestClient::get(format!("{BASE}/users?{bad}")).send(&service).await;
             assert_eq!(res.status_code, Some(StatusCode::BAD_REQUEST), "{bad}");
@@ -637,14 +639,21 @@ pub(crate) mod tests {
         }
         let mut repo = MockAdminRepository::new();
         repo.expect_routes()
-            .withf(|f| f.threat.as_deref() == Some("MALWARE") && f.q.as_deref() == Some("sale") && f.domain_id.is_some())
+            .withf(|f| f.threat.as_deref() == Some("MALWARE") && f.q.as_deref() == Some("sale") && matches!(f.domain, Some(DomainFilter::Id(_))))
             .returning(|_| Ok(Page { items: vec![], next_cursor: None }));
         let service = admin_router(profile("admin", true), repo);
         let res = TestClient::get(format!("{BASE}/routes?threat=MALWARE&q=sale&domain={}", uuid::Uuid::new_v4()))
             .send(&service)
             .await;
         assert_eq!(res.status_code, Some(StatusCode::OK));
-        for bad in ["status=blocked", "domain=example.com", "cursor=1_x"] {
+        let mut repo = MockAdminRepository::new();
+        repo.expect_routes()
+            .withf(|f| f.domain == Some(DomainFilter::Name("go.acme.com".into())))
+            .returning(|_| Ok(Page { items: vec![], next_cursor: None }));
+        let service = admin_router(profile("admin", true), repo);
+        let res = TestClient::get(format!("{BASE}/routes?domain=go.acme.com")).send(&service).await;
+        assert_eq!(res.status_code, Some(StatusCode::OK));
+        for bad in ["status=blocked", "cursor=1_x"] {
             let res = TestClient::get(format!("{BASE}/routes?{bad}")).send(&service).await;
             assert_eq!(res.status_code, Some(StatusCode::BAD_REQUEST), "{bad}");
         }

@@ -106,6 +106,15 @@ pub struct Overview {
     pub generated_at: DateTime<Utc>,
 }
 
+/// A grant in the users list; who made it and when are on the user's plan.
+#[derive(Debug, Clone, PartialEq, Serialize, ToSchema)]
+pub struct AdminGrant {
+    /// An entitlement key, such as `routes`.
+    pub key: String,
+    /// true or false for a feature; a count, or null for unlimited, for a limit.
+    pub value: serde_json::Value,
+}
+
 /// A user as admins see them.
 #[derive(Debug, Clone, PartialEq, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
@@ -116,6 +125,8 @@ pub struct AdminUser {
     pub plan_id: Uuid,
     pub plan_key: String,
     pub plan_name: String,
+    /// Overrides of the plan's values, by key.
+    pub grants: Vec<AdminGrant>,
     pub created_at: DateTime<Utc>,
     /// Has the realm role `admin` (as of their last request).
     pub is_admin: bool,
@@ -173,8 +184,13 @@ pub struct AdminRoute {
     pub domain_id: Option<Uuid>,
     pub domain: Option<String>,
     pub status: EffectiveStatus,
-    /// The safety check's threat type, such as `MALWARE`, while its block stands.
+    /// Blocked by a safety check, whatever else stops the route.
+    pub safety_blocked: bool,
+    /// The safety check's threat type, such as `MALWARE`, while its block
+    /// stands; may be absent even then.
     pub threat: Option<String>,
+    /// The route or its domain is suspended by plan, whatever else stops it.
+    pub plan_suspended: bool,
     pub admin_blocked_at: Option<DateTime<Utc>>,
     pub admin_block_reason: Option<String>,
     pub admin_blocked_by: Option<String>,
@@ -190,6 +206,20 @@ pub struct AdminRoute {
     pub created_at: DateTime<Utc>,
 }
 
+/// A domain to filter by.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DomainFilter {
+    Id(Uuid),
+    /// The whole name, any case.
+    Name(String),
+}
+
+impl DomainFilter {
+    pub fn parse(value: &str) -> Self {
+        value.parse().map(Self::Id).unwrap_or_else(|_| Self::Name(value.to_string()))
+    }
+}
+
 /// Filters of the routes list, newest first.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct RouteFiltersAdmin {
@@ -198,8 +228,8 @@ pub struct RouteFiltersAdmin {
     pub threat: Option<String>,
     /// Routes this user owns (see `AdminRoute::owner_id`).
     pub owner_id: Option<String>,
-    pub domain_id: Option<Uuid>,
-    /// Part of the short link or the destination, any case.
+    pub domain: Option<DomainFilter>,
+    /// Part of the short URL or the destination, any case.
     pub q: Option<String>,
     pub cursor: Option<Cursor>,
     pub limit: i64,

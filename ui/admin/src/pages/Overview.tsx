@@ -13,7 +13,9 @@ import {
   Users,
 } from 'lucide-react';
 import { api, RouteStatus, STATUS_LABELS } from '../api';
+import Pager from '../components/Pager';
 import { useLoad } from '../components/useLoad';
+import { useRows } from '../components/usePages';
 
 const n = (value: number) => value.toLocaleString();
 
@@ -38,6 +40,7 @@ const pct = (part: number, total: number) => (total > 0 ? Math.min(100, Math.rou
 /** The state of the whole service, up to 30 seconds old. */
 const Overview: React.FC = () => {
   const { data, error, loading, reload } = useLoad(api.overview, []);
+  const plans = useRows(data?.usersByPlan ?? []);
 
   if (loading && !data) {
     return (
@@ -158,7 +161,7 @@ const Overview: React.FC = () => {
                 </tr>
               </thead>
               <tbody>
-                {data.usersByPlan.map((p) => {
+                {plans.rows.map((p) => {
                   const share = pct(p.users, data.users);
                   return (
                     <tr key={p.planId}>
@@ -182,6 +185,7 @@ const Overview: React.FC = () => {
               </tbody>
             </table>
           </div>
+          <Pager label="Users by plan" {...plans.pager} />
         </section>
 
         <section className="panel" aria-labelledby="by-status">

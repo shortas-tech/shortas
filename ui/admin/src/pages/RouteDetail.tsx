@@ -9,11 +9,25 @@ import {
   ShieldAlert,
   ShieldCheck,
 } from 'lucide-react';
-import { api, shortUrl } from '../api';
+import { AdminRoute, api, shortUrl } from '../api';
 import { useLoad } from '../components/useLoad';
 import ReasonDialog from '../components/ReasonDialog';
 import AuditHistory from '../components/AuditHistory';
 import { StatusBadge } from './Routes';
+
+/** What unblocking lifts, and what still stops the route after it. */
+function unblockConsequence(r: AdminRoute, safety: boolean, plan: boolean): string {
+  const lifted = [r.adminBlockedAt && "the administrator's block", safety && 'the safety block'].filter(Boolean);
+  const rest = [
+    r.ownerBlocked && 'The route stays stopped until its Owner is unblocked.',
+    plan && 'The route stays suspended by plan.',
+  ].filter(Boolean);
+  return [
+    `Lifts ${lifted.join(' and ')}.`,
+    ...(rest.length > 0 ? rest : ['The route redirects again within a minute.']),
+    ...(safety ? ['The next daily safety check blocks it again if it is still unsafe.'] : []),
+  ].join(' ');
+}
 
 /** One route: how it is served, its blocks and history. */
 const RouteDetail: React.FC = () => {
@@ -43,7 +57,9 @@ const RouteDetail: React.FC = () => {
   const r = route.data;
   const url = shortUrl(r);
   const blockedByAdmin = !!r.adminBlockedAt;
-  const unblockable = blockedByAdmin || r.status === 'safety';
+  const safetyBlocked = r.safetyBlocked ?? r.status === 'safety';
+  const planSuspended = r.planSuspended ?? r.status === 'plan';
+  const unblockable = blockedByAdmin || safetyBlocked;
 
   return (
     <>
@@ -83,7 +99,7 @@ const RouteDetail: React.FC = () => {
         </div>
       )}
 
-      {r.status === 'plan' && (
+      {planSuspended && (
         <div className="alert alert-warn">
           <AlertTriangle size={16} aria-hidden="true" />
           <span>Suspended by the Owner's plan: that lifts only with the plan.</span>
@@ -109,11 +125,11 @@ const RouteDetail: React.FC = () => {
             </dd>
             <dt>Created</dt>
             <dd>{new Date(r.createdAt).toLocaleString()}</dd>
-            {r.threat && (
+            {safetyBlocked && (
               <>
                 <dt>Safety check</dt>
                 <dd>
-                  <span className="badge badge-danger">{r.threat}</span>
+                  <span className="badge badge-danger">{r.threat ?? 'Blocked'}</span>
                 </dd>
               </>
             )}
@@ -128,10 +144,12 @@ const RouteDetail: React.FC = () => {
             )}
             {r.ownerBlocked && (
               <>
-                <dt>Owner</dt>
+                <dt>Owner blocked</dt>
                 <dd>
                   <span className="form-error">
-                    The workspace's Owner is blocked, so the route is served as blocked.
+                    The workspace's{' '}
+                    {r.ownerId ? <Link to={`/users/${encodeURIComponent(r.ownerId)}`}>Owner</Link> : 'Owner'} is blocked, so
+                    the route is served as blocked.
                   </span>
                 </dd>
               </>
@@ -159,7 +177,7 @@ const RouteDetail: React.FC = () => {
       {dialog === 'unblock' && (
         <ReasonDialog
           title={`Unblock ${url}`}
-          consequence="Lifts the administrator's block and any safety block. A plan suspension stays, and the next daily safety check blocks the route again if it is still unsafe."
+          consequence={unblockConsequence(r, safetyBlocked, planSuspended)}
           action="Unblock route"
           onConfirm={async (reason) => {
             await api.unblockRoute(r.id, reason);

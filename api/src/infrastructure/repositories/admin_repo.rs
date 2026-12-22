@@ -255,7 +255,7 @@ impl AdminRepository for PgAdminRepository {
 mod tests {
     use super::*;
     use crate::domain::entities::{actions, Actor, AuditTarget};
-    use crate::domain::traits::{Cursor, EffectiveStatus};
+    use crate::domain::traits::{Cursor, DomainFilter, EffectiveStatus};
     use crate::infrastructure::repositories::conversion_repo::tests::test_pool;
     use chrono::{Duration, Utc};
     use uuid::Uuid;
@@ -588,6 +588,145 @@ mod tests {
         let rest = repo.routes(RouteFiltersAdmin { limit: 2, cursor: Some(cursor), ..of_owner(&owner) }).await.unwrap();
         assert_eq!(rest.items.iter().map(|r| r.id).collect::<Vec<_>>(), [ids[0]]);
         assert!(rest.next_cursor.is_none());
+    }
+
+    /// A domain of its own; returns its id and name.
+    async fn own_domain(pool: &PgPool, owner: &str) -> (Uuid, String) {
+        let (id, name) = (Uuid::new_v4(), format!("go-{}.acme.test", Uuid::new_v4().simple()));
+        sqlx::query("INSERT INTO route_domains (id, name, owner_id) VALUES ($1, $2, $3)")
+            .bind(id).bind(&name).bind(owner).execute(pool).await.unwrap();
+        (id, name)
+    }
+
+    #[tokio::test]
+    #[ignore = "needs PostgreSQL"]
+    async fn routes_are_found_by_short_url_and_domain() {
+        let pool = test_pool().await;
+        let repo = PgAdminRepository::new(pool.clone());
+        let routes = PgRouteRepository::new(pool.clone());
+        // No domain: found by its link alone.
+        let (bare, workspace) = saved_route(&pool, RouteStatus::Active).await;
+        let owner = bare.properties.owner_id.clone().unwrap();
+        let (domain_id, domain) = own_domain(&pool, &owner).await;
+        let (_, other_domain) = own_domain(&pool, &owner).await;
+        let mut ids = Vec::new();
+        for (link, dest) in [("spring", "https://shop.example/sale?id=7"), ("50_off", "https://shop.example/x")] {
+            let route = Route {
+                link: link.into(),
+                dest: Some(dest.into()),
+                domain_id: Some(domain_id),
+                ..route_for(&owner, workspace, "main")
+            };
+            ids.push(routes.create(&route, None).await.unwrap().id);
+        }
+        let (spring, off) = (ids[0], ids[1]);
+        let find = |q: String| {
+            let (repo, owner) = (&repo, &owner);
+            async move {
+                let page = repo.routes(RouteFiltersAdmin { q: Some(q), ..of_owner(owner) }).await.unwrap();
+                page.items.iter().map(|r| r.id).collect::<Vec<_>>()
+            }
+        };
+        assert_eq!(find(format!("https://{domain}/Spring?utm_source=mail")).await, [spring]);
+        assert_eq!(find(format!("{}/spr", &domain[3..])).await, [spring], "part of the domain and path");
+        assert_eq!(find("https://shop.example/sale?id=7".into()).await, [spring], "destination, query included");
+        assert_eq!(find(bare.link.to_uppercase()).await, [bare.id], "no domain");
+        assert_eq!(find(format!("{domain}/50_o")).await, [off]);
+        assert!(find(format!("{domain}/50%o")).await.is_empty(), "% is taken literally");
+        assert!(find(format!("{domain}/sprin_")).await.is_empty(), "_ is taken literally");
+        assert!(find("?nothing=here".into()).await.is_empty(), "an empty short URL matches nothing");
+
+        let on = |d: DomainFilter| {
+            let (repo, owner) = (&repo, &owner);
+            async move {
+                let page = repo.routes(RouteFiltersAdmin { domain: Some(d), ..of_owner(owner) }).await.unwrap();
+                page.items.len()
+            }
+        };
+        assert_eq!(on(DomainFilter::parse(&domain_id.to_string())).await, 2);
+        assert_eq!(on(DomainFilter::parse(&domain.to_uppercase())).await, 2);
+        assert_eq!(on(DomainFilter::parse(&other_domain)).await, 0);
+        assert_eq!(on(DomainFilter::parse("unknown.example")).await, 0);
+        assert_eq!(on(DomainFilter::parse(&domain[3..])).await, 0, "the whole name");
+    }
+
+    /// The status names one block; the flags name them all.
+    #[tokio::test]
+    #[ignore = "needs PostgreSQL"]
+    async fn safety_blocks_and_plan_suspensions_show_under_other_blocks() {
+        let pool = test_pool().await;
+        let repo = PgAdminRepository::new(pool.clone());
+        let malware = RouteStatus::Blocked(BlockedReason::Reasoned("MALWARE".into()));
+        let (route, _) = saved_route(&pool, malware).await;
+        let seen = || async {
+            let r = repo.route(route.id).await.unwrap().unwrap();
+            (r.status, r.safety_blocked, r.plan_suspended, r.owner_blocked)
+        };
+        sqlx::query("UPDATE routes SET status_reason = NULL WHERE id = $1").bind(route.id).execute(&pool).await.unwrap();
+        assert_eq!(seen().await, (EffectiveStatus::Safety, true, false, false), "without a reason");
+        assert_eq!(repo.route(route.id).await.unwrap().unwrap().threat, None);
+
+        sqlx::query("UPDATE routes SET suspended_by_plan = TRUE WHERE id = $1").bind(route.id).execute(&pool).await.unwrap();
+        assert_eq!(seen().await, (EffectiveStatus::Plan, true, true, false));
+
+        repo.block_user(route.properties.owner_id.as_deref().unwrap(), &admin("spam")).await.unwrap();
+        assert_eq!(seen().await, (EffectiveStatus::Admin, true, true, true));
+
+        repo.unblock_route(route.id, &admin("false positive")).await.unwrap();
+        assert_eq!(seen().await, (EffectiveStatus::Admin, false, true, true), "only its own block is lifted");
+    }
+
+    #[tokio::test]
+    #[ignore = "needs PostgreSQL"]
+    async fn users_come_with_the_grants_the_code_knows() {
+        let pool = test_pool().await;
+        let repo = PgAdminRepository::new(pool.clone());
+        let user = insert_user(&pool).await;
+        let grants = || async {
+            let filters = UserFilters { q: Some(user.clone()), limit: 50, ..Default::default() };
+            let page = repo.users(filters).await.unwrap();
+            page.items[0].grants.iter().map(|g| (g.key.clone(), g.value.clone())).collect::<Vec<_>>()
+        };
+        assert!(grants().await.is_empty());
+        for (key, value) in [("routes", json!(500)), ("mcp", json!(true)), ("workspaces", json!(null)), ("retired_key", json!(1))] {
+            sqlx::query("INSERT INTO user_entitlement_grants (user_id, key, value, created_by) VALUES ($1, $2, $3, 'admin-1')")
+                .bind(&user).bind(key).bind(value).execute(&pool).await.unwrap();
+        }
+        let expected = [("mcp", json!(true)), ("routes", json!(500)), ("workspaces", json!(null))];
+        assert_eq!(grants().await, expected.map(|(k, v)| (k.to_string(), v)));
+    }
+
+    #[tokio::test]
+    #[ignore = "needs PostgreSQL"]
+    async fn audit_entries_name_their_target() {
+        let pool = test_pool().await;
+        let repo = PgAdminRepository::new(pool.clone());
+        let (bare, workspace) = saved_route(&pool, RouteStatus::Active).await;
+        let owner = bare.properties.owner_id.clone().unwrap();
+        let (domain_id, domain) = own_domain(&pool, &owner).await;
+        let on_domain = Route { link: "spring".into(), domain_id: Some(domain_id), ..route_for(&owner, workspace, "main") };
+        let on_domain = PgRouteRepository::new(pool.clone()).create(&on_domain, None).await.unwrap();
+        let (plan, _) = own_plan(&pool).await;
+        let label = |target: AuditTarget, id: String, before: Option<serde_json::Value>| {
+            let (pool, repo) = (&pool, &repo);
+            async move {
+                let entry = AuditEntry::new(&admin("x"), "test", target, id.as_str(), before, None);
+                insert(pool, &entry).await;
+                let filters = AuditFilters { target_id: Some(id), limit: 1, ..Default::default() };
+                repo.audit(filters).await.unwrap().items.remove(0).target_label
+            }
+        };
+        assert_eq!(label(AuditTarget::User, owner.clone(), None).await, Some(format!("{owner}@example.test")));
+        assert_eq!(label(AuditTarget::Route, bare.id.to_string(), None).await, Some(bare.link.clone()));
+        assert_eq!(
+            label(AuditTarget::Route, on_domain.id.to_string(), None).await,
+            Some(format!("https://{domain}/spring"))
+        );
+        assert_eq!(label(AuditTarget::Plan, plan.to_string(), None).await.as_deref(), Some("Test plan"));
+        let gone = || Uuid::new_v4().to_string();
+        assert_eq!(label(AuditTarget::Route, gone(), None).await, None, "a deleted route");
+        let before = Some(json!({ "name": "Pro" }));
+        assert_eq!(label(AuditTarget::Plan, gone(), before).await.as_deref(), Some("Pro"), "a deleted plan");
     }
 
     #[tokio::test]
