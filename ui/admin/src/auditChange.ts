@@ -1,4 +1,4 @@
-import { AuditEntry, ENTITLEMENT_KINDS, EntitlementKey, EntitlementValue, formatValue, Plan } from './api';
+import { AuditEntry, ENTITLEMENT_KINDS, EntitlementKey, EntitlementValue, formatPrice, formatValue, Plan, PlanPrice } from './api';
 
 type Fields = Record<string, unknown>;
 
@@ -21,9 +21,7 @@ const differences = (before: Fields, after: Fields): string[] =>
 const entitlement = (value: unknown) => formatValue(value as EntitlementValue | undefined);
 
 function price(value: unknown): string {
-  const p = fields(value);
-  if (typeof p.amountCents !== 'number') return 'none';
-  return `${(p.amountCents / 100).toFixed(2)} ${text(p.currency).toUpperCase()} per ${text(p.interval)}`;
+  return formatPrice(typeof fields(value).amountCents === 'number' ? (value as PlanPrice) : null);
 }
 
 function planFields(before: Fields, after: Fields): string[] {

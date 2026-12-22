@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { AlertCircle, ScrollText, X } from 'lucide-react';
-import { api, AuditEntry } from '../api';
+import { api, AuditEntry, Plan } from '../api';
 import { describeChange } from '../auditChange';
 import { ACTION_LABELS, ChangeLines, formatTime } from '../components/AuditHistory';
 import Pager from '../components/Pager';
@@ -9,7 +9,7 @@ import { useLoad } from '../components/useLoad';
 import { useFilters, useUrlPages } from '../components/usePages';
 
 /** The target by name, linked while it exists; by id once it is gone. */
-const target = (e: AuditEntry) => {
+const target = (e: AuditEntry, plans: Plan[] | null) => {
   if (!e.targetLabel) {
     return (
       <span className="muted">
@@ -19,6 +19,8 @@ const target = (e: AuditEntry) => {
   }
   if (e.targetType === 'user') return <Link to={`/users/${encodeURIComponent(e.targetId)}`}>{e.targetLabel}</Link>;
   if (e.targetType === 'route') return <Link to={`/routes/${e.targetId}`}>{e.targetLabel}</Link>;
+  // A deleted plan keeps its name.
+  if (plans?.some((p) => p.id === e.targetId)) return <Link to={`/plans/${e.targetId}`}>{e.targetLabel}</Link>;
   return <span>{e.targetLabel}</span>;
 };
 
@@ -153,7 +155,7 @@ const Audit: React.FC = () => {
                       </button>
                     </td>
                     <td data-label="Action" className="nowrap cell-primary">{ACTION_LABELS[e.action] ?? e.action}</td>
-                    <td data-label="Target" className="cell-break">{target(e)}</td>
+                    <td data-label="Target" className="cell-break">{target(e, plans.data)}</td>
                     <td data-label="Reason" className="cell-break">{e.reason ?? <span className="muted">—</span>}</td>
                     <td data-label="Change" className="cell-break">
                       {describeChange(e).length > 0 ? (

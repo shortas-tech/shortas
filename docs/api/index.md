@@ -88,11 +88,37 @@ For users with the `admin` realm role; everyone else gets 403.
 | Method | Path | Body |
 |---|---|---|
 | `GET`, `POST` | `admin/plans` | `{ "key", "name", "price": { "amountCents", "currency", "interval": "month" \| "year" }, "isDefault", "entitlements": { "<key>": <value> } }` |
-| `GET`, `PUT`, `DELETE` | `admin/plans/{plan_id}` | `PUT` replaces the plan. The default plan, and plans users are on, cannot be deleted (409) |
+| `GET`, `PUT`, `DELETE` | `admin/plans/{plan_id}` | `PUT` replaces the plan; add `updatedAt` to refuse an outdated edit. The default plan, plans users are on, and plans linked to a payment product cannot be deleted (409) |
+| `POST` | `admin/plans/{plan_id}/preview` | `{ "entitlements": { "<key>": <value> } }`. Returns what replacing the plan's values would do, and stores nothing |
 | `GET`, `PUT` | `admin/users/{user_id}/plan` | `{ "planId" }` |
 | `PUT`, `DELETE` | `admin/users/{user_id}/grants/{key}` | `{ "value": <value> }` |
 
-Making a plan the default unsets the previous default. Unknown keys and values of the wrong kind are rejected with 400 and named.
+Making a plan the default unsets the previous default. Unknown keys and values of the wrong kind are rejected with 400 and named. A key left out of `entitlements` is off, or 0.
+
+Reading plans also returns `users`, how many are on each plan, and `linkedToPayment`, whether billing sells it. The links come from the billing configuration and are read when the API starts, so a new plan that the configuration already names can be bought only after a restart.
+
+When editing a plan:
+
+- **Its key is fixed.** `PUT` needs the current `key` and answers 400 to another one.
+- **Outdated edits are refused.** Send the `updatedAt` you read. If the plan has changed since, the answer is 409 and nothing is stored. Without `updatedAt`, the last edit wins.
+- **Users are re-checked only if a value changes.** What no longer fits is then suspended, and what fits again is restored. A new name, price or default suspends nothing.
+
+The preview counts what that re-check would do, with each user's grants taken into account:
+
+```json
+{
+  "users": 120,
+  "affectedUsers": 14,
+  "suspends": { "routes": 210, "domains": 3, "workspaces": 0, "members": 2, "conversions": 0 },
+  "restores": { "routes": 0, "domains": 0, "workspaces": 0, "members": 0, "conversions": 0 },
+  "routesStopping": 230,
+  "routesStarting": 0,
+  "losing": { "conversions": 0, "mcp": 9 },
+  "gaining": { "conversions": 0, "mcp": 0 }
+}
+```
+
+`routesStopping` counts routes that redirect now and would not, including those on a suspended domain. Users over a lower `monthly_clicks` are not counted. A preview that takes longer than 10 seconds is stopped with 503.
 
 Every change made under `admin/` (plans, a user's plan, grants, and the blocks below) is recorded in the [audit log](#audit-log) in the same transaction: if the entry cannot be stored, the change is not applied.
 

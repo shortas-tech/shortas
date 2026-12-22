@@ -37,14 +37,14 @@ export const ChangeLines: React.FC<{ entry: AuditEntry; plans?: Plan[] | null }>
 const PAGE = 20;
 
 interface Props {
-  targetType: 'user' | 'route';
+  targetType: 'user' | 'route' | 'plan';
   targetId: string;
   refreshKey?: number;
   /** Names the plans in a user's plan changes. */
   plans?: Plan[] | null;
 }
 
-/** Administrators' changes to one user or route, newest first. */
+/** Administrators' changes to one user, route or plan, newest first. */
 const AuditHistory: React.FC<Props> = ({ targetType, targetId, refreshKey, plans }) => {
   const { items, error, loading, pager } = usePages(
     (cursor) => api.audit({ targetType, targetId, limit: PAGE, cursor }),

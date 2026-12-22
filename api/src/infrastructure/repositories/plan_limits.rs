@@ -19,20 +19,34 @@ pub(crate) fn members_lock(workspace_id: uuid::Uuid) -> String {
     format!("plan-members:{workspace_id}")
 }
 
-/// The owner's routes: `main` rows (variants do not count) in workspaces
-/// they own, plus any route without a workspace that is theirs directly.
-/// `$1` is the owner id. Selects `r.id`, `r.plan_order`, `r.suspended_by_plan`.
-pub(crate) const OWNED_ROUTES: &str = "\
-    SELECT r.id, r.plan_order, r.suspended_by_plan \
-    FROM routes r JOIN route_properties p ON p.route_id = r.id \
-    WHERE r.switch = 'main' AND ( \
-        LOWER(p.workspace_id) IN (SELECT workspace_id::text FROM user_workspaces WHERE user_id = $1 AND role = 'Owner') \
-        OR (p.workspace_id IS NULL AND p.owner_id = $1))";
+/// The routes of every owner in `owners`, a relation with an `owner_id`:
+/// `main` rows (variants do not count) in workspaces they own, plus any route
+/// without a workspace that is theirs directly. Selects `columns` of the
+/// owner `o`, and the route's `id`, `plan_order` and `suspended_by_plan`.
+pub(crate) fn owned_routes(owners: &str, columns: &str) -> String {
+    format!(
+        "SELECT {columns}, r.id, r.plan_order, r.suspended_by_plan \
+         FROM {owners} o \
+         JOIN user_workspaces ow ON ow.user_id = o.owner_id AND ow.role = 'Owner' \
+         JOIN route_properties p ON LOWER(p.workspace_id) = ow.workspace_id::text \
+         JOIN routes r ON r.id = p.route_id AND r.switch = 'main' \
+         UNION ALL \
+         SELECT {columns}, r.id, r.plan_order, r.suspended_by_plan \
+         FROM {owners} o \
+         JOIN route_properties p ON p.owner_id = o.owner_id AND p.workspace_id IS NULL \
+         JOIN routes r ON r.id = p.route_id AND r.switch = 'main'"
+    )
+}
+
+/// The routes of the owner bound as `$1`.
+pub(crate) fn owned_routes_of_one() -> String {
+    owned_routes("(SELECT $1::text AS owner_id)", "o.owner_id")
+}
 
 /// How many routes count toward the owner's `routes` limit, and how many of
 /// those are plan-suspended.
 pub(crate) fn route_usage_sql() -> String {
-    format!("SELECT COUNT(*), COUNT(*) FILTER (WHERE suspended_by_plan) FROM ({OWNED_ROUTES}) owned")
+    format!("SELECT COUNT(*), COUNT(*) FILTER (WHERE suspended_by_plan) FROM ({}) owned", owned_routes_of_one())
 }
 
 /// Locks the owner and refuses unless `adding` more routes fit.

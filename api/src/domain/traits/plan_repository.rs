@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 
 use async_trait::async_trait;
+use chrono::{DateTime, Utc};
 use uuid::Uuid;
 
 use crate::domain::entities::{
@@ -51,6 +52,40 @@ impl SuspensionChanges {
     }
 }
 
+/// How many resources of each kind a plan edit suspends or restores.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize)]
+pub struct ResourceCounts {
+    pub routes: u64,
+    pub domains: u64,
+    pub workspaces: u64,
+    pub members: u64,
+    pub conversions: u64,
+}
+
+/// How many users a plan edit turns each feature on or off for.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize)]
+pub struct FeatureCounts {
+    pub conversions: u64,
+    pub mcp: u64,
+}
+
+/// What storing new values for a plan would do to the users on it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlanImpact {
+    /// Everyone on the plan.
+    pub users: u64,
+    /// Those with something suspended or restored, or a feature turned on or off.
+    pub affected_users: u64,
+    pub suspends: ResourceCounts,
+    pub restores: ResourceCounts,
+    /// Routes that redirect now and would not, those on a suspended domain included.
+    pub routes_stopping: u64,
+    pub routes_starting: u64,
+    pub losing: FeatureCounts,
+    pub gaining: FeatureCounts,
+}
+
 /// A user's plan with their grants.
 #[derive(Debug, Clone)]
 pub struct UserPlan {
@@ -75,8 +110,16 @@ pub trait PlanRepository: Send + Sync {
     async fn create(&self, input: &PlanInput, actor: &Actor) -> Result<Plan>;
 
     /// Replaces the plan's fields and values. A plan cannot stop being the
-    /// default except by making another plan the default.
-    async fn update(&self, id: Uuid, input: &PlanInput, actor: &Actor) -> Result<Plan>;
+    /// default except by making another plan the default, and its key is
+    /// fixed. Refused (conflict) when `based_on` is given and is not the
+    /// plan's current `updated_at`. Users are reconciled only if a value changes.
+    async fn update(&self, id: Uuid, input: &PlanInput, based_on: Option<DateTime<Utc>>, actor: &Actor) -> Result<Plan>;
+
+    /// What storing `values` for the plan would do. Stores nothing.
+    async fn preview(&self, id: Uuid, values: &BTreeMap<EntitlementKey, EntitlementValue>) -> Result<PlanImpact>;
+
+    /// How many users are on each plan; plans without users are left out.
+    async fn user_counts(&self) -> Result<BTreeMap<Uuid, u64>>;
 
     /// Refused (conflict) for the default plan and for plans users are on.
     async fn delete(&self, id: Uuid, actor: &Actor) -> Result<()>;

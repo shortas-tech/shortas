@@ -2,7 +2,7 @@ import React from 'react';
 import { render } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { AdminRoutes } from './App';
-import { AdminRoute, AdminUserDetail, AuditEntry, Overview, Plan, RouteSafety, UserPlan } from './api';
+import { AdminPlan, AdminRoute, AdminUserDetail, AuditEntry, Overview, PlanImpact, RouteSafety, UserPlan } from './api';
 
 /** Renders the admin pages at `path`. */
 export const renderAt = (path: string) =>
@@ -12,10 +12,44 @@ export const renderAt = (path: string) =>
     </MemoryRouter>
   );
 
-export const PLANS: Plan[] = [
-  { id: 'p-free', key: 'free', name: 'Free', isDefault: true, entitlements: { routes: 50, mcp: false, conversions: false } },
-  { id: 'p-pro', key: 'pro', name: 'Pro', isDefault: false, entitlements: { routes: 5000, mcp: true, conversions: true } },
+export const PLANS: AdminPlan[] = [
+  {
+    id: 'p-free',
+    key: 'free',
+    name: 'Free',
+    price: null,
+    isDefault: true,
+    entitlements: { routes: 50, monthly_clicks: 10000, mcp: false, conversions: false },
+    updatedAt: '2026-12-01T10:00:00.123456Z',
+    users: 120,
+    linkedToPayment: false,
+  },
+  {
+    id: 'p-pro',
+    key: 'pro',
+    name: 'Pro',
+    price: { amountCents: 900, currency: 'EUR', interval: 'month' },
+    isDefault: false,
+    entitlements: { routes: 5000, monthly_clicks: 500000, mcp: true, conversions: true },
+    updatedAt: '2026-12-02T10:00:00.654321Z',
+    users: 15,
+    linkedToPayment: true,
+  },
 ];
+
+const NONE = { routes: 0, domains: 0, workspaces: 0, members: 0, conversions: 0 };
+
+export const impact = (over: Partial<PlanImpact> = {}): PlanImpact => ({
+  users: 120,
+  affectedUsers: 0,
+  suspends: NONE,
+  restores: NONE,
+  routesStopping: 0,
+  routesStarting: 0,
+  losing: { conversions: 0, mcp: 0 },
+  gaining: { conversions: 0, mcp: 0 },
+  ...over,
+});
 
 export const overview = (): Overview => ({
   users: 135,

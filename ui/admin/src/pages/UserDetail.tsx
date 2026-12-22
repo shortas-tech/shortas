@@ -20,12 +20,14 @@ import {
   formatValue,
   parseGrant,
   Plan,
+  UserPlan,
 } from '../api';
 import { ValueChange, valueChanges } from '../entitlements';
 import { useLoad } from '../components/useLoad';
 import { useRows } from '../components/usePages';
 import Pager from '../components/Pager';
 import { initials } from '../components/Layout';
+import ChangeTable from '../components/ChangeTable';
 import ConfirmDialog from '../components/ConfirmDialog';
 import ReasonDialog from '../components/ReasonDialog';
 import AuditHistory from '../components/AuditHistory';
@@ -42,25 +44,33 @@ const Changes: React.FC<{ changes: ValueChange[] }> = ({ changes }) =>
   changes.length === 0 ? (
     <p className="muted small">None of the user's effective values change.</p>
   ) : (
-    <table className="change-table">
-      <thead>
-        <tr>
-          <th>Effective value</th>
-          <th>Now</th>
-          <th>After</th>
-        </tr>
-      </thead>
-      <tbody>
-        {changes.map((c) => (
-          <tr key={c.key}>
-            <td className="mono">{c.key}</td>
-            <td className="muted">{formatValue(c.before)}</td>
-            <td className="cell-primary">{formatValue(c.after)}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <ChangeTable
+      heading="Effective value"
+      changes={changes.map((c) => ({
+        label: c.key,
+        code: true,
+        before: formatValue(c.before),
+        after: formatValue(c.after),
+      }))}
+    />
   );
+
+/** How much of a limit is used and how much the plan suspends; only for what is counted per user. */
+const Used: React.FC<{ plan: UserPlan; name: EntitlementKey }> = ({ plan, name }) => {
+  if (name === 'monthly_clicks' && plan.clickUsage?.used === null) return <span className="muted">unknown</span>;
+  const usage = plan.usage?.[name];
+  if (!usage) return <span className="muted">—</span>;
+  const limit = plan.entitlements.values[name];
+  return (
+    <span className="cell-row">
+      <span>
+        {usage.used.toLocaleString()}
+        {typeof limit === 'number' && ` of ${limit.toLocaleString()}`}
+      </span>
+      {usage.suspended > 0 && <span className="badge badge-warn">{usage.suspended.toLocaleString()} suspended</span>}
+    </span>
+  );
+};
 
 /** One user: their block, plan, grants, workspaces and history. */
 const UserDetail: React.FC = () => {
@@ -260,6 +270,7 @@ const UserDetail: React.FC = () => {
                       <th>Plan</th>
                       <th>Grant</th>
                       <th>Effective</th>
+                      <th>Used</th>
                       <th />
                     </tr>
                   </thead>
@@ -283,6 +294,7 @@ const UserDetail: React.FC = () => {
                             )}
                           </td>
                           <td data-label="Effective" className="value-pill">{formatValue(plan.data!.entitlements.values[key])}</td>
+                          <td data-label="Used"><Used plan={plan.data!} name={key} /></td>
                           <td className="num">
                             {grant && (
                               <button

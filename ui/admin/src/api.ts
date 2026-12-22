@@ -17,6 +17,10 @@ export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'Something went wrong';
 }
 
+/** Whether the API refused a change because something else changed first. */
+export const isConflict = (error: unknown): boolean =>
+  (error as { response?: { status?: number } })?.response?.status === 409;
+
 export interface Page<T> {
   items: T[];
   nextCursor?: string | null;
@@ -179,12 +183,55 @@ export function formatValue(value: EntitlementValue | undefined): string {
   return value.toLocaleString();
 }
 
-export interface Plan {
-  id: string;
+/** Shown to customers. What is charged is set in the payment provider. */
+export interface PlanPrice {
+  amountCents: number;
+  currency: string;
+  interval: 'month' | 'year';
+}
+
+export const formatPrice = (price: PlanPrice | null | undefined): string =>
+  price ? `${(price.amountCents / 100).toFixed(2)} ${price.currency.toUpperCase()} per ${price.interval}` : 'none';
+
+export type EntitlementValues = Partial<Record<EntitlementKey, EntitlementValue>>;
+
+/** What an administrator can set on a plan. Its key is fixed once created. */
+export interface PlanInput {
   key: string;
   name: string;
+  price?: PlanPrice | null;
   isDefault: boolean;
-  entitlements: Partial<Record<EntitlementKey, EntitlementValue>>;
+  /** A key left out is off, or 0. */
+  entitlements: EntitlementValues;
+}
+
+export interface Plan extends PlanInput {
+  id: string;
+}
+
+export interface AdminPlan extends Plan {
+  /** Sent back as it came with an edit, so that an outdated one is refused. */
+  updatedAt: string;
+  /** How many users are on it. */
+  users: number;
+  /** Billing sells it, so it cannot be deleted. */
+  linkedToPayment: boolean;
+}
+
+type Resources = Record<'routes' | 'domains' | 'workspaces' | 'members' | 'conversions', number>;
+type Features = Record<'conversions' | 'mcp', number>;
+
+/** What storing new values for a plan would do to the users on it. */
+export interface PlanImpact {
+  users: number;
+  affectedUsers: number;
+  suspends: Resources;
+  restores: Resources;
+  /** Routes that redirect now and would not, those on a suspended domain included. */
+  routesStopping: number;
+  routesStarting: number;
+  losing: Features;
+  gaining: Features;
 }
 
 export interface Grant {
@@ -199,6 +246,10 @@ export interface UserPlan {
   plan: Plan;
   entitlements: { planKey: string; values: Partial<Record<EntitlementKey, EntitlementValue>> };
   grants: Grant[];
+  /** For the limits counted per user. */
+  usage?: Partial<Record<EntitlementKey, { used: number; suspended: number }>>;
+  /** `used` is null while the click count cannot be read. */
+  clickUsage?: { used: number | null; resetsAt: string };
   managedByBilling: boolean;
   billingNote?: string;
 }
@@ -222,7 +273,18 @@ export const api = {
     (await http.get('/admin/users', { params: params(query) })).data,
   user: async (id: string): Promise<AdminUserDetail> => (await http.get(`/admin/users/${path(id)}`)).data,
   userPlan: async (id: string): Promise<UserPlan> => (await http.get(`/admin/users/${path(id)}/plan`)).data,
-  plans: async (): Promise<Plan[]> => (await http.get('/admin/plans')).data,
+  plans: async (): Promise<AdminPlan[]> => (await http.get('/admin/plans')).data,
+  plan: async (id: string): Promise<AdminPlan> => (await http.get(`/admin/plans/${path(id)}`)).data,
+  createPlan: async (plan: PlanInput): Promise<Plan> => (await http.post('/admin/plans', plan)).data,
+  /** Refused with a conflict when the plan is no longer the one of `updatedAt`. */
+  updatePlan: async (id: string, plan: PlanInput & { updatedAt: string }): Promise<void> => {
+    await http.put(`/admin/plans/${path(id)}`, plan);
+  },
+  previewPlan: async (id: string, entitlements: EntitlementValues): Promise<PlanImpact> =>
+    (await http.post(`/admin/plans/${path(id)}/preview`, { entitlements })).data,
+  deletePlan: async (id: string): Promise<void> => {
+    await http.delete(`/admin/plans/${path(id)}`);
+  },
   setPlan: async (id: string, planId: string): Promise<void> => {
     await http.put(`/admin/users/${path(id)}/plan`, { planId });
   },

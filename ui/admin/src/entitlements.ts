@@ -3,6 +3,7 @@ import {
   ENTITLEMENT_KINDS,
   EntitlementKey,
   EntitlementValue,
+  EntitlementValues,
   Grant,
   Plan,
   UserPlan,
@@ -16,12 +17,26 @@ export interface ValueChange {
 
 type Granted = Pick<Grant, 'key' | 'value'>;
 
-/** As the API resolves it: a grant, else the plan's value, else off or zero. */
-function effective(key: EntitlementKey, plan: Plan, grants: Granted[]): EntitlementValue {
-  const grant = grants.find((g) => g.key === key);
-  const value = grant ? grant.value : plan.entitlements[key];
+/** A plan's value: a missing one is off or zero. */
+export function planValue(key: EntitlementKey, values: EntitlementValues): EntitlementValue {
+  const value = values[key];
   if (value !== undefined) return value;
   return ENTITLEMENT_KINDS[key] === 'flag' ? false : 0;
+}
+
+/** As the API resolves it: a grant, else the plan's value. */
+function effective(key: EntitlementKey, plan: Plan, grants: Granted[]): EntitlementValue {
+  const grant = grants.find((g) => g.key === key);
+  return grant ? grant.value : planValue(key, plan.entitlements);
+}
+
+/** The values that differ between two versions of a plan. */
+export function planChanges(before: EntitlementValues, after: EntitlementValues): ValueChange[] {
+  return ENTITLEMENT_KEYS.map((key) => ({
+    key,
+    before: planValue(key, before),
+    after: planValue(key, after),
+  })).filter((c) => c.before !== c.after);
 }
 
 /** The effective values that change if the user gets `plan` and `grants`. */

@@ -757,7 +757,7 @@ impl RouteRepository for PgRouteRepository {
     async fn owned_route_ids(&self, owner_id: &str, after: Option<Uuid>, limit: i64) -> Result<Vec<Uuid>> {
         let sql = format!(
             "SELECT id FROM ({}) owned WHERE $2::uuid IS NULL OR id > $2 ORDER BY id LIMIT $3",
-            plan_limits::OWNED_ROUTES
+            plan_limits::owned_routes_of_one()
         );
         sqlx::query_scalar(&sql)
             .bind(owner_id)

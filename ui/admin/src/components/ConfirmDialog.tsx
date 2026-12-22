@@ -10,6 +10,8 @@ interface Props {
   /** The confirming button's label, e.g. "Block route". */
   action: string;
   danger?: boolean;
+  /** Not to be confirmed yet, or not at all. */
+  disabled?: boolean;
   /** Applies the change. If it throws, the message is shown and the dialog stays open. */
   onConfirm: () => Promise<void>;
   onClose: () => void;
@@ -23,7 +25,7 @@ const FOCUSABLE = 'a[href], button:not(:disabled), input:not(:disabled), select:
  * Asks before a change: nothing is applied until the administrator confirms.
  * Focus stays inside while it is open and then returns to where it was.
  */
-const ConfirmDialog: React.FC<Props> = ({ title, consequence, action, danger, onConfirm, onClose, children }) => {
+const ConfirmDialog: React.FC<Props> = ({ title, consequence, action, danger, disabled, onConfirm, onClose, children }) => {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const form = useRef<HTMLFormElement>(null);
@@ -60,6 +62,7 @@ const ConfirmDialog: React.FC<Props> = ({ title, consequence, action, danger, on
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (disabled) return;
     setBusy(true);
     setError(null);
     try {
@@ -117,7 +120,7 @@ const ConfirmDialog: React.FC<Props> = ({ title, consequence, action, danger, on
           <button type="button" className="btn" onClick={onClose} disabled={busy}>
             Cancel
           </button>
-          <button type="submit" className={danger ? 'btn btn-danger' : 'btn btn-primary'} disabled={busy}>
+          <button type="submit" className={danger ? 'btn btn-danger' : 'btn btn-primary'} disabled={busy || disabled}>
             {busy ? 'Saving…' : action}
           </button>
         </div>

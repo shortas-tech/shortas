@@ -135,6 +135,37 @@ describe('Users', () => {
     expect(mocked.setGrant).not.toHaveBeenCalled();
   });
 
+  it('shows how much of each limit is used and suspended', async () => {
+    mocked.userPlan.mockResolvedValue({
+      ...userPlan(),
+      entitlements: { planKey: 'free', values: { routes: 50, custom_domains: null, monthly_clicks: 10000 } },
+      usage: { routes: { used: 60, suspended: 10 }, custom_domains: { used: 3, suspended: 0 }, monthly_clicks: { used: 7200, suspended: 0 } },
+      clickUsage: { used: 7200, resetsAt: '2027-01-01T00:00:00Z' },
+    });
+    renderAt('/users/u1');
+    await screen.findByText('Entitlements');
+    const used = (key: string) =>
+      screen.getByText(key, { selector: '.mono' }).closest('tr')!.querySelector('[data-label="Used"]');
+    expect(used('routes')).toHaveTextContent('60 of 5010 suspended');
+    expect(used('custom_domains')!.textContent).toBe('3');
+    expect(used('monthly_clicks')!.textContent).toBe('7,200 of 10,000');
+    expect(used('workspace_members')).toHaveTextContent('—');
+    expect(used('mcp')).toHaveTextContent('—');
+  });
+
+  it('says when the click count is not known', async () => {
+    mocked.userPlan.mockResolvedValue({
+      ...userPlan(),
+      usage: { routes: { used: 40, suspended: 0 } },
+      clickUsage: { used: null, resetsAt: '2027-01-01T00:00:00Z' },
+    });
+    renderAt('/users/u1');
+    await screen.findByText('Entitlements');
+    const row = (key: string) => screen.getByText(key, { selector: '.mono' }).closest('tr') as HTMLElement;
+    expect(within(row('monthly_clicks')).getByText('unknown')).toBeInTheDocument();
+    expect(within(row('routes')).getByText('40 of 50')).toBeInTheDocument();
+  });
+
   it('removes a grant', async () => {
     mocked.userPlan.mockResolvedValue(
       userPlan([{ key: 'routes', value: 500, createdBy: 'admin-1', createdAt: '2026-12-01T00:00:00Z' }])
@@ -722,6 +753,19 @@ describe('Audit', () => {
       '/routes/11111111-1111-1111-1111-111111111111'
     );
     expect(screen.getByText('Block added')).toBeInTheDocument();
+  });
+
+  it('links a plan while it exists', async () => {
+    const plan = (over: object) => entry({ action: 'plan.update', targetType: 'plan', before: {}, after: {}, ...over });
+    mocked.audit.mockResolvedValue(
+      page([
+        plan({ id: 'a1', targetId: 'p-pro', targetLabel: 'Pro' }),
+        plan({ id: 'a2', targetId: 'p-gone', targetLabel: 'Old plan', action: 'plan.delete' }),
+      ])
+    );
+    renderAt('/audit');
+    await waitFor(() => expect(screen.getByText('Pro').closest('a')).toHaveAttribute('href', '/plans/p-pro'));
+    expect(screen.getByText('Old plan').closest('a')).toBeNull();
   });
 
   it('names plans, and shows a deleted target without a link', async () => {

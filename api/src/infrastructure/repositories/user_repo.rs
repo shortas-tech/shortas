@@ -141,7 +141,7 @@ mod tests {
         let assigned = plans.user_plan(&id).await.unwrap().unwrap().plan;
         assert!(assigned.is_default);
 
-        let other = plans.list().await.unwrap().into_iter().find(|p| !p.is_default).unwrap();
+        let other = plans.list().await.unwrap().into_iter().find(|p| p.key == "pro").unwrap();
         plans.set_user_plan(&id, other.id, &crate::domain::entities::Actor::new("admin", None)).await.unwrap();
         users.upsert(&id, &email, Some("Renamed"), false).await.unwrap();
         assert_eq!(plans.user_plan(&id).await.unwrap().unwrap().plan.id, other.id);
