@@ -9,6 +9,10 @@ import UserDetail from './pages/UserDetail';
 import Plans from './pages/Plans';
 import NewPlan from './pages/NewPlan';
 import PlanDetail from './pages/PlanDetail';
+import Workspaces from './pages/Workspaces';
+import WorkspaceDetail from './pages/WorkspaceDetail';
+import Domains from './pages/Domains';
+import DomainDetail from './pages/DomainDetail';
 import Routes from './pages/Routes';
 import RouteDetail from './pages/RouteDetail';
 import Audit from './pages/Audit';
@@ -39,6 +43,10 @@ export const AdminRoutes: React.FC = () => (
       <Route path="/review" element={<Review />} />
       <Route path="/users" element={<Users />} />
       <Route path="/users/:userId" element={<UserDetail />} />
+      <Route path="/workspaces" element={<Workspaces />} />
+      <Route path="/workspaces/:workspaceId" element={<WorkspaceDetail />} />
+      <Route path="/domains" element={<Domains />} />
+      <Route path="/domains/:domainId" element={<DomainDetail />} />
       <Route path="/plans" element={<Plans />} />
       <Route path="/plans/new" element={<NewPlan />} />
       <Route path="/plans/:planId" element={<PlanDetail />} />

@@ -370,12 +370,12 @@ impl DomainRepository for PgDomainRepository {
         Ok(rows.iter().filter_map(|r| Self::map_row(r).ok()).collect())
     }
 
-    async fn update_verification_status(&self, id: Uuid, status: &str, reason: &str) -> Result<()> {
+    async fn update_verification_status(&self, id: Uuid, status: &str, reason: &str, next_check: Option<DateTime<Utc>>) -> Result<()> {
         sqlx::query(
             r#"
             UPDATE route_domains
             SET verification_status = $2, verification_reason = $3,
-                last_verification_check = NOW(), updated_at = NOW()
+                last_verification_check = NOW(), next_verification_check = $4, updated_at = NOW()
             -- Shared domains are trusted by configuration and may lack the
             -- TXT record, so a failed check doesn't take them away.
             WHERE id = $1 AND (NOT is_shared OR $2 = 'Verified')
@@ -384,6 +384,7 @@ impl DomainRepository for PgDomainRepository {
         .bind(id)
         .bind(status)
         .bind(reason)
+        .bind(next_check)
         .execute(&self.pool)
         .await
         .map_err(|e| ApiError::internal(e.to_string()))?;
@@ -432,6 +433,21 @@ mod tests {
         assert_eq!(created.txt_challenge_value, None);
 
         repo.delete(created.id).await.unwrap();
+    }
+
+    #[tokio::test]
+    #[ignore = "needs PostgreSQL"]
+    async fn a_check_stores_when_the_next_one_is_due() {
+        let repo = PgDomainRepository::new(test_pool().await);
+        let id = repo.create(&domain("owner", false)).await.unwrap().id;
+        let due = DateTime::from_timestamp_millis(1_700_000_300_000);
+        repo.update_verification_status(id, "Failed", "txt_record_missing", due).await.unwrap();
+        let stored = repo.get_by_id(id).await.unwrap().unwrap();
+        assert_eq!((stored.verification_reason.as_str(), stored.next_verification_check), ("txt_record_missing", due));
+        repo.update_verification_status(id, "Verified", "a_record_valid", None).await.unwrap();
+        let stored = repo.get_by_id(id).await.unwrap().unwrap();
+        assert!(stored.is_verified() && stored.next_verification_check.is_none(), "an earlier time does not stay");
+        repo.delete(id).await.unwrap();
     }
 
     #[tokio::test]

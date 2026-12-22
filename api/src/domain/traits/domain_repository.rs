@@ -62,11 +62,13 @@ pub trait DomainRepository: Send + Sync {
     /// Get domains pending verification.
     async fn get_pending_verification(&self, limit: i32) -> Result<Vec<RouteDomain>>;
 
-    /// Update verification status.
+    /// Store the result of a check made now, and when the next one is due
+    /// (`None` clears it).
     async fn update_verification_status(
         &self,
         id: Uuid,
         status: &str,
         reason: &str,
+        next_check: Option<chrono::DateTime<chrono::Utc>>,
     ) -> Result<()>;
 }

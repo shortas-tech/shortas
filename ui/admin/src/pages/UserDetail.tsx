@@ -158,6 +158,8 @@ const UserDetail: React.FC = () => {
                 <span>{count(u.ownedWorkspaces, 'owned workspace')}</span>
                 <span className="meta-dot">·</span>
                 <Link to={`/routes?owner=${encodeURIComponent(u.id)}`}>{count(u.routes, 'route')}</Link>
+                <span className="meta-dot">·</span>
+                <Link to={`/domains?owner=${encodeURIComponent(u.id)}`}>Domains</Link>
               </div>
             </div>
           </div>
@@ -367,7 +369,11 @@ const UserDetail: React.FC = () => {
                 <tbody>
                   {workspaces.rows.map((w) => (
                     <tr key={w.id}>
-                      <td className="cell-primary">{w.name}</td>
+                      <td>
+                        <Link className="cell-primary" to={`/workspaces/${w.id}`}>
+                          {w.name}
+                        </Link>
+                      </td>
                       <td>
                         <span className="badge badge-neutral">{w.type}</span>
                       </td>

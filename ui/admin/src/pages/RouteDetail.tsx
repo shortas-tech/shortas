@@ -119,7 +119,11 @@ const RouteDetail: React.FC = () => {
             <dt>Destination</dt>
             <dd className="mono">{r.dest ?? '—'}</dd>
             <dt>Workspace</dt>
-            <dd>{r.workspace ?? '—'}</dd>
+            <dd>
+              {r.workspaceId ? <Link to={`/workspaces/${r.workspaceId}`}>{r.workspace ?? r.workspaceId}</Link> : '—'}
+            </dd>
+            <dt>Domain</dt>
+            <dd>{r.domainId ? <Link to={`/domains/${r.domainId}`}>{r.domain ?? r.domainId}</Link> : '—'}</dd>
             <dt>Owner</dt>
             <dd>
               {r.ownerId ? <Link to={`/users/${encodeURIComponent(r.ownerId)}`}>{r.ownerEmail ?? r.ownerId}</Link> : '—'}

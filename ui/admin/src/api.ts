@@ -119,6 +119,65 @@ export interface AdminRoute {
   createdAt: string;
 }
 
+/** The result of the last DNS check. Shared domains are not checked. */
+export type DnsStatus = 'verified' | 'failed' | 'pending' | 'shared';
+
+export interface AdminDomain {
+  id: string;
+  name: string;
+  dnsStatus: DnsStatus;
+  dnsReason?: string | null;
+  lastCheckAt?: string | null;
+  nextCheckAt?: string | null;
+  planSuspended: boolean;
+  /** Absent for a shared domain. */
+  ownerId?: string | null;
+  ownerEmail?: string | null;
+  ownerBlocked: boolean;
+  routes: number;
+  createdAt: string;
+}
+
+export interface AdminDomainDetail extends AdminDomain {
+  /** `unknown` when the router's API did not answer. */
+  certificate: { state: 'valid' | 'expired' | 'none' | 'unknown'; expiresAt?: string | null };
+  /** Absent for a shared domain, and when they cannot be read now. */
+  records?: { txtName: string; txtValue?: string | null; ipv4: string[]; ipv6: string[] } | null;
+}
+
+export interface AdminWorkspace {
+  id: string;
+  name: string;
+  type: string;
+  ownerId?: string | null;
+  ownerEmail?: string | null;
+  ownerBlocked: boolean;
+  members: number;
+  routes: number;
+  planSuspended: boolean;
+  createdAt: string;
+}
+
+export interface Member {
+  userId: string;
+  /** Absent if they are no longer a user. */
+  email?: string | null;
+  name?: string | null;
+  role: string;
+  joinedAt: string;
+  planSuspended: boolean;
+}
+
+export interface Invitation {
+  id: string;
+  email: string;
+  role: string;
+  invitedBy: string;
+  invitedByEmail?: string | null;
+  createdAt: string;
+  expiresAt: string;
+}
+
 export interface AuditEntry {
   id: string;
   at: string;
@@ -306,6 +365,7 @@ export const api = {
     threat?: string;
     owner?: string;
     domain?: string;
+    workspace?: string;
     /** Only routes allowed although they are flagged. */
     allowed?: boolean;
     q?: string;
@@ -324,6 +384,26 @@ export const api = {
   keepBlocked: async (id: string, reason: string, findings: Finding[]): Promise<void> => {
     await http.post(`/admin/routes/${path(id)}/keep-blocked`, { reason, findings });
   },
+
+  domains: async (query: {
+    q?: string;
+    status?: DnsStatus | '';
+    suspended?: string;
+    owner?: string;
+    cursor?: string;
+  }): Promise<Page<AdminDomain>> => (await http.get('/admin/domains', { params: params(query) })).data,
+  domain: async (id: string): Promise<AdminDomainDetail> => (await http.get(`/admin/domains/${path(id)}`)).data,
+  workspaces: async (query: {
+    q?: string;
+    suspended?: string;
+    owner?: string;
+    cursor?: string;
+  }): Promise<Page<AdminWorkspace>> => (await http.get('/admin/workspaces', { params: params(query) })).data,
+  workspace: async (id: string): Promise<AdminWorkspace> => (await http.get(`/admin/workspaces/${path(id)}`)).data,
+  members: async (id: string, query: { limit?: number; cursor?: string }): Promise<Page<Member>> =>
+    (await http.get(`/admin/workspaces/${path(id)}/members`, { params: params(query) })).data,
+  invitations: async (id: string, query: { limit?: number; cursor?: string }): Promise<Page<Invitation>> =>
+    (await http.get(`/admin/workspaces/${path(id)}/invitations`, { params: params(query) })).data,
 
   audit: async (query: {
     actor?: string;

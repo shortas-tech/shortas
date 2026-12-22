@@ -79,6 +79,17 @@ On a plan's page an administrator can change its name, price and values, make it
 - **The price is only shown to customers.** To change what is charged, change the product in Polar. The landing page has its own copy of the price and limits, in `ui/landing/src/components/Pricing.tsx`.
 - **The key cannot be changed**, because the billing configuration links Polar products to plan keys. To sell a new plan, add its key to that configuration and restart the API. A linked plan cannot be deleted.
 
+## Looking into a domain
+
+When a customer says that their domain doesn't work, open it from **Domains**, searching by its name or the customer's email. Its page shows each possible cause on its own:
+
+- **DNS:** the result of the last check, why it failed, and when the next one is due. The records the domain needs are listed below, as the customer sees them. A failed check doesn't stop links by itself: they work as long as the domain points at the service. If the next check is shown as overdue, the domain verification service has stopped.
+- **Certificate:** without a valid one, visitors get a browser warning over HTTPS. The panel doesn't show why a certificate could not be issued: look in the logs of `cert-bot`. "Unknown" means that the router's API didn't answer.
+- **Plan:** links on a domain suspended by plan stop redirecting until the owner's plan allows it again.
+- **Owner:** blocking a user stops the links in workspaces they own. Links on their domain from someone else's workspace keep working.
+
+The number of routes leads to the domain's links, each with its own status. The panel can't change domains or workspaces.
+
 ## Blocks
 
 Blocks set from the panel are served by Click Router within a minute:

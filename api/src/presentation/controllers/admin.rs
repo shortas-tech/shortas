@@ -7,7 +7,7 @@ use std::sync::Arc;
 use chrono::{DateTime, Utc};
 use salvo::prelude::*;
 
-use super::cors_preflight;
+use super::{admin_tenants, cors_preflight};
 use super::plan_admin::{body, require_admin, user_param};
 use super::plans::uuid_param;
 use super::plans::respond;
@@ -16,6 +16,7 @@ use crate::domain::entities::{Actor, ApiError, AuditTarget, Finding, Findings, R
 use crate::domain::traits::{
     AdminRepository, AuditFilters, Cursor, DomainFilter, EffectiveStatus, Overview, RouteFiltersAdmin, UserFilters,
 };
+use crate::infrastructure::http_clients::{ClickRouterClient, DomainVerifierClient};
 use crate::presentation::middleware::{render_error, render_no_content};
 
 /// How long the overview is served from memory: figures are current to
@@ -51,13 +52,18 @@ pub struct AdminServices {
     /// Forgotten on a user block or unblock, so it applies at once here.
     pub blocked_users: Arc<BlockedUsers>,
     pub overview: Arc<OverviewCache>,
+    /// Reads a domain's certificate.
+    pub router: Arc<ClickRouterClient>,
+    /// Reads the DNS records custom domains need.
+    pub verifier: Arc<DomainVerifierClient>,
 }
 
-fn services(depot: &Depot) -> Result<&AdminServices> {
+pub(super) fn services(depot: &Depot) -> Result<&AdminServices> {
     depot.obtain::<AdminServices>().map_err(|_| ApiError::internal("Admin services not found in depot"))
 }
 
-/// `admin/audit`, `admin/overview`, `admin/users...` and `admin/routes...`.
+/// `admin/audit`, `admin/overview`, `admin/users...`, `admin/routes...`,
+/// `admin/domains...` and `admin/workspaces...`.
 pub fn admin_controller() -> Router {
     Router::with_path("admin")
         .push(Router::with_path("audit").get(list_audit).options(cors_preflight))
@@ -80,6 +86,8 @@ pub fn admin_controller() -> Router {
                 .push(Router::with_path("block").post(block_user).options(cors_preflight))
                 .push(Router::with_path("unblock").post(unblock_user).options(cors_preflight)),
         )
+        .push(admin_tenants::domains_router())
+        .push(admin_tenants::workspaces_router())
 }
 
 /// Users in total, per plan and blocked; workspaces; domains; and main routes
@@ -95,7 +103,7 @@ pub async fn get_overview(depot: &mut Depot, res: &mut Response) {
     respond(res, result);
 }
 
-fn flag(req: &Request, name: &str) -> Result<Option<bool>> {
+pub(super) fn flag(req: &Request, name: &str) -> Result<Option<bool>> {
     match text(req, name).as_deref() {
         None => Ok(None),
         Some("true") => Ok(Some(true)),
@@ -145,7 +153,7 @@ pub async fn get_user(req: &mut Request, depot: &mut Depot, res: &mut Response) 
 
 /// Main routes of every workspace, newest first. Filters: `status` (active,
 /// safety, admin or plan), `threat` (such as MALWARE), `owner` (user id),
-/// `domain` (domain name or id), `allowed` (true for routes an administrator
+/// `domain` (domain name or id), `workspace` (id), `allowed` (true for routes an administrator
 /// allowed although they are flagged), `q` (part of the short URL or
 /// destination), and `cursor` from the previous page.
 #[endpoint(operation_id = "admin_list_routes", summary = "List routes", tags("Admin"))]
@@ -163,6 +171,7 @@ pub async fn list_routes(req: &mut Request, depot: &mut Depot, res: &mut Respons
             threat: text(req, "threat"),
             owner_id: text(req, "owner"),
             domain: text(req, "domain").map(|d| DomainFilter::parse(&d)),
+            workspace_id: uuid_query(req, "workspace")?,
             allowed: flag(req, "allowed")?,
             q: text(req, "q"),
             cursor: cursor(req)?,
@@ -313,7 +322,7 @@ pub async fn unblock_route(req: &mut Request, depot: &mut Depot, res: &mut Respo
 }
 
 /// An optional text query parameter, trimmed; empty counts as absent.
-fn text(req: &Request, name: &str) -> Option<String> {
+pub(super) fn text(req: &Request, name: &str) -> Option<String> {
     req.query::<String>(name).map(|v| v.trim().to_string()).filter(|v| !v.is_empty())
 }
 
@@ -367,6 +376,7 @@ pub(crate) mod tests {
     use crate::domain::entities::{actions, AuditEntry, UserProfile};
     use crate::domain::traits::{MockAdminRepository, Page};
     use crate::presentation::controllers::plans::tests::profile;
+    use crate::settings::{ClickRouterSettings, DomainVerifierSettings};
     use salvo::test::{ResponseExt, TestClient};
     use serde_json::Value;
 
@@ -386,6 +396,18 @@ pub(crate) mod tests {
         }
     }
 
+    fn admin_services(repo: MockAdminRepository, blocked_users: Arc<BlockedUsers>, upstream: &str) -> AdminServices {
+        let (base_url, timeout_ms) = (upstream.to_string(), 5000);
+        let verifier = DomainVerifierSettings { base_url: base_url.clone(), timeout_ms, txt_secret: String::new() };
+        AdminServices {
+            repo: Arc::new(repo),
+            blocked_users,
+            overview: Arc::default(),
+            router: Arc::new(ClickRouterClient::new(&ClickRouterSettings { base_url, timeout_ms }).unwrap()),
+            verifier: Arc::new(DomainVerifierClient::new(&verifier).unwrap()),
+        }
+    }
+
     /// A blocked-users cache in which nobody is blocked.
     pub(crate) fn unblocked_users() -> Arc<BlockedUsers> {
         let mut users = crate::domain::traits::MockUserRepository::new();
@@ -398,7 +420,17 @@ pub(crate) mod tests {
     }
 
     fn admin_router_with(user: UserProfile, repo: MockAdminRepository, blocked_users: Arc<BlockedUsers>) -> Service {
-        let services = AdminServices { repo: Arc::new(repo), blocked_users, overview: Arc::default() };
+        admin_router_reading(user, repo, blocked_users, "http://127.0.0.1:1")
+    }
+
+    /// With the router's API and domain-verifier both at `upstream`.
+    pub(crate) fn admin_router_reading(
+        user: UserProfile,
+        repo: MockAdminRepository,
+        blocked_users: Arc<BlockedUsers>,
+        upstream: &str,
+    ) -> Service {
+        let services = admin_services(repo, blocked_users, upstream);
         Service::new(Router::with_path("api/v1").hoop(Inject { user, services }).push(admin_controller()))
     }
 
@@ -754,7 +786,16 @@ pub(crate) mod tests {
         let service = admin_router(profile("admin", true), repo);
         let res = TestClient::get(format!("{BASE}/routes?domain=go.acme.com")).send(&service).await;
         assert_eq!(res.status_code, Some(StatusCode::OK));
-        for bad in ["status=blocked", "allowed=yes", "cursor=1_x"] {
+        let workspace = uuid::Uuid::new_v4();
+        let mut repo = MockAdminRepository::new();
+        repo.expect_routes()
+            .withf(move |f| f.workspace_id == Some(workspace) && f.status == Some(EffectiveStatus::Plan))
+            .times(1)
+            .returning(|_| Ok(Page { items: vec![], next_cursor: None }));
+        let service = admin_router(profile("admin", true), repo);
+        let res = TestClient::get(format!("{BASE}/routes?workspace={workspace}&status=plan")).send(&service).await;
+        assert_eq!(res.status_code, Some(StatusCode::OK));
+        for bad in ["status=blocked", "allowed=yes", "cursor=1_x", "workspace=marketing"] {
             let res = TestClient::get(format!("{BASE}/routes?{bad}")).send(&service).await;
             assert_eq!(res.status_code, Some(StatusCode::BAD_REQUEST), "{bad}");
         }
@@ -779,11 +820,7 @@ pub(crate) mod tests {
         for caller in [profile("user", false), profile("workspace-admin", false)] {
             let routes =
                 Router::new().push(super::super::plan_admin::plan_admin_controller()).push(admin_controller());
-            let services = AdminServices {
-                repo: Arc::new(MockAdminRepository::new()),
-                blocked_users: unblocked_users(),
-                overview: Arc::default(),
-            };
+            let services = admin_services(MockAdminRepository::new(), unblocked_users(), "http://127.0.0.1:1");
             let service = Service::new(Router::with_path("api/v1").hoop(Inject { user: caller, services }).push(routes));
             for (path, methods) in paths {
                 assert!(path.starts_with("/api/v1/admin/"), "{path}");

@@ -1,12 +1,14 @@
 import React from 'react';
 import { Link, NavLink } from 'react-router-dom';
-import { CreditCard, Gauge, Link2, LogOut, ScrollText, ShieldAlert, Users } from 'lucide-react';
+import { CreditCard, Gauge, Globe, Layers, Link2, LogOut, ScrollText, ShieldAlert, Users } from 'lucide-react';
 import { currentUser, signOut } from '../config/keycloak';
 
 const NAV = [
   { to: '/', label: 'Overview', icon: Gauge, end: true },
   { to: '/review', label: 'Review', icon: ShieldAlert },
   { to: '/users', label: 'Users', icon: Users },
+  { to: '/workspaces', label: 'Workspaces', icon: Layers },
+  { to: '/domains', label: 'Domains', icon: Globe },
   { to: '/plans', label: 'Plans', icon: CreditCard },
   { to: '/routes', label: 'Routes', icon: Link2 },
   { to: '/audit', label: 'Audit', icon: ScrollText },

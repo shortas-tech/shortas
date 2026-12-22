@@ -2,6 +2,7 @@
 
 pub mod admin_repo;
 pub(crate) mod admin_query;
+pub(crate) mod admin_tenants_query;
 pub(crate) mod audit_log;
 pub mod certificate_repo;
 pub mod conversion_repo;

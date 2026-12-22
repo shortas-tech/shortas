@@ -1,6 +1,7 @@
 //! API controllers for all endpoints.
 
 pub mod admin;
+pub mod admin_tenants;
 pub mod billing;
 pub mod certificates;
 pub mod clickstream;

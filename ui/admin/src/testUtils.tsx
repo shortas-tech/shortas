@@ -2,7 +2,18 @@ import React from 'react';
 import { render } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { AdminRoutes } from './App';
-import { AdminPlan, AdminRoute, AdminUserDetail, AuditEntry, Overview, PlanImpact, RouteSafety, UserPlan } from './api';
+import {
+  AdminDomainDetail,
+  AdminPlan,
+  AdminRoute,
+  AdminUserDetail,
+  AdminWorkspace,
+  AuditEntry,
+  Overview,
+  PlanImpact,
+  RouteSafety,
+  UserPlan,
+} from './api';
 
 /** Renders the admin pages at `path`. */
 export const renderAt = (path: string) =>
@@ -146,3 +157,52 @@ export const entry = (over: Partial<AuditEntry> = {}): AuditEntry => ({
 });
 
 export const page = <T,>(items: T[], nextCursor: string | null = null) => ({ items, nextCursor });
+
+export const domain = (over: Partial<AdminDomainDetail> = {}): AdminDomainDetail => ({
+  id: 'd1',
+  name: 'go.acme.com',
+  dnsStatus: 'verified',
+  dnsReason: 'a_record_valid',
+  lastCheckAt: '2026-12-18T09:00:00Z',
+  nextCheckAt: new Date(Date.now() + 239_000).toISOString(),
+  planSuspended: false,
+  ownerId: 'u1',
+  ownerEmail: 'owner@acme.com',
+  ownerBlocked: false,
+  routes: 12,
+  createdAt: '2026-12-01T00:00:00Z',
+  certificate: { state: 'valid', expiresAt: '2027-03-01T12:00:00Z' },
+  records: {
+    txtName: '_shortas-domain-challenge.go.acme.com',
+    txtValue: 'shortas-verify=0123',
+    ipv4: ['203.0.113.7', '203.0.113.8'],
+    ipv6: [],
+  },
+  ...over,
+});
+
+export const SHARED = domain({
+  id: 'd-shared',
+  name: 'shortas.space',
+  dnsStatus: 'shared',
+  dnsReason: null,
+  lastCheckAt: null,
+  nextCheckAt: null,
+  ownerId: null,
+  ownerEmail: null,
+  records: null,
+});
+
+export const workspace = (over: Partial<AdminWorkspace> = {}): AdminWorkspace => ({
+  id: 'w1',
+  name: 'Marketing',
+  type: 'User',
+  ownerId: 'u1',
+  ownerEmail: 'owner@acme.com',
+  ownerBlocked: false,
+  members: 3,
+  routes: 40,
+  planSuspended: false,
+  createdAt: '2026-12-01T00:00:00Z',
+  ...over,
+});

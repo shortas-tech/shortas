@@ -133,8 +133,14 @@ The [admin panel](/deployment/admin-panel/) uses these endpoints. They are for u
 | `GET` | `admin/overview` | Users in total, per plan (`usersByPlan`) and blocked; workspaces; domains; main routes in total and by status; `waitingForReview`, the safety blocks in the [review queue](#reviewing-safety-blocks). Up to 30 seconds old |
 | `GET` | `admin/users` | Users, newest first, with plan, grants (`[{ "key", "value" }]`), block, owned workspaces and route count. Query: `q` (part of the email or name), `plan` (plan id), `blocked` (`true` or `false`) |
 | `GET` | `admin/users/{user_id}` | One user with the workspaces they own. Their plan, grants and effective entitlements are at `admin/users/{user_id}/plan` |
-| `GET` | `admin/routes` | Main routes of every workspace, newest first, with status, `safetyBlocked`, threat type, `planSuspended`, admin block, workspace and Owner. Query: `status`, `threat` (such as `MALWARE`), `owner` (user id), `domain` (domain name or id), `allowed` (`true` for routes an administrator allowed although they are flagged, `false` for the others), `q` (part of the short URL or destination; a pasted short URL matches without its scheme, query and fragment) |
+| `GET` | `admin/routes` | Main routes of every workspace, newest first, with status, `safetyBlocked`, threat type, `planSuspended`, admin block, workspace and Owner. Query: `status`, `threat` (such as `MALWARE`), `owner` (user id), `domain` (domain name or id), `workspace` (workspace id), `allowed` (`true` for routes an administrator allowed although they are flagged, `false` for the others), `q` (part of the short URL or destination; a pasted short URL matches without its scheme, query and fragment) |
 | `GET` | `admin/routes/{route_id}` | One main route, the same fields |
+| `GET` | `admin/domains` | Every domain, newest first, with `dnsStatus` and `dnsReason`, `lastCheckAt`, `nextCheckAt`, `planSuspended`, owner and number of main routes. Query: `status` (`verified`, `failed`, `pending` or `shared`), `suspended` (`true` or `false`), `owner` (user id), `q` (part of the name or the owner's email) |
+| `GET` | `admin/domains/{domain_id}` | One domain, the same fields plus `certificate` and `records`: see [Domains](#domains-for-administrators) |
+| `GET` | `admin/workspaces` | Every workspace, newest first, with type, Owner, `members`, `routes` and `planSuspended`. Query: `suspended`, `owner` (user id), `q` (part of the name or the Owner's email) |
+| `GET` | `admin/workspaces/{workspace_id}` | One workspace, the same fields |
+| `GET` | `admin/workspaces/{workspace_id}/members` | Members, longest-standing first, with role, `joinedAt` and `planSuspended` |
+| `GET` | `admin/workspaces/{workspace_id}/invitations` | Invitations that can still be accepted, newest first, with role, sender and `expiresAt`. Never with their token |
 
 A route's `status` is how visitors are served, in this order:
 
@@ -146,6 +152,14 @@ A route's `status` is how visitors are served, in this order:
 A route with several blocks is counted and listed once, under the first that applies. `safetyBlocked`, `planSuspended`, `adminBlockedAt` and `ownerBlocked` say which of them stand. Variants are not counted as routes.
 
 Lists return `{ "items": [...], "nextCursor" }`. Pass `nextCursor` back as `cursor` for the next page; it is absent on the last page. `limit` is 1 to 200, 50 by default.
+
+### Domains for administrators
+
+- **`dnsStatus`** is the result of the last DNS check. A `failed` domain may still redirect: the router doesn't look at this status. `shared` domains are trusted by configuration and not checked, so they have no `dnsReason`, check times or owner.
+- **`dnsReason`** is `not_checked`, `txt_record_missing`, `txt_record_mismatch`, `a_record_missing`, `a_record_invalid`, `aaaa_record_invalid`, `dns_timeout`, `dns_error: <message>`, or for a passed check `txt_record_valid` or `a_record_valid`.
+- **`nextCheckAt`** is absent until the first check after this field was introduced. A time that is long past means that checks have stopped.
+- **`certificate`** is `{ "state", "expiresAt" }`, read from the router's API: `valid`, `expired`, `none`, or `unknown` when it doesn't answer within 2 seconds.
+- **`records`** are the DNS records the domain needs: `{ "txtName", "txtValue", "ipv4", "ipv6" }`. Absent for a shared domain, and when the verification service doesn't answer within 2 seconds.
 
 ### Blocking routes and users
 

@@ -124,29 +124,31 @@ const Overview: React.FC = () => {
           </div>
         </Link>
 
-        <div className="stat">
+        <Link className="stat" to="/workspaces">
           <div className="stat-top">
             <span className="stat-icon" aria-hidden="true">
               <Layers size={16} />
             </span>
+            <ArrowUpRight size={15} className="stat-arrow" aria-hidden="true" />
           </div>
           <div className="stat-body">
             <span className="stat-value">{n(data.workspaces)}</span>
             <span className="stat-label">Workspaces</span>
           </div>
-        </div>
+        </Link>
 
-        <div className="stat">
+        <Link className="stat" to="/domains">
           <div className="stat-top">
             <span className="stat-icon" aria-hidden="true">
               <Globe size={16} />
             </span>
+            <ArrowUpRight size={15} className="stat-arrow" aria-hidden="true" />
           </div>
           <div className="stat-body">
             <span className="stat-value">{n(data.domains)}</span>
             <span className="stat-label">Domains</span>
           </div>
-        </div>
+        </Link>
 
         <Link className="stat" to="/routes">
           <div className="stat-top">

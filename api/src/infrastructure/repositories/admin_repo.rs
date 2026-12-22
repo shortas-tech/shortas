@@ -5,7 +5,7 @@ use serde_json::json;
 use sqlx::{PgPool, Postgres, Row, Transaction};
 use uuid::Uuid;
 
-use super::{admin_query, audit_log};
+use super::{admin_query, admin_tenants_query, audit_log};
 use super::plan_repo::queue_message;
 use super::route_safety_repo as safety;
 use crate::domain::entities::{
@@ -13,7 +13,8 @@ use crate::domain::entities::{
     SafetyDecision,
 };
 use crate::domain::traits::{
-    AdminRepository, AdminRoute, AdminUser, AdminUserDetail, AuditFilters, Cursor, Overview, Page, RouteFiltersAdmin, UserFilters,
+    AdminDomain, AdminInvitation, AdminMember, AdminRepository, AdminRoute, AdminUser, AdminUserDetail, AdminWorkspace, AuditFilters,
+    Cursor, DomainFiltersAdmin, Overview, Page, RouteFiltersAdmin, UserFilters, WorkspaceFilters,
 };
 
 /// PostgreSQL admin repository.
@@ -221,6 +222,30 @@ impl AdminRepository for PgAdminRepository {
 
     async fn route(&self, route_id: Uuid) -> Result<Option<AdminRoute>> {
         admin_query::route(&self.pool, route_id).await
+    }
+
+    async fn domains(&self, filters: DomainFiltersAdmin) -> Result<Page<AdminDomain>> {
+        admin_tenants_query::domains(&self.pool, &filters).await
+    }
+
+    async fn domain(&self, domain_id: Uuid) -> Result<Option<(AdminDomain, Option<String>)>> {
+        admin_tenants_query::domain(&self.pool, domain_id).await
+    }
+
+    async fn workspaces(&self, filters: WorkspaceFilters) -> Result<Page<AdminWorkspace>> {
+        admin_tenants_query::workspaces(&self.pool, &filters).await
+    }
+
+    async fn workspace(&self, workspace_id: Uuid) -> Result<Option<AdminWorkspace>> {
+        admin_tenants_query::workspace(&self.pool, workspace_id).await
+    }
+
+    async fn members(&self, workspace_id: Uuid, cursor: Option<Cursor>, limit: i64) -> Result<Page<AdminMember>> {
+        admin_tenants_query::members(&self.pool, workspace_id, cursor, limit).await
+    }
+
+    async fn invitations(&self, workspace_id: Uuid, cursor: Option<Cursor>, limit: i64) -> Result<Page<AdminInvitation>> {
+        admin_tenants_query::invitations(&self.pool, workspace_id, cursor, limit).await
     }
 
     async fn block_route(&self, route_id: Uuid, by: &Actor) -> Result<()> {
@@ -536,6 +561,24 @@ mod tests {
 
     fn of_owner(owner: &str) -> RouteFiltersAdmin {
         RouteFiltersAdmin { owner_id: Some(owner.into()), limit: 50, ..Default::default() }
+    }
+
+    /// A kept statement can get a plan that ignores its filters, which takes
+    /// minutes with many routes.
+    #[tokio::test]
+    #[ignore = "needs PostgreSQL"]
+    async fn route_lists_are_planned_for_their_filters() {
+        test_pool().await;
+        let url = std::env::var("TEST_DATABASE_URL").unwrap();
+        let pool = sqlx::postgres::PgPoolOptions::new().max_connections(1).connect(&url).await.unwrap();
+        let repo = PgAdminRepository::new(pool.clone());
+        repo.routes(of_owner("nobody")).await.unwrap();
+        repo.reviews(None, 1).await.unwrap();
+        let kept: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM pg_prepared_statements WHERE statement LIKE '%FROM admin_routes%' AND statement NOT LIKE '%pg_prepared%'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(kept, 0);
     }
 
     /// One route per status, plus one with several blocks: counted once, as

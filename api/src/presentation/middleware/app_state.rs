@@ -252,6 +252,8 @@ impl AppState {
             repo: self.admin_repo.clone(),
             blocked_users: self.blocked_users.clone(),
             overview: self.admin_overview.clone(),
+            router: self.click_router.clone(),
+            verifier: self.domain_verifier.clone(),
         }
     }
 }

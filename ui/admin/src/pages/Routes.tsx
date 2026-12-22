@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { AlertCircle, Link2, Search, X } from 'lucide-react';
 import { AdminRoute, api, RouteStatus, shortUrl, STATUS_LABELS } from '../api';
 import Pager from '../components/Pager';
+import { useLoad } from '../components/useLoad';
 import { useFilters, useUrlPages } from '../components/usePages';
 
 const STATUSES = Object.keys(STATUS_LABELS) as RouteStatus[];
@@ -33,6 +34,8 @@ const Routes: React.FC = () => {
   const [filter, setFilters] = useFilters();
   const status = filter('status') as RouteStatus | '';
   const [owner, threat, domain, q] = [filter('owner'), filter('threat'), filter('domain'), filter('q')];
+  const workspace = filter('workspace');
+  const inWorkspace = useLoad(async () => (workspace ? api.workspace(workspace) : null), [workspace]);
   const allowed = filter('allowed') === 'true';
   const [draft, setDraft] = useState(q);
   const [domainDraft, setDomainDraft] = useState(domain);
@@ -45,8 +48,8 @@ const Routes: React.FC = () => {
     loading,
     pager,
   } = useUrlPages(
-    (cursor) => api.routes({ status, owner, threat, domain, allowed: allowed || undefined, q, cursor }),
-    [status, owner, threat, domain, allowed, q]
+    (cursor) => api.routes({ status, owner, threat, domain, workspace, allowed: allowed || undefined, q, cursor }),
+    [status, owner, threat, domain, workspace, allowed, q]
   );
 
   const hasFilters = Boolean(q || status || threat || domain || allowed);
@@ -129,6 +132,18 @@ const Routes: React.FC = () => {
         </div>
       )}
 
+      {workspace && (
+        <div className="filter-banner">
+          <span>
+            In workspace <Link to={`/workspaces/${workspace}`}>{inWorkspace.data?.name ?? workspace}</Link>
+          </span>
+          <span className="meta-dot">·</span>
+          <button type="button" className="btn btn-link" onClick={() => setFilters({ workspace: '' })}>
+            Show every workspace
+          </button>
+        </div>
+      )}
+
       {error && (
         <div className="alert alert-error" role="alert">
           <AlertCircle size={16} aria-hidden="true" />
@@ -179,7 +194,13 @@ const Routes: React.FC = () => {
                     <td data-label="Status">
                       <StatusBadge route={r} />
                     </td>
-                    <td data-label="Workspace">{r.workspace ?? <span className="muted">—</span>}</td>
+                    <td data-label="Workspace">
+                      {r.workspaceId ? (
+                        <Link to={`/workspaces/${r.workspaceId}`}>{r.workspace ?? r.workspaceId}</Link>
+                      ) : (
+                        <span className="muted">—</span>
+                      )}
+                    </td>
                     <td data-label="Owner" className="cell-break">
                       {r.ownerId ? (
                         <Link to={`/users/${encodeURIComponent(r.ownerId)}`}>{r.ownerEmail ?? r.ownerId}</Link>

@@ -14,7 +14,7 @@ use crate::domain::traits::{
     RouteCounts, RouteFiltersAdmin, UserFilters,
 };
 
-fn db_err(e: sqlx::Error) -> ApiError {
+pub(super) fn db_err(e: sqlx::Error) -> ApiError {
     ApiError::internal(e.to_string())
 }
 
@@ -24,6 +24,10 @@ fn db_err(e: sqlx::Error) -> ApiError {
 /// admin block on the route or its Owner, then a plan suspension of the route
 /// or its domain, then the stored status (a safety block). Keep the two in
 /// step.
+///
+/// Lists of these are not kept as prepared statements: after five uses
+/// PostgreSQL may plan one for any filters at once, which takes minutes with
+/// many routes, instead of for the filters given.
 const ADMIN_ROUTES: &str = "\
 WITH base AS ( \
     SELECT r.id, r.link, r.dest, r.domain_id, r.status, r.status_reason, r.created_at, \
@@ -197,7 +201,7 @@ fn user_row(row: &PgRow) -> Result<AdminUser> {
 }
 
 /// `%q%` for `ILIKE`, with the pattern characters in `q` taken literally.
-fn contains(q: &Option<String>) -> Option<String> {
+pub(super) fn contains(q: &Option<String>) -> Option<String> {
     q.as_ref().map(|q| format!("%{}%", q.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_")))
 }
 
@@ -292,6 +296,7 @@ pub(crate) async fn routes(pool: &PgPool, filters: &RouteFiltersAdmin) -> Result
                 OR domain_name || '/' || LTRIM(link, '/') ILIKE $9) \
            AND ($10::text IS NULL OR LOWER(domain_name) = LOWER($10)) \
            AND ($11::boolean IS NULL OR (status = 'Active' AND decision IS NOT DISTINCT FROM 'allowed') = $11) \
+           AND ($12::text IS NULL OR LOWER(workspace_id) = $12) \
            AND ($6::timestamptz IS NULL OR (created_at, id) < ($6, $7)) \
          ORDER BY created_at DESC, id DESC LIMIT $8"
     ))
@@ -306,6 +311,8 @@ pub(crate) async fn routes(pool: &PgPool, filters: &RouteFiltersAdmin) -> Result
     .bind(contains(&filters.q.as_deref().and_then(short_url_text)))
     .bind(domain_name)
     .bind(filters.allowed)
+    .bind(filters.workspace_id.map(|w| w.to_string()))
+    .persistent(false)
     .fetch_all(pool)
     .await
     .map_err(db_err)?;
@@ -333,6 +340,7 @@ pub(crate) async fn reviews(pool: &PgPool, cursor: Option<Cursor>, limit: i64) -
     .bind(cursor.map(|c| c.at))
     .bind(cursor.map(|c| c.id))
     .bind(limit + 1)
+    .persistent(false)
     .fetch_all(pool)
     .await
     .map_err(db_err)?;
