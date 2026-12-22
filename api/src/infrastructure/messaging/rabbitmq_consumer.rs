@@ -1,5 +1,6 @@
 //! RabbitMQ consumer for processing async messages.
 
+use chrono::{DateTime, Utc};
 use futures::StreamExt;
 use lapin::{
     options::{
@@ -14,9 +15,8 @@ use std::sync::Arc;
 use tokio::sync::broadcast;
 use tracing::{error, info, warn};
 
-use crate::application::services::RouteService;
-use crate::domain::entities::{BlockedReason, RouteStatus};
-use crate::domain::traits::DomainRepository;
+use crate::domain::entities::{Finding, Findings, SafetyCheck, SafetyVerdict};
+use crate::domain::traits::{DomainRepository, RouteSafetyRepository};
 use crate::settings::RabbitMqSettings;
 
 /// Domain verification message, matching domain-verifier's
@@ -29,14 +29,78 @@ pub struct DomainVerificationMessage {
     pub verification_reason: String,
 }
 
-/// Route status message (Safe Browsing results), matching route-verifier's
+/// Result of a safety check, matching route-verifier's
 /// `RouteStatusChangedMessage` wire format. Unused fields are kept out so a
 /// field rename on either side fails loudly instead of silently mismatching.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 pub struct RouteStatusMessage {
     pub route_id: String,
+    /// `Blocked` or, for a check that found nothing, `Safe`.
     pub new_status: String,
     pub blocked_reason: Option<String>,
+    /// Absent from an older route-verifier, which names one threat below.
+    pub findings: Option<Findings>,
+    pub threat_type: Option<String>,
+    pub threat_url: Option<String>,
+    /// Milliseconds since the epoch.
+    pub checked_at: Option<i64>,
+}
+
+impl RouteStatusMessage {
+    /// `None` for a status this version doesn't know.
+    fn into_check(self) -> Option<SafetyCheck> {
+        let verdict = match self.new_status.as_str() {
+            "Safe" => SafetyVerdict::Safe,
+            "Blocked" => {
+                let reason = self.blocked_reason.unwrap_or_else(|| "Safe Browsing".to_string());
+                match self.findings.filter(|f| !f.is_empty()) {
+                    Some(findings) => SafetyVerdict::Unsafe { reason, findings, complete: true },
+                    None => {
+                        let named = self.threat_url.zip(self.threat_type);
+                        let findings = named.map(|(url, threat)| Finding { url, threat }).into_iter().collect();
+                        SafetyVerdict::Unsafe { reason, findings, complete: false }
+                    }
+                }
+            }
+            _ => return None,
+        };
+        let checked_at = self.checked_at.and_then(DateTime::from_timestamp_millis).unwrap_or_else(Utc::now);
+        Some(SafetyCheck { checked_at, verdict })
+    }
+}
+
+/// What to do with a message once it was handled.
+#[derive(Debug, PartialEq)]
+enum Handled {
+    Done,
+    Unreadable,
+    Retry,
+}
+
+/// Apply one result. The router is told through the outbox.
+async fn handle_route_status(routes: &dyn RouteSafetyRepository, data: &[u8]) -> Handled {
+    let message = match serde_json::from_slice::<RouteStatusMessage>(data) {
+        Ok(message) => message,
+        Err(e) => {
+            warn!("Failed to parse route status message: {}", e);
+            return Handled::Unreadable;
+        }
+    };
+    let Ok(route_id) = uuid::Uuid::parse_str(&message.route_id) else {
+        warn!("Ignoring the check of a route with a malformed id: {}", message.route_id);
+        return Handled::Done;
+    };
+    if message.new_status == "Blocked" {
+        info!("Processing route status: {:?}", message);
+    }
+    let Some(check) = message.into_check() else { return Handled::Done };
+    match routes.apply(route_id, &check).await {
+        Ok(()) => Handled::Done,
+        Err(e) => {
+            error!("Failed to apply a safety check of route {}: {}", route_id, e);
+            Handled::Retry
+        }
+    }
 }
 
 /// RabbitMQ consumer service.
@@ -191,7 +255,7 @@ impl RabbitMqConsumer {
     /// Start the route status consumer (Safe Browsing results).
     pub async fn start_route_status_consumer(
         &self,
-        route_service: Arc<RouteService>,
+        routes: Arc<dyn RouteSafetyRepository>,
         mut shutdown: broadcast::Receiver<()>,
     ) -> anyhow::Result<()> {
         let (channel, mut consumer) = self
@@ -211,49 +275,16 @@ impl RabbitMqConsumer {
                 }
                 delivery = consumer.next() => {
                     if let Some(Ok(delivery)) = delivery {
-                        let data = &delivery.data;
-
-                        match serde_json::from_slice::<RouteStatusMessage>(data) {
-                            Ok(msg) => {
-                                info!("Processing route status: {:?}", msg);
-
-                                if msg.new_status == "Blocked" {
-                                    if let Ok(route_id) = uuid::Uuid::parse_str(&msg.route_id) {
-                                        let reason = msg.blocked_reason.unwrap_or_else(|| "Safe Browsing".to_string());
-                                        let status = RouteStatus::Blocked(BlockedReason::Reasoned(reason));
-
-                                        // apply_safety_status both persists the new status and
-                                        // propagates it to click-router - the actual
-                                        // redirect-serving store. Updating Postgres alone would
-                                        // leave the dashboard showing "Blocked" while click-router
-                                        // keeps redirecting to the unsafe destination.
-                                        if let Err(e) = route_service.apply_safety_status(route_id, status).await {
-                                            error!("Failed to update route status: {}", e);
-                                            let _ = channel
-                                                .basic_nack(
-                                                    delivery.delivery_tag,
-                                                    BasicNackOptions { requeue: true, ..Default::default() },
-                                                )
-                                                .await;
-                                            continue;
-                                        }
-                                    }
-                                }
-
-                                let _ = channel
-                                    .basic_ack(delivery.delivery_tag, BasicAckOptions::default())
-                                    .await;
+                        let tag = delivery.delivery_tag;
+                        let _ = match handle_route_status(routes.as_ref(), &delivery.data).await {
+                            Handled::Done => channel.basic_ack(tag, BasicAckOptions::default()).await,
+                            Handled::Unreadable => {
+                                channel.basic_nack(tag, BasicNackOptions { requeue: false, ..Default::default() }).await
                             }
-                            Err(e) => {
-                                warn!("Failed to parse route status message: {}", e);
-                                let _ = channel
-                                    .basic_nack(
-                                        delivery.delivery_tag,
-                                        BasicNackOptions { requeue: false, ..Default::default() },
-                                    )
-                                    .await;
+                            Handled::Retry => {
+                                channel.basic_nack(tag, BasicNackOptions { requeue: true, ..Default::default() }).await
                             }
-                        }
+                        };
                     }
                 }
             }
@@ -265,5 +296,86 @@ impl RabbitMqConsumer {
     /// Check connection health.
     pub fn is_connected(&self) -> bool {
         self.connection.status().connected()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::domain::entities::ApiError;
+    use crate::domain::traits::MockRouteSafetyRepository;
+    use serde_json::{json, Value};
+
+    const ROUTE: &str = "11111111-1111-1111-1111-111111111111";
+
+    /// What a message makes the API apply.
+    async fn applied(message: Value) -> Option<SafetyCheck> {
+        let seen = Arc::new(std::sync::Mutex::new(None));
+        let mut routes = MockRouteSafetyRepository::new();
+        let store = seen.clone();
+        routes.expect_apply().returning(move |id, check| {
+            assert_eq!(id.to_string(), ROUTE);
+            *store.lock().unwrap() = Some(check.clone());
+            Ok(())
+        });
+        let handled = handle_route_status(&routes, &serde_json::to_vec(&message).unwrap()).await;
+        assert_eq!(handled, Handled::Done);
+        let check = seen.lock().unwrap().take();
+        check
+    }
+
+    fn findings(of: &[(&str, &str)]) -> Findings {
+        of.iter().map(|(url, threat)| Finding { url: url.to_string(), threat: threat.to_string() }).collect()
+    }
+
+    #[tokio::test]
+    async fn every_finding_of_a_result_is_applied() {
+        let check = applied(json!({
+            "route_id": ROUTE, "link": "x", "previous_status": "Active", "new_status": "Blocked",
+            "blocked_reason": "Safe Browsing: MALWARE", "threat_type": "MALWARE", "threat_url": "https://a",
+            "findings": [{ "url": "https://b", "threat": "MALWARE" }, { "url": "https://a", "threat": "MALWARE" }],
+            "checked_at": 1709913600000_i64, "next_check_at": null,
+        }))
+        .await
+        .unwrap();
+        assert_eq!(check.checked_at.timestamp_millis(), 1709913600000);
+        let expected = findings(&[("https://a", "MALWARE"), ("https://b", "MALWARE")]);
+        let reason = "Safe Browsing: MALWARE".to_string();
+        assert_eq!(check.verdict, SafetyVerdict::Unsafe { reason, findings: expected, complete: true });
+    }
+
+    #[tokio::test]
+    async fn an_older_verifier_names_one_threat_or_none() {
+        let named = json!({
+            "route_id": ROUTE, "new_status": "Blocked", "blocked_reason": "Safe Browsing: MALWARE",
+            "threat_type": "MALWARE", "threat_url": "https://a", "checked_at": 1709913600000_i64,
+        });
+        let one = findings(&[("https://a", "MALWARE")]);
+        let reason = "Safe Browsing: MALWARE".to_string();
+        assert_eq!(
+            applied(named).await.unwrap().verdict,
+            SafetyVerdict::Unsafe { reason, findings: one, complete: false }
+        );
+        assert_eq!(
+            applied(json!({ "route_id": ROUTE, "new_status": "Blocked" })).await.unwrap().verdict,
+            SafetyVerdict::Unsafe { reason: "Safe Browsing".into(), findings: findings(&[]), complete: false }
+        );
+    }
+
+    #[tokio::test]
+    async fn passes_are_applied_and_unknown_statuses_are_not() {
+        let safe = json!({ "route_id": ROUTE, "new_status": "Safe", "findings": [] });
+        assert_eq!(applied(safe).await.unwrap().verdict, SafetyVerdict::Safe);
+        assert_eq!(applied(json!({ "route_id": ROUTE, "new_status": "Active" })).await, None);
+        assert_eq!(applied(json!({ "route_id": "not-a-uuid", "new_status": "Safe" })).await, None);
+    }
+
+    #[tokio::test]
+    async fn only_a_failure_to_store_is_retried() {
+        let mut routes = MockRouteSafetyRepository::new();
+        routes.expect_apply().returning(|_, _| Err(ApiError::internal("down")));
+        let message = serde_json::to_vec(&json!({ "route_id": ROUTE, "new_status": "Safe" })).unwrap();
+        assert_eq!(handle_route_status(&routes, &message).await, Handled::Retry);
+        assert_eq!(handle_route_status(&routes, b"not json").await, Handled::Unreadable);
     }
 }

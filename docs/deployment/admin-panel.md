@@ -9,9 +9,10 @@ The admin panel (`ui/admin`) is a separate web app for the people who run Shorta
 
 - users, in total and per plan;
 - routes by how they are served;
+- the routes blocked by a safety check that wait for a decision;
 - the [audit log](/api/#audit-log) of administrators' changes.
 
-From it an administrator can change a user's plan, grant extra features or limits, and block a user or a route. Customers never see it; it uses the [administration endpoints](/api/#administration) of the API.
+From it an administrator can change a user's plan, grant extra features or limits, block a user or a route, and allow a flagged route or keep it blocked. Customers never see it; it uses the [administration endpoints](/api/#administration) of the API.
 
 Only users with the `admin` realm role in Keycloak can use it. The API checks the role on every request, so the panel being reachable gives nobody access. Workspace Owners and Admins are customers, not system administrators: the role is separate.
 

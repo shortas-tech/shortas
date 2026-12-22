@@ -3,6 +3,7 @@ import { BrowserRouter, Link, Route, Routes as Switch } from 'react-router-dom';
 import { AlertCircle, Compass, LogOut, ShieldAlert } from 'lucide-react';
 import Layout, { BrandMark } from './components/Layout';
 import Overview from './pages/Overview';
+import Review from './pages/Review';
 import Users from './pages/Users';
 import UserDetail from './pages/UserDetail';
 import Routes from './pages/Routes';
@@ -32,6 +33,7 @@ export const AdminRoutes: React.FC = () => (
   <Layout>
     <Switch>
       <Route path="/" element={<Overview />} />
+      <Route path="/review" element={<Review />} />
       <Route path="/users" element={<Users />} />
       <Route path="/users/:userId" element={<UserDetail />} />
       <Route path="/routes" element={<Routes />} />

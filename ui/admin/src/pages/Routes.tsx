@@ -33,6 +33,7 @@ const Routes: React.FC = () => {
   const [filter, setFilters] = useFilters();
   const status = filter('status') as RouteStatus | '';
   const [owner, threat, domain, q] = [filter('owner'), filter('threat'), filter('domain'), filter('q')];
+  const allowed = filter('allowed') === 'true';
   const [draft, setDraft] = useState(q);
   const [domainDraft, setDomainDraft] = useState(domain);
   useEffect(() => setDraft(q), [q]);
@@ -43,13 +44,16 @@ const Routes: React.FC = () => {
     error,
     loading,
     pager,
-  } = useUrlPages((cursor) => api.routes({ status, owner, threat, domain, q, cursor }), [status, owner, threat, domain, q]);
+  } = useUrlPages(
+    (cursor) => api.routes({ status, owner, threat, domain, allowed: allowed || undefined, q, cursor }),
+    [status, owner, threat, domain, allowed, q]
+  );
 
-  const hasFilters = Boolean(q || status || threat || domain);
+  const hasFilters = Boolean(q || status || threat || domain || allowed);
   const clearFilters = () => {
     setDraft('');
     setDomainDraft('');
-    setFilters({ q: '', status: '', threat: '', domain: '' });
+    setFilters({ q: '', status: '', threat: '', domain: '', allowed: '' });
   };
 
   return (
@@ -87,13 +91,20 @@ const Routes: React.FC = () => {
             value={domainDraft}
             onChange={(e) => setDomainDraft(e.target.value)}
           />
-          <select aria-label="Status" value={status} onChange={(e) => setFilters({ status: e.target.value })}>
+          <select
+            aria-label="Status"
+            value={allowed ? 'allowed' : status}
+            onChange={({ target: { value } }) =>
+              setFilters(value === 'allowed' ? { status: '', allowed: 'true' } : { status: value, allowed: '' })
+            }
+          >
             <option value="">Any status</option>
             {STATUSES.map((s) => (
               <option key={s} value={s}>
                 {STATUS_LABELS[s]}
               </option>
             ))}
+            <option value="allowed">Allowed although flagged</option>
           </select>
           <button type="submit" className="btn btn-primary">
             Search

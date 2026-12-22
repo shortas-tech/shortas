@@ -9,33 +9,24 @@ import {
   ShieldAlert,
   ShieldCheck,
 } from 'lucide-react';
-import { AdminRoute, api, shortUrl } from '../api';
+import { api, shortUrl } from '../api';
 import { useLoad } from '../components/useLoad';
 import ReasonDialog from '../components/ReasonDialog';
 import AuditHistory from '../components/AuditHistory';
+import { DecisionDialog, Evidence, Outcome, unblockConsequence } from '../components/Safety';
 import { StatusBadge } from './Routes';
-
-/** What unblocking lifts, and what still stops the route after it. */
-function unblockConsequence(r: AdminRoute, safety: boolean, plan: boolean): string {
-  const lifted = [r.adminBlockedAt && "the administrator's block", safety && 'the safety block'].filter(Boolean);
-  const rest = [
-    r.ownerBlocked && 'The route stays stopped until its Owner is unblocked.',
-    plan && 'The route stays suspended by plan.',
-  ].filter(Boolean);
-  return [
-    `Lifts ${lifted.join(' and ')}.`,
-    ...(rest.length > 0 ? rest : ['The route redirects again within a minute.']),
-    ...(safety ? ['The next daily safety check blocks it again if it is still unsafe.'] : []),
-  ].join(' ');
-}
 
 /** One route: how it is served, its blocks and history. */
 const RouteDetail: React.FC = () => {
   const { routeId = '' } = useParams();
   const [round, setRound] = useState(0);
   const route = useLoad(() => api.route(routeId), [routeId, round]);
-  const [dialog, setDialog] = useState<'block' | 'unblock' | null>(null);
-  const [ok, setOk] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<'block' | 'unblock' | 'allow' | 'keep' | null>(null);
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const done = (result: Outcome) => {
+    setOutcome(result);
+    setRound((n) => n + 1);
+  };
 
   if (route.error) {
     return (
@@ -59,7 +50,7 @@ const RouteDetail: React.FC = () => {
   const blockedByAdmin = !!r.adminBlockedAt;
   const safetyBlocked = r.safetyBlocked ?? r.status === 'safety';
   const planSuspended = r.planSuspended ?? r.status === 'plan';
-  const unblockable = blockedByAdmin || safetyBlocked;
+  const allowed = r.safety?.decision === 'allowed';
 
   return (
     <>
@@ -83,7 +74,17 @@ const RouteDetail: React.FC = () => {
                 <ShieldAlert size={15} aria-hidden="true" /> Block route
               </button>
             )}
-            {unblockable && (
+            {safetyBlocked && r.safety?.waitingSince && !blockedByAdmin && (
+              <button type="button" className="btn" onClick={() => setDialog('keep')}>
+                Keep blocked
+              </button>
+            )}
+            {safetyBlocked && (
+              <button type="button" className="btn" onClick={() => setDialog('allow')}>
+                <ShieldCheck size={15} aria-hidden="true" /> Allow route
+              </button>
+            )}
+            {blockedByAdmin && !safetyBlocked && (
               <button type="button" className="btn" onClick={() => setDialog('unblock')}>
                 <ShieldCheck size={15} aria-hidden="true" /> Unblock route
               </button>
@@ -92,10 +93,10 @@ const RouteDetail: React.FC = () => {
         </div>
       </div>
 
-      {ok && (
-        <div className="alert alert-ok" role="status">
-          <CheckCircle2 size={16} aria-hidden="true" />
-          <span>{ok}</span>
+      {outcome && (
+        <div className={outcome.ok ? 'alert alert-ok' : 'alert alert-warn'} role={outcome.ok ? 'status' : 'alert'}>
+          {outcome.ok ? <CheckCircle2 size={16} aria-hidden="true" /> : <AlertCircle size={16} aria-hidden="true" />}
+          <span>{outcome.text}</span>
         </div>
       )}
 
@@ -130,6 +131,23 @@ const RouteDetail: React.FC = () => {
                 <dt>Safety check</dt>
                 <dd>
                   <span className="badge badge-danger">{r.threat ?? 'Blocked'}</span>
+                </dd>
+              </>
+            )}
+            {(safetyBlocked || allowed) && (
+              <>
+                <dt>Flagged addresses</dt>
+                <dd>
+                  <Evidence safety={r.safety} />
+                </dd>
+              </>
+            )}
+            {r.safety?.decision && r.safety.decidedAt && (
+              <>
+                <dt>{allowed ? 'Allowed by administrator' : 'Kept blocked by administrator'}</dt>
+                <dd>
+                  {new Date(r.safety.decidedAt).toLocaleString()} by {r.safety.decidedByEmail ?? r.safety.decidedBy}:{' '}
+                  {r.safety.decisionReason}
                 </dd>
               </>
             )}
@@ -168,8 +186,7 @@ const RouteDetail: React.FC = () => {
           danger
           onConfirm={async (reason) => {
             await api.blockRoute(r.id, reason);
-            setOk('Route blocked');
-            setRound((n) => n + 1);
+            done({ ok: true, text: 'Route blocked' });
           }}
           onClose={() => setDialog(null)}
         />
@@ -177,15 +194,17 @@ const RouteDetail: React.FC = () => {
       {dialog === 'unblock' && (
         <ReasonDialog
           title={`Unblock ${url}`}
-          consequence={unblockConsequence(r, safetyBlocked, planSuspended)}
+          consequence={unblockConsequence(r)}
           action="Unblock route"
           onConfirm={async (reason) => {
             await api.unblockRoute(r.id, reason);
-            setOk('Route unblocked');
-            setRound((n) => n + 1);
+            done({ ok: true, text: 'Route unblocked' });
           }}
           onClose={() => setDialog(null)}
         />
+      )}
+      {(dialog === 'allow' || dialog === 'keep') && (
+        <DecisionDialog route={r} decision={dialog} onDone={done} onClose={() => setDialog(null)} />
       )}
     </>
   );

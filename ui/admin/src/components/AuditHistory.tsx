@@ -16,6 +16,7 @@ export const ACTION_LABELS: Record<string, string> = {
   'user.unblock': 'Unblocked user',
   'route.block': 'Blocked route',
   'route.unblock': 'Unblocked route',
+  'route.keep_blocked': 'Kept route blocked',
 };
 
 export const formatTime = (at: string) => new Date(at).toLocaleString();

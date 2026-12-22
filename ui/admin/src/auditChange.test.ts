@@ -22,6 +22,9 @@ const CASES: [string, unknown, unknown, string[]][] = [
   ['route.block', route, { ...route, adminBlocked: true, adminBlockReason: 'abuse' }, ['Block added']],
   ['route.unblock', { adminBlocked: true, adminBlockReason: 'abuse', status: 'Blocked', statusReason: 'MALWARE' }, route,
     ['Block lifted, its reason was: abuse', 'Safety block lifted: MALWARE']],
+  ['route.keep_blocked', { ...route, status: 'Blocked', decision: null },
+    { ...route, status: 'Blocked', decision: 'kept', decidedFindings: [{ url: 'https://a', threat: 'MALWARE' }] },
+    ['Safety block kept: https://a (MALWARE)']],
   ['domain.verify', { state: 'pending', kept: 1 }, { state: 'verified', kept: 1 }, ['state: pending to verified']],
 ];
 
@@ -48,4 +51,23 @@ it('describes a changed block reason, and nothing when nothing changed', () => {
   ]);
   expect(describeChange(entry({ action: 'user.block', before: blocked, after: blocked }))).toEqual([]);
   expect(describeChange(entry({ action: 'user.plan.set', before: { planId: 'x1' }, after: { planId: 'x2' } }))).toEqual(['x1 to x2']);
+});
+
+it('names what an approval covers, and when one ends', () => {
+  const covered = [{ url: 'https://a', threat: 'MALWARE' }, { url: 'https://b', threat: 'UNWANTED_SOFTWARE' }];
+  const blocked = { ...route, status: 'Blocked', statusReason: 'Safe Browsing: MALWARE', flagged: covered, decision: null, decidedFindings: [] };
+  const allowed = { ...route, flagged: covered, decision: 'allowed', decidedFindings: covered };
+  expect(describeChange(entry({ action: 'route.unblock', before: blocked, after: allowed }))).toEqual([
+    'Safety block lifted: Safe Browsing: MALWARE',
+    'Approved although flagged: https://a (MALWARE)',
+    'Approved although flagged: https://b (UNWANTED_SOFTWARE)',
+  ]);
+  const stopped = { ...route, adminBlocked: true, adminBlockReason: 'abuse', decision: null, decidedFindings: [] };
+  expect(describeChange(entry({ action: 'route.block', before: { ...allowed, decidedFindings: covered.slice(0, 1) }, after: stopped }))).toEqual([
+    'Block added',
+    'Approval ended: https://a (MALWARE)',
+  ]);
+  expect(describeChange(entry({ action: 'route.keep_blocked', before: blocked, after: { ...blocked, decision: 'kept' } }))).toEqual([
+    'Safety block kept, with no address flagged',
+  ]);
 });

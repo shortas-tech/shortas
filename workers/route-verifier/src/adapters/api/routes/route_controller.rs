@@ -259,95 +259,30 @@ pub async fn trigger_verification(req: &mut Request, depot: &mut Depot, res: &mu
         }
     };
 
-    let previous_status = route.status.clone();
     let now = Utc::now();
+    let next_check = now + Duration::hours(if result.is_safe() { 24 } else { 1 });
+    let message = RouteStatusChangedMessage::new(&route, &result, now, next_check);
 
-    if !result.is_safe {
-        // URL is unsafe - block the route
-        let threat_type = result.first_threat_type().unwrap_or("UNKNOWN");
-        let threat_url = result.first_threat_url();
-        let reason = format!("Safe Browsing: {}", threat_type);
-
-        info!(
-            "Route {} flagged as unsafe: {} - blocking",
-            id, reason
-        );
-
-        // Update local status
-        if let Err(e) = app_state
-            .route_store
-            .update_route_status(&id, "Blocked", Some(&reason))
-            .await
-        {
+    if let Some(reason) = &message.blocked_reason {
+        info!("Route {} flagged as unsafe: {} - blocking", id, reason);
+        if let Err(e) = app_state.route_store.update_route_status(&id, "Blocked", Some(reason)).await {
             res.status_code(StatusCode::INTERNAL_SERVER_ERROR);
             res.render(Json(ErrorResponse::internal(&e.to_string())));
             return;
         }
+    }
+    if let Err(e) = app_state.route_store.update_safety_check_timestamps(&id, now, next_check).await {
+        res.status_code(StatusCode::INTERNAL_SERVER_ERROR);
+        res.render(Json(ErrorResponse::internal(&e.to_string())));
+        return;
+    }
+    app_state.publish(&message).await;
+    info!("Route {} verification complete (safe: {})", id, result.is_safe());
 
-        // Update timestamps
-        let next_check = now + Duration::hours(1); // Recheck blocked routes in 1 hour
-        if let Err(e) = app_state
-            .route_store
-            .update_safety_check_timestamps(&id, now, next_check)
-            .await
-        {
-            res.status_code(StatusCode::INTERNAL_SERVER_ERROR);
-            res.render(Json(ErrorResponse::internal(&e.to_string())));
-            return;
-        }
-
-        // Publish status change to RabbitMQ
-        if let Some(ref publisher) = app_state.rabbitmq_publisher {
-            publisher
-                .publish_route_status_changed(&RouteStatusChangedMessage {
-                    route_id: id.clone(),
-                    link: route.link.clone(),
-                    owner_id: route.owner_id.clone(),
-                    workspace_id: route.workspace_id.clone(),
-                    previous_status,
-                    new_status: "Blocked".to_string(),
-                    blocked_reason: Some(reason),
-                    threat_type: Some(threat_type.to_string()),
-                    threat_url: threat_url.map(|s| s.to_string()),
-                    checked_at: now.timestamp_millis(),
-                    next_check_at: Some(next_check.timestamp_millis()),
-                })
-                .await;
-        }
-
-        // Get updated route
-        match app_state.route_store.get_route(&id).await {
-            Ok(Some(updated)) => {
-                res.render(Json(RouteDto::from(updated)));
-            }
-            _ => {
-                res.render(Json(RouteDto::from(route)));
-            }
-        }
-    } else {
-        // URL is safe
-        let next_check = now + Duration::hours(24);
-        if let Err(e) = app_state
-            .route_store
-            .update_safety_check_timestamps(&id, now, next_check)
-            .await
-        {
-            res.status_code(StatusCode::INTERNAL_SERVER_ERROR);
-            res.render(Json(ErrorResponse::internal(&e.to_string())));
-            return;
-        }
-
-        info!("Route {} verification complete: safe", id);
-
-        // Get updated route
-        match app_state.route_store.get_route(&id).await {
-            Ok(Some(updated)) => {
-                res.render(Json(RouteDto::from(updated)));
-            }
-            _ => {
-                res.render(Json(RouteDto::from(route)));
-            }
-        }
+    // Get updated route
+    match app_state.route_store.get_route(&id).await {
+        Ok(Some(updated)) => res.render(Json(RouteDto::from(updated))),
+        _ => res.render(Json(RouteDto::from(route))),
     }
 }
 
@@ -356,7 +291,7 @@ mod tests {
     use super::*;
     use crate::adapters::safe_browsing::SafeBrowsingClient;
     use crate::settings::SafeBrowsingSettings;
-    use crate::test_support::{MemoryRouteStore, SafeBrowsingMock};
+    use crate::test_support::{MemoryRouteStore, RecordingPublisher, SafeBrowsingMock};
     use salvo::test::{ResponseExt, TestClient};
 
     struct InjectState(Arc<AppState>);
@@ -368,13 +303,17 @@ mod tests {
         }
     }
 
-    async fn verify(store: &MemoryRouteStore, safe_browsing: &SafeBrowsingMock) -> (StatusCode, serde_json::Value) {
+    async fn verify(
+        store: &MemoryRouteStore,
+        safe_browsing: &SafeBrowsingMock,
+        publisher: &RecordingPublisher,
+    ) -> (StatusCode, serde_json::Value) {
         let client = SafeBrowsingClient::new(&SafeBrowsingSettings {
             base_url: safe_browsing.uri(),
             timeout_seconds: 5,
             self_test_url: SafeBrowsingMock::TEST_URL.to_string(),
         });
-        let state = Arc::new(AppState::new(Box::new(store.clone()), None, client));
+        let state = Arc::new(AppState::new(Box::new(store.clone()), Some(Arc::new(publisher.clone())), client));
         let service = Service::new(Router::new().hoop(InjectState(state)).push(api_routes()));
         let mut res = TestClient::post("http://localhost/routes/r/verify").send(&service).await;
         (res.status_code.unwrap(), res.take_json().await.unwrap())
@@ -384,15 +323,17 @@ mod tests {
     async fn verify_reports_safe_and_unsafe_routes() {
         let safe_browsing = SafeBrowsingMock::ready().await;
         safe_browsing.flag("https://bad.example.com").await;
+        let publisher = RecordingPublisher::default();
 
         let safe = MemoryRouteStore::with(&[("r", &["https://good.example.com"])]);
-        let (status, body) = verify(&safe, &safe_browsing).await;
+        let (status, body) = verify(&safe, &safe_browsing, &publisher).await;
         assert_eq!((status, &body["status"]), (StatusCode::OK, &"Active".into()));
         assert!(safe.get("r").last_safety_check.is_some());
 
         let bad = MemoryRouteStore::with(&[("r", &["https://bad.example.com"])]);
-        let (status, body) = verify(&bad, &safe_browsing).await;
+        let (status, body) = verify(&bad, &safe_browsing, &publisher).await;
         assert_eq!((status, &body["status"]), (StatusCode::OK, &"Blocked".into()));
+        assert_eq!(publisher.sent(), [("r".into(), "Safe".into(), 0), ("r".into(), "Blocked".into(), 1)]);
     }
 
     #[tokio::test]
@@ -403,9 +344,11 @@ mod tests {
 
         for safe_browsing in [not_ready, failing] {
             let store = MemoryRouteStore::with(&[("r", &["https://example.com"])]);
-            let (status, _) = verify(&store, &safe_browsing).await;
+            let publisher = RecordingPublisher::default();
+            let (status, _) = verify(&store, &safe_browsing, &publisher).await;
             assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
             assert_eq!(store.get("r").last_safety_check, None);
+            assert!(publisher.sent().is_empty());
         }
     }
 }

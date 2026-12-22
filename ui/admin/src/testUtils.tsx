@@ -2,7 +2,7 @@ import React from 'react';
 import { render } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { AdminRoutes } from './App';
-import { AdminRoute, AdminUserDetail, AuditEntry, Overview, Plan, UserPlan } from './api';
+import { AdminRoute, AdminUserDetail, AuditEntry, Overview, Plan, RouteSafety, UserPlan } from './api';
 
 /** Renders the admin pages at `path`. */
 export const renderAt = (path: string) =>
@@ -27,6 +27,7 @@ export const overview = (): Overview => ({
   workspaces: 150,
   domains: 40,
   routes: { total: 1000, active: 964, safety: 4, admin: 2, plan: 30 },
+  waitingForReview: 3,
   generatedAt: '2026-12-18T10:00:00Z',
 });
 
@@ -77,6 +78,23 @@ export const route = (over: Partial<AdminRoute> = {}): AdminRoute => ({
   createdAt: '2026-12-01T00:00:00Z',
   ...over,
 });
+
+export const MALWARE = { url: 'https://shop.example/a', threat: 'MALWARE' };
+
+export const safety = (over: Partial<RouteSafety> = {}): RouteSafety => ({
+  findings: [MALWARE],
+  flaggedSince: '2026-12-17T09:00:00Z',
+  lastCheckedAt: '2026-12-18T09:00:00Z',
+  clearedAt: null,
+  waitingSince: '2026-12-17T09:00:00Z',
+  decision: null,
+  decidedFindings: [],
+  ...over,
+});
+
+/** A route blocked by a safety check that waits for a decision. */
+export const flaggedRoute = (over: Partial<AdminRoute> = {}, evidence: Partial<RouteSafety> = {}): AdminRoute =>
+  route({ status: 'safety', safetyBlocked: true, threat: 'MALWARE', safety: safety(evidence), ...over });
 
 export const entry = (over: Partial<AuditEntry> = {}): AuditEntry => ({
   id: 'a1',

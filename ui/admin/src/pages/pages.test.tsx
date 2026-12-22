@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { BrowserRouter } from 'react-router-dom';
 import { AdminRoutes } from '../App';
 import { AdminRoute, api, Page } from '../api';
-import { entry, overview, page, PLANS, renderAt, route, userDetail, userPlan } from '../testUtils';
+import { entry, flaggedRoute, MALWARE, overview, page, PLANS, renderAt, route, userDetail, userPlan } from '../testUtils';
 
 jest.mock('../config/keycloak', () => ({
   currentUser: () => ({ id: 'admin-1', email: 'alice@shortas.com' }),
@@ -14,7 +14,7 @@ jest.mock('../api', () => {
   const actual = jest.requireActual('../api');
   const fns = [
     'overview', 'users', 'user', 'userPlan', 'plans', 'setPlan', 'setGrant', 'deleteGrant', 'blockUser',
-    'unblockUser', 'routes', 'route', 'blockRoute', 'unblockRoute', 'audit',
+    'unblockUser', 'routes', 'route', 'blockRoute', 'unblockRoute', 'audit', 'reviews', 'keepBlocked',
   ];
   return { ...actual, api: Object.fromEntries(fns.map((f) => [f, jest.fn()])) };
 });
@@ -30,7 +30,8 @@ beforeEach(() => {
   mocked.routes.mockResolvedValue(page([route()]));
   mocked.route.mockResolvedValue(route());
   mocked.audit.mockResolvedValue(page([]));
-  for (const write of ['setPlan', 'setGrant', 'deleteGrant', 'blockUser', 'unblockUser', 'blockRoute', 'unblockRoute'] as const) {
+  mocked.reviews.mockResolvedValue(page([flaggedRoute()]));
+  for (const write of ['setPlan', 'setGrant', 'deleteGrant', 'blockUser', 'unblockUser', 'blockRoute', 'unblockRoute', 'keepBlocked'] as const) {
     mocked[write].mockResolvedValue(undefined);
   }
 });
@@ -55,6 +56,9 @@ describe('Overview', () => {
     expect(within(rowOf('Suspended by plan')).getByText('30')).toBeInTheDocument();
     expect(screen.getByText('Blocked by administrator').closest('a')).toHaveAttribute('href', '/routes?status=admin');
     expect(screen.getByText('Free').closest('a')).toHaveAttribute('href', '/users?plan=p-free');
+    const waiting = screen.getByText('Waiting for review').closest('a') as HTMLElement;
+    expect(waiting).toHaveAttribute('href', '/review');
+    expect(within(waiting).getByText('3')).toBeInTheDocument();
   });
 
   it('pages the plans when there are many', async () => {
@@ -447,6 +451,18 @@ describe('Routes', () => {
     expect(field).toHaveValue('');
   });
 
+  it('filters to allowed routes instead of a status', async () => {
+    renderAt('/routes?status=safety');
+    const status = await screen.findByLabelText('Status');
+    fireEvent.change(status, { target: { value: 'allowed' } });
+    await waitFor(() => expect(mocked.routes).toHaveBeenLastCalledWith(expect.objectContaining({ allowed: true, status: '' })));
+    expect(status).toHaveValue('allowed');
+    fireEvent.change(status, { target: { value: 'plan' } });
+    await waitFor(() =>
+      expect(mocked.routes).toHaveBeenLastCalledWith(expect.objectContaining({ allowed: undefined, status: 'plan' }))
+    );
+  });
+
   it("tells a blocked Owner from an administrator's block", async () => {
     const adminBlockedAt = '2026-12-18T09:00:00Z';
     mocked.routes.mockResolvedValue(
@@ -495,23 +511,24 @@ describe('Routes', () => {
     );
   });
 
-  const openUnblock = async (over: Partial<AdminRoute>) => {
+  const openUnblock = async (over: Partial<AdminRoute>, action = 'Unblock route') => {
     mocked.route.mockResolvedValue(route(over));
     renderAt('/routes/11111111-1111-1111-1111-111111111111');
-    fireEvent.click(await screen.findByRole('button', { name: 'Unblock route' }));
+    fireEvent.click(await screen.findByRole('button', { name: action }));
     return screen.getByRole('dialog');
   };
 
-  it('unblocks a safety block, which can come back', async () => {
-    const dialog = await openUnblock({ status: 'safety', safetyBlocked: true, threat: 'MALWARE' });
+  it('allows a safety block of which nothing is known, which can come back', async () => {
+    const dialog = await openUnblock({ status: 'safety', safetyBlocked: true, threat: 'MALWARE' }, 'Allow route');
+    expect(screen.queryByRole('button', { name: 'Unblock route' })).not.toBeInTheDocument();
     expect(screen.getByText('Blocked by safety check: MALWARE')).toBeInTheDocument();
     expect(dialog).toHaveTextContent(
-      'Lifts the safety block. The route redirects again within a minute. The next daily safety check blocks it again'
+      'Lifts the safety block. The route redirects again within a minute. What was flagged is not known, so nothing is approved: the next check may block the route again.'
     );
   });
 
-  it('unblocks a safety block under a plan suspension, which stays', async () => {
-    const dialog = await openUnblock({ status: 'plan', planSuspended: true, safetyBlocked: true });
+  it('allows a safety block under a plan suspension, which stays', async () => {
+    const dialog = await openUnblock({ status: 'plan', planSuspended: true, safetyBlocked: true }, 'Allow route');
     expect(dialog).toHaveTextContent('Lifts the safety block. The route stays suspended by plan.');
     expect(dialog).not.toHaveTextContent('redirects again');
   });
@@ -533,6 +550,143 @@ describe('Routes', () => {
     renderAt('/routes/11111111-1111-1111-1111-111111111111');
     expect(await screen.findByText(/Suspended by the Owner's plan/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Unblock route' })).not.toBeInTheDocument();
+  });
+});
+
+describe('Safety decisions on the route page', () => {
+  const open = (r: AdminRoute) => {
+    mocked.route.mockResolvedValue(r);
+    renderAt(`/routes/${r.id}`);
+  };
+  const reasoned = (reason: string) => fireEvent.change(screen.getByLabelText('Reason'), { target: { value: reason } });
+
+  it('allows exactly the addresses shown', async () => {
+    open(flaggedRoute());
+    expect(await screen.findByText(MALWARE.url)).toBeInTheDocument();
+    expect(screen.getByText(MALWARE.url).closest('a')).toBeNull();
+    expect(screen.getByText(/Flagged since .*Last checked/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Allow route' }));
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveTextContent('are approved for this route although they are flagged');
+    expect(within(dialog).getByText(MALWARE.url)).toBeInTheDocument();
+    expect(within(dialog).getByText('MALWARE')).toBeInTheDocument();
+    reasoned('false positive');
+    confirm('Allow route');
+    await waitFor(() => expect(mocked.unblockRoute).toHaveBeenCalledWith(route().id, 'false positive', [MALWARE]));
+    expect(await screen.findByText('Allowed https://go.acme.com/spring')).toBeInTheDocument();
+  });
+
+  it("lifts both blocks with one Allow, and says so", async () => {
+    open(flaggedRoute({ status: 'admin', adminBlockedAt: '2026-12-18T09:00:00Z', adminBlockedBy: 'admin-1' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Allow route' }));
+    expect(screen.getByRole('dialog')).toHaveTextContent("Lifts the administrator's block and the safety block.");
+    expect(screen.queryByRole('button', { name: 'Unblock route' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Keep blocked' })).not.toBeInTheDocument();
+  });
+
+  it('shows an approval with who gave it and why', async () => {
+    open(route({
+      safety: { ...flaggedRoute().safety!, waitingSince: null, decision: 'allowed', decidedFindings: [MALWARE],
+        decidedBy: 'admin-1', decidedByEmail: 'alice@shortas.com', decidedAt: '2026-12-18T10:00:00Z', decisionReason: 'our own test page' },
+    }));
+    expect(await screen.findByText('Allowed by administrator')).toBeInTheDocument();
+    expect(screen.getByText(/by alice@shortas.com: our own test page/)).toBeInTheDocument();
+    expect(screen.getByText(MALWARE.url)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Allow route' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Block route' })).toBeInTheDocument();
+  });
+
+  it('sends no findings once the address is clear', async () => {
+    open(flaggedRoute({}, { clearedAt: '2026-12-18T09:00:00Z' }));
+    expect(await screen.findByText('No longer flagged')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Allow route' }));
+    expect(screen.getByRole('dialog')).toHaveTextContent('Nothing is flagged any more.');
+    reasoned('fixed by the owner');
+    confirm('Allow route');
+    await waitFor(() => expect(mocked.unblockRoute).toHaveBeenCalledWith(route().id, 'fixed by the owner', []));
+  });
+});
+
+describe('Review', () => {
+  const decide = async (button: string) => {
+    fireEvent.click(await screen.findByRole('button', { name: button }));
+    return screen.getByRole('dialog');
+  };
+  const reasoned = (reason: string) => fireEvent.change(screen.getByLabelText('Reason'), { target: { value: reason } });
+
+  it('lists what waits with its evidence, and no link to a flagged address', async () => {
+    const waitingSince = new Date(Date.now() - 3 * 3_600_000 - 1000).toISOString();
+    const both = [MALWARE, { url: MALWARE.url, threat: 'UNWANTED_SOFTWARE' }];
+    mocked.reviews.mockResolvedValue(page([flaggedRoute({ planSuspended: true, status: 'plan' }, { waitingSince, findings: both })]));
+    renderAt('/review');
+    const row = within((await screen.findByText('https://go.acme.com/spring')).closest('tr') as HTMLElement);
+    expect(row.getAllByText(MALWARE.url)).toHaveLength(1);
+    expect(row.getByText('MALWARE')).toBeInTheDocument();
+    expect(row.getByText('UNWANTED_SOFTWARE')).toBeInTheDocument();
+    expect(row.getByText('3 hours')).toBeInTheDocument();
+    expect(row.getByText('Also suspended by plan')).toBeInTheDocument();
+    expect(row.getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual([`/routes/${route().id}`, '/users/u1']);
+    expect(screen.getByRole('link', { name: 'Review' })).toHaveAttribute('href', '/review');
+  });
+
+  it('says when nothing needs review', async () => {
+    mocked.reviews.mockResolvedValue(page([]));
+    renderAt('/review');
+    expect(await screen.findByText('Nothing needs review.')).toBeInTheDocument();
+  });
+
+  it('pages, and shows what is no longer flagged or not known', async () => {
+    mocked.reviews.mockImplementation(async ({ cursor }) =>
+      cursor
+        ? page([flaggedRoute({ id: '2', link: 'old' }, { findings: [], flaggedSince: null, lastCheckedAt: null })])
+        : page([flaggedRoute({}, { clearedAt: '2026-12-18T09:00:00Z' })], 'c1')
+    );
+    renderAt('/review');
+    expect(await screen.findByText('No longer flagged')).toBeInTheDocument();
+    expect(screen.getByText(/Flagged before:/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(await screen.findByText(/^Not known/)).toBeInTheDocument();
+    expect(mocked.reviews).toHaveBeenLastCalledWith({ cursor: 'c1' });
+  });
+
+  it('keeps a route blocked for a reason, then loads the queue again', async () => {
+    renderAt('/review');
+    const dialog = await decide('Keep blocked');
+    expect(dialog).toHaveTextContent('stays blocked and leaves the review queue');
+    expect(within(dialog).getByText(MALWARE.url)).toBeInTheDocument();
+    confirm('Keep blocked');
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Enter a reason');
+    expect(mocked.keepBlocked).not.toHaveBeenCalled();
+    mocked.reviews.mockResolvedValue(page([]));
+    reasoned('phishing kit');
+    confirm('Keep blocked');
+    expect(await screen.findByText('Nothing needs review.')).toBeInTheDocument();
+    expect(mocked.keepBlocked).toHaveBeenCalledWith(route().id, 'phishing kit', [MALWARE]);
+    expect(screen.getByRole('status')).toHaveTextContent('Kept https://go.acme.com/spring blocked');
+  });
+
+  it('shows the current addresses when a decision is out of date', async () => {
+    renderAt('/review');
+    await decide('Allow');
+    mocked.unblockRoute.mockRejectedValue({ response: { status: 409, data: { message: 'The flagged addresses have changed' } } });
+    const second = { url: 'https://other.example/b', threat: 'MALWARE' };
+    mocked.reviews.mockResolvedValue(page([flaggedRoute({}, { findings: [MALWARE, second] })]));
+    reasoned('looks fine');
+    confirm('Allow route');
+    expect(await screen.findByText(second.url)).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Nothing was changed on https://go.acme.com/spring. The flagged addresses have changed.'
+    );
+  });
+
+  it('keeps the dialog open when the request fails', async () => {
+    renderAt('/review');
+    const dialog = await decide('Allow');
+    mocked.unblockRoute.mockRejectedValue({ response: { status: 500, data: { message: 'Database down' } } });
+    reasoned('looks fine');
+    confirm('Allow route');
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Database down');
   });
 });
 

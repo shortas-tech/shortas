@@ -12,7 +12,7 @@ use super::plan_admin::{body, require_admin, user_param};
 use super::plans::uuid_param;
 use super::plans::respond;
 use crate::application::services::BlockedUsers;
-use crate::domain::entities::{Actor, ApiError, AuditTarget, Result};
+use crate::domain::entities::{Actor, ApiError, AuditTarget, Finding, Findings, Result};
 use crate::domain::traits::{
     AdminRepository, AuditFilters, Cursor, DomainFilter, EffectiveStatus, Overview, RouteFiltersAdmin, UserFilters,
 };
@@ -68,8 +68,10 @@ pub fn admin_controller() -> Router {
                 .get(get_route)
                 .options(cors_preflight)
                 .push(Router::with_path("block").post(block_route).options(cors_preflight))
-                .push(Router::with_path("unblock").post(unblock_route).options(cors_preflight)),
+                .push(Router::with_path("unblock").post(unblock_route).options(cors_preflight))
+                .push(Router::with_path("keep-blocked").post(keep_route_blocked).options(cors_preflight)),
         )
+        .push(Router::with_path("reviews").get(list_reviews).options(cors_preflight))
         .push(Router::with_path("users").get(list_users).options(cors_preflight))
         .push(
             Router::with_path("users/{user_id}")
@@ -143,8 +145,9 @@ pub async fn get_user(req: &mut Request, depot: &mut Depot, res: &mut Response) 
 
 /// Main routes of every workspace, newest first. Filters: `status` (active,
 /// safety, admin or plan), `threat` (such as MALWARE), `owner` (user id),
-/// `domain` (domain name or id), `q` (part of the short URL or destination), and
-/// `cursor` from the previous page.
+/// `domain` (domain name or id), `allowed` (true for routes an administrator
+/// allowed although they are flagged), `q` (part of the short URL or
+/// destination), and `cursor` from the previous page.
 #[endpoint(operation_id = "admin_list_routes", summary = "List routes", tags("Admin"))]
 pub async fn list_routes(req: &mut Request, depot: &mut Depot, res: &mut Response) {
     let result = async {
@@ -160,11 +163,26 @@ pub async fn list_routes(req: &mut Request, depot: &mut Depot, res: &mut Respons
             threat: text(req, "threat"),
             owner_id: text(req, "owner"),
             domain: text(req, "domain").map(|d| DomainFilter::parse(&d)),
+            allowed: flag(req, "allowed")?,
             q: text(req, "q"),
             cursor: cursor(req)?,
             limit: limit(req),
         };
         services(depot)?.repo.routes(filters).await
+    }
+    .await;
+    respond(res, result);
+}
+
+/// Main routes whose safety block waits for an administrator's decision,
+/// longest first, with what was flagged. Routes an administrator stopped,
+/// themselves or through their Owner, are left out. `cursor` from the
+/// previous page.
+#[endpoint(operation_id = "admin_list_reviews", summary = "List safety blocks to review", tags("Admin"))]
+pub async fn list_reviews(req: &mut Request, depot: &mut Depot, res: &mut Response) {
+    let result = async {
+        require_admin(depot)?;
+        services(depot)?.repo.reviews(cursor(req)?, limit(req)).await
     }
     .await;
     respond(res, result);
@@ -249,14 +267,46 @@ pub async fn block_route(req: &mut Request, depot: &mut Depot, res: &mut Respons
     no_content(res, result);
 }
 
+/// Body of a decision on a safety block: why, and the findings it was made on,
+/// as in the route's `safety.findings`; empty if nothing is flagged any more.
+#[derive(Debug, serde::Deserialize, ToSchema)]
+pub struct ReviewBody {
+    pub reason: String,
+    #[salvo(schema(value_type = Option<Vec<Finding>>))]
+    pub findings: Option<Findings>,
+}
+
+async fn admin_with_review(req: &mut Request, depot: &Depot) -> Result<(Actor, Option<Findings>)> {
+    let admin = require_admin(depot)?;
+    let ReviewBody { reason, findings } = body(req).await?;
+    Ok((admin.with_reason(&reason)?, findings))
+}
+
+/// Decide that a safety block stays: the route leaves the review queue until a
+/// check finds another threat, or none any more. 409 if `findings` are not
+/// the current ones.
+#[endpoint(operation_id = "admin_keep_route_blocked", summary = "Keep a safety block", tags("Admin"))]
+pub async fn keep_route_blocked(req: &mut Request, depot: &mut Depot, res: &mut Response) {
+    let result = async {
+        let (admin, findings) = admin_with_review(req, depot).await?;
+        let id = uuid_param(req, "route_id", "route")?;
+        let findings = findings.ok_or_else(|| ApiError::validation("findings are required"))?;
+        services(depot)?.repo.keep_blocked(id, findings, &admin).await
+    }
+    .await;
+    no_content(res, result);
+}
+
 /// Lift an administrator's block and any safety block. A plan suspension
-/// stays; the next safety check blocks the route again if it is still unsafe.
+/// stays. With a safety block, `findings` is required: later checks that find
+/// only those threats don't block the route again. 409 if they are not the
+/// current ones.
 #[endpoint(operation_id = "admin_unblock_route", summary = "Unblock a route", tags("Admin"))]
 pub async fn unblock_route(req: &mut Request, depot: &mut Depot, res: &mut Response) {
     let result = async {
-        let admin = admin_with_reason(req, depot).await?;
+        let (admin, findings) = admin_with_review(req, depot).await?;
         let id = uuid_param(req, "route_id", "route")?;
-        services(depot)?.repo.unblock_route(id, &admin).await
+        services(depot)?.repo.unblock_route(id, findings, &admin).await
     }
     .await;
     no_content(res, result);
@@ -471,9 +521,11 @@ pub(crate) mod tests {
             .times(1)
             .returning(|_, _| Ok(()));
         repo.expect_unblock_route()
-            .withf(move |id, by| *id == route && by.reason.as_deref() == Some("false positive"))
+            .withf(move |id, findings, by| {
+                *id == route && findings.is_none() && by.reason.as_deref() == Some("false positive")
+            })
             .times(1)
-            .returning(|_, _| Ok(()));
+            .returning(|_, _, _| Ok(()));
         let service = admin_router(profile("admin", true), repo);
         let res = post(format!("{BASE}/routes/{route}/block"), serde_json::json!({ "reason": "  phishing report " }))
             .send(&service)
@@ -483,6 +535,53 @@ pub(crate) mod tests {
             .send(&service)
             .await;
         assert_eq!(res.status_code, Some(StatusCode::NO_CONTENT));
+    }
+
+    #[tokio::test]
+    async fn decisions_pass_what_was_reviewed_and_report_conflicts() {
+        let route = uuid::Uuid::new_v4();
+        let reviewed = serde_json::json!([{ "url": "https://a", "threat": "MALWARE" }]);
+        let expected: Findings = serde_json::from_value(reviewed.clone()).unwrap();
+        let mut repo = MockAdminRepository::new();
+        let on = expected.clone();
+        repo.expect_keep_blocked()
+            .withf(move |id, findings, by| *id == route && *findings == on && by.reason.as_deref() == Some("phishing kit"))
+            .times(1)
+            .returning(|_, _, _| Ok(()));
+        repo.expect_unblock_route()
+            .withf(move |id, findings, _| *id == route && findings.as_ref() == Some(&expected))
+            .times(1)
+            .returning(|_, _, _| Err(ApiError::conflict("The flagged addresses have changed")));
+        let service = admin_router(profile("admin", true), repo);
+        let body = serde_json::json!({ "reason": "phishing kit", "findings": reviewed });
+        let res = post(format!("{BASE}/routes/{route}/keep-blocked"), body.clone()).send(&service).await;
+        assert_eq!(res.status_code, Some(StatusCode::NO_CONTENT));
+        let res = post(format!("{BASE}/routes/{route}/unblock"), body).send(&service).await;
+        assert_eq!(res.status_code, Some(StatusCode::CONFLICT));
+
+        for bad in [
+            serde_json::json!({ "reason": "x" }),
+            serde_json::json!({ "reason": " ", "findings": [] }),
+            serde_json::json!({ "reason": "x", "findings": [{ "url": "https://a" }] }),
+        ] {
+            let res = post(format!("{BASE}/routes/{route}/keep-blocked"), bad.clone()).send(&service).await;
+            assert_eq!(res.status_code, Some(StatusCode::BAD_REQUEST), "{bad}");
+        }
+    }
+
+    #[tokio::test]
+    async fn reviews_are_paged() {
+        let at = Cursor { at: DateTime::from_timestamp_micros(1_700_000_000_123_456).unwrap(), id: uuid::Uuid::new_v4() };
+        let mut repo = MockAdminRepository::new();
+        repo.expect_reviews()
+            .withf(move |cursor, limit| *cursor == Some(at) && *limit == 20)
+            .returning(|_, _| Ok(Page { items: vec![], next_cursor: Some("next".into()) }));
+        let service = admin_router(profile("admin", true), repo);
+        let mut res = TestClient::get(format!("{BASE}/reviews?limit=20&cursor={}", at.encode())).send(&service).await;
+        assert_eq!(res.status_code, Some(StatusCode::OK));
+        assert_eq!(res.take_json::<Value>().await.unwrap()["nextCursor"], "next");
+        let res = TestClient::get(format!("{BASE}/reviews?cursor=nope")).send(&service).await;
+        assert_eq!(res.status_code, Some(StatusCode::BAD_REQUEST));
     }
 
     #[tokio::test]
@@ -508,7 +607,7 @@ pub(crate) mod tests {
     async fn route_blocks_are_for_admins_only() {
         let route = uuid::Uuid::new_v4();
         let service = admin_router(profile("owner", false), MockAdminRepository::new());
-        for action in ["block", "unblock"] {
+        for action in ["block", "unblock", "keep-blocked"] {
             let res = post(format!("{BASE}/routes/{route}/{action}"), serde_json::json!({ "reason": "mine" }))
                 .send(&service)
                 .await;
@@ -545,6 +644,7 @@ pub(crate) mod tests {
             workspaces: 150,
             domains: 40,
             routes: crate::domain::traits::RouteCounts { total: 1000, active: 964, safety: 4, admin: 2, plan: 30 },
+            waiting_for_review: 3,
             generated_at: Utc::now(),
         }
     }
@@ -563,6 +663,7 @@ pub(crate) mod tests {
             assert_eq!(body["usersByPlan"][1]["users"], 15);
             assert_eq!(body["routes"]["active"], 964);
             assert_eq!(body["routes"]["admin"], 2);
+            assert_eq!(body["waitingForReview"], 3);
         }
     }
 
@@ -639,10 +740,10 @@ pub(crate) mod tests {
         }
         let mut repo = MockAdminRepository::new();
         repo.expect_routes()
-            .withf(|f| f.threat.as_deref() == Some("MALWARE") && f.q.as_deref() == Some("sale") && matches!(f.domain, Some(DomainFilter::Id(_))))
+            .withf(|f| f.threat.as_deref() == Some("MALWARE") && f.allowed == Some(true) && f.q.as_deref() == Some("sale") && matches!(f.domain, Some(DomainFilter::Id(_))))
             .returning(|_| Ok(Page { items: vec![], next_cursor: None }));
         let service = admin_router(profile("admin", true), repo);
-        let res = TestClient::get(format!("{BASE}/routes?threat=MALWARE&q=sale&domain={}", uuid::Uuid::new_v4()))
+        let res = TestClient::get(format!("{BASE}/routes?threat=MALWARE&allowed=true&q=sale&domain={}", uuid::Uuid::new_v4()))
             .send(&service)
             .await;
         assert_eq!(res.status_code, Some(StatusCode::OK));
@@ -653,7 +754,7 @@ pub(crate) mod tests {
         let service = admin_router(profile("admin", true), repo);
         let res = TestClient::get(format!("{BASE}/routes?domain=go.acme.com")).send(&service).await;
         assert_eq!(res.status_code, Some(StatusCode::OK));
-        for bad in ["status=blocked", "cursor=1_x"] {
+        for bad in ["status=blocked", "allowed=yes", "cursor=1_x"] {
             let res = TestClient::get(format!("{BASE}/routes?{bad}")).send(&service).await;
             assert_eq!(res.status_code, Some(StatusCode::BAD_REQUEST), "{bad}");
         }

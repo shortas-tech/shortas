@@ -9,7 +9,7 @@ use salvo::oapi::ToSchema;
 use serde::Serialize;
 use uuid::Uuid;
 
-use crate::domain::entities::{Actor, ApiError, AuditEntry, Result};
+use crate::domain::entities::{Actor, ApiError, AuditEntry, Findings, Result, RouteSafety};
 
 /// One page of a list, and where the next one starts.
 #[derive(Debug, Clone, PartialEq, Serialize, ToSchema)]
@@ -103,6 +103,8 @@ pub struct Overview {
     pub workspaces: i64,
     pub domains: i64,
     pub routes: RouteCounts,
+    /// Safety blocks no administrator has decided on (see `reviews`).
+    pub waiting_for_review: i64,
     pub generated_at: DateTime<Utc>,
 }
 
@@ -189,6 +191,9 @@ pub struct AdminRoute {
     /// The safety check's threat type, such as `MALWARE`, while its block
     /// stands; may be absent even then.
     pub threat: Option<String>,
+    /// The evidence for the safety block, or for allowing the route anyway.
+    /// Absent without either.
+    pub safety: Option<RouteSafety>,
     /// The route or its domain is suspended by plan, whatever else stops it.
     pub plan_suspended: bool,
     pub admin_blocked_at: Option<DateTime<Utc>>,
@@ -229,6 +234,8 @@ pub struct RouteFiltersAdmin {
     /// Routes this user owns (see `AdminRoute::owner_id`).
     pub owner_id: Option<String>,
     pub domain: Option<DomainFilter>,
+    /// Routes an administrator allowed although they are flagged, or the others.
+    pub allowed: Option<bool>,
     /// Part of the short URL or the destination, any case.
     pub q: Option<String>,
     pub cursor: Option<Cursor>,
@@ -271,14 +278,28 @@ pub trait AdminRepository: Send + Sync {
 
     /// Block a main route (and with it its variants) for `by.reason`, which
     /// is required. Kept apart from the route's own status, so a safety check
-    /// or a plan restore cannot lift it. Recorded in the audit log and queued
+    /// or a plan restore cannot lift it. Ends an approval of its flagged
+    /// destinations. Recorded in the audit log and queued
     /// for the router in the same transaction. `NotFound` for an unknown id
     /// or a variant's id.
     async fn block_route(&self, route_id: Uuid, by: &Actor) -> Result<()>;
 
     /// Lift an administrator's block and any safety block of a main route;
-    /// a plan suspension stays. Otherwise as `block_route`.
-    async fn unblock_route(&self, route_id: Uuid, by: &Actor) -> Result<()>;
+    /// a plan suspension stays. With a safety block, `reviewed` is required:
+    /// the findings the administrator was shown (none if the last check found
+    /// nothing), which later checks no longer block this route for.
+    /// `Conflict` if they are not the current ones, or if the safety block
+    /// they are about is gone. Otherwise as `block_route`.
+    async fn unblock_route(&self, route_id: Uuid, reviewed: Option<Findings>, by: &Actor) -> Result<()>;
+
+    /// Decide that a safety block stays, so the route leaves the queue until a
+    /// check finds something not in `reviewed`, or nothing any more.
+    /// `Conflict` as for `unblock_route`. Otherwise as `block_route`.
+    async fn keep_blocked(&self, route_id: Uuid, reviewed: Findings, by: &Actor) -> Result<()>;
+
+    /// Main routes whose safety block waits for a decision, longest first.
+    /// Without those an administrator stopped, by route or by Owner.
+    async fn reviews(&self, cursor: Option<Cursor>, limit: i64) -> Result<Page<AdminRoute>>;
 
     /// Block a user for `by.reason`, which is required: the API refuses
     /// them, and the routes of every workspace they own are served blocked.

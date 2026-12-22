@@ -1,6 +1,7 @@
 use anyhow::{bail, Context, Result};
 use reqwest::Client;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
 use std::time::Duration;
 use tracing::{debug, info, warn};
 use url::Url;
@@ -18,57 +19,33 @@ pub struct SafeBrowsingClient {
 #[derive(Debug, Deserialize)]
 struct GglsblResponse {
     matches: Vec<GglsblMatch>,
-    #[serde(default)]
-    url: Option<String>,
 }
 
-/// Match entry from gglsbl-rest
+/// Match entry from gglsbl-rest: one per platform the threat applies to
 #[derive(Debug, Deserialize)]
 struct GglsblMatch {
-    platform: String,
     threat: String,
-    threat_entry: String,
 }
 
-#[derive(Debug, Clone)]
-pub struct ThreatMatch {
-    pub threat_type: String,
-    pub platform_type: String,
+/// One threat found at one of the addresses looked up.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct Finding {
+    /// The address as it was given, not as the service reports it.
     pub url: String,
+    /// The threat type, such as `MALWARE`.
+    pub threat: String,
 }
 
-#[derive(Debug, Clone)]
+/// Everything a completed check found: each address with each of its threat
+/// types, once. Empty when nothing is on the threat list.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SafeBrowsingResult {
-    pub is_safe: bool,
-    pub threats: Vec<ThreatMatch>,
-    pub checked_url: Option<String>,
+    pub findings: BTreeSet<Finding>,
 }
 
 impl SafeBrowsingResult {
-    pub fn safe() -> Self {
-        Self {
-            is_safe: true,
-            threats: Vec::new(),
-            checked_url: None,
-        }
-    }
-
-    pub fn unsafe_with_threats(threats: Vec<ThreatMatch>, url: Option<String>) -> Self {
-        Self {
-            is_safe: false,
-            threats,
-            checked_url: url,
-        }
-    }
-
-    pub fn first_threat_type(&self) -> Option<&str> {
-        self.threats.first().map(|t| t.threat_type.as_str())
-    }
-
-    pub fn first_threat_url(&self) -> Option<&str> {
-        self.checked_url.as_deref().or_else(|| {
-            self.threats.first().map(|t| t.url.as_str())
-        })
+    pub fn is_safe(&self) -> bool {
+        self.findings.is_empty()
     }
 }
 
@@ -91,7 +68,7 @@ impl SafeBrowsingClient {
     /// every lookup with "not found", which looks the same as "safe".
     pub async fn confirm_ready(&self) -> Result<()> {
         let result = self.check_url(&self.self_test_url).await?;
-        if result.is_safe {
+        if result.is_safe() {
             bail!("the test URL {} was not reported as a threat", self.self_test_url);
         }
         Ok(())
@@ -120,7 +97,7 @@ impl SafeBrowsingClient {
         if status == reqwest::StatusCode::NOT_FOUND {
             // 404 means URL is not in threat lists (safe)
             debug!("URL {} is safe (not in threat lists)", url);
-            return Ok(SafeBrowsingResult::safe());
+            return Ok(SafeBrowsingResult::default());
         }
         if !status.is_success() {
             bail!("Safe Browsing lookup returned status {}", status);
@@ -131,38 +108,28 @@ impl SafeBrowsingClient {
             .await
             .map_err(|e| e.without_url())
             .context("Safe Browsing lookup returned an unexpected body")?;
-        if body.matches.is_empty() {
-            return Ok(SafeBrowsingResult::safe());
-        }
-
-        let threats: Vec<ThreatMatch> = body
+        let findings: BTreeSet<Finding> = body
             .matches
             .into_iter()
-            .map(|m| ThreatMatch {
-                threat_type: m.threat,
-                platform_type: m.platform,
-                url: body.url.clone().unwrap_or_else(|| url.to_string()),
-            })
+            .map(|m| Finding { url: url.to_string(), threat: m.threat })
             .collect();
-        info!(
-            "URL {} flagged as unsafe: {} threats detected ({:?})",
-            url,
-            threats.len(),
-            threats.first().map(|t| &t.threat_type)
-        );
-        Ok(SafeBrowsingResult::unsafe_with_threats(threats, body.url))
+        if !findings.is_empty() {
+            info!("URL {} flagged as unsafe: {:?}", url, findings.iter().map(|f| &f.threat).collect::<Vec<_>>());
+        }
+        Ok(SafeBrowsingResult { findings })
     }
 
-    /// Check a route's destinations. One unsafe destination makes the route
-    /// unsafe, even if other lookups failed. Otherwise a failed lookup is an
-    /// error: the check is incomplete and must be repeated. Destinations that
-    /// aren't web addresses (e.g. app links) can't be looked up and are skipped.
+    /// Check all of a route's destinations and report every threat. One unsafe
+    /// destination makes the route unsafe, even if other lookups failed.
+    /// Otherwise a failed lookup is an error: the check is incomplete and must
+    /// be repeated. Destinations that aren't web addresses (e.g. app links)
+    /// can't be looked up and are skipped.
     pub async fn check_urls(&self, urls: &[String]) -> Result<SafeBrowsingResult> {
+        let mut findings = BTreeSet::new();
         let mut failure = None;
         for url in urls.iter().filter(|url| is_web_address(url)) {
             match self.check_url(url).await {
-                Ok(result) if !result.is_safe => return Ok(result),
-                Ok(_) => {}
+                Ok(result) => findings.extend(result.findings),
                 Err(e) => {
                     warn!("Couldn't check a destination: {:#}", e);
                     failure.get_or_insert(e);
@@ -170,8 +137,8 @@ impl SafeBrowsingClient {
             }
         }
         match failure {
-            Some(e) => Err(e),
-            None => Ok(SafeBrowsingResult::safe()),
+            Some(e) if findings.is_empty() => Err(e),
+            _ => Ok(SafeBrowsingResult { findings }),
         }
     }
 }
@@ -186,45 +153,8 @@ mod tests {
     use wiremock::matchers::{method, path};
     use wiremock::{Mock, MockServer, ResponseTemplate};
 
-    #[test]
-    fn test_safe_browsing_result_safe() {
-        let result = SafeBrowsingResult::safe();
-        assert!(result.is_safe);
-        assert!(result.threats.is_empty());
-        assert!(result.first_threat_type().is_none());
-    }
-
-    #[test]
-    fn test_safe_browsing_result_unsafe() {
-        let threats = vec![ThreatMatch {
-            threat_type: "MALWARE".to_string(),
-            platform_type: "ANY_PLATFORM".to_string(),
-            url: "https://malware.example.com".to_string(),
-        }];
-
-        let result = SafeBrowsingResult::unsafe_with_threats(threats, Some("https://malware.example.com".to_string()));
-        assert!(!result.is_safe);
-        assert_eq!(result.threats.len(), 1);
-        assert_eq!(result.first_threat_type(), Some("MALWARE"));
-        assert_eq!(
-            result.first_threat_url(),
-            Some("https://malware.example.com")
-        );
-    }
-
-    #[test]
-    fn test_parse_gglsbl_response() {
-        let json = r#"{
-            "matches": [
-                {"platform": "WINDOWS", "threat": "MALWARE", "threat_entry": "URL"},
-                {"platform": "LINUX", "threat": "MALWARE", "threat_entry": "URL"}
-            ],
-            "url": "http://example.com/malware"
-        }"#;
-
-        let response: GglsblResponse = serde_json::from_str(json).unwrap();
-        assert_eq!(response.matches.len(), 2);
-        assert_eq!(response.url, Some("http://example.com/malware".to_string()));
+    fn found(result: &SafeBrowsingResult) -> Vec<(&str, &str)> {
+        result.findings.iter().map(|f| (f.url.as_str(), f.threat.as_str())).collect()
     }
 
     fn test_client(base_url: String) -> SafeBrowsingClient {
@@ -261,21 +191,20 @@ mod tests {
     #[tokio::test]
     async fn not_on_the_list_is_safe() {
         let server = server_answering(ResponseTemplate::new(404)).await;
-        assert!(test_client(server.uri()).check_url("https://example.com").await.unwrap().is_safe);
+        assert!(test_client(server.uri()).check_url("https://example.com").await.unwrap().is_safe());
     }
 
     #[tokio::test]
     async fn no_matches_is_safe() {
         let server = server_answering(ResponseTemplate::new(200).set_body_string(r#"{"matches":[]}"#)).await;
-        assert!(test_client(server.uri()).check_url("https://example.com").await.unwrap().is_safe);
+        assert!(test_client(server.uri()).check_url("https://example.com").await.unwrap().is_safe());
     }
 
     #[tokio::test]
     async fn a_match_is_unsafe() {
         let server = server_answering(ResponseTemplate::new(200).set_body_string(MATCH)).await;
         let result = test_client(server.uri()).check_url("https://bad.example.com").await.unwrap();
-        assert!(!result.is_safe);
-        assert_eq!(result.first_threat_type(), Some("MALWARE"));
+        assert_eq!(found(&result), [("https://bad.example.com", "MALWARE")]);
     }
 
     #[tokio::test]
@@ -311,7 +240,7 @@ mod tests {
         let result = test_client(server.uri())
             .check_urls(&urls(&["https://a.example.com", "https://b.example.com"]))
             .await;
-        assert!(result.unwrap().is_safe);
+        assert!(result.unwrap().is_safe());
     }
 
     #[tokio::test]
@@ -323,7 +252,42 @@ mod tests {
         let result = test_client(server.uri())
             .check_urls(&urls(&["https://broken.example.com", "https://bad.example.com"]))
             .await;
-        assert!(!result.unwrap().is_safe);
+        assert!(!result.unwrap().is_safe());
+    }
+
+    #[tokio::test]
+    async fn every_unsafe_destination_is_reported_as_registered() {
+        let body = |threats: &[&str]| {
+            let matches: Vec<_> = threats
+                .iter()
+                .flat_map(|t| ["WINDOWS", "LINUX"].map(|p| serde_json::json!({"platform": p, "threat": t, "threat_entry": "URL"})))
+                .collect();
+            // The service reports the address in a form of its own.
+            ResponseTemplate::new(200).set_body_json(serde_json::json!({"matches": matches, "url": "http://normalized.example/"}))
+        };
+        let server = MockServer::start().await;
+        answer_for(&server, "https://a.example.com/X?y=1", body(&["MALWARE"])).await;
+        answer_for(&server, "https://b.example.com", body(&["UNWANTED_SOFTWARE", "SOCIAL_ENGINEERING"])).await;
+        answer_for(&server, "https://broken.example.com", ResponseTemplate::new(500)).await;
+
+        let result = test_client(server.uri())
+            .check_urls(&urls(&[
+                "https://a.example.com/X?y=1",
+                "https://good.example.com",
+                "https://broken.example.com",
+                "https://b.example.com",
+            ]))
+            .await
+            .unwrap();
+        assert_eq!(
+            found(&result),
+            [
+                ("https://a.example.com/X?y=1", "MALWARE"),
+                ("https://b.example.com", "SOCIAL_ENGINEERING"),
+                ("https://b.example.com", "UNWANTED_SOFTWARE"),
+            ],
+            "each threat once, although it is listed per platform"
+        );
     }
 
     #[tokio::test]
@@ -344,11 +308,11 @@ mod tests {
         let client = test_client(server.uri());
 
         let result = client.check_urls(&urls(&["myapp://open", "https://bad.example.com"])).await;
-        assert!(!result.unwrap().is_safe);
+        assert!(!result.unwrap().is_safe());
 
         // Nothing to look up, so an unreachable service doesn't matter.
         let offline = test_client("http://127.0.0.1:1".to_string());
-        assert!(offline.check_urls(&urls(&["myapp://open", "not a url"])).await.unwrap().is_safe);
+        assert!(offline.check_urls(&urls(&["myapp://open", "not a url"])).await.unwrap().is_safe());
     }
 
     #[tokio::test]

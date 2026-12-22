@@ -11,6 +11,12 @@ use tracing::{debug, info, warn};
 use super::messages::RouteStatusChangedMessage;
 use crate::settings::RabbitMqSettings;
 
+/// Where the results of safety checks go.
+#[async_trait::async_trait]
+pub trait ResultPublisher: Send + Sync {
+    async fn publish_route_status_changed(&self, message: &RouteStatusChangedMessage);
+}
+
 #[derive(Clone)]
 pub struct RabbitMqPublisher {
     channel: Arc<RwLock<Option<Channel>>>,
@@ -101,8 +107,12 @@ impl RabbitMqPublisher {
 
         Ok((conn, channel))
     }
+}
 
-    pub async fn publish_route_status_changed(&self, message: &RouteStatusChangedMessage) {
+#[async_trait::async_trait]
+impl ResultPublisher for RabbitMqPublisher {
+
+    async fn publish_route_status_changed(&self, message: &RouteStatusChangedMessage) {
         let payload = match serde_json::to_vec(message) {
             Ok(p) => p,
             Err(e) => {

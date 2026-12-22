@@ -14,6 +14,7 @@ pub mod notification_event;
 pub mod outbox;
 pub mod plan;
 pub mod route;
+pub mod safety;
 pub mod subscription;
 pub mod user;
 
@@ -41,6 +42,7 @@ pub use route::{
 pub use audit::{actions, Actor, AuditEntry, AuditTarget};
 pub use outbox::*;
 pub use plan::*;
+pub use safety::*;
 pub use subscription::*;
 pub use user::*;
 

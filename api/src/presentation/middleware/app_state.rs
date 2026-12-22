@@ -12,7 +12,7 @@ use crate::application::services::{
 };
 use crate::domain::traits::{
     AdminRepository, CertificateRepository, ClickCounter, ConversionRepository, DomainRepository, InvitationRepository, NotificationRepository,
-    OutboxRepository, PlanRepository, RouteRepository, SubscriptionRepository, UserRepository, WorkspaceRepository,
+    OutboxRepository, PlanRepository, RouteRepository, RouteSafetyRepository, SubscriptionRepository, UserRepository, WorkspaceRepository,
 };
 use crate::infrastructure::{
     email::{build_email_sender, EmailSender},
@@ -20,7 +20,7 @@ use crate::infrastructure::{
     repositories::{
         PgAdminRepository, PgCertificateRepository, PgConversionRepository, PgDomainRepository, PgInvitationRepository,
         PgNotificationRepository, PgOutboxRepository, PgPlanRepository, PgRouteRepository,
-        PgSubscriptionRepository, PgUserRepository, PgWorkspaceRepository,
+        PgRouteSafetyRepository, PgSubscriptionRepository, PgUserRepository, PgWorkspaceRepository,
     },
     search::ElasticsearchService,
     storage::MinioService,
@@ -36,6 +36,8 @@ pub struct AppState {
     pub subscription_repo: Arc<dyn SubscriptionRepository>,
     /// Cross-tenant reads and writes for system admins.
     pub admin_repo: Arc<dyn AdminRepository>,
+    /// Applies the results of safety checks.
+    pub route_safety_repo: Arc<dyn RouteSafetyRepository>,
     pub route_repo: Arc<dyn RouteRepository>,
     pub domain_repo: Arc<dyn DomainRepository>,
     pub workspace_repo: Arc<dyn WorkspaceRepository>,
@@ -84,6 +86,7 @@ pub struct Repositories {
     pub conversion: Arc<dyn ConversionRepository>,
     pub subscription: Arc<dyn SubscriptionRepository>,
     pub admin: Arc<dyn AdminRepository>,
+    pub route_safety: Arc<dyn RouteSafetyRepository>,
 }
 
 impl Repositories {
@@ -102,6 +105,7 @@ impl Repositories {
             conversion: Arc::new(PgConversionRepository::new(pool.clone())),
             subscription: Arc::new(PgSubscriptionRepository::new(pool.clone())),
             admin: Arc::new(PgAdminRepository::new(pool.clone())),
+            route_safety: Arc::new(PgRouteSafetyRepository::new(pool.clone())),
         }
     }
 }
@@ -134,6 +138,7 @@ impl AppState {
             conversion: conversion_repo,
             subscription: subscription_repo,
             admin: admin_repo,
+            route_safety: route_safety_repo,
         } = repos;
 
         // Create HTTP clients
@@ -200,6 +205,7 @@ impl AppState {
             billing,
             subscription_repo,
             admin_repo,
+            route_safety_repo,
             route_repo,
             domain_repo,
             workspace_repo,

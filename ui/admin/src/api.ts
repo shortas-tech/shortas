@@ -39,6 +39,8 @@ export interface Overview {
   workspaces: number;
   domains: number;
   routes: { total: number } & Record<RouteStatus, number>;
+  /** Safety blocks without a decision; absent from an API older than the panel. */
+  waitingForReview?: number;
   generatedAt: string;
 }
 
@@ -65,6 +67,29 @@ export interface AdminUserDetail extends AdminUser {
   workspaces: { id: string; name: string; type: string; members: number; routes: number }[];
 }
 
+/** A threat found at one of a route's destinations. */
+export interface Finding {
+  url: string;
+  threat: string;
+}
+
+/** The evidence for a safety block or an approval, and the decision on it. */
+export interface RouteSafety {
+  /** When `clearedAt` is set, what was flagged before. Empty when it isn't known. */
+  findings: Finding[];
+  flaggedSince?: string | null;
+  lastCheckedAt?: string | null;
+  /** Since when checks find nothing any more. */
+  clearedAt?: string | null;
+  waitingSince?: string | null;
+  decision?: 'kept' | 'allowed' | null;
+  decidedFindings: Finding[];
+  decidedBy?: string | null;
+  decidedByEmail?: string | null;
+  decidedAt?: string | null;
+  decisionReason?: string | null;
+}
+
 export interface AdminRoute {
   id: string;
   link: string;
@@ -76,6 +101,8 @@ export interface AdminRoute {
   safetyBlocked?: boolean;
   planSuspended?: boolean;
   threat?: string | null;
+  /** Only with a safety block or an approval. */
+  safety?: RouteSafety | null;
   adminBlockedAt?: string | null;
   adminBlockReason?: string | null;
   adminBlockedBy?: string | null;
@@ -217,6 +244,8 @@ export const api = {
     threat?: string;
     owner?: string;
     domain?: string;
+    /** Only routes allowed although they are flagged. */
+    allowed?: boolean;
     q?: string;
     cursor?: string;
   }): Promise<Page<AdminRoute>> => (await http.get('/admin/routes', { params: params(query) })).data,
@@ -224,8 +253,14 @@ export const api = {
   blockRoute: async (id: string, reason: string): Promise<void> => {
     await http.post(`/admin/routes/${path(id)}/block`, { reason });
   },
-  unblockRoute: async (id: string, reason: string): Promise<void> => {
-    await http.post(`/admin/routes/${path(id)}/unblock`, { reason });
+  /** `findings` are what was reviewed: required when the route has a safety block. */
+  unblockRoute: async (id: string, reason: string, findings?: Finding[]): Promise<void> => {
+    await http.post(`/admin/routes/${path(id)}/unblock`, { reason, findings });
+  },
+  reviews: async (query: { cursor?: string }): Promise<Page<AdminRoute>> =>
+    (await http.get('/admin/reviews', { params: params(query) })).data,
+  keepBlocked: async (id: string, reason: string, findings: Finding[]): Promise<void> => {
+    await http.post(`/admin/routes/${path(id)}/keep-blocked`, { reason, findings });
   },
 
   audit: async (query: {

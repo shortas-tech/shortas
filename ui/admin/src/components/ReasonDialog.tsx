@@ -8,15 +8,17 @@ interface Props {
   danger?: boolean;
   onConfirm: (reason: string) => Promise<void>;
   onClose: () => void;
+  /** Details above the reason. */
+  children?: React.ReactNode;
 }
 
 const MAX = 500;
 
 /**
- * Confirms a block or unblock with its reason, which the API requires and
+ * Confirms a block, unblock or review with its reason, which the API requires and
  * the audit log keeps.
  */
-const ReasonDialog: React.FC<Props> = ({ onConfirm, ...dialog }) => {
+const ReasonDialog: React.FC<Props> = ({ onConfirm, children, ...dialog }) => {
   const [reason, setReason] = useState('');
   const count = reason.trim().length;
 
@@ -29,6 +31,7 @@ const ReasonDialog: React.FC<Props> = ({ onConfirm, ...dialog }) => {
 
   return (
     <ConfirmDialog {...dialog} onConfirm={confirm}>
+      {children}
       <div className="dialog-field">
         <div className="dialog-label-row">
           <label htmlFor="reason">Reason</label>

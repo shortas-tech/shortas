@@ -7,7 +7,8 @@ use sqlx::{PgPool, Row};
 use uuid::Uuid;
 
 use super::plan_repo::parse_value;
-use crate::domain::entities::{ApiError, Result};
+use super::route_safety_repo::safety_row;
+use crate::domain::entities::{ApiError, Result, RouteSafety, SafetyDecision};
 use crate::domain::traits::{
     AdminGrant, AdminRoute, AdminUser, AdminUserDetail, Cursor, DomainFilter, EffectiveStatus, Overview, OwnedWorkspace, Page, PlanUsers,
     RouteCounts, RouteFiltersAdmin, UserFilters,
@@ -30,6 +31,9 @@ WITH base AS ( \
            (SELECT au.email FROM users au WHERE au.id = r.admin_blocked_by) AS admin_blocked_by_email, \
            r.suspended_by_plan OR COALESCE(d.suspended_by_plan, FALSE) AS plan_suspended, \
            d.name AS domain_name, p.workspace_id, w.name AS workspace_name, \
+           s.route_id IS NOT NULL AS has_safety, s.findings, s.flagged_since, s.last_checked_at, s.cleared_at, \
+           s.waiting_since, s.decision, s.decided_findings, s.decided_by, s.decided_at, s.decision_reason, \
+           (SELECT au.email FROM users au WHERE au.id = s.decided_by) AS decided_by_email, \
            COALESCE( \
                (SELECT uw.user_id FROM user_workspaces uw \
                 WHERE uw.workspace_id::text = LOWER(p.workspace_id) AND uw.role = 'Owner' LIMIT 1), \
@@ -38,6 +42,7 @@ WITH base AS ( \
     JOIN route_properties p ON p.route_id = r.id \
     LEFT JOIN route_domains d ON d.id = r.domain_id \
     LEFT JOIN workspaces w ON w.id::text = LOWER(p.workspace_id) \
+    LEFT JOIN route_safety s ON s.route_id = r.id \
     WHERE r.switch = 'main' \
 ), admin_routes AS ( \
     SELECT b.*, ou.email AS owner_email, ou.blocked_at IS NOT NULL AS owner_blocked, \
@@ -54,6 +59,13 @@ fn route_row(row: &PgRow) -> Result<AdminRoute> {
     let effective: String = row.try_get("effective").map_err(db_err)?;
     let status = EffectiveStatus::parse(&effective).ok_or_else(|| ApiError::internal("Unknown route status"))?;
     let stored: String = row.try_get("status").map_err(db_err)?;
+    let safety = if row.try_get("has_safety").map_err(db_err)? {
+        let email = row.try_get("decided_by_email").map_err(db_err)?;
+        let safety = RouteSafety { decided_by_email: email, ..safety_row(row)? };
+        (stored != "Active" || safety.decision == Some(SafetyDecision::Allowed)).then_some(safety)
+    } else {
+        None
+    };
     Ok(AdminRoute {
         id: row.try_get("id").map_err(db_err)?,
         link: row.try_get("link").map_err(db_err)?,
@@ -62,6 +74,7 @@ fn route_row(row: &PgRow) -> Result<AdminRoute> {
         domain: row.try_get("domain_name").map_err(db_err)?,
         status,
         safety_blocked: stored != "Active",
+        safety,
         plan_suspended: row.try_get("plan_suspended").map_err(db_err)?,
         threat: if stored == "Active" { None } else { row.try_get("status_reason").map_err(db_err)? },
         admin_blocked_at: row.try_get("admin_blocked_at").map_err(db_err)?,
@@ -103,6 +116,11 @@ pub(crate) async fn overview(pool: &PgPool) -> Result<Overview> {
     let workspaces: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM workspaces").fetch_one(pool).await.map_err(db_err)?;
     let domains: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM route_domains").fetch_one(pool).await.map_err(db_err)?;
 
+    let waiting_for_review: i64 =
+        sqlx::query_scalar(&format!("{ADMIN_ROUTES} SELECT COUNT(*) FROM admin_routes WHERE {WAITING}"))
+            .fetch_one(pool)
+            .await
+            .map_err(db_err)?;
     let mut routes = RouteCounts::default();
     let rows = sqlx::query(&format!("{ADMIN_ROUTES} SELECT effective, COUNT(*) AS n FROM admin_routes GROUP BY effective"))
         .fetch_all(pool)
@@ -128,6 +146,7 @@ pub(crate) async fn overview(pool: &PgPool) -> Result<Overview> {
         workspaces,
         domains,
         routes,
+        waiting_for_review,
         generated_at: chrono::Utc::now(),
     })
 }
@@ -272,6 +291,7 @@ pub(crate) async fn routes(pool: &PgPool, filters: &RouteFiltersAdmin) -> Result
            AND ($5::text IS NULL OR link ILIKE $5 OR dest ILIKE $5 \
                 OR domain_name || '/' || LTRIM(link, '/') ILIKE $9) \
            AND ($10::text IS NULL OR LOWER(domain_name) = LOWER($10)) \
+           AND ($11::boolean IS NULL OR (status = 'Active' AND decision IS NOT DISTINCT FROM 'allowed') = $11) \
            AND ($6::timestamptz IS NULL OR (created_at, id) < ($6, $7)) \
          ORDER BY created_at DESC, id DESC LIMIT $8"
     ))
@@ -285,6 +305,7 @@ pub(crate) async fn routes(pool: &PgPool, filters: &RouteFiltersAdmin) -> Result
     .bind(limit + 1)
     .bind(contains(&filters.q.as_deref().and_then(short_url_text)))
     .bind(domain_name)
+    .bind(filters.allowed)
     .fetch_all(pool)
     .await
     .map_err(db_err)?;
@@ -292,6 +313,34 @@ pub(crate) async fn routes(pool: &PgPool, filters: &RouteFiltersAdmin) -> Result
     let next_cursor = if items.len() as i64 > limit {
         items.truncate(limit as usize);
         items.last().map(|r| Cursor { at: r.created_at, id: r.id }.encode())
+    } else {
+        None
+    };
+    Ok(Page { items, next_cursor })
+}
+
+/// Safety blocks that wait for a decision. Left out while an administrator's
+/// block of the route or its Owner stops it anyway.
+const WAITING: &str = "waiting_since IS NOT NULL AND status <> 'Active' AND effective <> 'admin'";
+
+pub(crate) async fn reviews(pool: &PgPool, cursor: Option<Cursor>, limit: i64) -> Result<Page<AdminRoute>> {
+    let limit = limit.clamp(1, 200);
+    let rows = sqlx::query(&format!(
+        "{ADMIN_ROUTES} SELECT * FROM admin_routes \
+         WHERE {WAITING} AND ($1::timestamptz IS NULL OR (waiting_since, id) > ($1, $2)) \
+         ORDER BY waiting_since, id LIMIT $3"
+    ))
+    .bind(cursor.map(|c| c.at))
+    .bind(cursor.map(|c| c.id))
+    .bind(limit + 1)
+    .fetch_all(pool)
+    .await
+    .map_err(db_err)?;
+    let mut items = rows.iter().map(route_row).collect::<Result<Vec<_>>>()?;
+    let next_cursor = if items.len() as i64 > limit {
+        items.truncate(limit as usize);
+        let last = items.last().and_then(|r| Some((r.safety.as_ref()?.waiting_since?, r.id)));
+        last.map(|(at, id)| Cursor { at, id }.encode())
     } else {
         None
     };

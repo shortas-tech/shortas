@@ -104,10 +104,10 @@ The [admin panel](/deployment/admin-panel/) uses these endpoints. They are for u
 
 | Method | Path | Returns |
 |---|---|---|
-| `GET` | `admin/overview` | Users in total, per plan (`usersByPlan`) and blocked; workspaces; domains; main routes in total and by status. Up to 30 seconds old |
+| `GET` | `admin/overview` | Users in total, per plan (`usersByPlan`) and blocked; workspaces; domains; main routes in total and by status; `waitingForReview`, the safety blocks in the [review queue](#reviewing-safety-blocks). Up to 30 seconds old |
 | `GET` | `admin/users` | Users, newest first, with plan, grants (`[{ "key", "value" }]`), block, owned workspaces and route count. Query: `q` (part of the email or name), `plan` (plan id), `blocked` (`true` or `false`) |
 | `GET` | `admin/users/{user_id}` | One user with the workspaces they own. Their plan, grants and effective entitlements are at `admin/users/{user_id}/plan` |
-| `GET` | `admin/routes` | Main routes of every workspace, newest first, with status, `safetyBlocked`, threat type, `planSuspended`, admin block, workspace and Owner. Query: `status`, `threat` (such as `MALWARE`), `owner` (user id), `domain` (domain name or id), `q` (part of the short URL or destination; a pasted short URL matches without its scheme, query and fragment) |
+| `GET` | `admin/routes` | Main routes of every workspace, newest first, with status, `safetyBlocked`, threat type, `planSuspended`, admin block, workspace and Owner. Query: `status`, `threat` (such as `MALWARE`), `owner` (user id), `domain` (domain name or id), `allowed` (`true` for routes an administrator allowed although they are flagged, `false` for the others), `q` (part of the short URL or destination; a pasted short URL matches without its scheme, query and fragment) |
 | `GET` | `admin/routes/{route_id}` | One main route, the same fields |
 
 A route's `status` is how visitors are served, in this order:
@@ -125,8 +125,8 @@ Lists return `{ "items": [...], "nextCursor" }`. Pass `nextCursor` back as `curs
 
 | Method | Path | Does |
 |---|---|---|
-| `POST` | `admin/routes/{route_id}/block` | Stops the route and its variants redirecting within a minute. A passing safety check or a plan restore does not lift it |
-| `POST` | `admin/routes/{route_id}/unblock` | Lifts an administrator's block and any safety block. A plan suspension stays; the next daily safety check blocks the route again if it is still unsafe |
+| `POST` | `admin/routes/{route_id}/block` | Stops the route and its variants redirecting within a minute. A passing safety check or a plan restore does not lift it. Ends an approval of flagged addresses |
+| `POST` | `admin/routes/{route_id}/unblock` | Lifts an administrator's block and any safety block. A plan suspension stays. With a safety block, `findings` is required too: see [Reviewing safety blocks](#reviewing-safety-blocks) |
 | `POST` | `admin/users/{user_id}/block` | Serves every route in every workspace the user owns as blocked, whoever created it, and refuses the user's API and MCP requests. Refused (403) for a system administrator and for yourself |
 | `POST` | `admin/users/{user_id}/unblock` | Restores the user's access. Their routes are served by their own status again; those blocked by an administrator, a safety check or the plan stay blocked |
 
@@ -134,11 +134,25 @@ Each takes `{ "reason": "..." }`, 1 to 500 characters, and returns 204. The reas
 
 A blocked user can still sign in. Every request they make gets 403 with code `ACCOUNT_SUSPENDED`, except `GET user/me`, which returns `"is_blocked": true` so the dashboard can tell them to contact support. A block takes effect within 30 seconds on every API instance.
 
+### Reviewing safety blocks
+
+A route blocked by a safety check waits in a queue until an administrator decides on it.
+
+| Method | Path | Does |
+|---|---|---|
+| `GET` | `admin/reviews` | Main routes whose safety block waits for a decision, longest first, with the fields of `admin/routes`. Routes blocked by an administrator, or whose Owner is blocked, are left out while that block stands. Query: `cursor`, `limit` |
+| `POST` | `admin/routes/{route_id}/keep-blocked` | The route stays blocked and leaves the queue. It returns when a check finds a threat not in `findings`, or no threat any more |
+| `POST` | `admin/routes/{route_id}/unblock` | Allows the route. Later checks that find only the threats in `findings` do not block it again; any other threat does. The approval is for this route alone |
+
+Both take `{ "reason": "...", "findings": [{ "url", "threat" }] }` and return 204. `findings` is what the administrator was shown: the route's `safety.findings`, or `[]` when `safety.clearedAt` is set. If it is not what is flagged now, or the safety block is gone, the answer is 409 and nothing changes. Allowing with `[]` lifts the block and approves nothing.
+
+A route with a safety block or an approval has `safety`: `findings` (each flagged address with its threat type; empty for a block from before they were recorded), `flaggedSince`, `lastCheckedAt`, `clearedAt` (since when checks find nothing any more; `findings` is then what was flagged before), `waitingSince`, and the decision: `decision` (`kept` or `allowed`), `decidedFindings`, `decidedBy`, `decidedByEmail`, `decidedAt` and `decisionReason`. A passed check never unblocks a route by itself.
+
 ### Audit log
 
 `GET admin/audit` lists administrators' changes, newest first. Query: `actor` (administrator's user id), `action`, `targetType` (`plan`, `user` or `route`), `targetId`, and `from` and `to` (RFC 3339 times; `from` included, `to` excluded). Paged like the lists above.
 
-Each entry holds `at`, `actorId`, `actorEmail`, `action`, `targetType`, `targetId`, `targetLabel`, `before`, `after` and `reason`. `targetLabel` is the target's current name: a user's email, a route's short URL or a plan's name. It is absent when the target was deleted, except for plans, which keep their recorded name. Actions are `plan.create`, `plan.update`, `plan.delete`, `user.plan.set`, `user.grant.set`, `user.grant.delete`, `user.block`, `user.unblock`, `route.block` and `route.unblock`. Entries are never changed or deleted by the API.
+Each entry holds `at`, `actorId`, `actorEmail`, `action`, `targetType`, `targetId`, `targetLabel`, `before`, `after` and `reason`. `targetLabel` is the target's current name: a user's email, a route's short URL or a plan's name. It is absent when the target was deleted, except for plans, which keep their recorded name. Actions are `plan.create`, `plan.update`, `plan.delete`, `user.plan.set`, `user.grant.set`, `user.grant.delete`, `user.block`, `user.unblock`, `route.block`, `route.unblock` and `route.keep_blocked`. Entries are never changed or deleted by the API.
 
 ## Conversions
 

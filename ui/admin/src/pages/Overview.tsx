@@ -9,6 +9,7 @@ import {
   Link2,
   RefreshCw,
   Shield,
+  ShieldAlert,
   UserX,
   Users,
 } from 'lucide-react';
@@ -88,6 +89,24 @@ const Overview: React.FC = () => {
             <span className="stat-label">Users</span>
           </div>
         </Link>
+
+        {data.waitingForReview !== undefined && (
+          <Link className={data.waitingForReview > 0 ? 'stat stat-danger' : 'stat'} to="/review">
+            <div className="stat-top">
+              <span
+                className={data.waitingForReview > 0 ? 'stat-icon stat-icon-danger' : 'stat-icon'}
+                aria-hidden="true"
+              >
+                <ShieldAlert size={16} />
+              </span>
+              <ArrowUpRight size={15} className="stat-arrow" aria-hidden="true" />
+            </div>
+            <div className="stat-body">
+              <span className="stat-value">{n(data.waitingForReview)}</span>
+              <span className="stat-label">Waiting for review</span>
+            </div>
+          </Link>
+        )}
 
         <Link className={data.blockedUsers > 0 ? 'stat stat-danger' : 'stat'} to="/users?blocked=true">
           <div className="stat-top">

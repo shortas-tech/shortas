@@ -13,7 +13,7 @@ use super::{ApiError, Result};
 pub struct Actor {
     pub id: String,
     pub email: Option<String>,
-    /// Required for blocks and unblocks; optional elsewhere.
+    /// Required for blocks, unblocks and kept blocks; optional elsewhere.
     pub reason: Option<String>,
 }
 
@@ -72,6 +72,7 @@ pub mod actions {
     pub const USER_UNBLOCK: &str = "user.unblock";
     pub const ROUTE_BLOCK: &str = "route.block";
     pub const ROUTE_UNBLOCK: &str = "route.unblock";
+    pub const ROUTE_KEEP_BLOCKED: &str = "route.keep_blocked";
 }
 
 /// One recorded change. Entries are never edited or deleted.

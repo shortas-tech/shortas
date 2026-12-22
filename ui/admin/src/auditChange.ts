@@ -67,8 +67,23 @@ function blockChange(blocked: 'blocked' | 'adminBlocked', reason: string, before
 
 function routeBlock(before: Fields, after: Fields): string[] {
   const lines = blockChange('adminBlocked', 'adminBlockReason', before, after);
-  if (before.status !== 'Blocked' || after.status !== 'Active') return lines;
-  return [...lines, before.statusReason ? `Safety block lifted: ${text(before.statusReason)}` : 'Safety block lifted'];
+  if (before.status === 'Blocked' && after.status === 'Active') {
+    lines.push(before.statusReason ? `Safety block lifted: ${text(before.statusReason)}` : 'Safety block lifted');
+  }
+  if (after.decision === 'allowed') lines.push(...findings(after.decidedFindings).map((f) => `Approved although flagged: ${f}`));
+  if (before.decision === 'allowed' && !after.decision) {
+    lines.push(...findings(before.decidedFindings).map((f) => `Approval ended: ${f}`));
+  }
+  return lines;
+}
+
+/** "address (threat)" for each finding. */
+const findings = (value: unknown): string[] =>
+  (Array.isArray(value) ? value : []).map(fields).map((f) => `${text(f.url)} (${text(f.threat)})`);
+
+function keptBlock(after: Fields): string[] {
+  const covered = findings(after.decidedFindings);
+  return covered.length > 0 ? covered.map((f) => `Safety block kept: ${f}`) : ['Safety block kept, with no address flagged'];
 }
 
 /** What an entry changed, in words; empty when nothing did. */
@@ -94,6 +109,8 @@ export function describeChange(entry: AuditEntry, plans: Plan[] = []): string[] 
     case 'route.block':
     case 'route.unblock':
       return routeBlock(before, after);
+    case 'route.keep_blocked':
+      return keptBlock(after);
     default:
       return differences(before, after);
   }
