@@ -88,11 +88,37 @@ For system administrators (the `admin` realm role in Keycloak, or the Cognito gr
 | Method | Path | Body |
 |---|---|---|
 | `GET`, `POST` | `admin/plans` | `{ "key", "name", "price": { "amountCents", "currency", "interval": "month" \| "year" }, "isDefault", "entitlements": { "<key>": <value> } }` |
-| `GET`, `PUT`, `DELETE` | `admin/plans/{plan_id}` | `PUT` replaces the plan. The default plan, and plans users are on, cannot be deleted (409) |
+| `GET`, `PUT`, `DELETE` | `admin/plans/{plan_id}` | `PUT` replaces the plan; add `updatedAt` to refuse an outdated edit. The default plan, plans users are on, and plans linked to a payment product cannot be deleted (409) |
+| `POST` | `admin/plans/{plan_id}/preview` | `{ "entitlements": { "<key>": <value> } }`. Returns what replacing the plan's values would do, and stores nothing |
 | `GET`, `PUT` | `admin/users/{user_id}/plan` | `{ "planId" }` |
 | `PUT`, `DELETE` | `admin/users/{user_id}/grants/{key}` | `{ "value": <value> }` |
 
-Making a plan the default unsets the previous default. Unknown keys and values of the wrong kind are rejected with 400 and named.
+Making a plan the default unsets the previous default. Unknown keys and values of the wrong kind are rejected with 400 and named. A key left out of `entitlements` is off, or 0.
+
+Reading plans also returns `users`, how many are on each plan, and `linkedToPayment`, whether billing sells it. The links come from the billing configuration and are read when the API starts, so a new plan that the configuration already names can be bought only after a restart.
+
+When editing a plan:
+
+- **Its key is fixed.** `PUT` needs the current `key` and answers 400 to another one.
+- **Outdated edits are refused.** Send the `updatedAt` you read. If the plan has changed since, the answer is 409 and nothing is stored. Without `updatedAt`, the last edit wins.
+- **Users are re-checked only if a value changes.** What no longer fits is then suspended, and what fits again is restored. A new name, price or default suspends nothing.
+
+The preview counts what that re-check would do, with each user's grants taken into account:
+
+```json
+{
+  "users": 120,
+  "affectedUsers": 14,
+  "suspends": { "routes": 210, "domains": 3, "workspaces": 0, "members": 2, "conversions": 0 },
+  "restores": { "routes": 0, "domains": 0, "workspaces": 0, "members": 0, "conversions": 0 },
+  "routesStopping": 230,
+  "routesStarting": 0,
+  "losing": { "conversions": 0, "mcp": 9 },
+  "gaining": { "conversions": 0, "mcp": 0 }
+}
+```
+
+`routesStopping` counts routes that redirect now and would not, including those on a suspended domain. Users over a lower `monthly_clicks` are not counted. A preview that takes longer than 10 seconds is stopped with 503.
 
 Every change made under `admin/` (plans, a user's plan, grants, and the blocks below) is recorded in the [audit log](#audit-log) in the same transaction: if the entry cannot be stored, the change is not applied.
 
@@ -104,11 +130,17 @@ The [admin panel](/deployment/admin-panel/) uses these endpoints. They are for s
 
 | Method | Path | Returns |
 |---|---|---|
-| `GET` | `admin/overview` | Users in total, per plan (`usersByPlan`) and blocked; workspaces; domains; main routes in total and by status. Up to 30 seconds old |
-| `GET` | `admin/users` | Users, newest first, with plan, block, owned workspaces and route count. Query: `q` (part of the email or name), `plan` (plan id), `blocked` (`true` or `false`) |
+| `GET` | `admin/overview` | Users in total, per plan (`usersByPlan`) and blocked; workspaces; domains; main routes in total and by status; `waitingForReview`, the safety blocks in the [review queue](#reviewing-safety-blocks). Up to 30 seconds old |
+| `GET` | `admin/users` | Users, newest first, with plan, grants (`[{ "key", "value" }]`), block, owned workspaces and route count. Query: `q` (part of the email or name), `plan` (plan id), `blocked` (`true` or `false`) |
 | `GET` | `admin/users/{user_id}` | One user with the workspaces they own. Their plan, grants and effective entitlements are at `admin/users/{user_id}/plan` |
-| `GET` | `admin/routes` | Main routes of every workspace, newest first, with status, threat type, admin block, workspace and Owner. Query: `status`, `threat` (such as `MALWARE`), `owner` (user id), `domain` (domain id), `q` (part of the short link or destination) |
+| `GET` | `admin/routes` | Main routes of every workspace, newest first, with status, `safetyBlocked`, threat type, `planSuspended`, admin block, workspace and Owner. Query: `status`, `threat` (such as `MALWARE`), `owner` (user id), `domain` (domain name or id), `workspace` (workspace id), `allowed` (`true` for routes an administrator allowed although they are flagged, `false` for the others), `q` (part of the short URL or destination; a pasted short URL matches without its scheme, query and fragment) |
 | `GET` | `admin/routes/{route_id}` | One main route, the same fields |
+| `GET` | `admin/domains` | Every domain, newest first, with `dnsStatus` and `dnsReason`, `lastCheckAt`, `nextCheckAt`, `planSuspended`, owner and number of main routes. Query: `status` (`verified`, `failed`, `pending` or `shared`), `suspended` (`true` or `false`), `owner` (user id), `q` (part of the name or the owner's email) |
+| `GET` | `admin/domains/{domain_id}` | One domain, the same fields plus `certificate` and `records`: see [Domains](#domains-for-administrators) |
+| `GET` | `admin/workspaces` | Every workspace, newest first, with type, Owner, `members`, `routes` and `planSuspended`. Query: `suspended`, `owner` (user id), `q` (part of the name or the Owner's email) |
+| `GET` | `admin/workspaces/{workspace_id}` | One workspace, the same fields |
+| `GET` | `admin/workspaces/{workspace_id}/members` | Members, longest-standing first, with role, `joinedAt` and `planSuspended` |
+| `GET` | `admin/workspaces/{workspace_id}/invitations` | Invitations that can still be accepted, newest first, with role, sender and `expiresAt`. Never with their token |
 
 A route's `status` is how visitors are served, in this order:
 
@@ -117,16 +149,24 @@ A route's `status` is how visitors are served, in this order:
 3. `safety`: blocked by a safety check; `threat` names the threat type.
 4. `active`: it redirects.
 
-A route with several blocks is counted and listed once, under the first that applies. Variants are not counted as routes.
+A route with several blocks is counted and listed once, under the first that applies. `safetyBlocked`, `planSuspended`, `adminBlockedAt` and `ownerBlocked` say which of them stand. Variants are not counted as routes.
 
 Lists return `{ "items": [...], "nextCursor" }`. Pass `nextCursor` back as `cursor` for the next page; it is absent on the last page. `limit` is 1 to 200, 50 by default.
+
+### Domains for administrators
+
+- **`dnsStatus`** is the result of the last DNS check. A `failed` domain may still redirect: the router doesn't look at this status. `shared` domains are trusted by configuration and not checked, so they have no `dnsReason`, check times or owner.
+- **`dnsReason`** is `not_checked`, `txt_record_missing`, `txt_record_mismatch`, `a_record_missing`, `a_record_invalid`, `aaaa_record_invalid`, `dns_timeout`, `dns_error: <message>`, or for a passed check `txt_record_valid` or `a_record_valid`.
+- **`nextCheckAt`** is absent until the first check after this field was introduced. A time that is long past means that checks have stopped.
+- **`certificate`** is `{ "state", "expiresAt" }`, read from the router's API: `valid`, `expired`, `none`, or `unknown` when it doesn't answer within 2 seconds.
+- **`records`** are the DNS records the domain needs: `{ "txtName", "txtValue", "ipv4", "ipv6" }`. Absent for a shared domain, and when the verification service doesn't answer within 2 seconds.
 
 ### Blocking routes and users
 
 | Method | Path | Does |
 |---|---|---|
-| `POST` | `admin/routes/{route_id}/block` | Stops the route and its variants redirecting within a minute. A passing safety check or a plan restore does not lift it |
-| `POST` | `admin/routes/{route_id}/unblock` | Lifts an administrator's block and any safety block. A plan suspension stays; the next daily safety check blocks the route again if it is still unsafe |
+| `POST` | `admin/routes/{route_id}/block` | Stops the route and its variants redirecting within a minute. A passing safety check or a plan restore does not lift it. Ends an approval of flagged addresses |
+| `POST` | `admin/routes/{route_id}/unblock` | Lifts an administrator's block and any safety block. A plan suspension stays. With a safety block, `findings` is required too: see [Reviewing safety blocks](#reviewing-safety-blocks) |
 | `POST` | `admin/users/{user_id}/block` | Serves every route in every workspace the user owns as blocked, whoever created it, and refuses the user's API and MCP requests. Refused (403) for a system administrator and for yourself |
 | `POST` | `admin/users/{user_id}/unblock` | Restores the user's access. Their routes are served by their own status again; those blocked by an administrator, a safety check or the plan stay blocked |
 
@@ -134,11 +174,25 @@ Each takes `{ "reason": "..." }`, 1 to 500 characters, and returns 204. The reas
 
 A blocked user can still sign in. Every request they make gets 403 with code `ACCOUNT_SUSPENDED`, except `GET user/me`, which returns `"is_blocked": true` so the dashboard can tell them to contact support. A block takes effect within 30 seconds on every API instance.
 
+### Reviewing safety blocks
+
+A route blocked by a safety check waits in a queue until an administrator decides on it.
+
+| Method | Path | Does |
+|---|---|---|
+| `GET` | `admin/reviews` | Main routes whose safety block waits for a decision, longest first, with the fields of `admin/routes`. Routes blocked by an administrator, or whose Owner is blocked, are left out while that block stands. Query: `cursor`, `limit` |
+| `POST` | `admin/routes/{route_id}/keep-blocked` | The route stays blocked and leaves the queue. It returns when a check finds a threat not in `findings`, or no threat any more |
+| `POST` | `admin/routes/{route_id}/unblock` | Allows the route. Later checks that find only the threats in `findings` do not block it again; any other threat does. The approval is for this route alone |
+
+Both take `{ "reason": "...", "findings": [{ "url", "threat" }] }` and return 204. `findings` is what the administrator was shown: the route's `safety.findings`, or `[]` when `safety.clearedAt` is set. If it is not what is flagged now, or the safety block is gone, the answer is 409 and nothing changes. Allowing with `[]` lifts the block and approves nothing.
+
+A route with a safety block or an approval has `safety`: `findings` (each flagged address with its threat type; empty for a block from before they were recorded), `flaggedSince`, `lastCheckedAt`, `clearedAt` (since when checks find nothing any more; `findings` is then what was flagged before), `waitingSince`, and the decision: `decision` (`kept` or `allowed`), `decidedFindings`, `decidedBy`, `decidedByEmail`, `decidedAt` and `decisionReason`. A passed check never unblocks a route by itself.
+
 ### Audit log
 
 `GET admin/audit` lists administrators' changes, newest first. Query: `actor` (administrator's user id), `action`, `targetType` (`plan`, `user` or `route`), `targetId`, and `from` and `to` (RFC 3339 times; `from` included, `to` excluded). Paged like the lists above.
 
-Each entry holds `at`, `actorId`, `actorEmail`, `action`, `targetType`, `targetId`, `before`, `after` and `reason`. Actions are `plan.create`, `plan.update`, `plan.delete`, `user.plan.set`, `user.grant.set`, `user.grant.delete`, `user.block`, `user.unblock`, `route.block` and `route.unblock`. Entries are never changed or deleted by the API.
+Each entry holds `at`, `actorId`, `actorEmail`, `action`, `targetType`, `targetId`, `targetLabel`, `before`, `after` and `reason`. `targetLabel` is the target's current name: a user's email, a route's short URL or a plan's name. It is absent when the target was deleted, except for plans, which keep their recorded name. Actions are `plan.create`, `plan.update`, `plan.delete`, `user.plan.set`, `user.grant.set`, `user.grant.delete`, `user.block`, `user.unblock`, `route.block`, `route.unblock` and `route.keep_blocked`. Entries are never changed or deleted by the API.
 
 ## Conversions
 

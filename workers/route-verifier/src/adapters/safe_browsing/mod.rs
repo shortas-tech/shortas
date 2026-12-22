@@ -1,3 +1,3 @@
 mod client;
 
-pub use client::{SafeBrowsingClient, SafeBrowsingResult, ThreatMatch};
+pub use client::{SafeBrowsingClient, Finding, SafeBrowsingResult};

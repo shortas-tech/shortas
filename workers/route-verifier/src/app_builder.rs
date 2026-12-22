@@ -8,7 +8,7 @@ use crate::adapters;
 use crate::adapters::api::app_state::AppState;
 use crate::adapters::aws::dynamo::route_store::DynamoRouteStore;
 use crate::adapters::mongodb::MongodbRouteStore;
-use crate::adapters::rabbitmq::RabbitMqPublisher;
+use crate::adapters::rabbitmq::{RabbitMqPublisher, ResultPublisher};
 use crate::adapters::safe_browsing::SafeBrowsingClient;
 use crate::core::RouteStore;
 use crate::settings::Settings;
@@ -51,7 +51,7 @@ impl Api {
         Api {
             app_state: AppState::new(
                 route_store,
-                rabbitmq_publisher,
+                rabbitmq_publisher.map(|p| Arc::new(p) as Arc<dyn ResultPublisher>),
                 safe_browsing_client,
             ),
             settings,

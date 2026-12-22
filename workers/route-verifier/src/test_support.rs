@@ -8,6 +8,7 @@ use chrono::{DateTime, Utc};
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
+use crate::adapters::rabbitmq::{ResultPublisher, RouteStatusChangedMessage};
 use crate::core::RouteStore;
 use crate::model::RouteToVerify;
 
@@ -85,6 +86,25 @@ impl RouteStore for MemoryRouteStore {
             r.status = status.to_string();
             r.blocked_reason = reason.map(str::to_string);
         })
+    }
+}
+
+/// Keeps what was published.
+#[derive(Clone, Default)]
+pub struct RecordingPublisher(Arc<Mutex<Vec<RouteStatusChangedMessage>>>);
+
+impl RecordingPublisher {
+    /// Route id, new status and number of findings of each message.
+    pub fn sent(&self) -> Vec<(String, String, usize)> {
+        let sent = self.0.lock().unwrap();
+        sent.iter().map(|m| (m.route_id.clone(), m.new_status.clone(), m.findings.len())).collect()
+    }
+}
+
+#[async_trait::async_trait]
+impl ResultPublisher for RecordingPublisher {
+    async fn publish_route_status_changed(&self, message: &RouteStatusChangedMessage) {
+        self.0.lock().unwrap().push(message.clone());
     }
 }
 

@@ -8,10 +8,12 @@ permalink: /deployment/admin-panel/
 The admin panel (`ui/admin`) is a separate web app for the people who run Shortas. It shows:
 
 - users, in total and per plan;
+- plans, with what each allows and how many users are on it;
 - routes by how they are served;
+- the routes blocked by a safety check that wait for a decision;
 - the [audit log](/api/#audit-log) of administrators' changes.
 
-From it an administrator can change a user's plan, grant extra features or limits, and block a user or a route. Customers never see it; it uses the [administration endpoints](/api/#administration) of the API.
+From it an administrator can edit plans, change a user's plan, grant extra features or limits, block a user or a route, and allow a flagged route or keep it blocked. Customers never see it; it uses the [administration endpoints](/api/#administration) of the API.
 
 Only system administrators can use it: users with the `admin` realm role in Keycloak, or, on AWS, members of the Cognito group `admin`. The API checks this on every request, so the panel being reachable gives nobody access. Workspace Owners and Admins are customers, not system administrators: the role is separate.
 
@@ -69,6 +71,26 @@ You can also do it by hand in the Keycloak admin console: **Users**, the user, *
 Locally, the seeded `testuser` (password `testpassword`) already has the role. If your local Keycloak was created before the admin panel existed, recreate the setup container as in step 2 to add the client, the role and `testuser`'s role. Without a fresh realm, `testuser` gets the role from `ADMIN_EMAILS` in `infra/custom/docker-compose.yml`. On Hetzner the realm setup deletes `testuser`, so grant the role to real accounts.
 
 Administrators cannot be blocked from the panel, and nobody can block themselves.
+
+## Plans
+
+On a plan's page an administrator can change its name, price and values, make it the default, or delete it.
+
+- **Saving new values affects everyone on the plan.** The panel first shows how many users are affected, what would be suspended or restored, and how many links would stop or start redirecting. Raising a limit again restores what a lower one suspended.
+- **Large plans take a while.** Users are re-checked in the background, up to 100 every 5 seconds, and blocks set from the panel wait in the same queue. Edit the values of a plan with thousands of users when no urgent block is expected.
+- **The price is only shown to customers.** To change what is charged, change the product in Polar. The landing page has its own copy of the price and limits, in `ui/landing/src/components/Pricing.tsx`.
+- **The key cannot be changed**, because the billing configuration links Polar products to plan keys. To sell a new plan, add its key to that configuration and restart the API. A linked plan cannot be deleted.
+
+## Looking into a domain
+
+When a customer says that their domain doesn't work, open it from **Domains**, searching by its name or the customer's email. Its page shows each possible cause on its own:
+
+- **DNS:** the result of the last check, why it failed, and when the next one is due. The records the domain needs are listed below, as the customer sees them. A failed check doesn't stop links by itself: they work as long as the domain points at the service. If the next check is shown as overdue, the domain verification service has stopped.
+- **Certificate:** without a valid one, visitors get a browser warning over HTTPS. The panel doesn't show why a certificate could not be issued: look in the logs of `cert-bot`. "Unknown" means that the router's API didn't answer.
+- **Plan:** links on a domain suspended by plan stop redirecting until the owner's plan allows it again.
+- **Owner:** blocking a user stops the links in workspaces they own. Links on their domain from someone else's workspace keep working.
+
+The number of routes leads to the domain's links, each with its own status. The panel can't change domains or workspaces.
 
 ## Blocks
 

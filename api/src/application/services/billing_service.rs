@@ -151,6 +151,11 @@ impl BillingService {
         self.products.keys().cloned().collect()
     }
 
+    /// Whether the plan is linked to a product, so that it can be bought.
+    pub fn is_linked(&self, plan_key: &str) -> bool {
+        self.products.contains_key(plan_key)
+    }
+
     fn plan_key_of(&self, product_id: &str) -> Option<&str> {
         self.products.iter().find(|(_, p)| p.as_str() == product_id).map(|(k, _)| k.as_str())
     }

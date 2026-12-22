@@ -389,6 +389,7 @@ impl World {
             conversion: Arc::new(conversions),
             subscription: Arc::new(crate::domain::traits::MockSubscriptionRepository::new()),
             admin: Arc::new(crate::domain::traits::MockAdminRepository::new()),
+            route_safety: Arc::new(crate::domain::traits::MockRouteSafetyRepository::new()),
         };
         AppState::assemble(settings, repos, Arc::new(MockEmailSender::new()), Some(Arc::new(clicks)))
             .await

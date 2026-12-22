@@ -13,7 +13,7 @@ use super::{ApiError, Result};
 pub struct Actor {
     pub id: String,
     pub email: Option<String>,
-    /// Required for blocks and unblocks; optional elsewhere.
+    /// Required for blocks, unblocks and kept blocks; optional elsewhere.
     pub reason: Option<String>,
 }
 
@@ -72,6 +72,7 @@ pub mod actions {
     pub const USER_UNBLOCK: &str = "user.unblock";
     pub const ROUTE_BLOCK: &str = "route.block";
     pub const ROUTE_UNBLOCK: &str = "route.unblock";
+    pub const ROUTE_KEEP_BLOCKED: &str = "route.keep_blocked";
 }
 
 /// One recorded change. Entries are never edited or deleted.
@@ -85,6 +86,11 @@ pub struct AuditEntry {
     pub action: String,
     pub target_type: String,
     pub target_id: String,
+    /// The target's name now: a user's email, a route's short URL or a
+    /// plan's name (as recorded, once deleted). Absent if it is gone. Found
+    /// when reading; not stored.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target_label: Option<String>,
     pub before: Option<Value>,
     pub after: Option<Value>,
     pub reason: Option<String>,
@@ -107,6 +113,7 @@ impl AuditEntry {
             action: action.to_string(),
             target_type: target.as_str().to_string(),
             target_id: target_id.into(),
+            target_label: None,
             before,
             after,
             reason: actor.reason.clone(),

@@ -44,6 +44,7 @@ fn map_row(row: &PgRow) -> Result<AuditEntry> {
         action: row.try_get("action").map_err(db_err)?,
         target_type: row.try_get("target_type").map_err(db_err)?,
         target_id: row.try_get("target_id").map_err(db_err)?,
+        target_label: row.try_get("target_label").map_err(db_err)?,
         before: row.try_get("before").map_err(db_err)?,
         after: row.try_get("after").map_err(db_err)?,
         reason: row.try_get("reason").map_err(db_err)?,
@@ -54,7 +55,18 @@ fn map_row(row: &PgRow) -> Result<AuditEntry> {
 pub(crate) async fn list(pool: &PgPool, filters: &AuditFilters) -> Result<Page<AuditEntry>> {
     let limit = filters.limit.clamp(1, 200);
     let rows = sqlx::query(
-        "SELECT * FROM admin_audit_log \
+        "SELECT l.*, CASE l.target_type \
+                WHEN 'user' THEN (SELECT u.email FROM users u WHERE u.id = l.target_id) \
+                WHEN 'route' THEN ( \
+                    SELECT CASE WHEN d.name IS NULL THEN r.link \
+                                ELSE 'https://' || d.name || '/' || LTRIM(r.link, '/') END \
+                    FROM routes r LEFT JOIN route_domains d ON d.id = r.domain_id \
+                    WHERE r.id::text = l.target_id AND r.switch = 'main') \
+                WHEN 'plan' THEN COALESCE( \
+                    (SELECT p.name FROM plans p WHERE p.id::text = l.target_id), \
+                    l.before->>'name', l.after->>'name') \
+            END AS target_label \
+         FROM admin_audit_log l \
          WHERE ($1::text IS NULL OR actor_id = $1) \
            AND ($2::text IS NULL OR action = $2) \
            AND ($3::text IS NULL OR target_type = $3) \

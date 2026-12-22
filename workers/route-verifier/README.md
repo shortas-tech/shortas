@@ -4,7 +4,7 @@ Periodically checks route destinations against a local Google Safe Browsing mirr
 
 ## How it works
 
-Every `check_interval_seconds` the worker takes a batch of routes that are due for a check from MongoDB, checks all their web destinations (main and conditional), and updates their status. One unsafe destination blocks the whole route. App links such as `myapp://` can't be looked up and are skipped. Active routes are re-checked every 24 hours and blocked routes every hour. A blocked route that later comes back clean stays blocked until someone unblocks it by hand.
+Every `check_interval_seconds` the worker takes a batch of routes that are due for a check from MongoDB, checks all their web destinations (main and conditional), and updates their status. One unsafe destination blocks the whole route. App links such as `myapp://` can't be looked up and are skipped. Active routes are re-checked every 24 hours and blocked routes every hour. A blocked route that later comes back clean stays blocked until an administrator allows it.
 
 A check that can't be completed never counts as a pass:
 
@@ -15,18 +15,26 @@ To check one route now, call `POST /v1/routes/{id}/verify`. It returns 503 when 
 
 The AWS setups in `infra/aws` don't run a Safe Browsing service, so there the worker logs the error above and checks nothing.
 
-Each status change is published to the `route.status.changed` fanout exchange:
+The result of every completed check is published to the `route.status.changed` fanout exchange:
 
 ```json
 {
-  "route_id": "uuid", "link": "example.com/abc",
-  "owner_id": "uuid", "workspace_id": "uuid",
+  "route_id": "r1", "link": "example.com/abc",
+  "owner_id": "o1", "workspace_id": null,
   "previous_status": "Active", "new_status": "Blocked",
   "blocked_reason": "Safe Browsing: MALWARE",
-  "threat_type": "MALWARE", "threat_url": "https://…",
+  "threat_type": "MALWARE", "threat_url": "https://a.example/x",
+  "findings": [
+    { "url": "https://a.example/x", "threat": "MALWARE" },
+    { "url": "https://b.example/y", "threat": "SOCIAL_ENGINEERING" }
+  ],
   "checked_at": 1709913600000, "next_check_at": 1709917200000
 }
 ```
+
+`findings` lists every unsafe destination with each of its threat types, as the address was registered. `blocked_reason`, `threat_type` and `threat_url` describe the first. For a check that found nothing, `new_status` is `Safe`, `findings` is empty and those three are null.
+
+The worker reports what it finds and nothing more. Administrators' decisions, such as allowing a flagged address, are stored and applied by the management API. An allowed route that is still flagged is therefore checked every hour, like a blocked one.
 
 ## Run
 

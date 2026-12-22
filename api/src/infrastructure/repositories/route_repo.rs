@@ -474,8 +474,7 @@ impl RouteRepository for PgRouteRepository {
         let mut tx = self.pool.begin().await.map_err(|e| ApiError::internal(e.to_string()))?;
         route_coverage::lock_for_route(&mut tx, route.properties.workspace_id.as_deref()).await?;
 
-        // Snapshot the prior switch/status/workspace so the stats delta
-        // below reflects what's actually changing, not just the new state.
+        // Snapshot the prior switch/status/workspace for the stats below.
         let prior = sqlx::query(
             "SELECT r.switch, r.status, p.workspace_id FROM routes r \
              LEFT JOIN route_properties p ON p.route_id = r.id WHERE r.id = $1 FOR UPDATE OF r",
@@ -487,11 +486,13 @@ impl RouteRepository for PgRouteRepository {
 
         let policy_json = serde_json::to_string(&route.policy).unwrap_or_default();
 
+        // Not the status: only safety checks and system admins change it, and
+        // the caller's may be older than their last change.
         sqlx::query(
             r#"
             UPDATE routes
-            SET dest = $2, dest_format = $3, code = $4, ttl = $5, status = $6,
-                terminal = $7, policy_json = $8, status_reason = $9, updated_at = NOW()
+            SET dest = $2, dest_format = $3, code = $4, ttl = $5,
+                terminal = $6, policy_json = $7, updated_at = NOW()
             WHERE id = $1
             "#,
         )
@@ -500,10 +501,8 @@ impl RouteRepository for PgRouteRepository {
         .bind(format!("{:?}", route.dest_format))
         .bind(route.code.map(|c| c as i32))
         .bind(route.ttl.map(|t| t as i64))
-        .bind(route.status.as_str())
         .bind(format!("{:?}", route.terminal))
         .bind(&policy_json)
-        .bind(route.status.reason())
         .execute(&mut *tx)
         .await
         .map_err(|e| ApiError::internal(e.to_string()))?;
@@ -545,36 +544,21 @@ impl RouteRepository for PgRouteRepository {
         .map_err(|e| ApiError::internal(e.to_string()))?;
         route_coverage::refresh_route(&mut tx, route.id).await?;
 
-        // Reconcile workspace_stats against whatever actually changed:
-        // status flip, workspace reassignment, or both.
+        // Move the route's count along if it changed workspace. Its status,
+        // and so which count it is in, is not changed here.
         if let Some(prior) = prior {
             let prior_switch: String = prior.try_get("switch").unwrap_or_default();
-            let prior_is_active: bool = prior
-                .try_get::<String, _>("status")
-                .map(|s| s == "Active")
-                .unwrap_or(true);
+            let is_active = prior.try_get::<String, _>("status").map(|s| s == "Active").unwrap_or(true);
             let prior_workspace: Option<String> = prior.try_get("workspace_id").ok();
             let prior_workspace_id = Self::parse_workspace_id(&prior_workspace);
+            let new_workspace_id = Self::parse_workspace_id(&route.properties.workspace_id);
 
-            if prior_switch == "main" {
-                let new_workspace_id = Self::parse_workspace_id(&route.properties.workspace_id);
-                let new_is_active = route.status.is_active();
-
-                // Only touch stats when something that affects them actually
-                // changed. A no-op edit (e.g. just `dest`) skips this
-                // entirely; a status flip and/or workspace reassignment is
-                // modeled as "remove the route's old contribution, add its
-                // new one" - which collapses to a net-zero pair of updates
-                // on the same row when the workspace didn't change.
-                if prior_workspace_id != new_workspace_id || prior_is_active != new_is_active {
-                    if let Some(old_ws) = prior_workspace_id {
-                        Self::adjust_workspace_route_stats(&mut tx, old_ws, -1, prior_is_active)
-                            .await?;
-                    }
-                    if let Some(new_ws) = new_workspace_id {
-                        Self::adjust_workspace_route_stats(&mut tx, new_ws, 1, new_is_active)
-                            .await?;
-                    }
+            if prior_switch == "main" && prior_workspace_id != new_workspace_id {
+                if let Some(old_ws) = prior_workspace_id {
+                    Self::adjust_workspace_route_stats(&mut tx, old_ws, -1, is_active).await?;
+                }
+                if let Some(new_ws) = new_workspace_id {
+                    Self::adjust_workspace_route_stats(&mut tx, new_ws, 1, is_active).await?;
                 }
             }
         }
@@ -773,7 +757,7 @@ impl RouteRepository for PgRouteRepository {
     async fn owned_route_ids(&self, owner_id: &str, after: Option<Uuid>, limit: i64) -> Result<Vec<Uuid>> {
         let sql = format!(
             "SELECT id FROM ({}) owned WHERE $2::uuid IS NULL OR id > $2 ORDER BY id LIMIT $3",
-            plan_limits::OWNED_ROUTES
+            plan_limits::owned_routes_of_one()
         );
         sqlx::query_scalar(&sql)
             .bind(owner_id)
