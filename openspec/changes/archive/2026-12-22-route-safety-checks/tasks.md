@@ -28,7 +28,7 @@
 
 ## 4. Integration checks
 
-- [ ] 4.1 On the local stack, create one route to a Google test URL and one with a safe main destination and a test URL in a condition; verify that both are blocked within 10 minutes, in the dashboard and when visiting the links
+- [x] 4.1 On the local stack, create one route to a Google test URL and one with a safe main destination and a test URL in a condition; verify that both are blocked within 10 minutes, in the dashboard and when visiting the links
 - [x] 4.2 Stop `route-verifier`, create a route to a test URL, wait 5 minutes and start it again; verify that the route is registered and blocked without any manual step
 - [x] 4.3 Stop `safe-browsing` and create a route to a test URL; verify that the verifier logs that Safe Browsing isn't ready and the route isn't recorded as passed, then start the service and verify that the route gets blocked
 - [x] 4.4 Run `make test` and `openspec validate route-safety-checks --strict`; verify that both pass
