@@ -19,14 +19,16 @@ const bellStyles = `
   width: 36px;
   height: 36px;
   border: 1px solid var(--border-primary);
-  background: transparent;
-  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  border-radius: var(--radius-lg);
   color: var(--text-secondary);
   cursor: pointer;
+  transition: background var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
 
 .nb-button:hover {
   background: var(--bg-tertiary);
+  border-color: var(--border-secondary);
   color: var(--text-primary);
 }
 
@@ -34,8 +36,8 @@ const bellStyles = `
   position: absolute;
   top: -4px;
   right: -4px;
-  min-width: 16px;
-  height: 16px;
+  min-width: 17px;
+  height: 17px;
   padding: 0 4px;
   border-radius: 999px;
   background: var(--color-error);
@@ -46,6 +48,7 @@ const bellStyles = `
   align-items: center;
   justify-content: center;
   line-height: 1;
+  box-shadow: 0 0 0 2px var(--bg-secondary);
 }
 
 .nb-panel {
@@ -55,17 +58,20 @@ const bellStyles = `
   width: 340px;
   max-height: 420px;
   overflow-y: auto;
-  background: var(--bg-secondary);
+  background: var(--bg-elevated);
   border: 1px solid var(--border-primary);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-md);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-xl);
   z-index: 1000;
+  animation: slideDownFade 0.14s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .nb-panel-header {
   padding: 0.75rem 1rem;
   font-size: 0.8125rem;
   font-weight: 600;
+  color: var(--text-primary);
+  background: var(--bg-tertiary);
   border-bottom: 1px solid var(--border-primary);
 }
 
@@ -73,6 +79,11 @@ const bellStyles = `
   padding: 0.75rem 1rem;
   border-bottom: 1px solid var(--border-primary);
   font-size: 0.8125rem;
+  transition: background var(--transition-fast);
+}
+
+.nb-item:hover {
+  background: var(--bg-tertiary);
 }
 
 .nb-item:last-child {

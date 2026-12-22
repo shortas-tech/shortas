@@ -128,3 +128,62 @@ export const FolderIcon: React.FC<IconProps> = (props) =>
     <path d="M3.5 18V6.5A1.5 1.5 0 0 1 5 5h4l2 2.5h8A1.5 1.5 0 0 1 20.5 9v9a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18z" />,
     props
   );
+
+export const SparklesIcon: React.FC<IconProps> = (props) =>
+  base(
+    <>
+      <path d="M12 3l1.8 4.8L18.6 9.6l-4.8 1.8L12 16.2l-1.8-4.8-4.8-1.8 4.8-1.8L12 3z" />
+      <path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8.8-2z" />
+    </>,
+    props
+  );
+
+export const LockIcon: React.FC<IconProps> = (props) =>
+  base(
+    <>
+      <rect x="5" y="11" width="14" height="9.5" rx="2" />
+      <path d="M8 11V7.5a4 4 0 0 1 8 0V11" />
+    </>,
+    props
+  );
+
+export const ChevronDownIcon: React.FC<IconProps> = (props) =>
+  base(<path d="m6 9 6 6 6-6" />, props);
+
+export const TrendingUpIcon: React.FC<IconProps> = (props) =>
+  base(
+    <>
+      <path d="M3.5 17.5 9.5 11.5l4 4 7-7" />
+      <path d="M15.5 8.5h5v5" />
+    </>,
+    props
+  );
+
+export const GitBranchIcon: React.FC<IconProps> = (props) =>
+  base(
+    <>
+      <circle cx="6" cy="6" r="2.5" />
+      <circle cx="18" cy="6" r="2.5" />
+      <circle cx="6" cy="18" r="2.5" />
+      <path d="M6 8.5v7" />
+      <path d="M18 8.5c0 4.5-3.5 6-12 6" />
+    </>,
+    props
+  );
+
+export const ActivityIcon: React.FC<IconProps> = (props) =>
+  base(
+    <path d="M21 12h-3.5l-2.5 7-4-14-2.5 7H3" />,
+    props
+  );
+
+export const SlidersIcon: React.FC<IconProps> = (props) =>
+  base(
+    <>
+      <path d="M4 7h16" />
+      <path d="M4 17h16" />
+      <circle cx="9" cy="7" r="2.25" fill="var(--color-bg, #ffffff)" />
+      <circle cx="15" cy="17" r="2.25" fill="var(--color-bg, #ffffff)" />
+    </>,
+    props
+  );

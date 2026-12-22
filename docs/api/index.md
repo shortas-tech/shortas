@@ -14,7 +14,7 @@ Endpoints are generated from the code and always current:
 
 ## Authentication
 
-Send an OIDC access token from Keycloak (local) or Cognito (AWS) as `Authorization: Bearer <token>`. Everything under `/api/v1` requires a token and is rate-limited. The exceptions are the health checks, the list of shared domains, and the invitation preview linked from invite emails.
+Send an OIDC access token from Keycloak (local, Hetzner) or Cognito (AWS) as `Authorization: Bearer <token>`. On Cognito the API accepts only access tokens issued to the dashboard or admin panel app clients; ID tokens are refused. Everything under `/api/v1` requires a token and is rate-limited. The exceptions are the health checks, the list of shared domains, and the invitation preview linked from invite emails.
 
 ## Endpoint groups
 
@@ -83,7 +83,7 @@ Domains, workspaces, members and conversions carry `suspendedByPlan`; the worksp
 
 ### Plan administration
 
-For users with the `admin` realm role; everyone else gets 403.
+For system administrators (the `admin` realm role in Keycloak, or the Cognito group `admin`); everyone else gets 403.
 
 | Method | Path | Body |
 |---|---|---|
@@ -124,7 +124,7 @@ Every change made under `admin/` (plans, a user's plan, grants, and the blocks b
 
 ## Administration
 
-The [admin panel](/deployment/admin-panel/) uses these endpoints. They are for users with the `admin` realm role; everyone else gets 403, including the Owner or Admin of a workspace.
+The [admin panel](/deployment/admin-panel/) uses these endpoints. They are for system administrators (the `admin` realm role in Keycloak, or the Cognito group `admin`); everyone else gets 403, including the Owner or Admin of a workspace.
 
 ### Overview, users and routes
 

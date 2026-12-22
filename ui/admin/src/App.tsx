@@ -16,7 +16,7 @@ import DomainDetail from './pages/DomainDetail';
 import Routes from './pages/Routes';
 import RouteDetail from './pages/RouteDetail';
 import Audit from './pages/Audit';
-import { isAdmin, signIn, signOut } from './config/keycloak';
+import { isAdmin, signIn, signOut } from './config/auth';
 
 type Session = 'loading' | 'admin' | 'forbidden' | { error: string };
 

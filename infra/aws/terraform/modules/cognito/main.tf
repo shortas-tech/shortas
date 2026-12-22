@@ -170,6 +170,44 @@ resource "aws_cognito_user_pool_client" "dashboard" {
   write_attributes = ["email", "name", "custom:workspace_id"]
 }
 
+# App Client for the admin panel (SPA - public client). Its own client keeps
+# administrator sessions apart from dashboard ones; who is an administrator
+# is the "admin" group below.
+resource "aws_cognito_user_pool_client" "admin" {
+  name         = "${var.environment}-shortas-admin"
+  user_pool_id = aws_cognito_user_pool.main.id
+
+  allowed_oauth_flows                  = ["code"]
+  allowed_oauth_flows_user_pool_client = true
+  allowed_oauth_scopes                 = ["email", "openid", "profile"]
+  supported_identity_providers         = ["COGNITO"]
+
+  callback_urls = var.admin_callback_urls
+  logout_urls   = var.admin_logout_urls
+
+  access_token_validity  = var.access_token_validity_hours
+  id_token_validity      = var.id_token_validity_hours
+  refresh_token_validity = var.refresh_token_validity_days
+
+  token_validity_units {
+    access_token  = "hours"
+    id_token      = "hours"
+    refresh_token = "days"
+  }
+
+  generate_secret                               = false
+  prevent_user_existence_errors                 = "ENABLED"
+  enable_token_revocation                       = true
+  enable_propagate_additional_user_context_data = false
+
+  explicit_auth_flows = [
+    "ALLOW_REFRESH_TOKEN_AUTH",
+    "ALLOW_USER_SRP_AUTH"
+  ]
+
+  read_attributes = ["email", "name"]
+}
+
 # App Client for API (confidential client)
 resource "aws_cognito_user_pool_client" "api" {
   name         = "${var.environment}-api"

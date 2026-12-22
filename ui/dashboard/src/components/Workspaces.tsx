@@ -10,7 +10,7 @@ import {
   WorkspaceEntitlementsDto,
 } from '../services/api';
 import { useAlert } from '../contexts/AlertContext';
-import { getUserInfo } from '../config/keycloak';
+import { getUserInfo } from '../config/auth';
 import Dropdown from './Dropdown';
 import LoadingSpinner from './LoadingSpinner';
 import './DesignSystem.css';
@@ -46,6 +46,17 @@ const workspaceStyles = `
   align-items: stretch;
 }
 
+.ws-grid > .card {
+  transition: transform var(--transition-fast), box-shadow var(--transition-normal), border-color var(--transition-fast);
+  animation: fadeSlideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.ws-grid > .card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+  border-color: var(--border-secondary);
+}
+
 .ws-card-top {
   display: flex;
   align-items: flex-start;
@@ -57,13 +68,18 @@ const workspaceStyles = `
 }
 
 .ws-icon {
-  width: 38px;
-  height: 38px;
+  width: 40px;
+  height: 40px;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   flex-shrink: 0;
+  transition: transform var(--transition-fast);
+}
+
+.ws-grid > .card:hover .ws-icon {
+  transform: scale(1.06);
 }
 
 .ws-icon-user {
@@ -145,20 +161,24 @@ const workspaceStyles = `
 }
 
 .ws-meta-btn {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 0.3rem;
   font-size: 0.75rem;
   color: var(--text-secondary);
   background: none;
   border: none;
-  padding: 0;
+  padding: 0.2rem 0.45rem;
+  margin: -0.2rem -0.45rem;
+  border-radius: var(--radius-md);
   cursor: pointer;
   white-space: nowrap;
-  font-weight: 500;
+  font-weight: 600;
+  transition: background var(--transition-fast), color var(--transition-fast);
 }
 
 .ws-meta-btn:hover {
+  background: var(--color-primary-light);
   color: var(--color-primary);
 }
 
@@ -180,10 +200,10 @@ const workspaceStyles = `
   height: 30px;
   border: none;
   background: transparent;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   color: var(--text-muted);
   cursor: pointer;
-  transition: all var(--transition-fast);
+  transition: background var(--transition-fast), color var(--transition-fast), transform var(--transition-fast);
   flex-shrink: 0;
 }
 
@@ -192,8 +212,12 @@ const workspaceStyles = `
   color: var(--text-primary);
 }
 
+.ws-action-btn:active {
+  transform: scale(0.92);
+}
+
 .ws-action-btn.danger:hover {
-  background: rgba(239, 68, 68, 0.08);
+  background: var(--color-error-light);
   color: var(--color-error);
 }
 
@@ -210,22 +234,29 @@ const workspaceStyles = `
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  padding: 0.5rem;
-  border-radius: var(--radius-md);
+  padding: 0.625rem 0.75rem;
+  border-radius: var(--radius-lg);
   border: 1px solid var(--border-primary);
+  background: var(--bg-primary);
+  transition: background var(--transition-fast), border-color var(--transition-fast);
+}
+
+.wm-row:hover {
+  background: var(--bg-tertiary);
+  border-color: var(--border-secondary);
 }
 
 .wm-avatar {
-  width: 32px;
-  height: 32px;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
-  background: var(--bg-tertiary);
-  color: var(--text-secondary);
+  background: var(--color-primary-light);
+  color: var(--color-primary);
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 0.75rem;
-  font-weight: 600;
+  font-weight: 700;
   flex-shrink: 0;
   text-transform: uppercase;
 }
@@ -266,16 +297,18 @@ const workspaceStyles = `
 
 .wm-suggestions {
   position: absolute;
-  top: calc(100% + 0.25rem);
+  top: calc(100% + 0.35rem);
   left: 0;
   right: 0;
   z-index: 20;
-  background: var(--bg-secondary);
+  background: var(--bg-elevated);
   border: 1px solid var(--border-primary);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-md);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-xl);
   max-height: 200px;
   overflow-y: auto;
+  padding: 4px;
+  animation: slideDownFade 0.14s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .wm-suggestion-item {
@@ -285,10 +318,12 @@ const workspaceStyles = `
   text-align: left;
   padding: 0.5rem 0.75rem;
   border: none;
+  border-radius: var(--radius-md);
   background: none;
   cursor: pointer;
   font-size: 0.8125rem;
   color: var(--text-primary);
+  transition: background var(--transition-fast);
 }
 
 .wm-suggestion-item:hover {

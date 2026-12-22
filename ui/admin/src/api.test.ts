@@ -1,6 +1,6 @@
 import { formatValue, parseGrant, shortUrl } from './api';
 
-jest.mock('./config/keycloak', () => ({ token: async () => undefined }));
+jest.mock('./config/auth', () => ({ token: async () => undefined }));
 
 describe('parseGrant', () => {
   it('accepts flags as true or false', () => {

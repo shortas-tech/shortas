@@ -240,6 +240,33 @@ resource "aws_lb_target_group" "dashboard" {
   }
 }
 
+# Admin panel (system administrators). Its nginx listens on 80.
+resource "aws_lb_target_group" "admin" {
+  name        = "${var.environment}-admin"
+  port        = 80
+  protocol    = "HTTP"
+  vpc_id      = var.vpc_id
+  target_type = "ip"
+
+  health_check {
+    enabled             = true
+    healthy_threshold   = 2
+    interval            = 30
+    matcher             = "200"
+    path                = "/"
+    port                = "traffic-port"
+    protocol            = "HTTP"
+    timeout             = 5
+    unhealthy_threshold = 3
+  }
+
+  tags = {
+    Name        = "${var.environment}-admin-tg"
+    Environment = var.environment
+    Service     = "admin"
+  }
+}
+
 # Landing Page
 resource "aws_lb_target_group" "landing" {
   name        = "${var.environment}-landing"
@@ -404,6 +431,29 @@ resource "aws_lb_listener_rule" "dashboard" {
 
   tags = {
     Name        = "${var.environment}-dashboard-rule"
+    Environment = var.environment
+  }
+}
+
+# Admin panel routes
+resource "aws_lb_listener_rule" "admin" {
+  count        = length(var.admin_host_headers) > 0 ? 1 : 0
+  listener_arn = aws_lb_listener.https.arn
+  priority     = 25
+
+  action {
+    type             = "forward"
+    target_group_arn = aws_lb_target_group.admin.arn
+  }
+
+  condition {
+    host_header {
+      values = var.admin_host_headers
+    }
+  }
+
+  tags = {
+    Name        = "${var.environment}-admin-rule"
     Environment = var.environment
   }
 }

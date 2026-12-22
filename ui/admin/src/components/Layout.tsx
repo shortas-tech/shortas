@@ -1,7 +1,8 @@
 import React from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { CreditCard, Gauge, Globe, Layers, Link2, LogOut, ScrollText, ShieldAlert, Users } from 'lucide-react';
-import { currentUser, signOut } from '../config/keycloak';
+import { currentUser, signOut } from '../config/auth';
+
 
 const NAV = [
   { to: '/', label: 'Overview', icon: Gauge, end: true },

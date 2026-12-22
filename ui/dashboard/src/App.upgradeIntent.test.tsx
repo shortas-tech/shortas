@@ -3,12 +3,10 @@ import App from './App';
 import { captureUpgradeIntent } from './utils/upgradeIntent';
 
 const mockLogin = jest.fn(() => new Promise<void>(() => {}));
-jest.mock('./config/keycloak', () => ({
+jest.mock('./config/auth', () => ({
   __esModule: true,
-  default: { login: (...args: unknown[]) => mockLogin(...(args as [])) },
-  keycloakInitOptions: {},
-  keycloakLoginOptions: { redirectUri: 'http://localhost/dashboard' },
-  initializeKeycloak: jest.fn(() => Promise.resolve(false)),
+  login: (...args: unknown[]) => mockLogin(...(args as [])),
+  initAuth: jest.fn(() => Promise.resolve(false)),
   getToken: jest.fn(),
   updateToken: jest.fn(),
   isAuthenticated: jest.fn(() => false),
@@ -32,7 +30,7 @@ describe('App, signed out', () => {
   it('sends a visitor who came to buy a plan straight to sign-in', async () => {
     captureUpgradeIntent('?upgrade=pro');
     render(<App />);
-    await waitFor(() => expect(mockLogin).toHaveBeenCalledWith({ redirectUri: 'http://localhost/dashboard' }));
+    await waitFor(() => expect(mockLogin).toHaveBeenCalledWith());
   });
 
   it('shows the signed-out page otherwise', async () => {

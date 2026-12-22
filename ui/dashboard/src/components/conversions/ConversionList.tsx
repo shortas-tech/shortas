@@ -69,9 +69,10 @@ const ConversionList: React.FC<ConversionPageProps> = ({ workspaceId, canManage,
         </div>
       )}
       {!!conversions?.length && (
-        <div className="table-container">
-          <div className="table-wrapper">
-            <table className="unified-table cv-list">
+        <div className="card cv-list-card">
+          <div className="table-container">
+            <div className="table-wrapper">
+              <table className="unified-table cv-list">
               <thead>
                 <tr>
                   <th>Name</th>
@@ -103,7 +104,8 @@ const ConversionList: React.FC<ConversionPageProps> = ({ workspaceId, canManage,
                   </tr>
                 ))}
               </tbody>
-            </table>
+              </table>
+            </div>
           </div>
         </div>
       )}

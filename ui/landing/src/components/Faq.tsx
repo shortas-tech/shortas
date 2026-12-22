@@ -1,5 +1,6 @@
 import React from 'react';
 import './Faq.css';
+import { ChevronDownIcon } from './Icons';
 
 // These answers restate rules from openspec/specs/billing/spec.md,
 // openspec/specs/plan-enforcement/spec.md and, for AI assistants,
@@ -41,16 +42,26 @@ const Faq: React.FC = () => {
   return (
     <section id="faq" className="faq section">
       <div className="container">
-        <span className="section-eyebrow">FAQ</span>
-        <h2 className="section-title">Good to know before you start</h2>
+        <div className="faq-layout">
+          <div className="faq-intro">
+            <span className="section-eyebrow">FAQ</span>
+            <h2 className="section-title">Good to know before you start</h2>
+            <p className="faq-intro-text">
+              Clear answers about limits, team billing, cancellations and self-hosting — no surprises.
+            </p>
+          </div>
 
-        <div className="faq-list">
-          {QUESTIONS.map((item) => (
-            <details key={item.question} className="faq-item">
-              <summary>{item.question}</summary>
-              <p>{item.answer}</p>
-            </details>
-          ))}
+          <div className="faq-list">
+            {QUESTIONS.map((item) => (
+              <details key={item.question} className="faq-item">
+                <summary>
+                  {item.question}
+                  <ChevronDownIcon width={18} height={18} className="faq-chevron" aria-hidden="true" />
+                </summary>
+                <p>{item.answer}</p>
+              </details>
+            ))}
+          </div>
         </div>
       </div>
     </section>

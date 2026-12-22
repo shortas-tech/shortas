@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import Conversions from './Conversions';
 
 describe('Conversions', () => {
@@ -31,5 +31,17 @@ describe('Conversions', () => {
   it('marks the illustration as an example', () => {
     render(<Conversions />);
     expect(within(screen.getByRole('figure')).getByText('Example')).toBeInTheDocument();
+  });
+
+  it('lets visitors switch device segments in the funnel preview', () => {
+    render(<Conversions />);
+    const figure = within(screen.getByRole('figure'));
+    expect(figure.getByText('€3,038')).toBeInTheDocument();
+
+    fireEvent.click(figure.getByRole('button', { name: 'Desktop' }));
+    expect(figure.getByText('€2,288')).toBeInTheDocument();
+
+    fireEvent.click(figure.getByRole('button', { name: 'Mobile' }));
+    expect(figure.getByText('€750')).toBeInTheDocument();
   });
 });

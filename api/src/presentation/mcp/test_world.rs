@@ -68,6 +68,8 @@ pub struct World {
     pub set_up: bool,
     /// Whether a system admin blocked "me".
     pub blocked: bool,
+    /// What the user directory was asked to store: id, email, name, admin.
+    pub directory: Arc<Mutex<Vec<(String, String, Option<String>, bool)>>>,
     /// Routes the repository saved, by ID.
     pub saved: Arc<Mutex<HashMap<Uuid, Route>>>,
 }
@@ -127,6 +129,7 @@ impl Default for World {
             set_up: true,
             blocked: false,
             saved: Arc::default(),
+            directory: Arc::default(),
         }
     }
 }
@@ -241,6 +244,7 @@ impl World {
             set_up: self.set_up,
             blocked: self.blocked,
             saved: self.saved.clone(),
+            directory: self.directory.clone(),
         }
     }
 
@@ -357,7 +361,11 @@ impl World {
         settings.minio.bucket = BUCKET.into();
 
         let mut users = MockUserRepository::new();
-        users.expect_upsert().returning(|_, _, _, _| Err(ApiError::internal("not stored in tests")));
+        let directory = self.directory.clone();
+        users.expect_upsert().returning(move |id, email, name, admin| {
+            directory.lock().unwrap().push((id.into(), email.into(), name.map(Into::into), admin));
+            Err(ApiError::internal("not stored in tests"))
+        });
         let blocked = self.blocked;
         users.expect_is_blocked().returning(move |id| Ok(blocked && id == ME));
         let mut outbox = MockOutboxRepository::new();

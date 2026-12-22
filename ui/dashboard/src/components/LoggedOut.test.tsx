@@ -1,11 +1,10 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import LoggedOut from './LoggedOut';
-import keycloak from '../config/keycloak';
+import { login } from '../config/auth';
 
-jest.mock('../config/keycloak', () => ({
+jest.mock('../config/auth', () => ({
   __esModule: true,
-  default: { login: jest.fn() },
-  keycloakLoginOptions: { redirectUri: 'http://localhost/dashboard' },
+  login: jest.fn(),
 }));
 
 describe('LoggedOut', () => {
@@ -13,20 +12,20 @@ describe('LoggedOut', () => {
     jest.clearAllMocks();
   });
 
-  it('logs in via Keycloak with the configured login options when clicking Sign In', async () => {
-    (keycloak.login as jest.Mock).mockResolvedValue(undefined);
+  it('starts sign-in when clicking Sign In', async () => {
+    (login as jest.Mock).mockResolvedValue(undefined);
     render(<LoggedOut onLogin={jest.fn()} />);
 
     fireEvent.click(screen.getByRole('button', { name: /sign in to dashboard/i }));
 
     await waitFor(() =>
-      expect(keycloak.login).toHaveBeenCalledWith({ redirectUri: 'http://localhost/dashboard' })
+      expect(login).toHaveBeenCalledWith()
     );
   });
 
-  it('logs an error when Keycloak login fails', async () => {
+  it('logs an error when sign-in fails to start', async () => {
     const consoleSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
-    (keycloak.login as jest.Mock).mockRejectedValue(new Error('popup blocked'));
+    (login as jest.Mock).mockRejectedValue(new Error('popup blocked'));
 
     render(<LoggedOut onLogin={jest.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: /sign in to dashboard/i }));

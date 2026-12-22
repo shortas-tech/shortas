@@ -1,6 +1,6 @@
 import React from 'react';
 import { LogOut, Mail } from 'lucide-react';
-import keycloak from '../config/keycloak';
+import { logout } from '../config/auth';
 import Logo from './Logo';
 import './LoggedOut.css';
 
@@ -32,7 +32,7 @@ const AccountSuspended: React.FC = () => (
             <Mail size={16} />
             Contact support
           </a>
-          <button type="button" className="btn btn-outline btn-block" onClick={() => keycloak.logout()}>
+          <button type="button" className="btn btn-outline btn-block" onClick={() => logout()}>
             <LogOut size={16} />
             Sign out
           </button>

@@ -31,7 +31,7 @@ import ChangeTable from '../components/ChangeTable';
 import ConfirmDialog from '../components/ConfirmDialog';
 import ReasonDialog from '../components/ReasonDialog';
 import AuditHistory from '../components/AuditHistory';
-import { currentUser } from '../config/keycloak';
+import { currentUser } from '../config/auth';
 
 type Dialog =
   | { kind: 'block' | 'unblock' }

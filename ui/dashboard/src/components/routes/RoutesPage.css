@@ -6,17 +6,20 @@
 .rs-tooltip {
   background: var(--bg-elevated);
   border: 1px solid var(--border-primary);
-  border-radius: var(--radius-md);
-  padding: 0.75rem;
+  border-radius: var(--radius-lg);
+  padding: 0.625rem 0.875rem;
   box-shadow: var(--shadow-lg);
+  font-variant-numeric: tabular-nums;
 }
 
 .rs-tooltip-label {
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   font-weight: 600;
-  color: var(--text-primary);
-  margin-bottom: 0.5rem;
-  padding-bottom: 0.5rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  margin-bottom: 0.375rem;
+  padding-bottom: 0.375rem;
   border-bottom: 1px solid var(--border-primary);
 }
 
@@ -24,7 +27,7 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.25rem 0;
+  padding: 0.2rem 0;
   font-size: 0.8125rem;
 }
 
@@ -41,8 +44,89 @@
 }
 
 .rs-tooltip-value {
-  font-weight: 600;
+  font-weight: 700;
   color: var(--text-primary);
+}
+
+/* Route detail chart controls & map legend (matching Dashboard) */
+.rs-chart-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.rs-chart-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.rs-metric-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.25rem 0.625rem;
+  border-radius: 999px;
+  background: var(--bg-tertiary);
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.rs-metric-chip strong {
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
+.rs-mode-toggle {
+  display: inline-flex;
+  padding: 2px;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-primary);
+  border-radius: var(--radius-lg);
+  gap: 2px;
+}
+
+.rs-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.28rem 0.625rem;
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--transition-fast), color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.rs-mode-btn:hover:not(.active) {
+  color: var(--text-primary);
+}
+
+.rs-mode-btn.active {
+  background: var(--bg-elevated);
+  color: var(--color-primary);
+  box-shadow: var(--shadow-sm);
+}
+
+.rs-map-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.rs-map-legend-swatch {
+  width: 14px;
+  height: 8px;
+  border-radius: 2px;
+  display: inline-block;
 }
 
 /* Pie Legend */
@@ -82,29 +166,56 @@
 .rs-country-list {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: 0.25rem;
 }
 
 .rs-country-row {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  padding: 0.5rem 0;
+  padding: 0.45rem 0.5rem;
+  margin: 0 -0.5rem;
+  border-radius: var(--radius-lg);
+  transition: background var(--transition-fast);
+}
+
+.rs-country-row:hover,
+.rs-country-row.highlighted {
+  background: var(--bg-tertiary);
 }
 
 .rs-country-rank {
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
   background: var(--bg-tertiary);
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 0.6875rem;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--text-muted);
   flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
 }
+
+.rs-country-rank.top-1 {
+  background: rgba(245, 158, 11, 0.16);
+  color: #b45309;
+}
+
+.rs-country-rank.top-2 {
+  background: rgba(148, 163, 184, 0.22);
+  color: var(--text-secondary);
+}
+
+.rs-country-rank.top-3 {
+  background: rgba(59, 130, 246, 0.14);
+  color: var(--primary-600);
+}
+
+[data-theme="dark"] .rs-country-rank.top-1 { color: #fbbf24; }
+[data-theme="dark"] .rs-country-rank.top-3 { color: var(--primary-400); }
 
 .rs-country-name {
   flex: 1;
@@ -119,21 +230,26 @@
 
 .rs-country-bar-wrap {
   flex: 1;
-  max-width: 120px;
+  max-width: 140px;
 }
 
 .rs-country-bar {
-  height: 6px;
+  height: 7px;
   background: var(--bg-tertiary);
-  border-radius: 3px;
+  border-radius: 999px;
   overflow: hidden;
+}
+
+.rs-country-row:hover .rs-country-bar,
+.rs-country-row.highlighted .rs-country-bar {
+  background: var(--border-primary);
 }
 
 .rs-country-bar-fill {
   height: 100%;
-  background: var(--color-primary);
-  border-radius: 3px;
-  transition: width var(--transition-normal);
+  background: linear-gradient(90deg, var(--primary-500), var(--primary-400));
+  border-radius: 999px;
+  transition: width 0.35s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .rs-country-value {
@@ -142,13 +258,15 @@
   color: var(--text-primary);
   min-width: 50px;
   text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
 .rs-country-pct {
   font-size: 0.75rem;
   color: var(--text-muted);
-  min-width: 40px;
+  min-width: 38px;
   text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Empty State */
@@ -270,7 +388,7 @@
 
 .rp-route-card.selected {
   border-color: var(--color-primary);
-  box-shadow: 0 0 0 1px var(--color-primary);
+  box-shadow: 0 0 0 1px var(--color-primary), 0 0 0 4px var(--color-primary-alpha);
 }
 
 .rp-selection-bar {
@@ -317,6 +435,14 @@
   gap: 0.875rem;
   padding: 1rem 1.25rem;
   cursor: pointer;
+  transition: transform var(--transition-fast), box-shadow var(--transition-normal), border-color var(--transition-fast);
+  animation: fadeSlideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.rp-route-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+  border-color: var(--border-secondary);
 }
 
 .rp-route-card-icon {
@@ -326,9 +452,14 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   background: var(--color-primary-light);
   color: var(--color-primary);
+  transition: transform var(--transition-fast);
+}
+
+.rp-route-card:hover .rp-route-card-icon {
+  transform: scale(1.06);
 }
 
 .rp-route-card-icon img {
@@ -424,6 +555,7 @@
 .rp-cards-grid .rp-route-card {
   display: grid;
   grid-template-columns: auto 38px minmax(0, 1fr) auto;
+  grid-template-rows: auto 1fr auto;
   grid-template-areas:
     "check icon name actions"
     "meta meta meta meta"
@@ -432,6 +564,15 @@
   column-gap: 0.875rem;
   row-gap: 0.75rem;
   padding: 1.25rem;
+}
+
+.rp-cards-grid .rp-route-card:has(.rp-block-note) {
+  grid-template-rows: auto auto 1fr auto;
+  grid-template-areas:
+    "check icon name actions"
+    "meta meta meta meta"
+    "note note note note"
+    "clicks clicks clicks clicks";
 }
 
 .rp-cards-grid .rp-route-card-details {
@@ -443,15 +584,23 @@
 .rp-cards-grid .rp-route-card-name { grid-area: name; gap: 0.5rem; }
 .rp-cards-grid .rp-route-card-actions { grid-area: actions; }
 
-.rp-cards-grid .rp-route-card-name .badge {
+.rp-cards-grid .rp-route-card-name .badge,
+.rp-cards-grid .rp-route-card-name .rp-code {
   flex-shrink: 0;
 }
 
 .rp-cards-grid .rp-route-card-meta {
   grid-area: meta;
+  align-self: start;
   flex-direction: column;
   align-items: stretch;
   gap: 0.25rem;
+}
+
+.rp-cards-grid .rp-block-note {
+  grid-area: note;
+  align-self: start;
+  margin-top: 0;
 }
 
 .rp-cards-grid .rp-route-card-short {
@@ -505,7 +654,11 @@
 /* Why a blocked route is blocked, and who can lift the block. */
 .rp-block-note {
   margin-top: 0.25rem;
+  padding: 0.35rem 0.6rem;
+  border-radius: var(--radius-md);
+  background: var(--color-error-light);
   font-size: 0.75rem;
+  line-height: 1.4;
   color: var(--color-error, var(--text-muted));
 }
 
@@ -587,29 +740,38 @@
 }
 
 .rp-page-btn {
-  min-width: 28px;
-  height: 28px;
-  padding: 0 0.375rem;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 0.45rem;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   border: 1px solid var(--border-primary);
   border-radius: var(--radius-md);
-  background: var(--bg-primary);
+  background: var(--bg-elevated);
   color: var(--text-secondary);
   font-size: 0.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
   cursor: pointer;
+  transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast), transform var(--transition-fast);
 }
 
-.rp-page-btn:hover:not(:disabled) {
+.rp-page-btn:hover:not(:disabled):not(.active) {
   border-color: var(--color-primary);
   color: var(--color-primary);
+  background: var(--color-primary-light);
+}
+
+.rp-page-btn:active:not(:disabled) {
+  transform: scale(0.95);
 }
 
 .rp-page-btn.active {
   background: var(--color-primary);
   border-color: var(--color-primary);
   color: #ffffff;
+  box-shadow: var(--shadow-sm);
 }
 
 .rp-page-btn:disabled {
@@ -713,17 +875,20 @@
   border-radius: var(--radius-lg);
   color: var(--text-primary);
   text-decoration: none;
+  transition: background var(--transition-fast), border-color var(--transition-fast), transform var(--transition-fast), box-shadow var(--transition-fast);
 }
 
 .rp-rail-item:hover {
   color: var(--text-primary);
+  transform: translateX(2px);
 }
 
 /* The current route looks like the selected item of the sidebar menu. */
 .rp-rail-item.current {
   background: var(--color-primary-light);
-  border-color: transparent;
+  border-color: rgba(59, 130, 246, 0.25);
   box-shadow: none;
+  transform: none;
 }
 
 .rp-rail-item.current .rp-route-card-icon {
@@ -879,8 +1044,8 @@
 }
 
 .rd-icon-btn {
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
@@ -891,6 +1056,7 @@
   color: var(--text-muted);
   cursor: pointer;
   text-decoration: none;
+  transition: background var(--transition-fast), color var(--transition-fast), transform var(--transition-fast);
 }
 
 .rd-icon-btn:hover {
@@ -898,7 +1064,12 @@
   color: var(--text-primary);
 }
 
+.rd-icon-btn:active {
+  transform: scale(0.92);
+}
+
 .rd-icon-btn.copied {
+  background: var(--color-success-light);
   color: var(--color-success);
 }
 

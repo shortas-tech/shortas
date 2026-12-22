@@ -1,9 +1,9 @@
 import { render, screen } from '@testing-library/react';
 import App from './App';
-import { isAdmin, signIn } from './config/keycloak';
+import { isAdmin, signIn } from './config/auth';
 import { api } from './api';
 
-jest.mock('./config/keycloak', () => ({
+jest.mock('./config/auth', () => ({
   signIn: jest.fn(),
   isAdmin: jest.fn(),
   signOut: jest.fn(),

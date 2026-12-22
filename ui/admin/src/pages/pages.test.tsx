@@ -4,7 +4,7 @@ import { AdminRoutes } from '../App';
 import { AdminRoute, api, Page } from '../api';
 import { entry, flaggedRoute, MALWARE, overview, page, PLANS, renderAt, route, userDetail, userPlan } from '../testUtils';
 
-jest.mock('../config/keycloak', () => ({
+jest.mock('../config/auth', () => ({
   currentUser: () => ({ id: 'admin-1', email: 'alice@shortas.com' }),
   signOut: jest.fn(),
   token: async () => 'token',

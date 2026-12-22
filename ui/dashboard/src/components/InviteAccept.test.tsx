@@ -1,7 +1,7 @@
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import InviteAccept from './InviteAccept';
 import { apiService } from '../services/api';
-import keycloak from '../config/keycloak';
+import { login } from '../config/auth';
 
 const mockNavigate = jest.fn();
 
@@ -19,9 +19,9 @@ jest.mock('../services/api', () => ({
   },
 }));
 
-jest.mock('../config/keycloak', () => ({
+jest.mock('../config/auth', () => ({
   __esModule: true,
-  default: { login: jest.fn() },
+  login: jest.fn(),
 }));
 
 const mockPreview = apiService.invitations.previewByToken as jest.Mock;
@@ -115,7 +115,7 @@ describe('InviteAccept', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: /log in or sign up/i })).toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: /log in or sign up/i }));
 
-    expect(keycloak.login).toHaveBeenCalledWith({ redirectUri: window.location.href });
+    expect(login).toHaveBeenCalledWith(window.location.href);
   });
 
   it('accepts the invitation and navigates to /workspaces after a short delay', async () => {

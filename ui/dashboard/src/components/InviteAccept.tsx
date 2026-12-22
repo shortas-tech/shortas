@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Briefcase, CheckCircle, Mail } from 'lucide-react';
 import { apiService, InvitationPreviewDto } from '../services/api';
-import keycloak from '../config/keycloak';
+import { login } from '../config/auth';
 import LoadingSpinner from './LoadingSpinner';
 import Logo from './Logo';
 import './DesignSystem.css';
@@ -123,7 +123,7 @@ const InviteAccept: React.FC<InviteAcceptProps> = ({ authenticated }) => {
   };
 
   const handleLogin = () => {
-    keycloak.login({ redirectUri: window.location.href });
+    login(window.location.href);
   };
 
   const roleLabel = (role?: string) => (role === 'Member' ? 'User' : role || 'User');

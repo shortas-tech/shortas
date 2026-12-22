@@ -10,17 +10,21 @@ const wizardStyles = `
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, var(--color-primary) 0%, var(--primary-700) 100%);
+  background:
+    radial-gradient(ellipse 70% 50% at 50% 0%, var(--color-primary-alpha), transparent 72%),
+    var(--bg-primary);
   padding: 2rem;
 }
 
 .wizard-card {
   background: var(--bg-elevated);
-  border-radius: var(--radius-xl);
+  border: 1px solid var(--border-primary);
+  border-radius: var(--radius-2xl);
   box-shadow: var(--shadow-2xl);
   width: 100%;
   max-width: 700px;
   overflow: hidden;
+  animation: scaleIn 0.24s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .wizard-header {

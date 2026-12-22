@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Edit,
   BarChart3,
+  TrendingUp,
   Layers,
   RefreshCw,
   MousePointer,
@@ -21,10 +22,15 @@ import {
   ResponsiveContainer,
   AreaChart,
   Area,
+  BarChart,
+  Bar,
+  LineChart,
+  Line,
   CartesianGrid
 } from 'recharts';
 import { apiService, RouteDto, WorkspaceDto } from '../../services/api';
 import { clicksByBrowser, clicksByCountry } from '../../utils/clickStats';
+import { getCountryTopologyKey } from '../../utils/countries';
 import LoadingSpinner from '../LoadingSpinner';
 import { blockNote, displayDest, shortUrl } from './routeHelpers';
 import RefreshButton from '../RefreshButton';
@@ -125,6 +131,8 @@ const RouteDetail: React.FC<RouteDetailProps> = ({
   // Bumped on every load so the widgets that fetch their own figures reload too.
   const [refreshKey, setRefreshKey] = useState(0);
   const [timeRange, setTimeRange] = useState('7d');
+  const [chartMode, setChartMode] = useState<'area' | 'bar' | 'line'>('area');
+  const [highlightedCountry, setHighlightedCountry] = useState<string | null>(null);
   // Only the latest request may update the view: switching routes quickly
   // must not let a slower answer for an earlier route overwrite it.
   const requestRef = useRef(0);
@@ -215,6 +223,16 @@ const RouteDetail: React.FC<RouteDetailProps> = ({
 
   const insightScope = useMemo(() => ({ routeId }), [routeId]);
   const conversions = useRouteConversions(currentWorkspaceId, routeId, timeRange);
+
+  const chartStats = useMemo(() => {
+    const points: { clicks: number }[] = analytics?.dailyClicks || [];
+    if (!points.length) return null;
+    const values = points.map((p) => p.clicks);
+    const total = values.reduce((sum, v) => sum + v, 0);
+    const peak = Math.max(...values);
+    const avg = Math.round(total / values.length);
+    return { total, peak, avg };
+  }, [analytics?.dailyClicks]);
 
   const humanRate = analytics && analytics.totalClicks > 0
     ? `${((analytics.humanClicks / analytics.totalClicks) * 100).toFixed(0)}%`
@@ -389,55 +407,156 @@ const RouteDetail: React.FC<RouteDetailProps> = ({
             <RouteConversionStat conversions={conversions} />
           </div>
 
-          {/* Daily Clicks - Full Width Area Chart */}
+          {/* Daily Clicks - Full Width Interactive Chart */}
           <div className="section">
             <div className="chart-card">
-              <div className="chart-header">
-                <h3 className="chart-title">
-                  <BarChart3 size={16} />
-                  Clicks Over Time
-                </h3>
-                <p className="chart-desc">Daily click trends for this route</p>
+              <div className="chart-header chart-header-split">
+                <div>
+                  <h3 className="chart-title">
+                    <BarChart3 size={16} />
+                    Clicks Over Time
+                  </h3>
+                  <p className="chart-desc">Daily click trends for this route</p>
+                </div>
+                <div className="rs-chart-controls">
+                  {chartStats && chartStats.total > 0 && (
+                    <div className="rs-chart-summary" aria-label="Chart summary">
+                      <span className="rs-metric-chip">Peak <strong>{chartStats.peak.toLocaleString()}</strong></span>
+                      <span className="rs-metric-chip">Avg <strong>{chartStats.avg.toLocaleString()}/day</strong></span>
+                    </div>
+                  )}
+                  <div className="rs-mode-toggle" role="group" aria-label="Chart type">
+                    <button
+                      type="button"
+                      className={`rs-mode-btn ${chartMode === 'area' ? 'active' : ''}`}
+                      onClick={() => setChartMode('area')}
+                      aria-pressed={chartMode === 'area'}
+                    >
+                      <Activity size={13} />
+                      Area
+                    </button>
+                    <button
+                      type="button"
+                      className={`rs-mode-btn ${chartMode === 'bar' ? 'active' : ''}`}
+                      onClick={() => setChartMode('bar')}
+                      aria-pressed={chartMode === 'bar'}
+                    >
+                      <BarChart3 size={13} />
+                      Bar
+                    </button>
+                    <button
+                      type="button"
+                      className={`rs-mode-btn ${chartMode === 'line' ? 'active' : ''}`}
+                      onClick={() => setChartMode('line')}
+                      aria-pressed={chartMode === 'line'}
+                    >
+                      <TrendingUp size={13} />
+                      Line
+                    </button>
+                  </div>
+                </div>
               </div>
               <div className="chart-body" style={{ height: '280px' }}>
                 <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={analytics.dailyClicks}>
-                    <defs>
-                      <linearGradient id="routeClicksGradient" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#3b82f6" stopOpacity={0.15} />
-                        <stop offset="100%" stopColor="#3b82f6" stopOpacity={0} />
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border-secondary)" vertical={false} />
-                    <XAxis
-                      dataKey="date"
-                      stroke="var(--text-muted)"
-                      fontSize={11}
-                      tickLine={false}
-                      axisLine={false}
-                      interval="preserveStartEnd"
-                      minTickGap={16}
-                    />
-                    <YAxis
-                      stroke="var(--text-muted)"
-                      fontSize={11}
-                      tickLine={false}
-                      axisLine={false}
-                      width={45}
-                      tickFormatter={formatAxisNumber}
-                    />
-                    <Tooltip content={<CustomTooltip />} />
-                    <Area
-                      type="monotone"
-                      dataKey="clicks"
-                      name="Clicks"
-                      stroke="var(--primary-500)"
-                      fill="url(#routeClicksGradient)"
-                      strokeWidth={2}
-                      dot={false}
-                      activeDot={{ r: 4, fill: 'var(--primary-500)', stroke: 'var(--bg-primary)', strokeWidth: 2 }}
-                    />
-                  </AreaChart>
+                  {chartMode === 'bar' ? (
+                    <BarChart data={analytics.dailyClicks}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--border-primary)" vertical={false} />
+                      <XAxis
+                        dataKey="date"
+                        stroke="var(--text-muted)"
+                        fontSize={11}
+                        tickLine={false}
+                        axisLine={false}
+                        interval="preserveStartEnd"
+                        minTickGap={16}
+                      />
+                      <YAxis
+                        stroke="var(--text-muted)"
+                        fontSize={11}
+                        tickLine={false}
+                        axisLine={false}
+                        width={45}
+                        tickFormatter={formatAxisNumber}
+                      />
+                      <Tooltip content={<CustomTooltip />} cursor={{ fill: 'var(--color-primary-alpha)' }} />
+                      <Bar
+                        dataKey="clicks"
+                        name="Clicks"
+                        fill="var(--primary-500)"
+                        radius={[6, 6, 0, 0]}
+                        maxBarSize={42}
+                      />
+                    </BarChart>
+                  ) : chartMode === 'line' ? (
+                    <LineChart data={analytics.dailyClicks}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--border-primary)" vertical={false} />
+                      <XAxis
+                        dataKey="date"
+                        stroke="var(--text-muted)"
+                        fontSize={11}
+                        tickLine={false}
+                        axisLine={false}
+                        interval="preserveStartEnd"
+                        minTickGap={16}
+                      />
+                      <YAxis
+                        stroke="var(--text-muted)"
+                        fontSize={11}
+                        tickLine={false}
+                        axisLine={false}
+                        width={45}
+                        tickFormatter={formatAxisNumber}
+                      />
+                      <Tooltip content={<CustomTooltip />} />
+                      <Line
+                        type="monotone"
+                        dataKey="clicks"
+                        name="Clicks"
+                        stroke="var(--primary-500)"
+                        strokeWidth={2.5}
+                        dot={{ r: 3, fill: 'var(--bg-elevated)', stroke: 'var(--primary-500)', strokeWidth: 2 }}
+                        activeDot={{ r: 5, fill: 'var(--primary-500)', stroke: 'var(--bg-elevated)', strokeWidth: 2 }}
+                      />
+                    </LineChart>
+                  ) : (
+                    <AreaChart data={analytics.dailyClicks}>
+                      <defs>
+                        <linearGradient id="routeClicksGradient" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor="#3b82f6" stopOpacity={0.22} />
+                          <stop offset="100%" stopColor="#3b82f6" stopOpacity={0} />
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--border-primary)" vertical={false} />
+                      <XAxis
+                        dataKey="date"
+                        stroke="var(--text-muted)"
+                        fontSize={11}
+                        tickLine={false}
+                        axisLine={false}
+                        interval="preserveStartEnd"
+                        minTickGap={16}
+                      />
+                      <YAxis
+                        stroke="var(--text-muted)"
+                        fontSize={11}
+                        tickLine={false}
+                        axisLine={false}
+                        width={45}
+                        tickFormatter={formatAxisNumber}
+                      />
+                      <Tooltip content={<CustomTooltip />} />
+                      <Area
+                        type="monotone"
+                        dataKey="clicks"
+                        name="Clicks"
+                        stroke="var(--primary-500)"
+                        fill="url(#routeClicksGradient)"
+                        strokeWidth={2.25}
+                        dot={false}
+                        activeDot={{ r: 5, fill: 'var(--primary-500)', stroke: 'var(--bg-elevated)', strokeWidth: 2 }}
+                      />
+                    </AreaChart>
+                  )}
                 </ResponsiveContainer>
               </div>
             </div>
@@ -461,22 +580,34 @@ const RouteDetail: React.FC<RouteDetailProps> = ({
               <div className="chart-body">
                 {analytics.topCountries.length > 0 ? (
                   <div className="rs-country-list" role="list" aria-label="Top countries">
-                    {analytics.topCountries.map((country: any, index: number) => (
-                      <div key={country.name} className="rs-country-row" role="listitem">
-                        <span className="rs-country-rank">{index + 1}</span>
-                        <span className="rs-country-name">{country.name}</span>
-                        <div className="rs-country-bar-wrap">
-                          <div className="rs-country-bar">
-                            <div
-                              className="rs-country-bar-fill"
-                              style={{ width: `${country.percentage || 0}%` }}
-                            />
+                    {analytics.topCountries.map((country: any, index: number) => {
+                      const countryKey = getCountryTopologyKey(country.name);
+                      const isHighlighted = !!highlightedCountry && highlightedCountry === countryKey;
+                      return (
+                        <div
+                          key={country.name}
+                          className={`rs-country-row ${isHighlighted ? 'highlighted' : ''}`}
+                          role="listitem"
+                          onMouseEnter={() => setHighlightedCountry(countryKey)}
+                          onMouseLeave={() => setHighlightedCountry(null)}
+                        >
+                          <span className={`rs-country-rank ${index < 3 ? `top-${index + 1}` : ''}`}>
+                            {index + 1}
+                          </span>
+                          <span className="rs-country-name">{country.name}</span>
+                          <div className="rs-country-bar-wrap">
+                            <div className="rs-country-bar">
+                              <div
+                                className="rs-country-bar-fill"
+                                style={{ width: `${country.percentage || 0}%` }}
+                              />
+                            </div>
                           </div>
+                          <span className="rs-country-value">{(country.clicks || 0).toLocaleString()}</span>
+                          <span className="rs-country-pct">{country.percentage || 0}%</span>
                         </div>
-                        <span className="rs-country-value">{(country.clicks || 0).toLocaleString()}</span>
-                        <span className="rs-country-pct">{country.percentage || 0}%</span>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 ) : (
                   <div className="empty-state">
@@ -511,15 +642,31 @@ const RouteDetail: React.FC<RouteDetailProps> = ({
           {/* Geographic Distribution */}
           <div className="section">
             <div className="chart-card">
-              <div className="chart-header">
-                <h3 className="chart-title">
-                  <Globe size={16} />
-                  Geographic Distribution
-                </h3>
-                <p className="chart-desc">Hover to see details</p>
+              <div className="chart-header chart-header-split">
+                <div>
+                  <h3 className="chart-title">
+                    <Globe size={16} />
+                    Geographic Distribution
+                  </h3>
+                  <p className="chart-desc">Hover a country or list row to inspect click volume</p>
+                </div>
+                <div className="rs-map-legend" aria-hidden="true">
+                  <span>Low</span>
+                  <span className="rs-map-legend-swatch" style={{ background: '#93c5fd' }} />
+                  <span className="rs-map-legend-swatch" style={{ background: '#60a5fa' }} />
+                  <span className="rs-map-legend-swatch" style={{ background: '#3b82f6' }} />
+                  <span className="rs-map-legend-swatch" style={{ background: '#2563eb' }} />
+                  <span className="rs-map-legend-swatch" style={{ background: '#1e3a8a' }} />
+                  <span>High</span>
+                </div>
               </div>
               <div className="chart-body">
-                <WorldMap data={analytics.topCountries} height={300} />
+                <WorldMap
+                  data={analytics.topCountries}
+                  height={300}
+                  highlightedCountry={highlightedCountry}
+                  onCountryHover={setHighlightedCountry}
+                />
               </div>
             </div>
           </div>

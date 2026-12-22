@@ -1,6 +1,6 @@
 # dashboard
 
-The React admin app for links, QR codes, domains, workspaces and analytics. It talks only to the Management API and signs in through Keycloak or Cognito with `keycloak-js`.
+The React admin app for links, QR codes, domains, workspaces and analytics. It talks only to the Management API and signs in through Keycloak or Cognito with `oidc-client-ts`; `REACT_APP_AUTH_PROVIDER` picks the provider (Keycloak by default, see `.env.example`).
 
 ## Run
 
