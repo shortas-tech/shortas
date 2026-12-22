@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { AlertCircle, ScrollText, X } from 'lucide-react';
 import { api, AuditEntry, errorMessage } from '../api';
 import { useLoad } from '../components/useLoad';
 import { ACTION_LABELS, change, formatTime } from '../components/AuditHistory';
@@ -44,6 +45,13 @@ const Audit: React.FC = () => {
     setSearch(next);
   };
 
+  const hasFilters = Boolean(action || targetType || from || to);
+  const clearFilters = () => {
+    const next = new URLSearchParams();
+    if (actor) next.set('actor', actor);
+    setSearch(next);
+  };
+
   const next = more.next !== undefined ? more.next : page.data?.nextCursor;
   const loadMore = async () => {
     if (!next) return;
@@ -58,81 +66,129 @@ const Audit: React.FC = () => {
 
   return (
     <>
-      <h1>Audit log</h1>
+      <div className="page-header">
+        <div className="page-header-main">
+          <h1>Audit log</h1>
+          <p className="page-subtitle">Immutable history of administrator changes across plans, users, and routes.</p>
+        </div>
+      </div>
+
+      <div className="filters-card">
+        <div className="filters">
+          <select aria-label="Action" value={action} onChange={(e) => set('action', e.target.value)}>
+            <option value="">Any action</option>
+            {Object.entries(ACTION_LABELS).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+          <select aria-label="Target" value={targetType} onChange={(e) => set('targetType', e.target.value)}>
+            <option value="">Any target</option>
+            <option value="plan">Plans</option>
+            <option value="user">Users</option>
+            <option value="route">Routes</option>
+          </select>
+          <label className="date-field">
+            From <input type="date" value={from} onChange={(e) => set('from', e.target.value)} />
+          </label>
+          <label className="date-field">
+            To <input type="date" value={to} onChange={(e) => set('to', e.target.value)} />
+          </label>
+          {hasFilters && (
+            <button type="button" className="btn btn-sm" onClick={clearFilters}>
+              <X size={14} aria-hidden="true" /> Clear
+            </button>
+          )}
+        </div>
+      </div>
+
       {actor && (
-        <p className="small" role="status">
-          Changes by {entries[0]?.actorEmail ?? actor} ·{' '}
+        <div className="filter-banner" role="status">
+          <span>Changes by {entries[0]?.actorEmail ?? actor}</span>
+          <span className="meta-dot">·</span>
           <button type="button" className="btn btn-link" onClick={() => set('actor', '')}>
             Show every administrator
           </button>
-        </p>
+        </div>
       )}
-      <div className="filters">
-        <select aria-label="Action" value={action} onChange={(e) => set('action', e.target.value)}>
-          <option value="">Any action</option>
-          {Object.entries(ACTION_LABELS).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
-        <select aria-label="Target" value={targetType} onChange={(e) => set('targetType', e.target.value)}>
-          <option value="">Any target</option>
-          <option value="plan">Plans</option>
-          <option value="user">Users</option>
-          <option value="route">Routes</option>
-        </select>
-        <label>
-          From <input type="date" value={from} onChange={(e) => set('from', e.target.value)} />
-        </label>
-        <label>
-          To <input type="date" value={to} onChange={(e) => set('to', e.target.value)} />
-        </label>
-      </div>
 
-      {page.error && <p className="form-error">{page.error}</p>}
-      {page.loading && !page.data && <p className="muted">Loading…</p>}
-      {page.data && entries.length === 0 && <p className="muted">No changes match.</p>}
-      {entries.length > 0 && (
-        <table>
-          <thead>
-            <tr>
-              <th>When</th>
-              <th>Administrator</th>
-              <th>Action</th>
-              <th>Target</th>
-              <th>Reason</th>
-              <th>Change</th>
-            </tr>
-          </thead>
-          <tbody>
-            {entries.map((e) => (
-              <tr key={e.id}>
-                <td>{formatTime(e.at)}</td>
-                <td>
-                  <button
-                    type="button"
-                    className="btn btn-link"
-                    title="Show only this administrator's changes"
-                    onClick={() => set('actor', e.actorId)}
-                  >
-                    {e.actorEmail ?? e.actorId}
-                  </button>
-                </td>
-                <td>{ACTION_LABELS[e.action] ?? e.action}</td>
-                <td>{target(e)}</td>
-                <td>{e.reason ?? '—'}</td>
-                <td className="mono small">{change(e)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      {page.error && (
+        <div className="alert alert-error" role="alert">
+          <AlertCircle size={16} aria-hidden="true" />
+          <span>{page.error}</span>
+        </div>
       )}
-      {more.error && <p className="form-error">{more.error}</p>}
+      {page.loading && !page.data && (
+        <div className="loading-state">
+          <span className="spinner" aria-hidden="true" />
+          <span>Loading…</span>
+        </div>
+      )}
+      {page.data && entries.length === 0 && (
+        <div className="table-card">
+          <div className="empty-state">
+            <div className="empty-state-icon" aria-hidden="true">
+              <ScrollText size={18} />
+            </div>
+            <p>No changes match.</p>
+          </div>
+        </div>
+      )}
+      {entries.length > 0 && (
+        <div className="table-card">
+          <div className="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>When</th>
+                  <th>Administrator</th>
+                  <th>Action</th>
+                  <th>Target</th>
+                  <th>Reason</th>
+                  <th>Change</th>
+                </tr>
+              </thead>
+              <tbody>
+                {entries.map((e) => {
+                  const diff = change(e);
+                  return (
+                    <tr key={e.id}>
+                      <td className="nowrap muted small">{formatTime(e.at)}</td>
+                      <td className="nowrap">
+                        <button
+                          type="button"
+                          className="btn btn-link"
+                          title="Show only this administrator's changes"
+                          onClick={() => set('actor', e.actorId)}
+                        >
+                          {e.actorEmail ?? e.actorId}
+                        </button>
+                      </td>
+                      <td className="nowrap cell-primary">{ACTION_LABELS[e.action] ?? e.action}</td>
+                      <td className="nowrap">{target(e)}</td>
+                      <td>{e.reason ?? <span className="muted">—</span>}</td>
+                      <td>{diff ? <span className="diff-chip">{diff}</span> : <span className="muted">—</span>}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+      {more.error && (
+        <div className="alert alert-error" role="alert">
+          <AlertCircle size={16} aria-hidden="true" />
+          <span>{more.error}</span>
+        </div>
+      )}
       {next && (
-        <button type="button" className="btn" onClick={loadMore}>
-          Load more
-        </button>
+        <div className="load-more-row">
+          <button type="button" className="btn" onClick={loadMore}>
+            Load more
+          </button>
+        </div>
       )}
     </>
   );
