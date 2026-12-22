@@ -18,7 +18,7 @@ import {
   Bot,
   X
 } from 'lucide-react';
-import { logout, getUserInfo } from '../config/keycloak';
+import { logout, getUserInfo } from '../config/auth';
 import { useTheme } from '../contexts/ThemeContext';
 import { useWorkspace } from '../contexts/WorkspaceContext';
 import DevelopmentBanner from './DevelopmentBanner';

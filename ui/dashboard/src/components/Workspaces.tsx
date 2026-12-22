@@ -10,7 +10,7 @@ import {
   WorkspaceEntitlementsDto,
 } from '../services/api';
 import { useAlert } from '../contexts/AlertContext';
-import { getUserInfo } from '../config/keycloak';
+import { getUserInfo } from '../config/auth';
 import Dropdown from './Dropdown';
 import LoadingSpinner from './LoadingSpinner';
 import './DesignSystem.css';

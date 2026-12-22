@@ -28,6 +28,25 @@ output "dashboard_client_id" {
   value       = aws_cognito_user_pool_client.dashboard.id
 }
 
+output "admin_client_id" {
+  description = "Admin panel app client ID"
+  value       = aws_cognito_user_pool_client.admin.id
+}
+
+output "login_url" {
+  description = "Base URL of the managed login pages (the custom domain when set); serves /logout and /oauth2/userInfo"
+  value = (var.custom_domain != null
+    ? "https://${var.custom_domain}"
+  : "https://${aws_cognito_user_pool_domain.main.domain}.auth.${data.aws_region.current.name}.amazoncognito.com")
+}
+
+output "userinfo_url" {
+  description = "OIDC userinfo endpoint: the API reads email and name here, as access tokens carry neither"
+  value = "${(var.custom_domain != null
+    ? "https://${var.custom_domain}"
+  : "https://${aws_cognito_user_pool_domain.main.domain}.auth.${data.aws_region.current.name}.amazoncognito.com")}/oauth2/userInfo"
+}
+
 output "api_client_id" {
   description = "API app client ID"
   value       = aws_cognito_user_pool_client.api.id

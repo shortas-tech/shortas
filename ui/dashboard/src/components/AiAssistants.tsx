@@ -127,6 +127,7 @@ const AiAssistants: React.FC = () => {
   const [client, setClient] = useState<ClientId>('claude');
   const [copiedExample, setCopiedExample] = useState<string | null>(null);
   const url = mcpServerUrl();
+  const accountUrl = getAccountUrl();
   const guide = CLIENTS.find((c) => c.id === client) ?? CLIENTS[0];
 
   const copyExample = async (text: string) => {
@@ -238,13 +239,19 @@ const AiAssistants: React.FC = () => {
               <h3 className="card-title"><ShieldOff size={20} />Disconnect</h3>
             </div>
             <div className="card-body">
-              <p style={{ marginTop: 0 }}>
-                Remove Shortas in your assistant's settings. To revoke an assistant's access on the Shortas side,
-                remove it under <strong>Applications</strong> in your account console.
-              </p>
-              <a className="btn btn-outline btn-sm" href={`${getAccountUrl()}/applications`} target="_blank" rel="noopener noreferrer">
-                Open account console
-              </a>
+              {accountUrl ? (
+                <>
+                  <p style={{ marginTop: 0 }}>
+                    Remove Shortas in your assistant's settings. To revoke an assistant's access on the Shortas side,
+                    remove it under <strong>Applications</strong> in your account console.
+                  </p>
+                  <a className="btn btn-outline btn-sm" href={`${accountUrl}/applications`} target="_blank" rel="noopener noreferrer">
+                    Open account console
+                  </a>
+                </>
+              ) : (
+                <p style={{ marginTop: 0 }}>Remove Shortas in your assistant's settings.</p>
+              )}
             </div>
           </div>
         </div>

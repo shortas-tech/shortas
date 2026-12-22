@@ -40,6 +40,7 @@ DEPLOYMENT_ORDER=(
     "api"
     "notification-worker"
     "dashboard"
+    "admin"
     "landing"
 )
 

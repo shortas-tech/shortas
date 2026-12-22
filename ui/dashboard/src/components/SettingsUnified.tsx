@@ -146,6 +146,7 @@ const securityStyles = `
 
 const Settings: React.FC = () => {
   const { theme, setTheme } = useTheme();
+  const accountUrl = getAccountUrl();
 
   // Upgrade hints link to /settings#plan.
   useEffect(() => {
@@ -233,25 +234,42 @@ const Settings: React.FC = () => {
               <p className="card-subtitle">Manage your password and two-factor authentication</p>
             </div>
             <div className="card-body">
-              <div className="sec-links">
-                <a
-                  // The account console (keycloak.v3) routes by path; its "Signing in"
-                  // page holds both the password and the authenticator app.
-                  href={`${getAccountUrl()}/account-security/signing-in`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="sec-link"
-                >
-                  <div className="sec-link-icon">
-                    <KeyRound size={18} />
+              {accountUrl ? (
+                <div className="sec-links">
+                  <a
+                    // The account console (keycloak.v3) routes by path; its "Signing in"
+                    // page holds both the password and the authenticator app.
+                    href={`${accountUrl}/account-security/signing-in`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="sec-link"
+                  >
+                    <div className="sec-link-icon">
+                      <KeyRound size={18} />
+                    </div>
+                    <div className="sec-link-text">
+                      <div className="sec-link-title">Change Password</div>
+                      <div className="sec-link-desc">Change your password or set up two-factor authentication</div>
+                    </div>
+                    <ExternalLink size={14} className="sec-link-arrow" />
+                  </a>
+                </div>
+              ) : (
+                // Cognito has no account console: the password is reset from the sign-in page.
+                <div className="sec-links" data-testid="password-reset-guidance">
+                  <div className="sec-link">
+                    <div className="sec-link-icon">
+                      <KeyRound size={18} />
+                    </div>
+                    <div className="sec-link-text">
+                      <div className="sec-link-title">Change Password</div>
+                      <div className="sec-link-desc">
+                        Sign out, then choose <strong>Forgot password</strong> on the sign-in page to set a new one.
+                      </div>
+                    </div>
                   </div>
-                  <div className="sec-link-text">
-                    <div className="sec-link-title">Change Password</div>
-                    <div className="sec-link-desc">Change your password or set up two-factor authentication</div>
-                  </div>
-                  <ExternalLink size={14} className="sec-link-arrow" />
-                </a>
-              </div>
+                </div>
+              )}
             </div>
           </div>
         </div>

@@ -13,7 +13,7 @@ The admin panel (`ui/admin`) is a separate web app for the people who run Shorta
 
 From it an administrator can change a user's plan, grant extra features or limits, and block a user or a route. Customers never see it; it uses the [administration endpoints](/api/#administration) of the API.
 
-Only users with the `admin` realm role in Keycloak can use it. The API checks the role on every request, so the panel being reachable gives nobody access. Workspace Owners and Admins are customers, not system administrators: the role is separate.
+Only system administrators can use it: users with the `admin` realm role in Keycloak, or, on AWS, members of the Cognito group `admin`. The API checks this on every request, so the panel being reachable gives nobody access. Workspace Owners and Admins are customers, not system administrators: the role is separate.
 
 ## Where it runs
 
@@ -22,7 +22,7 @@ Only users with the `admin` realm role in Keycloak can use it. The API checks th
 | Local | `http://localhost:3003` (`ui/docker-compose.yml`, or `npm start` in `ui/admin`) | built from `ui/admin` |
 | Hetzner budget | `https://$ADMIN_HOSTNAME` (`infra/hetzner-budget`) | `${IMAGE_REGISTRY}/admin` |
 | Hetzner | `https://$ADMIN_HOSTNAME`, on both app nodes (`infra/hetzner/docker-compose.app.yml`) | `${IMAGE_REGISTRY}/admin` |
-| AWS | not available yet (see [AWS](#aws)) | |
+| AWS | `https://admin.<domain>` (ECS service `admin`, see [AWS](#aws)) | ECR `<env>/admin` |
 
 The image is published with the others (`.github/images.json`, service `admin`). Like the dashboard, it reads its settings when the container starts:
 
@@ -31,6 +31,8 @@ The image is published with the others (`.github/images.json`, service `admin`).
 | `REACT_APP_KEYCLOAK_URL` | Keycloak's public URL |
 | `REACT_APP_KEYCLOAK_REALM` | The realm, `shortas-dev` unless you renamed it |
 | `REACT_APP_KEYCLOAK_CLIENT_ID` | `shortas-admin` |
+| `REACT_APP_AUTH_PROVIDER` | `cognito` on AWS; leave unset for Keycloak |
+| `REACT_APP_AUTH_AUTHORITY`, `REACT_APP_AUTH_CLIENT_ID`, `REACT_APP_AUTH_COGNITO_DOMAIN` | Cognito only: the user pool's issuer URL, the admin panel's app client and the managed login domain. Terraform sets them. |
 | `REACT_APP_PROXY_API_URL` | The API's public URL, without `/api/v1` |
 | `REACT_APP_DASHBOARD_URL` | The customer dashboard's URL |
 
@@ -81,9 +83,33 @@ Every change made from the panel is in the audit log with who made it, when, the
 
 ## AWS
 
-The AWS deployment signs users in with Cognito. Two things are missing there:
+The AWS deployment signs users in with Cognito. There, a system administrator is a member of the Cognito group `admin`, which Terraform creates. The panel has its own app client and is served at `https://admin.<domain>`.
 
-- The panel, like the dashboard, signs in only through Keycloak.
-- The API reads administrators from Keycloak's realm roles, not from Cognito groups.
+1. Apply Terraform. It creates the admin panel's app client, ECS service, load balancer rule and DNS record, and sets the sign-in settings for the panel, the dashboard and the API:
 
-So the admin panel, and the plan administration endpoints, cannot be used on AWS yet. Run Shortas on Hetzner if you need them.
+   ```bash
+   infra/aws/scripts/deploy-infra.sh dev apply
+   ```
+
+2. Build and deploy the images. `admin` is in both scripts' service lists:
+
+   ```bash
+   infra/aws/scripts/build-push-images.sh dev
+   infra/aws/scripts/deploy-services.sh dev
+   ```
+
+3. Have each administrator sign up in the dashboard, then add them to the group:
+
+   ```bash
+   ADMIN_EMAILS="ana@example.com,joe@example.com" infra/aws/scripts/grant-admins.sh dev
+   ```
+
+   The script only adds people and can be re-run. It reports anyone who has not signed up yet.
+
+Group changes take effect when the person's access token is next refreshed, within an hour. Removing someone from the group therefore does not end their access at once. To block an administrator, first remove them from the group; once their token has been refreshed, block them from the panel:
+
+```bash
+aws cognito-idp admin-remove-user-from-group --user-pool-id <pool id> --username <username> --group-name admin
+```
+
+Cognito has no account console. Users change their password with **Forgot password** on the sign-in page, and the dashboard says so in Settings.

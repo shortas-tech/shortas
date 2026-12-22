@@ -4,7 +4,7 @@ import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-d
 // over these at equal specificity.
 import './App.css';
 import './components/DesignSystem.css';
-import keycloak, { keycloakInitOptions, initializeKeycloak, keycloakLoginOptions } from './config/keycloak';
+import { initAuth, login, updateToken } from './config/auth';
 import { useMockData } from './config/development';
 import { apiService, ACCOUNT_SUSPENDED_EVENT, isAccountSuspended } from './services/api';
 import { ThemeProvider } from './contexts/ThemeContext';
@@ -75,13 +75,13 @@ function AppContent() {
         }
 
         // Initialize Keycloak using the protected initialization function
-        const authenticated = await initializeKeycloak(keycloakInitOptions);
+        const authenticated = await initAuth();
 
         if (!authenticated) {
           // A visitor who came to buy a plan goes straight to sign-in (where
           // they can also sign up) instead of the signed-out page.
           if (peekUpgradeIntent()) {
-            await keycloak.login(keycloakLoginOptions);
+            await login();
             return;
           }
           setState({
@@ -97,7 +97,7 @@ function AppContent() {
 
         // Set up token refresh
         setInterval(() => {
-          keycloak.updateToken(70).catch(() => {
+          updateToken(70).catch(() => {
             console.error('Failed to refresh token');
           });
         }, 60000); // Refresh every minute
@@ -195,7 +195,7 @@ function AppContent() {
       <Router>
         <Routes>
         {/* Public Routes */}
-        <Route path="/logged-out" element={<LoggedOut onLogin={() => keycloak.login(keycloakLoginOptions)} />} />
+        <Route path="/logged-out" element={<LoggedOut onLogin={() => login()} />} />
         <Route path="/invite/:token" element={<InviteAccept authenticated={state.authenticated} />} />
 
         {/* Setup Wizard - Protected but outside Layout */}

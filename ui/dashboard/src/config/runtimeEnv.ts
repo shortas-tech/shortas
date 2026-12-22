@@ -9,10 +9,16 @@ declare global {
       REACT_APP_KEYCLOAK_URL?: string;
       REACT_APP_KEYCLOAK_CLIENT_ID?: string;
       REACT_APP_KEYCLOAK_REALM?: string;
+      REACT_APP_AUTH_PROVIDER?: string;
+      REACT_APP_AUTH_AUTHORITY?: string;
+      REACT_APP_AUTH_CLIENT_ID?: string;
+      REACT_APP_AUTH_COGNITO_DOMAIN?: string;
       REACT_APP_PROXY_API_URL?: string;
     };
   }
 }
+
+export type AuthProvider = 'keycloak' | 'cognito';
 
 function getRuntimeEnv(key: keyof NonNullable<Window['__APP_ENV__']>): string {
   if (typeof window !== 'undefined' && window.__APP_ENV__?.[key] != null) {
@@ -35,9 +41,27 @@ export const getKeycloakClientId = (): string =>
 export const getKeycloakRealm = (): string =>
   getRuntimeEnv('REACT_APP_KEYCLOAK_REALM') || 'shortas-dev';
 
-/** The Keycloak account console of the dashboard's realm. */
-export const getAccountUrl = (): string =>
-  `${getKeycloakUrl().replace(/\/+$/, '')}/realms/${encodeURIComponent(getKeycloakRealm())}/account`;
+/** Who signs users in: `keycloak` unless the environment says `cognito`. */
+export const getAuthProvider = (): AuthProvider =>
+  getRuntimeEnv('REACT_APP_AUTH_PROVIDER').trim().toLowerCase() === 'cognito' ? 'cognito' : 'keycloak';
+
+/** The issuer URL. Empty on Keycloak means the realm of the Keycloak settings. */
+export const getAuthAuthority = (): string => getRuntimeEnv('REACT_APP_AUTH_AUTHORITY');
+
+export const getAuthClientId = (): string =>
+  getRuntimeEnv('REACT_APP_AUTH_CLIENT_ID') || getKeycloakClientId();
+
+/** Cognito's managed login domain (`https://<prefix>.auth.<region>.amazoncognito.com`). */
+export const getCognitoDomain = (): string => getRuntimeEnv('REACT_APP_AUTH_COGNITO_DOMAIN');
+
+/**
+ * The Keycloak account console of the dashboard's realm, or `null` on
+ * Cognito, which has none.
+ */
+export const getAccountUrl = (): string | null =>
+  getAuthProvider() === 'cognito'
+    ? null
+    : `${getKeycloakUrl().replace(/\/+$/, '')}/realms/${encodeURIComponent(getKeycloakRealm())}/account`;
 
 export const getProxyApiUrl = (): string =>
   getRuntimeEnv('REACT_APP_PROXY_API_URL') || 'http://localhost:8090';

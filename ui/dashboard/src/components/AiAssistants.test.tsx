@@ -59,6 +59,13 @@ describe('AiAssistants', () => {
     );
   });
 
+  it('has no account-console link on Cognito', () => {
+    window.__APP_ENV__ = { ...window.__APP_ENV__, REACT_APP_AUTH_PROVIDER: 'cognito' };
+    renderPage();
+    expect(screen.queryByRole('link', { name: /open account console/i })).not.toBeInTheDocument();
+    expect(screen.getByText("Remove Shortas in your assistant's settings.")).toBeInTheDocument();
+  });
+
   it('shows an upgrade hint only when the plan lacks MCP', () => {
     mockWorkspaceState = { plan: userPlan(false) };
     const { unmount } = renderPage();

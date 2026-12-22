@@ -58,6 +58,12 @@ variable "dashboard_host_headers" {
   default     = ["app.shortas.io", "app.shortas.dev"]
 }
 
+variable "admin_host_headers" {
+  description = "Host headers for admin panel routing; empty leaves the panel unrouted"
+  type        = list(string)
+  default     = []
+}
+
 variable "landing_host_headers" {
   description = "Host headers for landing page routing"
   type        = list(string)
