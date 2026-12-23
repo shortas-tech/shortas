@@ -9,6 +9,7 @@ import { useAnalyticsPaused } from '../hooks/useAnalyticsPaused';
 import { AnalyticsPausedPanel } from './plans/PlanHints';
 import { browserIcon, deviceTypeIcon, osIcon } from './UserAgentIcons';
 import { classifyDeviceType, DEVICE_TYPE_LABELS, DeviceType, deviceModelLabel } from '../utils/deviceType';
+import { pathSegments, routeAddress, RouteAddress } from '../utils/routeAddress';
 import LedgerSection, { LoadError } from './LedgerSection';
 import RangeGroup from './RangeGroup';
 import './DesignSystem.css';
@@ -38,6 +39,19 @@ interface ClickstreamFilters {
   route: string;
   search: string;
 }
+
+// Wraps between segments first, so a word is only split when it is longer than the line.
+const Address: React.FC<{ address: RouteAddress }> = ({ address: { domain, path, full } }) => {
+  if (!full) return <div className="cs-unknown">Unknown route</div>;
+  return (
+    <div className="address cs-address">
+      {domain && <span className="cs-segment">{path ? `${domain}/` : domain}</span>}
+      {pathSegments(path).map((segment, i) => (
+        <span key={i} className="cs-segment cs-path">{segment}</span>
+      ))}
+    </div>
+  );
+};
 
 const DATE_RANGES = [
   { value: '1h', label: '1H' },
@@ -224,8 +238,7 @@ const Clickstream: React.FC = () => {
     if (filters.search) {
       filtered = filtered.filter(e =>
         e.url.toLowerCase().includes(filters.search.toLowerCase()) ||
-        e.routeName.toLowerCase().includes(filters.search.toLowerCase()) ||
-        e.routeDomainName.toLowerCase().includes(filters.search.toLowerCase()) ||
+        routeAddress(e.routeDomainName, e.routeName).full.toLowerCase().includes(filters.search.toLowerCase()) ||
         e.city.toLowerCase().includes(filters.search.toLowerCase()) ||
         e.country.toLowerCase().includes(filters.search.toLowerCase())
       );
@@ -399,7 +412,7 @@ const Clickstream: React.FC = () => {
       </div>
 
       <div className={loading ? 'content-refreshing' : undefined} aria-busy={loading}>
-        <div className="figures">
+        <div className="figures cs-figures">
           <div className="figures-row">
             {figures.map(([label, value]) => (
               <div key={label} className="figure">
@@ -435,10 +448,7 @@ const Clickstream: React.FC = () => {
                     <tr key={event.id} role="row" className={event.isBot ? 'cs-bot' : undefined}>
                       <td role="cell" className="cs-time">{formatTimestamp(event.timestamp)}</td>
                       <td role="cell" className="cs-route">
-                        <div>
-                          <span className="cs-route-name">{event.routeName || '—'}</span>
-                          <span className="address">{event.routeDomainName || '—'}</span>
-                        </div>
+                        <Address address={routeAddress(event.routeDomainName, event.routeName)} />
                         <div className="address">→ {event.url || '—'}</div>
                       </td>
                       <td role="cell" className="cs-place">

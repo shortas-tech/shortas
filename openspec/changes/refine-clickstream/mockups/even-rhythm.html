@@ -1,0 +1,2332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Clickstream — Shortas</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    /* ===== DESIGN SYSTEM TOKENS (from context/DesignSystem.css) ===== */
+    :root {
+      /* Light Theme (Default) - Crisp Cool Slate/Zinc */
+      --theme-bg-primary: #f5f7fa;
+      --theme-bg-secondary: #ffffff;
+      --theme-bg-tertiary: #f1f4f8;
+      --theme-bg-elevated: #ffffff;
+      --theme-bg-overlay: rgba(15, 23, 42, 0.45);
+      --theme-bg-glass: rgba(255, 255, 255, 0.82);
+
+      --theme-text-primary: #0f172a;
+      --theme-text-secondary: #334155;
+      --theme-text-tertiary: #475569;
+      --theme-text-muted: #56657b;
+      --theme-text-inverse: #ffffff;
+      --theme-text-accent: var(--primary-600);
+
+      --theme-border-primary: #e2e8f0;
+      --theme-border-secondary: #cbd5e1;
+      --theme-border-focus: var(--primary-500);
+      --theme-border-subtle: #eef2f6;
+
+      --theme-shadow-sm: 0 1px 2px 0 rgba(15, 23, 42, 0.04), 0 1px 1px 0 rgba(15, 23, 42, 0.02);
+      --theme-shadow-md: 0 4px 12px -2px rgba(15, 23, 42, 0.06), 0 2px 4px -2px rgba(15, 23, 42, 0.03);
+      --theme-shadow-lg: 0 10px 24px -4px rgba(15, 23, 42, 0.08), 0 4px 8px -4px rgba(15, 23, 42, 0.04);
+
+      /* Sidebar layout */
+      --sidebar-width: 232px;
+      --topbar-height: 56px;
+
+      /* Palette */
+      --primary-50: #eff6ff;
+      --primary-100: #dbeafe;
+      --primary-200: #bfdbfe;
+      --primary-300: #93c5fd;
+      --primary-400: #60a5fa;
+      --primary-500: #3b82f6;
+      --primary-600: #2563eb;
+      --primary-700: #1d4ed8;
+      --primary-800: #1e40af;
+      --primary-900: #1e3a8a;
+
+      --success-100: #dcfce7;
+      --success-400: #4ade80;
+      --success-700: #15803d;
+      --success-800: #166534;
+      --success-900: #14532d;
+
+      --warning-100: #fef3c7;
+      --warning-400: #fbbf24;
+      --warning-500: #f59e0b;
+      --warning-700: #b45309;
+      --warning-800: #92400e;
+      --warning-900: #78350f;
+
+      --error-100: #fee2e2;
+      --error-300: #fca5a5;
+      --error-700: #b91c1c;
+      --error-800: #991b1b;
+      --error-900: #7f1d1d;
+
+      /* Semantic Colors */
+      --color-primary: var(--primary-600);
+      --color-primary-hover: var(--primary-700);
+      --color-primary-light: var(--primary-100);
+      --color-primary-light-hover: var(--primary-200);
+      --color-primary-alpha: rgba(59, 130, 246, 0.1);
+      --color-success: var(--success-700);
+      --color-success-light: var(--success-100);
+      --color-warning: var(--warning-800);
+      --color-warning-light: var(--warning-100);
+      --color-error: var(--error-700);
+      --color-error-light: var(--error-100);
+      --color-info: var(--primary-700);
+      --color-info-light: var(--primary-100);
+
+      /* Background Colors */
+      --bg-primary: var(--theme-bg-primary);
+      --bg-secondary: var(--theme-bg-secondary);
+      --bg-tertiary: var(--theme-bg-tertiary);
+      --bg-elevated: var(--theme-bg-elevated);
+      --bg-overlay: var(--theme-bg-overlay);
+
+      /* Text Colors */
+      --text-primary: var(--theme-text-primary);
+      --text-secondary: var(--theme-text-secondary);
+      --text-tertiary: var(--theme-text-tertiary);
+      --text-muted: var(--theme-text-muted);
+      --text-inverse: var(--theme-text-inverse);
+
+      /* Border Colors */
+      --border-primary: var(--theme-border-primary);
+      --border-secondary: var(--theme-border-secondary);
+      --border-focus: var(--theme-border-focus);
+
+      /* Shadows */
+      --shadow-sm: var(--theme-shadow-sm);
+      --shadow-md: var(--theme-shadow-md);
+      --shadow-lg: var(--theme-shadow-lg);
+
+      /* Spacing (vertical gaps use only these steps) */
+      --space-2xs: 0.125rem; /* 2px */
+      --space-xs: 0.25rem;   /* 4px */
+      --space-sm: 0.5rem;    /* 8px */
+      --space-ms: 0.75rem;   /* 12px */
+      --space-md: 1rem;      /* 16px */
+      --space-lg: 1.5rem;    /* 24px */
+      --space-xl: 2rem;      /* 32px */
+      --space-2xl: 3rem;     /* 48px */
+
+      /* Row least heights */
+      --row-bar: 32px;
+      --row-compact: 36px;
+      --row-head: 44px;
+      --row-detail: 52px;
+
+      /* Typography */
+      --font-family-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', sans-serif;
+      --font-family-mono: 'JetBrains Mono', 'Fira Code', 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+
+      --font-size-xs: 0.75rem;
+      --font-size-sm: 0.875rem;
+      --font-size-base: 1rem;
+      --font-size-lg: 1.125rem;
+      --font-size-2xl: 1.5rem;
+
+      --font-weight-normal: 400;
+      --font-weight-medium: 500;
+      --font-weight-semibold: 600;
+      --font-weight-bold: 700;
+
+      --line-height-tight: 1.25;
+      --line-height-normal: 1.5;
+
+      --letter-spacing-tight: -0.025em;
+
+      /* Nearly square corners */
+      --radius-xs: 3px;
+      --radius-sm: 3px;
+      --radius-md: 4px;
+      --radius-lg: 4px;
+
+      /* Transitions */
+      --transition-fast: 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+      --transition-normal: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+
+      /* Z-Index */
+      --z-dropdown: 1000;
+      --z-sticky: 1020;
+      --z-fixed: 1030;
+      --z-modal-backdrop: 1040;
+      --z-modal: 1050;
+      --z-popover: 1060;
+
+      /* Ledger tokens */
+      --rule-ink: #0f172a;
+      --ink-accent: var(--primary-700);
+      --ink-success: var(--success-800);
+      --ink-warning: var(--warning-800);
+      --ink-error: var(--error-700);
+      --bar-fill: var(--primary-600);
+      --fill-primary: var(--primary-600);
+      --fill-primary-hover: var(--primary-700);
+      --fill-error: var(--error-700);
+      --fill-error-hover: var(--error-800);
+      --bar-track: #e2e8f0;
+      --control-height: 34px;
+
+      /* Bot row tint (opaque so edge extensions never double or seam) */
+      --cs-bot-bg: var(--color-warning-light);
+    }
+
+    [data-theme="dark"] {
+      --theme-bg-primary: #0b0e14;
+      --theme-bg-secondary: #11151f;
+      --theme-bg-tertiary: #1c2232;
+      --theme-bg-elevated: #141926;
+      --theme-bg-overlay: rgba(2, 6, 23, 0.72);
+
+      --theme-text-primary: #f1f5f9;
+      --theme-text-secondary: #cbd5e1;
+      --theme-text-tertiary: #94a3b8;
+      --theme-text-muted: #94a3b8;
+      --theme-text-inverse: #ffffff;
+      --theme-text-accent: var(--primary-400);
+
+      --theme-border-primary: #21293a;
+      --theme-border-secondary: #313c52;
+      --theme-border-focus: var(--primary-400);
+      --theme-border-subtle: #181e2c;
+
+      --theme-shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.3), 0 1px 1px 0 rgba(0, 0, 0, 0.2);
+      --theme-shadow-md: 0 4px 12px -2px rgba(0, 0, 0, 0.35), 0 2px 4px -2px rgba(0, 0, 0, 0.2);
+      --theme-shadow-lg: 0 10px 24px -4px rgba(0, 0, 0, 0.42), 0 4px 8px -4px rgba(0, 0, 0, 0.25);
+
+      --color-primary: var(--primary-400);
+      --color-primary-hover: var(--primary-300);
+      --color-success: var(--success-400);
+      --color-warning: var(--warning-400);
+      --color-error: var(--error-300);
+      --color-info: var(--primary-300);
+      --color-primary-light: rgba(59, 130, 246, 0.16);
+      --color-primary-light-hover: rgba(59, 130, 246, 0.26);
+      --color-success-light: rgba(34, 197, 94, 0.16);
+      --color-warning-light: rgba(245, 158, 11, 0.16);
+      --color-error-light: rgba(239, 68, 68, 0.16);
+      --color-info-light: rgba(59, 130, 246, 0.16);
+
+      --rule-ink: #cbd5e1;
+      --ink-accent: var(--primary-300);
+      --ink-success: var(--success-400);
+      --ink-warning: var(--warning-400);
+      --ink-error: var(--error-300);
+      --bar-fill: var(--primary-400);
+      --bar-track: #1c2232;
+
+      /* Exact opaque equivalent of rgba(245, 158, 11, 0.16) over #11151f */
+      --cs-bot-bg: #352b1c;
+    }
+
+    @media (pointer: coarse) {
+      :root { --control-height: 40px; }
+    }
+
+    /* ===== BASE ===== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: var(--font-family-sans);
+      font-size: var(--font-size-base);
+      line-height: var(--line-height-normal);
+      color: var(--text-primary);
+      background: var(--bg-primary);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      text-rendering: optimizeLegibility;
+      font-feature-settings: "kern" 1, "liga" 1, "calt" 1;
+      transition: background 0.2s ease, color 0.2s ease;
+    }
+
+    button, input {
+      font-family: inherit;
+    }
+
+    /* Focus visibility across the whole app */
+    a:focus-visible,
+    button:focus-visible,
+    input:focus-visible {
+      outline: 2px solid var(--bar-fill);
+      outline-offset: 2px;
+    }
+
+    /* ===== APP SHELL: SIDEBAR + TOPBAR + FOOTER ===== */
+    .app-layout {
+      display: flex;
+      min-height: 100vh;
+    }
+
+    .app-sidebar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      width: var(--sidebar-width);
+      background: var(--bg-primary);
+      border-right: 1px solid var(--border-primary);
+      display: flex;
+      flex-direction: column;
+      z-index: var(--z-fixed);
+      overflow: hidden;
+    }
+
+    .sidebar-header {
+      display: flex;
+      align-items: center;
+      height: var(--topbar-height);
+      flex-shrink: 0;
+      border-bottom: 1px solid var(--border-primary);
+    }
+
+    .sidebar-logo {
+      display: flex;
+      align-items: center;
+      gap: var(--space-sm);
+      padding: 0 var(--space-lg);
+      height: 100%;
+      flex: 1;
+      min-width: 0;
+      text-decoration: none;
+      color: var(--text-primary);
+      font-weight: 700;
+      font-size: var(--font-size-lg);
+      white-space: nowrap;
+      overflow: hidden;
+    }
+
+    .sidebar-logo-text {
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .sidebar-logo-dot {
+      color: #f59e0b;
+    }
+
+    .sidebar-close,
+    .topbar-menu-btn {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      width: 40px;
+      height: 40px;
+      flex-shrink: 0;
+      border: none;
+      border-radius: var(--radius-md);
+      background: transparent;
+      color: var(--text-secondary);
+      cursor: pointer;
+    }
+
+    .sidebar-close {
+      margin-right: var(--space-sm);
+    }
+
+    .sidebar-close:hover,
+    .topbar-menu-btn:hover {
+      background: var(--bg-tertiary);
+      color: var(--text-primary);
+    }
+
+    .app-sidebar-backdrop {
+      display: none;
+    }
+
+    .sidebar-nav {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      padding: var(--space-ms) 0;
+      overflow-y: auto;
+      overflow-x: hidden;
+    }
+
+    .sidebar-nav-item {
+      display: flex;
+      align-items: center;
+      gap: 0.625rem;
+      width: 100%;
+      min-height: 36px;
+      padding: 0.375rem 0.75rem;
+      border: 0;
+      border-left: 3px solid transparent;
+      background: none;
+      color: var(--text-secondary);
+      text-align: left;
+      text-decoration: none;
+      font-size: var(--font-size-sm);
+      font-weight: var(--font-weight-medium);
+      white-space: nowrap;
+      overflow: hidden;
+      cursor: pointer;
+      transition: background var(--transition-fast), color var(--transition-fast);
+    }
+
+    .sidebar-nav-item:hover {
+      background: var(--bg-tertiary);
+      color: var(--text-primary);
+    }
+
+    .sidebar-nav-item.active {
+      background: var(--bg-secondary);
+      border-left-color: var(--bar-fill);
+      color: var(--text-primary);
+      font-weight: var(--font-weight-semibold);
+    }
+
+    .sidebar-nav-item.active svg {
+      color: var(--ink-accent);
+    }
+
+    .sidebar-nav-item svg {
+      flex-shrink: 0;
+    }
+
+    .sidebar-nav-label {
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .sidebar-footer {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      padding: var(--space-sm) 0;
+      border-top: 1px solid var(--border-primary);
+      background: var(--bg-primary);
+      flex-shrink: 0;
+    }
+
+    .app-main-wrapper {
+      margin-left: var(--sidebar-width);
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+
+    .app-topbar {
+      height: var(--topbar-height);
+      background: var(--bg-secondary);
+      border-bottom: 1px solid var(--border-primary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 1.5rem;
+      position: sticky;
+      top: 0;
+      z-index: var(--z-sticky);
+      flex-shrink: 0;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: var(--space-sm);
+      flex: 1;
+      min-width: 0;
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: var(--space-sm);
+      flex-shrink: 0;
+    }
+
+    .topbar-workspace {
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    .nb-wrapper {
+      position: relative;
+      display: inline-flex;
+    }
+
+    .nb-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: var(--control-height);
+      height: var(--control-height);
+      padding: 0;
+      border: 1px solid var(--border-secondary);
+      border-radius: var(--radius-md);
+      background: var(--bg-secondary);
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: background var(--transition-fast), color var(--transition-fast);
+    }
+
+    .nb-button:hover {
+      background: var(--bg-tertiary);
+      color: var(--text-primary);
+    }
+
+    .topbar-user-avatar {
+      width: 22px;
+      height: 22px;
+      border-radius: var(--radius-xs);
+      background: var(--color-primary-light);
+      color: var(--ink-accent);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.6875rem;
+      font-weight: 700;
+      flex-shrink: 0;
+      text-transform: uppercase;
+    }
+
+    .app-main {
+      flex: 1;
+      background: var(--bg-secondary);
+    }
+
+    .app-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: var(--space-ms) 1.5rem;
+      border-top: 1px solid var(--border-primary);
+      background: var(--bg-secondary);
+      color: var(--text-muted);
+      font-size: var(--font-size-xs);
+      flex-shrink: 0;
+    }
+
+    .app-footer a {
+      color: var(--text-muted);
+      text-decoration: none;
+      transition: color var(--transition-fast);
+    }
+
+    .app-footer a:hover {
+      color: var(--text-primary);
+    }
+
+    .footer-links {
+      display: flex;
+      align-items: center;
+      gap: var(--space-md);
+    }
+
+    /* ===== PAGE CONTAINER & HEADER ===== */
+    .container {
+      max-width: 1400px;
+      margin: 0;
+      padding: var(--space-md) 1.5rem var(--space-xl);
+      overflow: visible;
+    }
+
+    .page-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: var(--space-ms) var(--space-lg);
+      margin-bottom: var(--space-md);
+      flex-wrap: wrap;
+    }
+
+    .page-title-section {
+      flex: 1;
+      min-width: 200px;
+    }
+
+    .page-title {
+      font-size: var(--font-size-2xl);
+      font-weight: var(--font-weight-bold);
+      color: var(--text-primary);
+      margin: 0 0 var(--space-xs) 0;
+      line-height: var(--line-height-tight);
+      letter-spacing: var(--letter-spacing-tight);
+    }
+
+    .page-subtitle {
+      font-size: var(--font-size-sm);
+      color: var(--text-muted);
+      margin: 0;
+      font-weight: var(--font-weight-normal);
+    }
+
+    .page-actions {
+      display: flex;
+      align-items: center;
+      gap: var(--space-sm);
+      flex-wrap: wrap;
+    }
+
+    /* ===== CONTROLS: BUTTONS, RANGE GROUP, SELECT, SEARCH ===== */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.375rem;
+      min-height: var(--control-height);
+      min-width: 80px;
+      padding: 0 0.75rem;
+      border: 1px solid transparent;
+      border-radius: var(--radius-md);
+      font-size: 0.8125rem;
+      font-weight: var(--font-weight-semibold);
+      line-height: 1.2;
+      text-decoration: none;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+    }
+
+    .btn-primary {
+      background: var(--fill-primary);
+      border-color: var(--fill-primary);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--fill-primary-hover);
+      border-color: var(--fill-primary-hover);
+    }
+
+    .btn-outline {
+      background: var(--bg-secondary);
+      border-color: var(--border-secondary);
+      color: var(--text-primary);
+    }
+
+    .btn-outline:hover:not(:disabled) {
+      background: var(--bg-tertiary);
+    }
+
+    .btn-sm {
+      padding: 0 0.625rem;
+    }
+
+    .btn.btn-refresh {
+      width: var(--control-height);
+      height: var(--control-height);
+      min-width: 0;
+      min-height: 0;
+      padding: 0;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm) var(--space-md);
+      margin-bottom: var(--space-md);
+      flex-wrap: wrap;
+    }
+
+    .toolbar-section {
+      display: flex;
+      align-items: center;
+      gap: var(--space-sm);
+      flex-wrap: wrap;
+    }
+
+    .range-group {
+      display: inline-flex;
+      height: var(--control-height);
+      padding: 2px;
+      gap: 2px;
+      background: var(--bg-primary);
+      border: 1px solid var(--border-secondary);
+      border-radius: var(--radius-md);
+    }
+
+    .range-btn {
+      padding: 0 0.75rem;
+      border: 1px solid transparent;
+      background: transparent;
+      border-radius: var(--radius-sm);
+      font-size: var(--font-size-xs);
+      font-weight: var(--font-weight-semibold);
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: background var(--transition-fast), color var(--transition-fast);
+    }
+
+    .range-btn:hover:not(.active) {
+      color: var(--text-primary);
+      background: var(--bg-tertiary);
+    }
+
+    .range-btn.active {
+      background: var(--bg-secondary);
+      border-color: var(--border-secondary);
+      color: var(--ink-accent);
+    }
+
+    .app-select {
+      position: relative;
+      display: inline-flex;
+    }
+
+    .app-select-trigger {
+      justify-content: space-between;
+      background: var(--bg-secondary);
+      border-color: var(--border-secondary);
+      color: var(--text-primary);
+      font-weight: var(--font-weight-medium);
+    }
+
+    .app-select-trigger:hover:not(:disabled) {
+      background: var(--bg-tertiary);
+    }
+
+    .app-select-trigger-label {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      flex: 1;
+      text-align: left;
+    }
+
+    .app-select-chevron {
+      flex-shrink: 0;
+      color: var(--text-muted);
+      opacity: 0.7;
+      transition: transform var(--transition-fast);
+    }
+
+    .app-select-chevron.app-select-chevron-open {
+      transform: rotate(180deg);
+    }
+
+    .app-select-menu {
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 0;
+      min-width: 100%;
+      width: max-content;
+      max-width: 320px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-secondary);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-lg);
+      z-index: var(--z-popover);
+      padding: 4px;
+    }
+
+    .app-select-menu[hidden] {
+      display: none;
+    }
+
+    .app-select-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      padding: 0.5rem 0.75rem;
+      border: none;
+      border-radius: var(--radius-sm);
+      background: transparent;
+      color: var(--text-primary);
+      cursor: pointer;
+      font-size: var(--font-size-sm);
+      text-align: left;
+      white-space: nowrap;
+    }
+
+    .app-select-item:hover {
+      background: var(--bg-tertiary);
+    }
+
+    .app-select-item.app-select-item-active {
+      color: var(--ink-accent);
+      font-weight: var(--font-weight-semibold);
+    }
+
+    .search-box {
+      position: relative;
+      margin: 0;
+    }
+
+    .search-box > svg {
+      position: absolute;
+      left: 0.75rem;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      width: 16px;
+      height: 16px;
+      pointer-events: none;
+    }
+
+    .search-box input {
+      width: 100%;
+      height: var(--control-height);
+      padding: 0 2.25rem 0 2.5rem;
+      border: 1px solid var(--border-secondary);
+      border-radius: var(--radius-md);
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      font-size: var(--font-size-sm);
+    }
+
+    .search-box input::placeholder {
+      color: var(--text-muted);
+      opacity: 1;
+    }
+
+    .search-box input:focus {
+      outline: none;
+      border-color: var(--color-primary);
+      box-shadow: 0 0 0 3px var(--color-primary-light);
+    }
+
+    .list-search {
+      flex: 0 1 360px;
+    }
+
+    .cs-search {
+      min-width: min(280px, 100%);
+    }
+
+    .cs-clear-btn {
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: var(--control-height);
+      height: 100%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 0;
+      border-radius: var(--radius-md);
+      background: none;
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+
+    .cs-clear-btn:hover {
+      color: var(--text-primary);
+    }
+
+    .cs-clear-btn[hidden] {
+      display: none;
+    }
+
+    .btn[hidden] {
+      display: none;
+    }
+
+    .content-refreshing {
+      opacity: 0.6;
+      transition: opacity var(--transition-fast);
+    }
+
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    .icon-spin {
+      animation: spin 0.6s linear infinite;
+    }
+
+    /* ===== STATUS LABELS & LIVE DOT ===== */
+    .status-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      flex-shrink: 0;
+      padding: 0.0625rem 0.375rem;
+      border: 1px solid currentColor;
+      border-radius: var(--radius-xs);
+      font-size: var(--font-size-xs);
+      font-weight: var(--font-weight-semibold);
+      line-height: 1.35;
+      white-space: nowrap;
+      color: var(--text-muted);
+    }
+
+    .status-label.good { color: var(--ink-success); }
+    .status-label.wait { color: var(--ink-warning); }
+
+    .cs-live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .good .cs-live-dot {
+      animation: cs-pulse 1.5s ease-in-out infinite;
+    }
+
+    @keyframes cs-pulse {
+      50% { opacity: 0.35; }
+    }
+
+    /* ===== KEY FIGURES — EVEN RHYTHM =====
+       First figure starts at x=0 (same left edge as toolbar, heading, table).
+       Vertical dividers are inset (span only the figure content height,
+       never touching the 2px heavy rule above or hanging into empty space).
+       Vertical spacing uses --space-* steps: 16px above, 32px to next section
+       (24px on phones). */
+    .figures {
+      border-top: 2px solid var(--rule-ink);
+      margin-bottom: var(--space-xl);
+    }
+
+    .figures-row {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      padding-top: var(--space-md);
+    }
+
+    .figure {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: var(--space-2xs);
+      min-width: 0;
+      padding: 0 var(--space-md);
+      background: none;
+      text-align: left;
+      color: var(--text-primary);
+    }
+
+    .figure:first-child {
+      padding-left: 0;
+    }
+
+    .figure:last-child {
+      padding-right: 0;
+    }
+
+    .figure + .figure {
+      border-left: 1px solid var(--border-primary);
+    }
+
+    .figure-label {
+      display: flex;
+      width: 100%;
+      align-items: center;
+      gap: 0.375rem;
+      min-height: 18px;
+      font-size: var(--font-size-xs);
+      font-weight: var(--font-weight-medium);
+      color: var(--text-muted);
+    }
+
+    .figure-value {
+      display: block;
+      font-size: var(--font-size-lg);
+      font-weight: var(--font-weight-bold);
+      line-height: 1.3;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+      overflow-wrap: anywhere;
+    }
+
+    /* ===== LEDGER SECTION ===== */
+    .ledger-section {
+      min-width: 0;
+      margin: 0 0 var(--space-xl);
+      border-top: 2px solid var(--rule-ink);
+    }
+
+    .ledger-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.375rem 1rem;
+      min-height: var(--row-head);
+      padding: var(--space-sm) 0;
+      border-bottom: 1px solid var(--border-primary);
+    }
+
+    .ledger-head:has(+ div > .ledger-table:not([hidden])) {
+      border-bottom: 0;
+    }
+
+    .ledger-head-text {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 0.125rem 0.75rem;
+      min-width: 0;
+    }
+
+    .ledger-title {
+      margin: 0;
+      font-size: 0.9375rem;
+      font-weight: var(--font-weight-bold);
+      line-height: 1.35;
+      letter-spacing: -0.015em;
+      color: var(--text-primary);
+    }
+
+    .ledger-summary {
+      margin: 0;
+      font-size: 0.8125rem;
+      color: var(--text-muted);
+    }
+
+    .ledger-empty {
+      margin: 0;
+      padding: var(--space-md) 0 0;
+      font-size: var(--font-size-sm);
+      color: var(--text-muted);
+    }
+
+    .ledger-empty p {
+      margin: var(--space-xs) 0 0;
+    }
+
+    .address {
+      font-family: var(--font-family-mono);
+      font-size: 0.92em;
+    }
+
+    /* ===== CLICKSTREAM TABLE — EVEN RHYTHM =====
+       Six columns preserved. Every row has 12px (--space-ms) above and below
+       its text, including bot rows (New and Bot stay on one line).
+       Bot tint extends 12px beyond left and right edges without shifting
+       any column's text. */
+    .ledger-table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 0.8125rem;
+      color: var(--text-primary);
+    }
+
+    .ledger-table th {
+      padding: var(--space-sm) 0.625rem;
+      border-bottom: 1px solid var(--border-secondary);
+      text-align: left;
+      font-size: var(--font-size-xs);
+      font-weight: var(--font-weight-semibold);
+      color: var(--text-muted);
+    }
+
+    .ledger-table td {
+      padding: var(--space-ms) 0.625rem;
+      vertical-align: top;
+      line-height: 1.4;
+    }
+
+    .ledger-table tbody tr + tr > td {
+      border-top: 1px solid var(--border-primary);
+    }
+
+    .ledger-table tr > :first-child { padding-left: 0; }
+    .ledger-table tr > :last-child { padding-right: 0; }
+
+    .cs-table {
+      table-layout: fixed;
+    }
+
+    @media (min-width: 768px) {
+      .cs-table .cs-time { width: 7%; }
+      .cs-table .cs-route { width: 37%; }
+      .cs-table .cs-place { width: 18%; }
+      .cs-table .cs-device { width: 11%; }
+      .cs-table .cs-ua { width: 15%; }
+      .cs-table .cs-type { width: 12%; }
+    }
+
+    .cs-time {
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    /* Route cell: short address first (domain quieter, path stronger,
+       one unbroken address), destination second (quieter). */
+    .cs-short-url {
+      display: block;
+      font-family: var(--font-family-mono);
+      font-size: 0.78125rem;
+      line-height: 1.4;
+      overflow-wrap: break-word;
+    }
+
+    .cs-seg {
+      display: inline-block;
+      max-width: 100%;
+      overflow-wrap: anywhere;
+      vertical-align: top;
+    }
+
+    .cs-route-domain {
+      color: var(--text-muted);
+      font-weight: var(--font-weight-normal);
+    }
+
+    .cs-route-path {
+      color: var(--text-primary);
+      font-weight: var(--font-weight-semibold);
+    }
+
+    .cs-route-unknown {
+      display: block;
+      color: var(--text-muted);
+      font-weight: var(--font-weight-normal);
+    }
+
+    .cs-dest {
+      display: block;
+      margin-top: var(--space-2xs);
+      font-family: var(--font-family-mono);
+      font-size: var(--font-size-xs);
+      line-height: 1.4;
+      color: var(--text-muted);
+      overflow-wrap: anywhere;
+    }
+
+    .cs-place-name {
+      overflow-wrap: break-word;
+    }
+
+    .cs-place .address {
+      display: block;
+      margin-top: var(--space-2xs);
+      font-size: var(--font-size-xs);
+      line-height: 1.4;
+      color: var(--text-muted);
+      overflow-wrap: anywhere;
+    }
+
+    .cs-line {
+      display: flex;
+      align-items: center;
+      gap: 0.375rem;
+    }
+
+    .cs-line svg {
+      flex-shrink: 0;
+      color: var(--text-muted);
+    }
+
+    .cs-sub {
+      margin-top: var(--space-2xs);
+      font-size: var(--font-size-xs);
+      line-height: 1.4;
+      color: var(--text-muted);
+    }
+
+    .cs-line + .cs-sub:not(.cs-line) {
+      padding-left: 1.25rem;
+    }
+
+    .cs-types {
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: center;
+      gap: var(--space-xs);
+    }
+
+    /* Bot tint: breathing room at left and right edges without moving text */
+    .cs-bot td {
+      background: var(--cs-bot-bg);
+      background-clip: padding-box;
+    }
+
+    .cs-bot td:first-child,
+    .cs-bot td:last-child {
+      position: relative;
+    }
+
+    .cs-bot td:first-child::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      right: 100%;
+      width: var(--space-ms);
+      background: var(--cs-bot-bg);
+      border-radius: var(--radius-xs) 0 0 var(--radius-xs);
+      pointer-events: none;
+    }
+
+    .cs-bot td:last-child::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 100%;
+      width: var(--space-ms);
+      background: var(--cs-bot-bg);
+      border-radius: 0 var(--radius-xs) var(--radius-xs) 0;
+      pointer-events: none;
+    }
+
+    /* ===== RESPONSIVE: INTERMEDIATE DESKTOP / TABLET (768px - 1200px) ===== */
+    @media (max-width: 1200px) and (min-width: 768px) {
+      .cs-table .cs-time { width: 9%; }
+      .cs-table .cs-route { width: 30%; }
+      .cs-table .cs-place { width: 17%; }
+      .cs-table .cs-device { width: 12%; }
+      .cs-table .cs-ua { width: 15%; }
+      .cs-table .cs-type { width: 17%; }
+    }
+
+    /* ===== RESPONSIVE: OFF-CANVAS SIDEBAR (<= 900px) ===== */
+    @media (max-width: 900px) {
+      .app-sidebar {
+        max-width: 85vw;
+        transform: translateX(-100%);
+        visibility: hidden;
+        transition: transform 0.2s ease, visibility 0s linear 0.2s;
+        z-index: var(--z-modal);
+      }
+
+      .app-sidebar.is-open {
+        transform: translateX(0);
+        visibility: visible;
+        box-shadow: var(--shadow-lg);
+        transition: transform 0.2s ease, visibility 0s linear 0s;
+      }
+
+      .app-sidebar-backdrop.is-open {
+        display: block;
+        position: fixed;
+        inset: 0;
+        background: var(--theme-bg-overlay);
+        z-index: var(--z-modal-backdrop);
+      }
+
+      .sidebar-close,
+      .topbar-menu-btn {
+        display: inline-flex;
+      }
+
+      .sidebar-shortcuts-item {
+        display: none;
+      }
+
+      .app-main-wrapper {
+        margin-left: 0;
+      }
+
+      .app-topbar {
+        gap: var(--space-sm);
+      }
+
+      .topbar-user-label,
+      .topbar-user-chevron {
+        display: none;
+      }
+
+      .topbar-user-btn {
+        min-width: var(--control-height);
+        padding-left: var(--space-sm);
+        padding-right: var(--space-sm);
+      }
+
+      .app-select-menu {
+        max-width: calc(100vw - 2 * var(--space-sm));
+      }
+    }
+
+    body.nav-drawer-open {
+      overflow: hidden;
+    }
+
+    /* ===== RESPONSIVE: PHONES (<= 767px) ===== */
+    @media (max-width: 767px) {
+      .container {
+        padding: var(--space-md) 1rem var(--space-lg);
+      }
+
+      .app-topbar,
+      .app-footer {
+        padding-inline: 1rem;
+      }
+
+      .toolbar-section {
+        width: 100%;
+      }
+
+      .cs-search {
+        flex: 1 1 100%;
+        min-width: 0;
+      }
+
+      .ledger-section,
+      .figures {
+        margin-bottom: var(--space-lg);
+      }
+
+      /* 2x2 key figures on phones: left column aligns at x=0, dividers only between figures,
+         vertical divider inset from top heavy rule */
+      .figures-row {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        padding-top: 0;
+      }
+
+      .figure {
+        padding: var(--space-ms) var(--space-md) var(--space-ms) 0;
+        border-left: 0;
+      }
+
+      .figure + .figure {
+        border-left: 0;
+      }
+
+      .figure:nth-child(1),
+      .figure:nth-child(2) {
+        padding-top: var(--space-md);
+      }
+
+      .figure:nth-child(3),
+      .figure:nth-child(4) {
+        padding-bottom: 0;
+        border-top: 1px solid var(--border-primary);
+      }
+
+      .figure:nth-child(even) {
+        position: relative;
+        padding-left: var(--space-md);
+        padding-right: 0;
+      }
+
+      .figure:nth-child(2)::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        top: var(--space-md);
+        bottom: 0;
+        width: 1px;
+        background: var(--border-primary);
+      }
+
+      .figure:nth-child(4)::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        width: 1px;
+        background: var(--border-primary);
+      }
+
+      /* Restore heading divider when column headers are hidden */
+      .ledger-head:has(+ div > .cs-table:not([hidden])) {
+        border-bottom: 1px solid var(--border-primary);
+      }
+
+      /* Stacked table rows on phones */
+      .cs-table,
+      .cs-table tbody {
+        display: block;
+      }
+
+      .cs-table {
+        position: relative;
+      }
+
+      .cs-table thead {
+        display: block;
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+
+      .cs-table tbody tr {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: var(--space-xs) var(--space-ms);
+        padding: var(--space-ms) 0;
+        position: relative;
+      }
+
+      .cs-table tbody tr + tr {
+        border-top: 1px solid var(--border-primary);
+      }
+
+      .cs-table tbody td {
+        height: auto;
+        padding: 0;
+        border: 0;
+        min-width: 0;
+        width: auto;
+      }
+
+      .cs-table tbody tr + tr > td {
+        border-top: 0;
+      }
+
+      .cs-table td.cs-route { grid-area: 1 / 1 / 2 / 3; }
+      .cs-table td.cs-time { grid-area: 1 / 2; justify-self: end; }
+      .cs-table td.cs-place { grid-area: 2 / 1; }
+      .cs-table td.cs-device { grid-area: 2 / 2; }
+      .cs-table td.cs-ua { grid-area: 3 / 1; }
+      .cs-table td.cs-type { grid-area: 3 / 2; align-self: start; }
+
+      .cs-route > :first-child {
+        padding-right: 4.5rem;
+      }
+
+      /* Bot tint breathing room on phones without moving text */
+      .cs-bot td {
+        background: none;
+        position: relative;
+        z-index: 1;
+      }
+
+      .cs-bot td:first-child::before,
+      .cs-bot td:last-child::after {
+        display: none;
+      }
+
+      .cs-table tbody tr.cs-bot::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: calc(-1 * var(--space-ms));
+        right: calc(-1 * var(--space-ms));
+        background: var(--cs-bot-bg);
+        border-radius: var(--radius-xs);
+        z-index: 0;
+        pointer-events: none;
+      }
+    }
+
+    /* ===== REDUCED MOTION ===== */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.001ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.001ms !important;
+      }
+      .good .cs-live-dot {
+        animation: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="root">
+    <div class="app-layout">
+      <div class="app-sidebar-backdrop" id="sidebar-backdrop" aria-hidden="true"></div>
+      <aside id="app-sidebar" class="app-sidebar" aria-label="Sidebar">
+        <div class="sidebar-header">
+          <a class="sidebar-logo" aria-label="Shortas" href="#dashboard">
+            <svg width="22" height="22" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+              <rect width="32" height="32" rx="7" fill="#0f172a"></rect>
+              <rect x="0.5" y="0.5" width="31" height="31" rx="6.5" fill="none" stroke="#ffffff" stroke-opacity="0.14"></rect>
+              <path d="M18.5 13.2c-.8-1.2-2.1-1.8-3.6-1.8-2 0-3.5 1-3.5 2.6 0 3.6 7.3 2 7.3 5.9 0 1.7-1.6 2.8-3.8 2.8-1.7 0-3.1-.7-3.8-1.9" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path>
+              <circle cx="23" cy="21.5" r="2.6" fill="#f59e0b"></circle>
+            </svg>
+            <span class="sidebar-logo-text" aria-hidden="true">shortas<span class="sidebar-logo-dot">.</span></span>
+          </a>
+          <button type="button" class="sidebar-close" id="sidebar-close-btn" aria-label="Close navigation">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>
+          </button>
+        </div>
+
+        <nav class="sidebar-nav" aria-label="Main">
+          <a title="Dashboard (Alt+1)" class="sidebar-nav-item" href="#dashboard">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
+            <span class="sidebar-nav-label">Dashboard</span>
+          </a>
+          <a title="Routes (Alt+2)" class="sidebar-nav-item" href="#routes">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>
+            <span class="sidebar-nav-label">Routes</span>
+          </a>
+          <a title="Domains (Alt+3)" class="sidebar-nav-item" href="#domains">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path><path d="M2 12h20"></path></svg>
+            <span class="sidebar-nav-label">Domains</span>
+          </a>
+          <a title="Workspaces (Alt+4)" class="sidebar-nav-item" href="#workspaces">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="7" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></svg>
+            <span class="sidebar-nav-label">Workspaces</span>
+          </a>
+          <a title="Clickstream (Alt+5)" class="sidebar-nav-item active" href="#clickstream" aria-current="page">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"></path></svg>
+            <span class="sidebar-nav-label">Clickstream</span>
+          </a>
+          <a title="Conversions (Alt+7)" class="sidebar-nav-item" href="#conversions">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="6"></circle><circle cx="12" cy="12" r="2"></circle></svg>
+            <span class="sidebar-nav-label">Conversions</span>
+          </a>
+          <a title="AI assistants (Alt+8)" class="sidebar-nav-item" href="#ai">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8V4H8"></path><rect width="16" height="12" x="4" y="8" rx="2"></rect><path d="M2 14h2"></path><path d="M20 14h2"></path><path d="M15 13v2"></path><path d="M9 13v2"></path></svg>
+            <span class="sidebar-nav-label">AI assistants</span>
+          </a>
+        </nav>
+
+        <div class="sidebar-footer">
+          <a class="sidebar-nav-item" href="#settings">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+            <span class="sidebar-nav-label">Settings</span>
+          </a>
+          <button type="button" class="sidebar-nav-item sidebar-shortcuts-item" title="Keyboard shortcuts (?)">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="16" x="2" y="4" rx="2" ry="2"></rect><path d="M6 8h.001"></path><path d="M10 8h.001"></path><path d="M14 8h.001"></path><path d="M18 8h.001"></path><path d="M8 12h.001"></path><path d="M12 12h.001"></path><path d="M16 12h.001"></path><path d="M7 16h10"></path></svg>
+            <span class="sidebar-nav-label">Shortcuts</span>
+          </button>
+          <button type="button" class="sidebar-nav-item" id="theme-toggle-btn" title="Switch to dark theme">
+            <svg id="theme-toggle-icon" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg>
+            <span class="sidebar-nav-label" id="theme-toggle-label">Dark mode</span>
+          </button>
+        </div>
+      </aside>
+
+      <div class="app-main-wrapper">
+        <header class="app-topbar">
+          <div class="topbar-left">
+            <button type="button" class="topbar-menu-btn" id="topbar-menu-btn" aria-label="Open navigation" aria-expanded="false" aria-controls="app-sidebar">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" x2="20" y1="12" y2="12"></line><line x1="4" x2="20" y1="6" y2="6"></line><line x1="4" x2="20" y1="18" y2="18"></line></svg>
+            </button>
+            <div class="topbar-workspace">
+              <div class="app-select">
+                <button type="button" class="btn btn-outline btn-sm app-select-trigger" aria-expanded="false" aria-label="Workspace: Personal">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="7" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></svg>
+                  <span class="app-select-trigger-label">Personal</span>
+                  <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="app-select-chevron" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="topbar-right">
+            <div class="nb-wrapper">
+              <button type="button" class="nb-button" title="Notifications" aria-label="Notifications" aria-expanded="false">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg>
+              </button>
+            </div>
+            <div>
+              <button type="button" class="btn btn-outline btn-sm topbar-user-btn" aria-label="Account menu: testuser@shortas.dev" aria-haspopup="menu" aria-expanded="false">
+                <span class="topbar-user-avatar" aria-hidden="true">T</span>
+                <span class="topbar-user-label">testuser@shortas.dev</span>
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="topbar-user-chevron app-select-chevron" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <main class="app-main">
+          <div class="container">
+            <div class="page-header">
+              <div class="page-title-section">
+                <h1 class="page-title">Clickstream</h1>
+                <p class="page-subtitle">Real-time monitoring of link clicks and visitor activity</p>
+              </div>
+              <div class="page-actions">
+                <span class="status-label good" id="live-status" role="status">
+                  <span class="cs-live-dot" aria-hidden="true"></span>
+                  <span id="live-status-text">Live</span>
+                </span>
+                <button type="button" class="btn btn-outline" id="live-toggle-btn">
+                  <svg id="live-toggle-icon" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="4" height="16" x="6" y="4"></rect><rect width="4" height="16" x="14" y="4"></rect></svg>
+                  <span id="live-toggle-text">Pause</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="toolbar">
+              <div class="toolbar-section">
+                <div class="range-group" role="group" aria-label="Period" id="period-group">
+                  <button type="button" class="range-btn" data-range="1h" aria-pressed="false">1H</button>
+                  <button type="button" class="range-btn active" data-range="24h" aria-pressed="true">24H</button>
+                  <button type="button" class="range-btn" data-range="7d" aria-pressed="false">7D</button>
+                  <button type="button" class="range-btn" data-range="30d" aria-pressed="false">30D</button>
+                </div>
+
+                <button type="button" class="btn btn-outline btn-sm btn-refresh" id="refresh-btn" title="Refresh clickstream" aria-label="Refresh clickstream" aria-busy="false">
+                  <svg id="refresh-icon" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path><path d="M8 16H3v5"></path></svg>
+                </button>
+
+                <div class="app-select" id="device-select">
+                  <button type="button" class="btn btn-outline btn-sm app-select-trigger" id="device-trigger" aria-haspopup="listbox" aria-expanded="false" aria-controls="device-menu" aria-label="Device: All Devices">
+                    <span class="app-select-trigger-label" id="device-trigger-label">All Devices</span>
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="app-select-chevron" id="device-chevron" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+                  </button>
+                  <div class="app-select-menu" id="device-menu" role="listbox" aria-label="Device" hidden>
+                    <button type="button" class="app-select-item app-select-item-active" role="option" aria-selected="true" data-value="all"><span>All Devices</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></button>
+                    <button type="button" class="app-select-item" role="option" aria-selected="false" data-value="desktop"><span>Desktop</span></button>
+                    <button type="button" class="app-select-item" role="option" aria-selected="false" data-value="mobile"><span>Mobile</span></button>
+                    <button type="button" class="app-select-item" role="option" aria-selected="false" data-value="tablet"><span>Tablet</span></button>
+                    <button type="button" class="app-select-item" role="option" aria-selected="false" data-value="bot"><span>Bot</span></button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="toolbar-section">
+                <div class="search-box list-search cs-search">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
+                  <input type="text" id="search-input" placeholder="Search routes, URLs, locations..." aria-label="Search routes, URLs, locations" value="">
+                  <button type="button" class="cs-clear-btn" id="search-clear-btn" aria-label="Clear search" hidden>
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>
+                  </button>
+                </div>
+                <button type="button" class="btn btn-outline" id="clear-filters-btn" hidden>Clear Filters</button>
+              </div>
+            </div>
+
+            <div id="cs-content" aria-busy="false">
+              <div class="figures">
+                <div class="figures-row">
+                  <div class="figure">
+                    <span class="figure-label">Total Clicks</span>
+                    <span class="figure-value" id="stat-total">12</span>
+                  </div>
+                  <div class="figure">
+                    <span class="figure-label">Sessions</span>
+                    <span class="figure-value" id="stat-sessions">8</span>
+                  </div>
+                  <div class="figure">
+                    <span class="figure-label">Bot Clicks</span>
+                    <span class="figure-value" id="stat-bots">2</span>
+                  </div>
+                  <div class="figure">
+                    <span class="figure-label">Showing</span>
+                    <span class="figure-value" id="stat-showing">12</span>
+                  </div>
+                </div>
+              </div>
+
+              <section class="ledger-section" aria-labelledby="click-events-heading">
+                <div class="ledger-head">
+                  <div class="ledger-head-text">
+                    <h2 class="ledger-title" id="click-events-heading">Click Events</h2>
+                    <p class="ledger-summary" id="events-summary">Auto-refreshing every 5s</p>
+                  </div>
+                </div>
+
+                <div id="events-container">
+                  <table class="ledger-table cs-table" role="table" id="events-table">
+                    <thead>
+                      <tr role="row">
+                        <th role="columnheader" class="cs-time">Time</th>
+                        <th role="columnheader" class="cs-route">Route and destination</th>
+                        <th role="columnheader" class="cs-place">Place and IP address</th>
+                        <th role="columnheader" class="cs-device">Device</th>
+                        <th role="columnheader" class="cs-ua">Browser and system</th>
+                        <th role="columnheader" class="cs-type">Type</th>
+                      </tr>
+                    </thead>
+                    <tbody id="events-tbody"></tbody>
+                  </table>
+                  <div class="ledger-empty" id="events-empty" hidden>
+                    <h3 class="ledger-title">No events found</h3>
+                    <p id="events-empty-msg">No events match your current filters. Try adjusting your search criteria.</p>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </div>
+        </main>
+
+        <footer class="app-footer">
+          <span>© 2026 Shortas</span>
+          <div class="footer-links">
+            <a href="#terms">Terms</a>
+            <a href="#privacy">Privacy</a>
+          </div>
+        </footer>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // First 12 events from context/events.json with exact relative times from context/current-dom.html
+      const EVENTS = [
+        {
+          id: '0',
+          time: '1m ago',
+          ageMinutes: 1,
+          routeDomainName: 'go.acme.com',
+          routeName: 'spring-sale',
+          url: 'https://www.acme.com/collections/spring?utm_source=instagram&utm_medium=social&utm_campaign=spring_sale',
+          city: 'Berlin',
+          country: 'Germany',
+          ip: '203.0.113.10',
+          deviceType: 'mobile',
+          deviceLabel: 'Mobile',
+          deviceModel: 'iPhone',
+          browser: 'Mobile Safari',
+          browserIcon: 'safari',
+          osFamily: 'iOS',
+          os: 'iOS 17.1',
+          osIcon: 'apple',
+          userType: 'returning',
+          isBot: false
+        },
+        {
+          id: '1',
+          time: '4m ago',
+          ageMinutes: 4,
+          routeDomainName: 'links.brightside.agency',
+          routeName: 'clients/northwind/summer-lookbook-2026',
+          url: 'https://northwind.example/lookbook/summer-2026',
+          city: 'New York',
+          country: 'United States',
+          ip: '203.0.113.11',
+          deviceType: 'desktop',
+          deviceLabel: 'Desktop',
+          deviceModel: null,
+          browser: 'Edge',
+          browserIcon: 'edge',
+          osFamily: 'Windows',
+          os: 'Windows 11',
+          osIcon: 'windows',
+          userType: 'new',
+          isBot: false
+        },
+        {
+          id: '2',
+          time: '13m ago',
+          ageMinutes: 13,
+          routeDomainName: 'sho.rt',
+          routeName: 'abc',
+          url: 'https://example.com',
+          city: 'London',
+          country: 'United Kingdom',
+          ip: '203.0.113.12',
+          deviceType: 'mobile',
+          deviceLabel: 'Mobile',
+          deviceModel: 'Pixel 8',
+          browser: 'Chrome Mobile',
+          browserIcon: 'chrome',
+          osFamily: 'Android',
+          os: 'Android 14',
+          osIcon: 'android',
+          userType: 'new',
+          isBot: false
+        },
+        {
+          id: '3',
+          time: '27m ago',
+          ageMinutes: 27,
+          routeDomainName: null,
+          routeName: null,
+          url: 'https://www.acme.com/old-page',
+          city: 'Paris',
+          country: 'France',
+          ip: '203.0.113.13',
+          deviceType: 'desktop',
+          deviceLabel: 'Desktop',
+          deviceModel: 'Mac',
+          browser: 'Safari',
+          browserIcon: 'safari',
+          osFamily: 'Mac OS X',
+          os: 'Mac OS X 14.2',
+          osIcon: 'apple',
+          userType: 'returning',
+          isBot: false
+        },
+        {
+          id: '4',
+          time: '47m ago',
+          ageMinutes: 47,
+          routeDomainName: 'go.acme.com',
+          routeName: 'newsletter/2026/12/holiday-gift-guide',
+          url: 'https://www.acme.com/blog/holiday-gift-guide',
+          city: 'Ashburn',
+          country: 'United States',
+          ip: '203.0.113.14',
+          deviceType: 'bot',
+          deviceLabel: 'Bot',
+          deviceModel: null,
+          browser: 'Googlebot',
+          browserIcon: 'generic-browser',
+          osFamily: 'Linux',
+          os: 'Linux',
+          osIcon: 'linux',
+          userType: 'new',
+          isBot: true
+        },
+        {
+          id: '5',
+          time: '1h ago',
+          ageMinutes: 72,
+          routeDomainName: 'go.acme.com',
+          routeName: 'spring-sale',
+          url: 'https://www.acme.com/collections/spring?utm_source=instagram&utm_medium=social&utm_campaign=spring_sale',
+          city: 'Amsterdam',
+          country: 'Netherlands',
+          ip: '203.0.113.15',
+          deviceType: 'mobile',
+          deviceLabel: 'Mobile',
+          deviceModel: 'iPhone',
+          browser: 'Instagram',
+          browserIcon: 'generic-browser',
+          osFamily: 'iOS',
+          os: 'iOS 17.1',
+          osIcon: 'apple',
+          userType: 'new',
+          isBot: false
+        },
+        {
+          id: '6',
+          time: '1h ago',
+          ageMinutes: 103,
+          routeDomainName: 'links.brightside.agency',
+          routeName: 'clients/northwind/summer-lookbook-2026',
+          url: 'https://northwind.example/lookbook/summer-2026',
+          city: 'Berlin',
+          country: 'Germany',
+          ip: '203.0.113.16',
+          deviceType: 'mobile',
+          deviceLabel: 'Mobile',
+          deviceModel: 'iPhone',
+          browser: 'Mobile Safari',
+          browserIcon: 'safari',
+          osFamily: 'iOS',
+          os: 'iOS 17.1',
+          osIcon: 'apple',
+          userType: 'returning',
+          isBot: false
+        },
+        {
+          id: '7',
+          time: '2h ago',
+          ageMinutes: 140,
+          routeDomainName: 'sho.rt',
+          routeName: 'abc',
+          url: 'https://example.com',
+          city: 'New York',
+          country: 'United States',
+          ip: '203.0.113.17',
+          deviceType: 'desktop',
+          deviceLabel: 'Desktop',
+          deviceModel: null,
+          browser: 'Edge',
+          browserIcon: 'edge',
+          osFamily: 'Windows',
+          os: 'Windows 11',
+          osIcon: 'windows',
+          userType: 'new',
+          isBot: false
+        },
+        {
+          id: '8',
+          time: '3h ago',
+          ageMinutes: 183,
+          routeDomainName: null,
+          routeName: null,
+          url: 'https://www.acme.com/old-page',
+          city: 'London',
+          country: 'United Kingdom',
+          ip: '203.0.113.18',
+          deviceType: 'mobile',
+          deviceLabel: 'Mobile',
+          deviceModel: 'Pixel 8',
+          browser: 'Chrome Mobile',
+          browserIcon: 'chrome',
+          osFamily: 'Android',
+          os: 'Android 14',
+          osIcon: 'android',
+          userType: 'new',
+          isBot: false
+        },
+        {
+          id: '9',
+          time: '3h ago',
+          ageMinutes: 231,
+          routeDomainName: 'go.acme.com',
+          routeName: 'newsletter/2026/12/holiday-gift-guide',
+          url: 'https://www.acme.com/blog/holiday-gift-guide',
+          city: 'Paris',
+          country: 'France',
+          ip: '203.0.113.19',
+          deviceType: 'desktop',
+          deviceLabel: 'Desktop',
+          deviceModel: 'Mac',
+          browser: 'Safari',
+          browserIcon: 'safari',
+          osFamily: 'Mac OS X',
+          os: 'Mac OS X 14.2',
+          osIcon: 'apple',
+          userType: 'returning',
+          isBot: false
+        },
+        {
+          id: '10',
+          time: '4h ago',
+          ageMinutes: 285,
+          routeDomainName: 'go.acme.com',
+          routeName: 'spring-sale',
+          url: 'https://www.acme.com/collections/spring?utm_source=instagram&utm_medium=social&utm_campaign=spring_sale',
+          city: 'Ashburn',
+          country: 'United States',
+          ip: '203.0.113.20',
+          deviceType: 'bot',
+          deviceLabel: 'Bot',
+          deviceModel: null,
+          browser: 'Googlebot',
+          browserIcon: 'generic-browser',
+          osFamily: 'Linux',
+          os: 'Linux',
+          osIcon: 'linux',
+          userType: 'new',
+          isBot: true
+        },
+        {
+          id: '11',
+          time: '5h ago',
+          ageMinutes: 344,
+          routeDomainName: 'links.brightside.agency',
+          routeName: 'clients/northwind/summer-lookbook-2026',
+          url: 'https://northwind.example/lookbook/summer-2026',
+          city: 'Amsterdam',
+          country: 'Netherlands',
+          ip: '203.0.113.21',
+          deviceType: 'mobile',
+          deviceLabel: 'Mobile',
+          deviceModel: 'iPhone',
+          browser: 'Instagram',
+          browserIcon: 'generic-browser',
+          osFamily: 'iOS',
+          os: 'iOS 17.1',
+          osIcon: 'apple',
+          userType: 'new',
+          isBot: false
+        }
+      ];
+
+      const ICONS = {
+        mobile: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"></rect><path d="M12 18h.01"></path></svg>',
+        desktop: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect width="20" height="14" x="2" y="3" rx="2"></rect><line x1="8" x2="16" y1="21" y2="21"></line><line x1="12" x2="12" y1="17" y2="21"></line></svg>',
+        tablet: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect width="16" height="20" x="4" y="2" rx="2" ry="2"></rect><line x1="12" x2="12.01" y1="18" y2="18"></line></svg>',
+        bot: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 8V4H8"></path><rect width="16" height="12" x="4" y="8" rx="2"></rect><path d="M2 14h2"></path><path d="M20 14h2"></path><path d="M15 13v2"></path><path d="M9 13v2"></path></svg>',
+        botBadge: '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 8V4H8"></path><rect width="16" height="12" x="4" y="8" rx="2"></rect><path d="M2 14h2"></path><path d="M20 14h2"></path><path d="M15 13v2"></path><path d="M9 13v2"></path></svg>',
+        safari: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"></circle><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88"></polygon></svg>',
+        edge: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21.5 12.5A9.5 9.5 0 1 1 12 2.5c5 0 9.5 3.5 9.5 8 0 2.5-2 4-4.5 4-2 0-3-1-3-1"></path><path d="M12 2.5c-3.5 0-6 3-6 6.5 0 4.5 3.5 7.5 8 7.5 2.5 0 4.5-1 6-2.5"></path></svg>',
+        chrome: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="4"></circle><line x1="21.17" y1="8" x2="12" y2="8"></line><line x1="3.95" y1="6.06" x2="8.54" y2="14"></line><line x1="10.88" y1="21.94" x2="15.46" y2="14"></line></svg>',
+        'generic-browser': '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"></circle><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path><path d="M2 12h20"></path></svg>',
+        apple: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true" focusable="false"><path d="M16.4 12.6c0-2.3 1.9-3.4 2-3.5-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.1-2.8.9-3.5.9s-1.9-.9-3.1-.8c-1.6 0-3 .9-3.8 2.3-1.6 2.8-.4 7 1.2 9.3.8 1.1 1.7 2.4 2.9 2.3 1.2 0 1.6-.7 3-.7s1.8.7 3.1.7c1.3 0 2.1-1.1 2.8-2.3.9-1.3 1.3-2.6 1.3-2.6s-2.5-1-2.5-3.8zM14.2 5.8c.6-.8 1.1-1.9 1-3-.9 0-2.1.6-2.7 1.4-.6.7-1.1 1.8-1 2.9 1 .1 2.1-.5 2.7-1.3z"></path></svg>',
+        windows: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true" focusable="false"><rect x="3" y="3" width="8.25" height="8.25" rx="0.5"></rect><rect x="12.75" y="3" width="8.25" height="8.25" rx="0.5"></rect><rect x="3" y="12.75" width="8.25" height="8.25" rx="0.5"></rect><rect x="12.75" y="12.75" width="8.25" height="8.25" rx="0.5"></rect></svg>',
+        android: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 18a8 8 0 0 1 16 0z"></path><line x1="7" y1="10.5" x2="5" y2="7"></line><line x1="17" y1="10.5" x2="19" y2="7"></line><circle cx="9" cy="14.5" r="0.5"></circle><circle cx="15" cy="14.5" r="0.5"></circle></svg>',
+        linux: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 2.5a3.5 3.5 0 0 0-3.5 3.5v3c0 1.5-3.5 4.5-3.5 8 0 2.5 2.5 4.5 7 4.5s7-2 7-4.5c0-3.5-3.5-6.5-3.5-8V6A3.5 3.5 0 0 0 12 2.5z"></path><path d="M10.5 9.5l1.5 1 1.5-1"></path><circle cx="10.5" cy="6.5" r="0.5"></circle><circle cx="13.5" cy="6.5" r="0.5"></circle></svg>',
+        check: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>',
+        pause: '<rect width="4" height="16" x="6" y="4"></rect><rect width="4" height="16" x="14" y="4"></rect>',
+        play: '<polygon points="6 3 20 12 6 21 6 3"></polygon>',
+        moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>',
+        sun: '<circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path>'
+      };
+
+      const state = {
+        isLive: true,
+        range: '24h',
+        device: 'all',
+        search: ''
+      };
+
+      const tbody = document.getElementById('events-tbody');
+      const table = document.getElementById('events-table');
+      const emptyBox = document.getElementById('events-empty');
+      const emptyMsg = document.getElementById('events-empty-msg');
+      const statTotal = document.getElementById('stat-total');
+      const statSessions = document.getElementById('stat-sessions');
+      const statBots = document.getElementById('stat-bots');
+      const statShowing = document.getElementById('stat-showing');
+      const searchInput = document.getElementById('search-input');
+      const searchClearBtn = document.getElementById('search-clear-btn');
+      const clearFiltersBtn = document.getElementById('clear-filters-btn');
+      const csContent = document.getElementById('cs-content');
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      // Wrap each segment so addresses break after slashes/dots before breaking inside words.
+      function renderSegments(str, sep, trailing) {
+        const parts = str.split(sep);
+        return parts.map(function (part, idx) {
+          const isLast = idx === parts.length - 1;
+          const text = part + (isLast ? (trailing || '') : sep);
+          return '<span class="cs-seg">' + escapeHtml(text) + '</span>' + (isLast ? '' : '<wbr>');
+        }).join('');
+      }
+
+      // Insert <wbr> after ://, slashes, dots, question marks, and ampersands in destination URLs.
+      function withWbrUrl(str) {
+        return escapeHtml(str).replace(/(:\/\/|[/.?]|&amp;)/g, '$1<wbr>');
+      }
+
+      function renderShortRoute(ev) {
+        const domain = (ev.routeDomainName || '').trim().replace(/\/+$/, '');
+        const path = (ev.routeName || '').trim().replace(/^\/+/, '');
+
+        if (!domain && !path) {
+          return '<span class="cs-route-unknown">Unknown route</span>';
+        }
+        if (!domain) {
+          return '<span class="cs-short-url"><span class="cs-route-path">' + renderSegments(path, '/', '') + '</span></span>';
+        }
+        if (!path) {
+          return '<span class="cs-short-url"><span class="cs-route-domain">' + renderSegments(domain, '.', '') + '</span></span>';
+        }
+        // Single unbroken address: {domain}/{path} with exactly one slash and no space.
+        return '<span class="cs-short-url"><span class="cs-route-domain">' + renderSegments(domain, '.', '/') + '</span><wbr><span class="cs-route-path">' + renderSegments(path, '/', '') + '</span></span>';
+      }
+
+      function getRangeEvents() {
+        if (state.range === '1h') {
+          return EVENTS.filter(function (ev) { return ev.ageMinutes <= 60; });
+        }
+        return EVENTS;
+      }
+
+      function render() {
+        const rangeEvents = getRangeEvents();
+        const query = state.search.trim().toLowerCase();
+
+        const filtered = rangeEvents.filter(function (ev) {
+          if (state.device !== 'all' && ev.deviceType !== state.device) {
+            return false;
+          }
+          if (query) {
+            const haystack = [
+              ev.routeDomainName || '',
+              ev.routeName || '',
+              ev.url || '',
+              ev.city || '',
+              ev.country || '',
+              ev.ip || '',
+              ev.browser || '',
+              ev.os || '',
+              ev.deviceModel || ''
+            ].join(' ').toLowerCase();
+            if (haystack.indexOf(query) === -1) {
+              return false;
+            }
+          }
+          return true;
+        });
+
+        const totalClicks = rangeEvents.length;
+        const sessions = rangeEvents.filter(function (ev) { return ev.userType === 'new'; }).length;
+        const botClicks = rangeEvents.filter(function (ev) { return ev.isBot; }).length;
+
+        statTotal.textContent = totalClicks.toLocaleString();
+        statSessions.textContent = sessions.toLocaleString();
+        statBots.textContent = botClicks.toLocaleString();
+        statShowing.textContent = filtered.length.toLocaleString();
+
+        const hasActiveFilters = state.device !== 'all' || query !== '';
+        clearFiltersBtn.hidden = !hasActiveFilters;
+        searchClearBtn.hidden = state.search === '';
+
+        if (filtered.length === 0) {
+          table.hidden = true;
+          emptyBox.hidden = false;
+          emptyMsg.textContent = hasActiveFilters
+            ? 'No events match your current filters. Try adjusting your search criteria.'
+            : 'No click events have been recorded in this time period.';
+          tbody.innerHTML = '';
+          return;
+        }
+
+        table.hidden = false;
+        emptyBox.hidden = true;
+
+        tbody.innerHTML = filtered.map(function (ev) {
+          const rowClass = ev.isBot ? ' class="cs-bot"' : '';
+          const destHtml = ev.url ? '→ ' + withWbrUrl(ev.url) : '—';
+          const modelHtml = ev.deviceModel
+            ? '<div class="cs-sub">' + escapeHtml(ev.deviceModel) + '</div>'
+            : '';
+          const userLabel = ev.userType === 'new' ? 'New' : 'Returning';
+          const botBadge = ev.isBot
+            ? '<span class="status-label wait">' + ICONS.botBadge + 'Bot</span>'
+            : '';
+
+          return (
+            '<tr role="row"' + rowClass + '>' +
+              '<td role="cell" class="cs-time">' + escapeHtml(ev.time) + '</td>' +
+              '<td role="cell" class="cs-route">' +
+                renderShortRoute(ev) +
+                '<div class="cs-dest">' + destHtml + '</div>' +
+              '</td>' +
+              '<td role="cell" class="cs-place">' +
+                '<div class="cs-place-name">' + escapeHtml(ev.city) + ', ' + escapeHtml(ev.country) + '</div>' +
+                '<div class="address">' + escapeHtml(ev.ip) + '</div>' +
+              '</td>' +
+              '<td role="cell" class="cs-device">' +
+                '<div class="cs-line">' + (ICONS[ev.deviceType] || ICONS.desktop) + escapeHtml(ev.deviceLabel) + '</div>' +
+                modelHtml +
+              '</td>' +
+              '<td role="cell" class="cs-ua">' +
+                '<div class="cs-line">' + (ICONS[ev.browserIcon] || ICONS['generic-browser']) + escapeHtml(ev.browser) + '</div>' +
+                '<div class="cs-line cs-sub">' + (ICONS[ev.osIcon] || ICONS.linux) + escapeHtml(ev.os) + '</div>' +
+              '</td>' +
+              '<td role="cell" class="cs-type">' +
+                '<div class="cs-types">' +
+                  '<span class="status-label">' + userLabel + '</span>' +
+                  botBadge +
+                '</div>' +
+              '</td>' +
+            '</tr>'
+          );
+        }).join('');
+      }
+
+      // Theme toggle (switches data-theme on <html>)
+      const themeBtn = document.getElementById('theme-toggle-btn');
+      const themeIcon = document.getElementById('theme-toggle-icon');
+      const themeLabel = document.getElementById('theme-toggle-label');
+
+      themeBtn.addEventListener('click', function () {
+        const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+        if (isDark) {
+          document.documentElement.removeAttribute('data-theme');
+          themeLabel.textContent = 'Dark mode';
+          themeBtn.title = 'Switch to dark theme';
+          themeIcon.innerHTML = ICONS.moon;
+        } else {
+          document.documentElement.setAttribute('data-theme', 'dark');
+          themeLabel.textContent = 'Light mode';
+          themeBtn.title = 'Switch to light theme';
+          themeIcon.innerHTML = ICONS.sun;
+        }
+      });
+
+      // Pause / Resume
+      const liveStatus = document.getElementById('live-status');
+      const liveStatusText = document.getElementById('live-status-text');
+      const liveToggleBtn = document.getElementById('live-toggle-btn');
+      const liveToggleIcon = document.getElementById('live-toggle-icon');
+      const liveToggleText = document.getElementById('live-toggle-text');
+      const eventsSummary = document.getElementById('events-summary');
+
+      liveToggleBtn.addEventListener('click', function () {
+        state.isLive = !state.isLive;
+        if (state.isLive) {
+          liveStatus.classList.add('good');
+          liveStatusText.textContent = 'Live';
+          liveToggleBtn.classList.remove('btn-primary');
+          liveToggleBtn.classList.add('btn-outline');
+          liveToggleIcon.innerHTML = ICONS.pause;
+          liveToggleText.textContent = 'Pause';
+          eventsSummary.textContent = 'Auto-refreshing every 5s';
+        } else {
+          liveStatus.classList.remove('good');
+          liveStatusText.textContent = 'Paused';
+          liveToggleBtn.classList.remove('btn-outline');
+          liveToggleBtn.classList.add('btn-primary');
+          liveToggleIcon.innerHTML = ICONS.play;
+          liveToggleText.textContent = 'Resume';
+          eventsSummary.textContent = 'Updates paused';
+        }
+      });
+
+      // Period buttons
+      const periodGroup = document.getElementById('period-group');
+      periodGroup.addEventListener('click', function (e) {
+        const btn = e.target.closest('.range-btn');
+        if (!btn) return;
+        state.range = btn.getAttribute('data-range');
+        periodGroup.querySelectorAll('.range-btn').forEach(function (b) {
+          const active = b === btn;
+          b.classList.toggle('active', active);
+          b.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+        render();
+      });
+
+      // Refresh button
+      const refreshBtn = document.getElementById('refresh-btn');
+      const refreshIcon = document.getElementById('refresh-icon');
+      let refreshTimer = null;
+
+      refreshBtn.addEventListener('click', function () {
+        if (refreshTimer) clearTimeout(refreshTimer);
+        refreshBtn.setAttribute('aria-busy', 'true');
+        csContent.setAttribute('aria-busy', 'true');
+        csContent.classList.add('content-refreshing');
+        refreshIcon.classList.add('icon-spin');
+        refreshTimer = setTimeout(function () {
+          refreshBtn.setAttribute('aria-busy', 'false');
+          csContent.setAttribute('aria-busy', 'false');
+          csContent.classList.remove('content-refreshing');
+          refreshIcon.classList.remove('icon-spin');
+          render();
+        }, 280);
+      });
+
+      // Device dropdown
+      const deviceSelect = document.getElementById('device-select');
+      const deviceTrigger = document.getElementById('device-trigger');
+      const deviceTriggerLabel = document.getElementById('device-trigger-label');
+      const deviceChevron = document.getElementById('device-chevron');
+      const deviceMenu = document.getElementById('device-menu');
+      const deviceOptions = Array.prototype.slice.call(deviceMenu.querySelectorAll('.app-select-item'));
+
+      function openDeviceMenu() {
+        deviceMenu.hidden = false;
+        deviceTrigger.setAttribute('aria-expanded', 'true');
+        deviceChevron.classList.add('app-select-chevron-open');
+        const active = deviceMenu.querySelector('.app-select-item-active') || deviceOptions[0];
+        if (active) active.focus();
+      }
+
+      function closeDeviceMenu(restoreFocus) {
+        if (deviceMenu.hidden) return;
+        deviceMenu.hidden = true;
+        deviceTrigger.setAttribute('aria-expanded', 'false');
+        deviceChevron.classList.remove('app-select-chevron-open');
+        if (restoreFocus) deviceTrigger.focus();
+      }
+
+      function selectDevice(value) {
+        state.device = value;
+        let label = 'All Devices';
+        deviceOptions.forEach(function (opt) {
+          const isSelected = opt.getAttribute('data-value') === value;
+          const text = opt.querySelector('span').textContent;
+          if (isSelected) label = text;
+          opt.classList.toggle('app-select-item-active', isSelected);
+          opt.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+          opt.innerHTML = '<span>' + escapeHtml(text) + '</span>' + (isSelected ? ICONS.check : '');
+        });
+        deviceTriggerLabel.textContent = label;
+        deviceTrigger.setAttribute('aria-label', 'Device: ' + label);
+        closeDeviceMenu(true);
+        render();
+      }
+
+      deviceTrigger.addEventListener('click', function () {
+        if (deviceMenu.hidden) {
+          openDeviceMenu();
+        } else {
+          closeDeviceMenu(false);
+        }
+      });
+
+      deviceMenu.addEventListener('click', function (e) {
+        const opt = e.target.closest('.app-select-item');
+        if (!opt) return;
+        selectDevice(opt.getAttribute('data-value'));
+      });
+
+      deviceMenu.addEventListener('keydown', function (e) {
+        const idx = deviceOptions.indexOf(document.activeElement);
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          closeDeviceMenu(true);
+        } else if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          deviceOptions[(idx + 1) % deviceOptions.length].focus();
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          deviceOptions[(idx - 1 + deviceOptions.length) % deviceOptions.length].focus();
+        } else if (e.key === 'Home') {
+          e.preventDefault();
+          deviceOptions[0].focus();
+        } else if (e.key === 'End') {
+          e.preventDefault();
+          deviceOptions[deviceOptions.length - 1].focus();
+        }
+      });
+
+      document.addEventListener('click', function (e) {
+        if (!deviceSelect.contains(e.target)) {
+          closeDeviceMenu(false);
+        }
+      });
+
+      // Search & Clear Filters
+      searchInput.addEventListener('input', function () {
+        state.search = searchInput.value;
+        render();
+      });
+
+      searchClearBtn.addEventListener('click', function () {
+        state.search = '';
+        searchInput.value = '';
+        searchInput.focus();
+        render();
+      });
+
+      clearFiltersBtn.addEventListener('click', function () {
+        state.search = '';
+        searchInput.value = '';
+        selectDevice('all');
+      });
+
+      // Phone navigation drawer
+      const sidebar = document.getElementById('app-sidebar');
+      const sidebarBackdrop = document.getElementById('sidebar-backdrop');
+      const menuBtn = document.getElementById('topbar-menu-btn');
+      const closeBtn = document.getElementById('sidebar-close-btn');
+
+      function openDrawer() {
+        sidebar.classList.add('is-open');
+        sidebarBackdrop.classList.add('is-open');
+        document.body.classList.add('nav-drawer-open');
+        menuBtn.setAttribute('aria-expanded', 'true');
+        closeBtn.focus();
+      }
+
+      function closeDrawer(restoreFocus) {
+        if (!sidebar.classList.contains('is-open')) return;
+        sidebar.classList.remove('is-open');
+        sidebarBackdrop.classList.remove('is-open');
+        document.body.classList.remove('nav-drawer-open');
+        menuBtn.setAttribute('aria-expanded', 'false');
+        if (restoreFocus) menuBtn.focus();
+      }
+
+      menuBtn.addEventListener('click', openDrawer);
+      closeBtn.addEventListener('click', function () { closeDrawer(true); });
+      sidebarBackdrop.addEventListener('click', function () { closeDrawer(true); });
+
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && sidebar.classList.contains('is-open')) {
+          e.preventDefault();
+          closeDrawer(true);
+        }
+      });
+
+      // Keep sidebar nav links from jumping scroll in mockup
+      document.querySelectorAll('.sidebar-nav a, .sidebar-header a, .sidebar-footer a, .app-footer a').forEach(function (link) {
+        link.addEventListener('click', function (e) {
+          e.preventDefault();
+          if (sidebar.classList.contains('is-open')) {
+            closeDrawer(true);
+          }
+        });
+      });
+
+      // Initial render
+      render();
+    })();
+  </script>
+</body>
+</html>
