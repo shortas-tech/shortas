@@ -1,15 +1,13 @@
 /* Development Banner Styles */
 .development-banner {
-  background: var(--color-warning);
+  background: var(--warning-800);
   color: white;
-  padding: 0.75rem 1rem;
+  padding: 0.5rem 1rem;
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
   z-index: 1000;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.2);
 }
 
 .banner-content {
@@ -52,21 +50,7 @@
   margin-top: 3rem;
 }
 
-/* Responsive Design */
-@media (max-width: 768px) {
-  .development-banner {
-    padding: 0.5rem;
-  }
-  
-  .banner-content {
-    flex-direction: column;
-    gap: 0.25rem;
-  }
-  
-  .banner-hint {
-    margin-left: 0;
-    text-align: center;
-  }
+@media (max-width: 767px) {
+  .development-banner { padding: 0.5rem; }
+  .banner-hint { display: none; }
 }
-
-

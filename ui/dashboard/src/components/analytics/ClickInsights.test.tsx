@@ -119,10 +119,40 @@ describe('widgets', () => {
   it('asks for activity in the browser time zone', async () => {
     api.clickstream.getActivityStats.mockResolvedValue([{ weekday: 1, hour: 9, total_clicks: 3, unique_clicks: 3 }]);
     render(<ActivityHeatmap scope={{ routeId: 'r1' }} range="7d" />);
-    const cell = await screen.findByTitle(/^Mon 09:00/);
+    const cell = await screen.findByRole('gridcell', { name: /^Mon 09:00/ });
     expect(cell).toHaveAttribute('data-clicks', '3');
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
     expect(api.clickstream.getActivityStats).toHaveBeenCalledWith(expect.objectContaining({ routeId: 'r1', tz }));
+  });
+
+  it('shows the clicks of the hour that is pointed at, focused or selected', async () => {
+    api.clickstream.getActivityStats.mockResolvedValue([
+      { weekday: 1, hour: 9, total_clicks: 3, unique_clicks: 3 },
+      { weekday: 2, hour: 9, total_clicks: 1, unique_clicks: 1 },
+    ]);
+    render(<ActivityHeatmap scope={{ routeId: 'r1' }} range="7d" />);
+    const cell = (name: RegExp) => screen.getByRole('gridcell', { name });
+    const readout = await screen.findByTestId('heatmap-readout');
+    expect(readout).toHaveTextContent('Point at or select an hour');
+
+    fireEvent.mouseEnter(cell(/^Mon 09:00/));
+    expect(readout).toHaveTextContent('Mon 09:00 · 3 clicks');
+    fireEvent.mouseLeave(screen.getByRole('grid'));
+    expect(readout).toHaveTextContent('Point at or select an hour');
+
+    // A selected hour stays while nothing else is pointed at.
+    fireEvent.click(cell(/^Mon 09:00/));
+    expect(cell(/^Mon 09:00/)).toHaveAttribute('aria-selected', 'true');
+    fireEvent.mouseEnter(cell(/^Sun 00:00/));
+    expect(readout).toHaveTextContent('Sun 00:00 · 0 clicks');
+    fireEvent.mouseLeave(screen.getByRole('grid'));
+    expect(readout).toHaveTextContent('Mon 09:00 · 3 clicks');
+
+    // Arrow keys move between hours, with one stop for Tab.
+    fireEvent.keyDown(cell(/^Mon 09:00/), { key: 'ArrowDown' });
+    expect(cell(/^Tue 09:00/)).toHaveFocus();
+    expect(readout).toHaveTextContent('Tue 09:00 · 1 click');
+    expect(screen.getAllByRole('gridcell').filter((c) => c.tabIndex === 0)).toEqual([cell(/^Tue 09:00/)]);
   });
 
   it('lists few sources whole and states unrecorded clicks below them', async () => {

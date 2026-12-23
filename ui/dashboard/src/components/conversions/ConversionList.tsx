@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Code2, Plus, Target } from 'lucide-react';
+import { Code2, Plus } from 'lucide-react';
 import { apiService, ConversionDto } from '../../services/api';
+import LedgerSection, { LoadError } from '../LedgerSection';
 import LoadingSpinner from '../LoadingSpinner';
 import LifecycleActions from './LifecycleActions';
 import StatusBadge from './StatusBadge';
@@ -45,7 +46,7 @@ const ConversionList: React.FC<ConversionPageProps> = ({ workspaceId, canManage,
         </div>
         {canManage && entitled && (
           <div className="page-actions">
-            <Link className="btn btn-primary btn-sm" to="/conversions/new">
+            <Link className="btn btn-primary" to="/conversions/new">
               <Plus size={16} />
               New Conversion
             </Link>
@@ -55,46 +56,51 @@ const ConversionList: React.FC<ConversionPageProps> = ({ workspaceId, canManage,
 
       {!entitled && <UpgradeHint entitlement="conversions" message="Conversion tracking is not included in this workspace Owner's plan. Existing conversions are paused." />}
       {suspended && <SuspendedWorkspaceHint />}
-      {error && <div className="alert alert-error">Failed to load conversions.</div>}
+      {error && <LoadError title="Error Loading Conversions" message="Failed to load conversions." onRetry={load} />}
       {!conversions && !error && <LoadingSpinner message="Loading conversions..." />}
-      {conversions?.length === 0 && (
-        <div className="empty-state">
-          <div className="empty-state-icon"><Target size={24} /></div>
-          <div className="empty-state-title">No conversions</div>
-          <div className="empty-state-description">
-            {canManage && entitled
-              ? 'Create one to see which links lead to results.'
-              : 'An Owner or Admin of this workspace can create them.'}
-          </div>
-        </div>
-      )}
-      {!!conversions?.length && (
-        <div className="card cv-list-card">
-          <div className="table-container">
-            <div className="table-wrapper">
-              <table className="unified-table cv-list">
+      {conversions && (conversions.length > 0 || !error) && (
+        <LedgerSection
+          title="All conversions"
+          summary={`${conversions.length} conversion${conversions.length === 1 ? '' : 's'}`}
+        >
+          {conversions.length === 0 ? (
+            <div className="ledger-empty">
+              <h4 className="ledger-title">No conversions</h4>
+              {canManage && entitled
+                ? 'Create one to see which links lead to results.'
+                : 'An Owner or Admin of this workspace can create them.'}
+            </div>
+          ) : (
+            <table className="ledger-table cv-list" role="table">
               <thead>
-                <tr>
-                  <th>Name</th>
-                  <th>Status</th>
-                  <th className="cv-col-extra">Steps</th>
-                  <th className="cv-col-extra">Routes</th>
-                  <th className="cv-col-extra">Window</th>
-                  <th aria-label="Actions" />
+                <tr role="row">
+                  <th role="columnheader">Name</th>
+                  <th role="columnheader">Status</th>
+                  <th role="columnheader">Steps</th>
+                  <th role="columnheader">Routes</th>
+                  <th role="columnheader">Window</th>
+                  <th role="columnheader" aria-label="Actions" />
                 </tr>
               </thead>
               <tbody>
                 {conversions.map((c) => (
-                  <tr key={c.id}>
-                    <td><Link className="cv-name" to={`/conversions/${c.id}`}>{c.name}</Link></td>
-                    <td><StatusBadge status={c.status} />{c.suspendedByPlan && <> <SuspendedBadge /></>}</td>
-                    <td className="cv-col-extra">{c.steps.map((s) => s.name).join(' → ')}</td>
-                    <td className="cv-col-extra">{c.routeIds ? c.routeIds.length : 'All'}</td>
-                    <td className="cv-col-extra">{c.windowDays} days</td>
-                    <td className="cv-actions-cell">
-                      <div className="cv-actions">
+                  <tr key={c.id} role="row">
+                    <td role="cell" className="cv-list-name">
+                      <Link className="ledger-name" title={c.name} to={`/conversions/${c.id}`}>{c.name}</Link>
+                    </td>
+                    <td role="cell">
+                      <span className="cv-badges">
+                        <StatusBadge status={c.status} />
+                        {c.suspendedByPlan && <SuspendedBadge />}
+                      </span>
+                    </td>
+                    <td role="cell" className="cv-list-steps">{c.steps.map((s) => s.name).join(' → ')}</td>
+                    <td role="cell" className="cv-list-extra" data-label="Routes">{c.routeIds ? c.routeIds.length : 'All'}</td>
+                    <td role="cell" className="cv-list-extra" data-label="Window">{c.windowDays} days</td>
+                    <td role="cell" className="cv-list-actions">
+                      <div className="ledger-row-actions">
                         {/* The name opens the conversion; Edit lives on its page. */}
-                        <Link className="btn btn-sm btn-secondary" to={`/conversions/${c.id}/install`}>
+                        <Link className="btn btn-sm btn-outline" to={`/conversions/${c.id}/install`}>
                           <Code2 size={14} aria-hidden />
                           Install
                         </Link>
@@ -104,10 +110,9 @@ const ConversionList: React.FC<ConversionPageProps> = ({ workspaceId, canManage,
                   </tr>
                 ))}
               </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
+            </table>
+          )}
+        </LedgerSection>
       )}
     </div>
   );

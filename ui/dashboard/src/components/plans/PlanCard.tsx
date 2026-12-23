@@ -1,10 +1,11 @@
 import React from 'react';
-import { CreditCard } from 'lucide-react';
 import { useWorkspace } from '../../contexts/WorkspaceContext';
 import { PlanPriceDto } from '../../services/api';
 import { EntitlementKey, entitlementLabel, formatLimit, formatResetDate } from '../../utils/plans';
+import LedgerSection from '../LedgerSection';
 import PlanBilling from './PlanBilling';
 import CheckoutReturn from './CheckoutReturn';
+import '../Settings.css';
 
 const ROWS: { key: EntitlementKey; note?: string }[] = [
   { key: 'conversions' },
@@ -35,44 +36,46 @@ const PlanCard: React.FC = () => {
   const { plan, refreshEntitlements } = useWorkspace();
 
   return (
-    <div className="card" id="plan" style={{ marginBottom: '1.5rem' }}>
-      <div className="card-header">
-        <h3 className="card-title">
-          <CreditCard size={20} />
-          Plan
-        </h3>
-        <p className="card-subtitle">
-          {plan ? <><strong>{plan.plan.name}</strong> plan · {formatPrice(plan.plan.price)}</> : 'What your plan includes'}
-        </p>
-      </div>
-      <div className="card-body">
+    <LedgerSection
+      id="plan"
+      title="Plan"
+      summary={plan ? <><strong>{plan.plan.name}</strong> plan · {formatPrice(plan.plan.price)}</> : 'What your plan includes'}
+    >
         <CheckoutReturn onConfirmed={refreshEntitlements} />
         {!plan ? (
           <p className="text-sm text-muted">Your plan could not be loaded.</p>
         ) : (
           <>
-            <table className="plan-table">
+            <table className="ledger-table stacks plan-table" role="table">
               <thead>
-                <tr><th>Feature</th><th className="plan-num">Included</th><th className="plan-num">In use</th></tr>
+                <tr role="row">
+                  <th role="columnheader">Feature</th>
+                  <th role="columnheader" className="num">Included</th>
+                  <th role="columnheader" className="num">In use</th>
+                </tr>
               </thead>
               <tbody>
                 {ROWS.map(({ key, note }) => {
                   const usage = plan.usage[key];
                   return (
-                    <tr key={key} data-entitlement={key}>
-                      <td>
+                    <tr key={key} role="row" data-entitlement={key}>
+                      <td role="cell">
+                        <div>
                         <div className="plan-feature">{entitlementLabel(key)}</div>
                         {note && <div className="plan-note">{note}</div>}
+                        </div>
                       </td>
-                      <td className="plan-num">{formatIncluded(plan.entitlements.values[key])}</td>
-                      <td className="plan-num">
+                      <td role="cell" className="num" data-label="Included">{formatIncluded(plan.entitlements.values[key])}</td>
+                      <td role="cell" className="num" data-label="In use">
+                        <div>
                         {usage ? formatCount(usage.used) : '—'}
                         {key === 'monthly_clicks' && plan.clickUsage && (
                           <div className="plan-note">Resets {formatResetDate(plan.clickUsage.resetsAt)}</div>
                         )}
                         {!!usage?.suspended && (
-                          <div><span className="badge badge-warning plan-suspended">{usage.suspended} suspended</span></div>
+                          <div><span className="status-label wait">{usage.suspended} suspended</span></div>
                         )}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -89,8 +92,7 @@ const PlanCard: React.FC = () => {
             </div>
           </>
         )}
-      </div>
-    </div>
+    </LedgerSection>
   );
 };
 

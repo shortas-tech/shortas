@@ -245,7 +245,6 @@ describe('RoutesPage URL views', () => {
     const { container } = renderAt('/routes/new');
     const form = await screen.findByTestId('route-form');
     expect(form).toHaveAttribute('data-route-id', '');
-    expect(screen.getByText('Create New Route')).toBeInTheDocument();
     expect(pageRoot(container)).toHaveClass('has-detail');
   });
 
@@ -846,6 +845,16 @@ describe('RoutesPage selection and comparison', () => {
     }
   });
 
+  it('keeps the selected figure when moving between compared routes', async () => {
+    renderAt(compareUrl);
+    fireEvent.click(await screen.findByRole('button', { name: /^Visitors/ }));
+    expect(screen.getByRole('heading', { name: 'Visitors Over Time' })).toBeInTheDocument();
+    fireEvent.click(within(rail()).getByRole('link', { name: /^second\b/ }));
+    await waitFor(() => expect(screen.getByTestId('route-short-url')).toHaveTextContent('second'));
+    expect(screen.getByRole('button', { name: /^Visitors/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('heading', { name: 'Visitors Over Time' })).toBeInTheDocument();
+  });
+
   it('says when analytics could not be loaded and loads them again on Retry', async () => {
     mockedApi.clickstream.getSummaryStats.mockRejectedValueOnce(new Error('down'));
     renderAt('/routes/r1');
@@ -1099,7 +1108,7 @@ describe('RoutesPage route analytics layout', () => {
     expect(screen.queryByRole('heading', { name: 'Top Destinations' })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Conversions' })).toBeNull();
     // Both cards render nothing, so the row is empty and takes no space.
-    const rows = Array.from(container.querySelectorAll('.section-row.two-cols'));
+    const rows = Array.from(container.querySelectorAll('.ledger-pair'));
     expect(rows.filter((r) => r.children.length === 0)).toHaveLength(1);
   });
 

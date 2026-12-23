@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { apiService, ConversionDto } from '../../services/api';
+import { Archive } from 'lucide-react';
 import { useAlert } from '../../contexts/AlertContext';
+import ActionsMenu from '../ActionsMenu';
 import { errorMessage } from './validation';
 
 type Action = 'activate' | 'pause' | 'archive';
@@ -46,7 +48,7 @@ const LifecycleActions: React.FC<Props> = ({ conversion, onChange, canActivate =
   };
 
   const button = (action: Action, style: string) => (
-    <button className={`btn btn-sm ${style}`} disabled={busy} onClick={() => run(action)}>
+    <button type="button" className={`btn btn-sm ${style}`} disabled={busy} onClick={() => run(action)}>
       {CONFIRM[action][2]}
     </button>
   );
@@ -55,8 +57,19 @@ const LifecycleActions: React.FC<Props> = ({ conversion, onChange, canActivate =
   return (
     <>
       {canActivate && (status === 'Draft' || status === 'Paused') && button('activate', 'btn-primary')}
-      {(status === 'Activating' || status === 'Active') && button('pause', 'btn-secondary')}
-      {button('archive', 'btn-outline-danger')}
+      {(status === 'Activating' || status === 'Active') && button('pause', 'btn-outline')}
+      <ActionsMenu
+        name={conversion.name}
+        groups={[{
+          actions: [{
+            key: 'archive',
+            label: 'Archive',
+            icon: <Archive size={14} />,
+            danger: true,
+            onSelect: () => { if (!busy) run('archive'); },
+          }],
+        }]}
+      />
     </>
   );
 };

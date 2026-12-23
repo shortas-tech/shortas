@@ -1,6 +1,6 @@
-import React, { useRef, useEffect, useState, useCallback } from 'react';
+import React, { useRef, useEffect, useId, useState, useCallback } from 'react';
 import QRCodeStyling, { type DotType, type Options } from 'qr-code-styling';
-import { QrCode, Download, ImagePlus, Palette, Save, Loader2 } from 'lucide-react';
+import { Download, Save, Loader2 } from 'lucide-react';
 import { useAlert } from '../contexts/AlertContext';
 import { apiService, QrCodeSettingsDto } from '../services/api';
 import { getRouteImagesBaseUrl } from '../config/runtimeEnv';
@@ -16,14 +16,14 @@ const DOT_STYLES: { value: DotType; label: string }[] = [
 ];
 
 const PRESET_COLORS = [
-  '#000000',
-  '#1e3a5f',
-  '#3b82f6',
-  '#059669',
-  '#7c3aed',
-  '#dc2626',
-  '#ea580c',
-  '#ca8a04',
+  { value: '#000000', name: 'Black' },
+  { value: '#1e3a5f', name: 'Navy' },
+  { value: '#3b82f6', name: 'Blue' },
+  { value: '#059669', name: 'Green' },
+  { value: '#7c3aed', name: 'Purple' },
+  { value: '#dc2626', name: 'Red' },
+  { value: '#ea580c', name: 'Orange' },
+  { value: '#ca8a04', name: 'Yellow' },
 ];
 
 const DEFAULT_DATA = 'https://example.com';
@@ -35,10 +35,13 @@ interface QRCodeDesignerProps {
   routeId?: string;
   /** Owner ID for storage paths */
   ownerId?: string;
+  /** Adds a Cancel button that leaves the designer. */
+  onCancel?: () => void;
 }
 
-const QRCodeDesigner: React.FC<QRCodeDesignerProps> = ({ url, routeId, ownerId }) => {
+const QRCodeDesigner: React.FC<QRCodeDesignerProps> = ({ url, routeId, ownerId, onCancel }) => {
   const { showToast } = useAlert();
+  const id = useId();
   const containerRef = useRef<HTMLDivElement>(null);
   const qrRef = useRef<QRCodeStyling | null>(null);
   const [data, setData] = useState(DEFAULT_DATA);
@@ -194,104 +197,87 @@ const QRCodeDesigner: React.FC<QRCodeDesignerProps> = ({ url, routeId, ownerId }
 
   return (
     <div className="qr-designer">
-      <div className="qr-designer-header">
-        <h3 className="qr-designer-title">
-          <QrCode size={18} />
-          QR Code Designer
-        </h3>
-        <p className="qr-designer-desc">Create a custom QR code and download as SVG</p>
-      </div>
+      <section className="qr-designer-controls" aria-label="Settings">
+        <div className="field">
+          <label className="field-label" htmlFor={`${id}-content`}>Content (URL or text)</label>
+          <input
+            id={`${id}-content`}
+            type="text"
+            className="form-control"
+            value={effectiveData}
+            onChange={(e) => setData(e.target.value)}
+            placeholder="https://..."
+            readOnly={url !== undefined && url !== ''}
+          />
+        </div>
 
-      <div className="qr-designer-body">
-        <div className="qr-designer-controls">
-          <div className="qr-control-group">
-            <label className="qr-control-label">Content (URL or text)</label>
-            <input
-              type="text"
-              className="qr-input"
-              value={effectiveData}
-              onChange={(e) => setData(e.target.value)}
-              placeholder="https://..."
-              readOnly={url !== undefined && url !== ''}
-              style={url ? { opacity: 0.9, cursor: 'default' } : undefined}
-            />
+        <div className="field">
+          <span className="field-label" id={`${id}-dots`}>Dots style</span>
+          <div className="option-group" role="group" aria-labelledby={`${id}-dots`}>
+            {DOT_STYLES.map(({ value, label }) => (
+              <button
+                key={value}
+                type="button"
+                className={`option-btn${dotStyle === value ? ' active' : ''}`}
+                aria-pressed={dotStyle === value}
+                onClick={() => setDotStyle(value)}
+              >
+                {label}
+              </button>
+            ))}
           </div>
+        </div>
 
-          <div className="qr-control-group">
-            <label className="qr-control-label">
-              <Palette size={14} />
-              Dots style
-            </label>
-            <div className="qr-dot-styles">
-              {DOT_STYLES.map(({ value, label }) => (
-                <button
-                  key={value}
-                  type="button"
-                  className={`qr-dot-btn ${dotStyle === value ? 'active' : ''}`}
-                  onClick={() => setDotStyle(value)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="qr-control-group qr-color-row">
-            <div className="qr-color-field">
-              <label className="qr-control-label">Foreground</label>
+        <div className="qr-color-row">
+          {([
+            ['Foreground', fgColor, setFgColor],
+            ['Background', bgColor, setBgColor],
+          ] as const).map(([label, color, setColor]) => (
+            <div key={label} className="field">
+              <label className="field-label" htmlFor={`${id}-${label}`}>{label}</label>
               <div className="qr-color-inputs">
                 <input
                   type="color"
                   className="qr-color-swatch"
-                  value={fgColor}
-                  onChange={(e) => setFgColor(e.target.value)}
+                  aria-label={`Pick the ${label.toLowerCase()} colour`}
+                  value={color}
+                  onChange={(e) => setColor(e.target.value)}
                 />
                 <input
+                  id={`${id}-${label}`}
                   type="text"
-                  className="qr-color-text"
-                  value={fgColor}
-                  onChange={(e) => setFgColor(e.target.value)}
+                  className="form-control address"
+                  value={color}
+                  onChange={(e) => setColor(e.target.value)}
                 />
               </div>
             </div>
-            <div className="qr-color-field">
-              <label className="qr-control-label">Background</label>
-              <div className="qr-color-inputs">
-                <input
-                  type="color"
-                  className="qr-color-swatch"
-                  value={bgColor}
-                  onChange={(e) => setBgColor(e.target.value)}
-                />
-                <input
-                  type="text"
-                  className="qr-color-text"
-                  value={bgColor}
-                  onChange={(e) => setBgColor(e.target.value)}
-                />
-              </div>
-            </div>
-          </div>
+          ))}
+        </div>
 
-          <div className="qr-control-group qr-preset-colors">
-            <label className="qr-control-label">Preset colors</label>
-            <div className="qr-preset-row">
-              {PRESET_COLORS.map((color) => (
-                <button
-                  key={color}
-                  type="button"
-                  className="qr-preset-swatch"
-                  style={{ backgroundColor: color }}
-                  onClick={() => setFgColor(color)}
-                  title={color}
-                />
-              ))}
-            </div>
+        <div className="field">
+          <span className="field-label" id={`${id}-presets`}>Preset colors</span>
+          <div className="qr-preset-row" role="group" aria-labelledby={`${id}-presets`}>
+            {PRESET_COLORS.map(({ value, name }) => (
+              <button
+                key={value}
+                type="button"
+                className="qr-preset-swatch"
+                style={{ backgroundColor: value }}
+                onClick={() => setFgColor(value)}
+                aria-pressed={fgColor.toLowerCase() === value}
+                aria-label={name}
+                title={value}
+              />
+            ))}
           </div>
+        </div>
 
-          <div className="qr-control-group">
-            <label className="qr-control-label">Size (px)</label>
+        <div className="field">
+          <label className="field-label" htmlFor={`${id}-size`}>Size (px)</label>
+          <div className="qr-size">
             <input
+              id={`${id}-size`}
               type="range"
               className="qr-size-slider"
               min={120}
@@ -300,68 +286,64 @@ const QRCodeDesigner: React.FC<QRCodeDesignerProps> = ({ url, routeId, ownerId }
               value={size}
               onChange={(e) => setSize(Number(e.target.value))}
             />
-            <span className="qr-size-value">{size}px</span>
+            <span>{size}px</span>
           </div>
+        </div>
 
-          <div className="qr-control-group">
-            <label className="qr-control-label">
-              <ImagePlus size={14} />
-              Center image (logo)
+        <div className="field">
+          <span className="field-label">Center image (logo)</span>
+          <div className="qr-image-actions">
+            <label className="btn btn-outline qr-file-btn">
+              <input type="file" accept="image/*" className="qr-file-input" onChange={handleImageChange} />
+              Choose image
             </label>
-            <div className="qr-image-actions">
-              <label className="qr-btn qr-btn-secondary">
-                <input
-                  type="file"
-                  accept="image/*"
-                  className="qr-file-input"
-                  onChange={handleImageChange}
-                />
-                Choose image
-              </label>
-              {centerImage && (
-                <button type="button" className="qr-btn qr-btn-ghost" onClick={clearImage}>
-                  Remove
-                </button>
-              )}
-            </div>
-            {imageFile && (
-              <p className="qr-image-name">{imageFile.name}</p>
-            )}
-          </div>
-
-          <div className="qr-control-group qr-download-wrap">
-            <button
-              type="button"
-              className="qr-btn qr-btn-primary"
-              onClick={handleDownload}
-            >
-              <Download size={16} />
-              Download SVG
-            </button>
-            {routeId && (
-              <button
-                type="button"
-                className="qr-btn qr-btn-secondary"
-                onClick={handleSave}
-                disabled={isSaving}
-              >
-                {isSaving ? <Loader2 size={16} className="qr-icon-spin" /> : <Save size={16} />}
-                {isSaving ? 'Saving...' : 'Save'}
+            {centerImage && (
+              <button type="button" className="btn btn-outline" onClick={clearImage}>
+                Remove
               </button>
             )}
+            {imageFile && <span className="field-hint">{imageFile.name}</span>}
           </div>
         </div>
 
-        <div className="qr-designer-preview">
-          {isLoading && (
-            <div className="qr-loading-overlay">
-              <Loader2 size={32} className="qr-icon-spin" />
-              <span>Loading settings...</span>
-            </div>
+        <div className="qr-actions">
+          <button type="button" className="btn btn-primary" onClick={handleDownload}>
+            <Download size={16} aria-hidden="true" />
+            Download SVG
+          </button>
+          {routeId && (
+            <button type="button" className="btn btn-outline" onClick={handleSave} disabled={isSaving}>
+              {isSaving ? <Loader2 size={16} className="icon-spin" aria-hidden="true" /> : <Save size={16} aria-hidden="true" />}
+              {isSaving ? 'Saving...' : 'Save'}
+            </button>
           )}
-          <div className="qr-preview-inner" ref={containerRef} style={{ opacity: isLoading ? 0.3 : 1 }} />
+          {onCancel && (
+            <button type="button" className="btn btn-outline" onClick={onCancel}>
+              Cancel
+            </button>
+          )}
         </div>
-      </div>
+      </section>
+
+      <section className="qr-designer-preview" aria-label="Preview">
+        <div className="qr-preview-head">
+          <span>Preview</span>
+          <span>{size} × {size} px</span>
+        </div>
+        {isLoading && (
+          <div className="qr-loading" role="status">
+            <Loader2 size={24} className="icon-spin" aria-hidden="true" />
+            <span>Loading settings...</span>
+          </div>
+        )}
+        <div
+          className="qr-preview-inner"
+          ref={containerRef}
+          role="img"
+          aria-label={`QR code for ${effectiveData}`}
+          style={{ opacity: isLoading ? 0.3 : 1 }}
+        />
+      </section>
     </div>
   );
 };

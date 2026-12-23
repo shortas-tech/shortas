@@ -1,0 +1,50 @@
+/* Workspaces page: the members dialog. */
+.wm-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+  padding: 0.625rem 0;
+  border-bottom: 1px solid var(--border-primary);
+}
+
+.wm-info {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.wm-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.wm-section-title { margin-top: 1.25rem; }
+
+.wm-add-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+}
+
+.wm-combobox {
+  position: relative;
+  flex: 1 1 200px;
+}
+
+.wm-suggestions {
+  max-height: 200px;
+  margin-top: 0.25rem;
+  padding: 0.25rem;
+  overflow-y: auto;
+  border: 1px solid var(--border-secondary);
+  border-radius: var(--radius-sm);
+}
+
+.wm-suggestion-name {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}

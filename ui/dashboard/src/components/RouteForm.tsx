@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useId } from 'react';
-import { Shuffle, Link2, Globe, ChevronRight, ArrowRightLeft, GitBranch, Tag, Settings } from 'lucide-react';
+import { ChevronRight, Shuffle, X } from 'lucide-react';
 import { RouteDto, RoutingPolicy, DomainDto, ConditionRouteDto, ConditionalRouting, apiService } from '../services/api';
 import { ConditionsEditor, ConditionsEditorHandle } from './ConditionsEditor';
 import Dropdown from './Dropdown';
@@ -11,6 +11,7 @@ import {
   previewImageUrlError,
   previewTitleError,
 } from '../utils/linkPreview';
+import { isMenuOpen } from '../utils/openMenu';
 import './DesignSystem.css';
 import './RouteForm.css';
 
@@ -94,12 +95,7 @@ const parseConditionsFromPolicy = (policy?: RoutingPolicy): ConditionRouteDto[] 
   }));
 };
 
-const HTTP_CODES: { value: number; label: string; desc: string }[] = [
-  { value: 301, label: '301', desc: 'Permanent redirect — browsers cache this' },
-  { value: 302, label: '302', desc: 'Temporary redirect — default, no caching' },
-  { value: 307, label: '307', desc: 'Temporary, preserves request method (POST stays POST)' },
-  { value: 308, label: '308', desc: 'Permanent, preserves request method' },
-];
+const HTTP_CODES = [301, 302, 307, 308];
 
 const HTTP_CODE_DESCRIPTIONS: Record<number, string> = {
   301: 'Permanent redirect - browsers cache this',
@@ -107,6 +103,39 @@ const HTTP_CODE_DESCRIPTIONS: Record<number, string> = {
   307: 'Temporary, preserves request method',
   308: 'Permanent, preserves request method',
 };
+
+type SectionKey = 'redirect' | 'conditions' | 'options';
+
+/** A section that opens and closes, showing its current value in the heading. */
+const FormSection: React.FC<{
+  title: string;
+  value: string;
+  open: boolean;
+  onToggle: (open: boolean) => void;
+  children: React.ReactNode;
+}> = ({ title, value, open, onToggle, children }) => (
+  <details className="rf-section" open={open} onToggle={(e) => onToggle(e.currentTarget.open)}>
+    <summary>
+      <span className="ledger-title">{title}</span>
+      <span className="rf-section-value">{value}</span>
+      <ChevronRight size={16} className="rf-chevron" aria-hidden="true" />
+    </summary>
+    <div className="rf-section-body">{children}</div>
+  </details>
+);
+
+const conditionsSummary = (count: number) =>
+  count === 0 ? 'None' : `${count} condition${count === 1 ? '' : 's'}`;
+
+const optionsSummary = (properties?: Partial<NonNullable<RouteDto['properties']>>): string =>
+  [
+    properties?.tags?.length ? properties.tags.join(', ') : '',
+    properties?.opengraph ? 'OpenGraph' : '',
+    properties?.allowDebug ? 'Debug' : '',
+    properties?.conversionOptOut ? 'No conversion tracking' : '',
+  ]
+    .filter(Boolean)
+    .join(' · ') || 'Default';
 
 const RouteForm: React.FC<RouteFormProps> = ({
   route,
@@ -167,11 +196,28 @@ const RouteForm: React.FC<RouteFormProps> = ({
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [generatingLink, setGeneratingLink] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
+  // Sections that hold something open at first. Options also open to show
+  // why a route without a workspace cannot drive conversions.
+  const initialSections = (data: Partial<RouteDto>): Record<SectionKey, boolean> => ({
+    redirect: isEdit && !!data.code && data.code !== 302,
+    conditions: (data.conditions?.length ?? 0) > 0,
+    options: isEdit && (optionsSummary(data.properties) !== 'Default' || !data.properties?.workspaceId),
+  });
+  const [openSections, setOpenSections] = useState(() => initialSections(formData));
+  const toggleSection = (key: SectionKey) => (open: boolean) =>
+    setOpenSections((sections) => (sections[key] === open ? sections : { ...sections, [key]: open }));
+  // Bumped when a submit finds errors, to bring the first one into view.
+  const [rejected, setRejected] = useState(0);
+  useEffect(() => {
+    if (rejected) formRef.current?.querySelector<HTMLElement>('.invalid, .app-select-error')?.focus();
+  }, [rejected]);
   const conditionsRef = useRef<ConditionsEditorHandle>(null);
 
   // Re-initialize when route prop changes
   useEffect(() => {
-    setFormData(buildInitialData());
+    const data = buildInitialData();
+    setFormData(data);
+    setOpenSections(initialSections(data));
     setErrors({});
     setTouched({});
     setSaveError(null);
@@ -212,7 +258,7 @@ const RouteForm: React.FC<RouteFormProps> = ({
   // Escape key handler
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !isMenuOpen()) {
         onCancel();
       }
     };
@@ -320,12 +366,21 @@ const RouteForm: React.FC<RouteFormProps> = ({
     // Always call through — it also touches/expands the invalid conditional
     // rules so their errors become visible, not just a short-circuit check.
     const conditionsValid = conditionsRef.current?.validate() ?? true;
+    const previewValid = !newErrors.ogTitle && !newErrors.ogDescription && !newErrors.ogImageUrl;
+    setOpenSections((sections) => ({
+      ...sections,
+      conditions: sections.conditions || !conditionsValid,
+      options: sections.options || !previewValid,
+    }));
     return Object.keys(newErrors).length === 0 && conditionsValid;
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!validate()) return;
+    if (!validate()) {
+      setRejected((n) => n + 1);
+      return;
+    }
 
     setSaving(true);
     setSaveError(null);
@@ -369,370 +424,333 @@ const RouteForm: React.FC<RouteFormProps> = ({
     }
   };
 
-  // Determine which collapsible sections should default open
-  const hasNonDefaultRedirect =
-    isEdit && (formData.code && formData.code !== 302);
-  const hasConditions = (formData.conditions?.length ?? 0) > 0;
-  const hasTags = (formData.properties?.tags?.length ?? 0) > 0;
-  const hasFlags = formData.properties?.opengraph || formData.properties?.allowDebug || formData.properties?.conversionOptOut;
-  // Also opened to show why the route cannot drive conversions.
-  const hasTagsOrFlags = isEdit && (hasTags || hasFlags || !formData.properties?.workspaceId);
-
-  const fieldError = (field: string) =>
-    touched[field] && errors[field] ? (
-      <span className="rf-error-text">{errors[field]}</span>
+  const invalid = (field: string) => !!(touched[field] && errors[field]);
+  /** What ties an input to its label (`<optId>-<field>`), its error and its style. */
+  const inputProps = (field: string) => ({
+    id: `${optId}-${field}`,
+    className: `form-control${invalid(field) ? ' invalid' : ''}`,
+    'aria-invalid': invalid(field) || undefined,
+    'aria-describedby': `${optId}-${field}-note`,
+    onBlur: () => handleBlur(field),
+    disabled: saving,
+  });
+  /** The field's error, or its hint while it has none. */
+  const note = (field: string, hint?: React.ReactNode) =>
+    invalid(field) ? (
+      <p className="field-error" id={`${optId}-${field}-note`}>{errors[field]}</p>
+    ) : hint ? (
+      <p className="field-hint" id={`${optId}-${field}-note`}>{hint}</p>
     ) : null;
+  const label = (field: string, text: string, required = false) => (
+    <label className="field-label" htmlFor={`${optId}-${field}`}>
+      {text}
+      {required && <span className="field-required" aria-hidden="true"> *</span>}
+    </label>
+  );
 
-  const fieldClass = (field: string) =>
-    touched[field] && errors[field] ? 'rf-input rf-input-error' : 'rf-input';
+  const domainName = availableDomains.find((d) => d.id === formData.domainId)?.name ?? route?.domain?.name;
+  const workspaceName = (workspaces || []).find((ws: any) => ws.id === formData.properties?.workspaceId)?.name;
+  const link = (formData.link ?? '').replace(/^\//, '');
+  const properties = formData.properties;
 
   return (
-    <form
-      ref={formRef}
-      className="rf-form"
-      onSubmit={handleSubmit}
-      noValidate
-    >
-      {/* Header */}
-      <div className="rf-header">
-        <h3 className="rf-title">
-          <Link2 size={18} />
-          {isEdit ? 'Edit Route' : 'Create Route'}
-        </h3>
-        <p className="rf-desc">
+    <form ref={formRef} className="rf-form" onSubmit={handleSubmit} noValidate>
+      <div className="page-title-section">
+        <h1 className="page-title">{isEdit ? 'Edit Route' : 'Create New Route'}</h1>
+        <p className="page-subtitle">
           {isEdit ? 'Update your short link settings' : 'Set up a new short link with custom destination'}
         </p>
       </div>
 
       {saveError && (
-        <div className="rf-error-banner">
+        <div className="alert alert-error rf-save-error" role="alert">
           <span>{saveError}</span>
-          <button type="button" onClick={() => setSaveError(null)}>
-            &times;
+          <button type="button" className="row-btn" aria-label="Dismiss" onClick={() => setSaveError(null)}>
+            <X size={16} aria-hidden="true" />
           </button>
         </div>
       )}
 
-      <div className="rf-body">
-        {/* Section 1: Link Setup */}
-        <div className="rf-section">
-          <div className="rf-section-header">
-            <Globe size={14} />
-            Link Setup
-          </div>
-          <div className="rf-section-body">
-            {showWorkspace && (
-              <div className="rf-control-group">
-                <label className="rf-control-label">Workspace</label>
+      <section className="ledger-section rf-setup">
+        <div className="ledger-head">
+          <h2 className="ledger-title">Link Setup</h2>
+        </div>
+        <div className="rf-section-body">
+          {isEdit ? (
+            <>
+              <dl className="facts">
+                {showWorkspace && (
+                  <div>
+                    <dt>Workspace</dt>
+                    <dd>{workspaceName ?? 'None'}</dd>
+                  </div>
+                )}
+                <div>
+                  <dt>Domain</dt>
+                  <dd className="address">{domainName ?? 'None'}</dd>
+                </div>
+                <div>
+                  <dt>Short link</dt>
+                  <dd className="address">{link}</dd>
+                </div>
+              </dl>
+              <p className="field-hint">These cannot be changed after creation.</p>
+            </>
+          ) : (
+            <>
+              {showWorkspace && (
+                <div className="field">
+                  <span className="field-label">Workspace</span>
+                  <Dropdown
+                    block
+                    label="Workspace"
+                    value={properties?.workspaceId || ''}
+                    onChange={(v) => handlePropertyChange('workspaceId', v)}
+                    disabled={saving || singleWorkspace}
+                    placeholder="Select a workspace..."
+                    options={(workspaces || []).map((ws: any) => ({ value: ws.id, label: ws.name }))}
+                  />
+                  <p className="field-hint">Workspace cannot be changed later</p>
+                </div>
+              )}
+
+              <div className="field">
+                <span className="field-label">
+                  Domain<span className="field-required" aria-hidden="true"> *</span>
+                </span>
                 <Dropdown
                   block
-                  value={formData.properties?.workspaceId || ''}
-                  onChange={(v) => handlePropertyChange('workspaceId', v)}
-                  disabled={saving || isEdit || singleWorkspace}
-                  placeholder="Select a workspace..."
-                  options={(workspaces || []).map((ws: any) => ({ value: ws.id, label: ws.name }))}
+                  label="Domain"
+                  value={formData.domainId || ''}
+                  onChange={(v) => {
+                    handleChange('domainId', v);
+                    handlePropertyChange('domainId', v);
+                    // Validate against the newly selected value directly rather than
+                    // handleBlur(), which would re-read formData.domainId from this
+                    // render's stale closure (still empty) and re-add the error.
+                    setTouched((prev) => ({ ...prev, domainId: true }));
+                    setErrors((prev) => {
+                      const next = { ...prev };
+                      if (!v?.trim()) next.domainId = 'Domain is required';
+                      else delete next.domainId;
+                      return next;
+                    });
+                  }}
+                  disabled={saving || singleDomain}
+                  error={invalid('domainId')}
+                  placeholder="Select a domain..."
+                  options={availableDomains.map((d) => ({ value: d.id, label: `${d.name}${d.isShared ? ' (Shared)' : ''}` }))}
                 />
-                <span className="rf-helper">
-                  {isEdit
-                    ? 'Workspace cannot be changed after creation'
-                    : 'Workspace cannot be changed later'}
-                </span>
+                {note('domainId', 'Only verified domains are available')}
               </div>
-            )}
 
-            <div className="rf-control-group">
-              <label className="rf-control-label">
-                Domain<span className="rf-required">*</span>
-              </label>
-              <Dropdown
-                block
-                value={formData.domainId || ''}
-                onChange={(v) => {
-                  handleChange('domainId', v);
-                  handlePropertyChange('domainId', v);
-                  // Validate against the newly selected value directly rather than
-                  // handleBlur(), which would re-read formData.domainId from this
-                  // render's stale closure (still empty) and re-add the error.
-                  setTouched((prev) => ({ ...prev, domainId: true }));
-                  setErrors((prev) => {
-                    const next = { ...prev };
-                    if (!v?.trim()) next.domainId = 'Domain is required';
-                    else delete next.domainId;
-                    return next;
-                  });
-                }}
-                disabled={saving || isEdit || singleDomain}
-                error={Boolean(touched.domainId && errors.domainId)}
-                placeholder="Select a domain..."
-                options={availableDomains.map((d) => ({ value: d.id, label: `${d.name}${d.isShared ? ' (Shared)' : ''}` }))}
-              />
-              {fieldError('domainId') || (
-                <span className="rf-helper">
-                  {isEdit
-                    ? 'Domain cannot be changed after creation'
-                    : 'Only verified domains are available'}
-                </span>
-              )}
-            </div>
-
-            <div className="rf-control-group">
-              <label className="rf-control-label">
-                Short Link<span className="rf-required">*</span>
-              </label>
-              <div className="rf-input-with-action">
-                <input
-                  className={fieldClass('link')}
-                  type="text"
-                  placeholder="my-link"
-                  value={formData.link || ''}
-                  onChange={(e) => handleChange('link', e.target.value)}
-                  onBlur={() => handleBlur('link')}
-                  disabled={saving || isEdit}
-                  readOnly={isEdit}
-                />
-                {!isEdit && (
+              <div className="field">
+                {label('link', 'Short Link', true)}
+                <div className="rf-input-with-action">
+                  <input
+                    {...inputProps('link')}
+                    type="text"
+                    placeholder="my-link"
+                    autoCapitalize="none"
+                    value={formData.link || ''}
+                    onChange={(e) => handleChange('link', e.target.value)}
+                  />
                   <button
                     type="button"
-                    className="rf-btn rf-btn-secondary"
+                    className="btn btn-outline"
                     onClick={handleGenerateLink}
                     disabled={saving || generatingLink}
                     title="Generate a random short link"
                   >
-                    <Shuffle size={14} />
+                    <Shuffle size={14} aria-hidden="true" />
                     {generatingLink ? 'Generating...' : 'Generate'}
                   </button>
-                )}
+                </div>
+                {note('link', 'The path after the domain (e.g. promo, launch-2025) or click Generate')}
               </div>
-              {fieldError('link') || (
-                <span className="rf-helper">
-                  {isEdit
-                    ? 'Link cannot be changed after creation'
-                    : 'The path after the domain (e.g. promo, launch-2025) or click Generate'}
-                </span>
-              )}
-            </div>
 
-            <div className="rf-control-group">
-              <label className="rf-control-label">
-                Destination URL<span className="rf-required">*</span>
-              </label>
-              <input
-                className={fieldClass('dest')}
-                type="text"
-                placeholder="https://example.com/destination"
-                value={formData.dest || ''}
-                onChange={(e) => handleChange('dest', e.target.value)}
-                onBlur={() => handleBlur('dest')}
-                disabled={saving}
-              />
-              {fieldError('dest')}
-            </div>
+              <p className="rf-address" data-testid="short-address">
+                <span>Short address</span>
+                <strong className="address">
+                  {domainName ? `${domainName}/${link || '…'}` : 'Select a domain first'}
+                </strong>
+              </p>
+            </>
+          )}
+
+          <div className="field">
+            {label('dest', 'Destination URL', true)}
+            <input
+              {...inputProps('dest')}
+              type="text"
+              inputMode="url"
+              placeholder="https://example.com/destination"
+              value={formData.dest || ''}
+              onChange={(e) => handleChange('dest', e.target.value)}
+            />
+            {note('dest')}
           </div>
         </div>
+      </section>
 
-        {/* Section 2: Redirect Options */}
-        <details className="rf-section-collapsible" open={hasNonDefaultRedirect || undefined}>
-          <summary>
-            <ArrowRightLeft size={14} />
-            Redirect Options
-            <ChevronRight size={14} className="rf-chevron" />
-          </summary>
-          <div className="rf-section-body">
-            <div className="rf-control-group">
-              <label className="rf-control-label">HTTP Code</label>
-              <div className="rf-code-options">
-                {HTTP_CODES.map((c) => (
-                  <button
-                    key={c.value}
-                    type="button"
-                    className={`rf-code-btn ${(formData.code ?? 302) === c.value ? 'active' : ''}`}
-                    onClick={() => handleChange('code', c.value)}
-                    disabled={saving}
-                  >
-                    {c.label}
-                  </button>
-                ))}
-              </div>
-              <p className="rf-code-desc">
-                {HTTP_CODE_DESCRIPTIONS[formData.code ?? 302]}
-              </p>
-            </div>
-          </div>
-        </details>
-
-        {/* Section 3: Conditional Routes */}
-        <details className="rf-section-collapsible" open={hasConditions || undefined}>
-          <summary>
-            <GitBranch size={14} />
-            Conditional Routes
-            <ChevronRight size={14} className="rf-chevron" />
-          </summary>
-          <div className="rf-section-body">
-            <ConditionsEditor
-              ref={conditionsRef}
-              conditions={formData.conditions || []}
-              onChange={(conditions) => handleChange('conditions' as any, conditions)}
-            />
-          </div>
-        </details>
-
-        {/* Section 4: Tags & Options */}
-        <details className="rf-section-collapsible" open={hasTagsOrFlags || undefined}>
-          <summary>
-            <Tag size={14} />
-            Tags &amp; Options
-            <ChevronRight size={14} className="rf-chevron" />
-          </summary>
-          <div className="rf-section-body">
-            <div className="rf-control-group">
-              <label className="rf-control-label">Tags (comma-separated)</label>
-              <input
-                className="rf-input"
-                type="text"
-                placeholder="marketing, campaign, promo"
-                value={formData.properties?.tags?.join(', ') || ''}
-                onChange={(e) =>
-                  handlePropertyChange(
-                    'tags',
-                    e.target.value
-                      .split(',')
-                      .map((s) => s.trim())
-                      .filter(Boolean)
-                  )
-                }
+      <FormSection
+        title="Redirect Options"
+        value={String(formData.code ?? 302)}
+        open={openSections.redirect}
+        onToggle={toggleSection('redirect')}
+      >
+        <div className="field">
+          <span className="field-label" id={`${optId}-code`}>HTTP Code</span>
+          <div className="option-group" role="group" aria-labelledby={`${optId}-code`}>
+            {HTTP_CODES.map((code) => (
+              <button
+                key={code}
+                type="button"
+                className={`option-btn${(formData.code ?? 302) === code ? ' active' : ''}`}
+                aria-pressed={(formData.code ?? 302) === code}
+                onClick={() => handleChange('code', code)}
                 disabled={saving}
-              />
-            </div>
+              >
+                {code}
+              </button>
+            ))}
+          </div>
+          <p className="field-hint">{HTTP_CODE_DESCRIPTIONS[formData.code ?? 302]}</p>
+        </div>
+      </FormSection>
 
-            <div className="rf-control-group">
-              <label className="rf-control-label">
-                <Settings size={14} />
-                Options
-              </label>
-              <div className="rf-checkbox-group">
-                <label className="switch-row">
-                  <span className="switch-row-text" id={`${optId}-opengraph`}>Enable OpenGraph</span>
-                  <input
-                    type="checkbox"
-                    role="switch"
-                    className="switch"
-                    aria-labelledby={`${optId}-opengraph`}
-                    checked={formData.properties?.opengraph || false}
-                    onChange={(e) => handlePropertyChange('opengraph', e.target.checked)}
-                    disabled={saving}
-                  />
-                </label>
+      <FormSection
+        title="Conditional Routes"
+        value={conditionsSummary(formData.conditions?.length ?? 0)}
+        open={openSections.conditions}
+        onToggle={toggleSection('conditions')}
+      >
+        <ConditionsEditor
+          ref={conditionsRef}
+          conditions={formData.conditions || []}
+          onChange={(conditions) => handleChange('conditions' as any, conditions)}
+        />
+      </FormSection>
 
-                {/* Hidden, not cleared, while off: turning it back on restores them. */}
-                {formData.properties?.opengraph && (
-                  <div className="rf-preview-fields">
-                    <p className="rf-helper">
-                      Shown when the link is shared in apps such as Slack, WhatsApp or X. People who open it still go
-                      to the destination. Apps keep a preview for a while, so changes can take time to appear there.
-                    </p>
-                    <div className="rf-control-group">
-                      <label className="rf-control-label" htmlFor={`${optId}-og-title`}>
-                        Preview title<span className="rf-required">*</span>
-                      </label>
-                      <input
-                        id={`${optId}-og-title`}
-                        className={fieldClass('ogTitle')}
-                        type="text"
-                        placeholder="Spring sale: everything 20% off"
-                        value={formData.properties?.ogTitle || ''}
-                        onChange={(e) => handlePropertyChange('ogTitle', e.target.value)}
-                        onBlur={() => handleBlur('ogTitle')}
-                        disabled={saving}
-                      />
-                      {fieldError('ogTitle')}
-                    </div>
-                    <div className="rf-control-group">
-                      <label className="rf-control-label" htmlFor={`${optId}-og-description`}>
-                        Preview description
-                      </label>
-                      <textarea
-                        id={`${optId}-og-description`}
-                        className={fieldClass('ogDescription')}
-                        rows={2}
-                        value={formData.properties?.ogDescription || ''}
-                        onChange={(e) => handlePropertyChange('ogDescription', e.target.value)}
-                        onBlur={() => handleBlur('ogDescription')}
-                        disabled={saving}
-                      />
-                      {fieldError('ogDescription')}
-                    </div>
-                    <div className="rf-control-group">
-                      <label className="rf-control-label" htmlFor={`${optId}-og-image`}>
-                        Preview image URL
-                      </label>
-                      <input
-                        id={`${optId}-og-image`}
-                        className={fieldClass('ogImageUrl')}
-                        type="url"
-                        inputMode="url"
-                        placeholder="https://example.com/card.png"
-                        value={formData.properties?.ogImageUrl || ''}
-                        onChange={(e) => handlePropertyChange('ogImageUrl', e.target.value)}
-                        onBlur={() => handleBlur('ogImageUrl')}
-                        disabled={saving}
-                      />
-                      {fieldError('ogImageUrl') || (
-                        <span className="rf-helper">An https address. 1200 x 630 pixels suits most apps.</span>
-                      )}
-                    </div>
-                  </div>
-                )}
+      <FormSection
+        title="Tags & Options"
+        value={optionsSummary(properties)}
+        open={openSections.options}
+        onToggle={toggleSection('options')}
+      >
+        <div className="field">
+          {label('tags', 'Tags (comma-separated)')}
+          <input
+            id={`${optId}-tags`}
+            className="form-control"
+            type="text"
+            placeholder="marketing, campaign, promo"
+            value={properties?.tags?.join(', ') || ''}
+            onChange={(e) =>
+              handlePropertyChange('tags', e.target.value.split(',').map((s) => s.trim()).filter(Boolean))
+            }
+            disabled={saving}
+          />
+        </div>
 
-                <label className="switch-row">
-                  <span className="switch-row-text" id={`${optId}-debug`}>Allow Debug</span>
-                  <input
-                    type="checkbox"
-                    role="switch"
-                    className="switch"
-                    aria-labelledby={`${optId}-debug`}
-                    checked={formData.properties?.allowDebug || false}
-                    onChange={(e) => handlePropertyChange('allowDebug', e.target.checked)}
-                    disabled={saving}
-                  />
-                </label>
+        <div className="rf-switches">
+          <label className="switch-row">
+            <span className="switch-row-text" id={`${optId}-opengraph`}>Enable OpenGraph</span>
+            <input
+              type="checkbox"
+              role="switch"
+              className="switch"
+              aria-labelledby={`${optId}-opengraph`}
+              checked={formData.properties?.opengraph || false}
+              onChange={(e) => handlePropertyChange('opengraph', e.target.checked)}
+              disabled={saving}
+            />
+          </label>
 
-                <label className="switch-row">
-                  <span className="switch-row-text">
-                    <span id={`${optId}-cv-optout`}>Exclude from conversion tracking</span>
-                    <small id={`${optId}-cv-optout-help`}>
-                      {formData.properties?.workspaceId
-                        ? 'While a conversion covers this route, shortas_cid is added to its destination. Exclude the route if its destination is signed or rejects unknown parameters.'
-                        : 'This route belongs to no workspace, so it cannot drive conversions.'}
-                    </small>
-                  </span>
-                  <input
-                    type="checkbox"
-                    role="switch"
-                    className="switch"
-                    aria-labelledby={`${optId}-cv-optout`}
-                    aria-describedby={`${optId}-cv-optout-help`}
-                    checked={formData.properties?.conversionOptOut || false}
-                    onChange={(e) => handlePropertyChange('conversionOptOut', e.target.checked)}
-                    disabled={saving || !formData.properties?.workspaceId}
-                  />
-                </label>
+          {/* Hidden, not cleared, while off: turning it back on restores them. */}
+          {properties?.opengraph && (
+            <div className="rf-preview-fields">
+              <p className="field-hint">
+                Shown when the link is shared in apps such as Slack, WhatsApp or X. People who open it still go
+                to the destination. Apps keep a preview for a while, so changes can take time to appear there.
+              </p>
+              <div className="field">
+                {label('ogTitle', 'Preview title', true)}
+                <input
+                  {...inputProps('ogTitle')}
+                  type="text"
+                  placeholder="Spring sale: everything 20% off"
+                  value={properties.ogTitle || ''}
+                  onChange={(e) => handlePropertyChange('ogTitle', e.target.value)}
+                />
+                {note('ogTitle')}
+              </div>
+              <div className="field">
+                {label('ogDescription', 'Preview description')}
+                <textarea
+                  {...inputProps('ogDescription')}
+                  rows={2}
+                  value={properties.ogDescription || ''}
+                  onChange={(e) => handlePropertyChange('ogDescription', e.target.value)}
+                />
+                {note('ogDescription')}
+              </div>
+              <div className="field">
+                {label('ogImageUrl', 'Preview image URL')}
+                <input
+                  {...inputProps('ogImageUrl')}
+                  type="url"
+                  inputMode="url"
+                  placeholder="https://example.com/card.png"
+                  value={properties.ogImageUrl || ''}
+                  onChange={(e) => handlePropertyChange('ogImageUrl', e.target.value)}
+                />
+                {note('ogImageUrl', 'An https address. 1200 x 630 pixels suits most apps.')}
               </div>
             </div>
-          </div>
-        </details>
-      </div>
+          )}
 
-      {/* Actions */}
-      <div className="rf-actions">
-        <button
-          type="button"
-          className="rf-btn rf-btn-secondary"
-          onClick={onCancel}
-          disabled={saving}
-        >
+          <label className="switch-row">
+            <span className="switch-row-text" id={`${optId}-debug`}>Allow Debug</span>
+            <input
+              type="checkbox"
+              role="switch"
+              className="switch"
+              aria-labelledby={`${optId}-debug`}
+              checked={formData.properties?.allowDebug || false}
+              onChange={(e) => handlePropertyChange('allowDebug', e.target.checked)}
+              disabled={saving}
+            />
+          </label>
+
+          <label className="switch-row">
+            <span className="switch-row-text">
+              <span id={`${optId}-cv-optout`}>Exclude from conversion tracking</span>
+              <small id={`${optId}-cv-optout-help`}>
+                {formData.properties?.workspaceId
+                  ? 'While a conversion covers this route, shortas_cid is added to its destination. Exclude the route if its destination is signed or rejects unknown parameters.'
+                  : 'This route belongs to no workspace, so it cannot drive conversions.'}
+              </small>
+            </span>
+            <input
+              type="checkbox"
+              role="switch"
+              className="switch"
+              aria-labelledby={`${optId}-cv-optout`}
+              aria-describedby={`${optId}-cv-optout-help`}
+              checked={formData.properties?.conversionOptOut || false}
+              onChange={(e) => handlePropertyChange('conversionOptOut', e.target.checked)}
+              disabled={saving || !formData.properties?.workspaceId}
+            />
+          </label>
+        </div>
+      </FormSection>
+
+      <div className="form-actions">
+        <button type="button" className="btn btn-outline" onClick={onCancel} disabled={saving}>
           Cancel
         </button>
-        <button type="submit" className="rf-btn rf-btn-primary" disabled={saving}>
+        <button type="submit" className="btn btn-primary" disabled={saving}>
           {saving ? 'Saving...' : isEdit ? 'Update Route' : 'Create Route'}
         </button>
       </div>

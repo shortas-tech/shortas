@@ -12,6 +12,8 @@ const mockDevice = (device_family: string, os_family: string, total_clicks: numb
 // Read by the mocks below, so each test can set what needs attention.
 let mockWorkspaceId: string | null = null;
 let mockBlocked: { id: string; link: string }[] = [];
+let mockConversions: any = null;
+let mockPaused: any = null;
 let mockDomains: { id: string; name: string; verificationStatus: string }[] = [];
 
 jest.mock('../services/api', () => ({
@@ -26,7 +28,7 @@ jest.mock('../services/api', () => ({
     },
     conversions: {
       workspaceSummary: () =>
-        Promise.resolve({ current: { conversions: 0, revenue: {} }, previous: { conversions: 0, revenue: {} }, items: [] }),
+        Promise.resolve(mockConversions ?? { current: { conversions: 0, revenue: {} }, previous: { conversions: 0, revenue: {} }, items: [] }),
     },
     clickstream: {
       getDailyStats: (() => Promise.resolve([
@@ -59,6 +61,8 @@ jest.mock('../services/api', () => ({
   },
 }));
 
+jest.mock('../hooks/useAnalyticsPaused', () => ({ useAnalyticsPaused: () => mockPaused }));
+
 jest.mock('./WorldMap', () => ({ __esModule: true, default: () => null }));
 
 // The charts need a measured container.
@@ -80,6 +84,8 @@ beforeEach(() => {
   mockWorkspaceId = null;
   mockBlocked = [];
   mockDomains = [];
+  mockConversions = null;
+  mockPaused = null;
 });
 
 const barRows = async (name: string) => {
@@ -148,6 +154,17 @@ describe('Dashboard layout', () => {
     expect(within(strip).getByRole('link', { name: /go\.example\/sale/ })).toHaveAttribute('href', '/routes/r%201');
   });
 
+  it('puts what needs attention beside the chart, after the other figures', async () => {
+    mockWorkspaceId = 'w1';
+    mockDomains = [{ id: 'd1', name: 'links.example', verificationStatus: 'Pending' }];
+    render(<MemoryRouter><Dashboard /></MemoryRouter>);
+    const strip = await screen.findByRole('region', { name: 'Needs attention' });
+    expect(within(strip).getByRole('link', { name: /Pending.*links\.example/ })).toHaveAttribute('href', '/domains');
+    const side = document.querySelector('.figures-side') as HTMLElement;
+    expect(side).toContainElement(strip);
+    expect(side.lastElementChild).toBe(strip);
+  });
+
   it('offers the first conversion in one line, without a Conversions card', async () => {
     mockWorkspaceId = 'w1';
     render(<MemoryRouter><Dashboard /></MemoryRouter>);
@@ -157,6 +174,52 @@ describe('Dashboard layout', () => {
 });
 
 describe('Dashboard key figures', () => {
+  const labels = (selector: string) =>
+    Array.from(document.querySelectorAll(`${selector} > .figure .figure-label`)).map((l) => l.textContent);
+
+  it('has one row of tabs, with Clicks first and selected', async () => {
+    render(<MemoryRouter><Dashboard /></MemoryRouter>);
+    expect(await screen.findByRole('button', { name: /^Clicks/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(labels('.figures-row').map((l) => l?.replace(/ \(.*/, ''))).toEqual(['Clicks', 'Sessions', 'Visitors', 'Human', 'Bot']);
+    expect(document.querySelector('.figures-lead')).toBeNull();
+  });
+
+  it('leaves no gap beside the chart in a workspace without conversions', async () => {
+    mockWorkspaceId = 'w1';
+    render(<MemoryRouter><Dashboard /></MemoryRouter>);
+    await screen.findByRole('link', { name: 'Create a conversion' });
+    expect(labels('.figures-side')).toEqual(['Sessions per click', 'Active Routes']);
+  });
+
+  it('puts revenue per currency and conversions beside the chart, which cannot be selected', async () => {
+    mockWorkspaceId = 'w1';
+    mockConversions = {
+      current: { conversions: 3, revenue: { EUR: '30', USD: '12.5' } },
+      previous: { conversions: 2, revenue: {} },
+      items: [{ conversion: { id: 'c1', name: 'Purchase' }, summary: { current: { conversions: 3, rate: 0.1 } } }],
+    };
+    render(<MemoryRouter><Dashboard /></MemoryRouter>);
+    expect(await screen.findByTestId('dashboard-revenue-USD')).toHaveTextContent('$12.50');
+    expect(labels('.figures-side')).toEqual(['Net revenue (EUR)', 'Net revenue (USD)', 'Conversions', 'Sessions per click', 'Active Routes']);
+    expect(screen.queryByRole('button', { name: /revenue|Conversions/ })).toBeNull();
+  });
+
+  it('keeps the selected figure when the period changes', async () => {
+    render(<MemoryRouter><Dashboard /></MemoryRouter>);
+    fireEvent.click(await screen.findByRole('button', { name: /^Bot/ }));
+    fireEvent.click(screen.getByRole('button', { name: '30D' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: '30D' })).toHaveAttribute('aria-pressed', 'true'));
+    expect(await screen.findByRole('heading', { name: 'Bot Clicks Over Time' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Bot/ })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('says why analytics are paused instead of showing figures', async () => {
+    mockPaused = { used: 1200, limit: 1000, resetsAt: null };
+    render(<MemoryRouter><Dashboard /></MemoryRouter>);
+    expect(screen.getByTestId('analytics-paused')).toHaveTextContent('1,200');
+    expect(screen.queryByRole('region', { name: 'Key figures' })).toBeNull();
+  });
+
   it('shows clicks, sessions and visitors, and nothing labelled unique', async () => {
     render(<MemoryRouter><Dashboard /></MemoryRouter>);
     expect(await screen.findByTestId('dashboard-visitors')).toHaveTextContent('1');

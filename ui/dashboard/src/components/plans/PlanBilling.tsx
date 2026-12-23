@@ -73,12 +73,12 @@ const PlanBilling: React.FC<Props> = ({ billing, planKey, onStale }) => {
       {error && <div className="alert alert-error" role="alert">{error}</div>}
       <div className="plan-billing-actions">
         {upgrades.map((key) => (
-          <button key={key} type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => checkout(key)}>
+          <button key={key} type="button" className="btn btn-primary" disabled={busy} onClick={() => checkout(key)}>
             Upgrade to {planLabel(key)}
           </button>
         ))}
         {sub && (
-          <button type="button" className={`btn btn-sm ${active?.status === 'past_due' ? 'btn-primary' : 'btn-secondary'}`} disabled={busy} onClick={portal}>
+          <button type="button" className={`btn ${active?.status === 'past_due' ? 'btn-primary' : 'btn-outline'}`} disabled={busy} onClick={portal}>
             {active?.status === 'past_due' ? 'Update payment method' : 'Manage billing'}
           </button>
         )}

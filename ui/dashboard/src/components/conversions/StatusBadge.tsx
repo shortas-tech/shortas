@@ -1,16 +1,16 @@
 import React from 'react';
 import { ConversionStatus } from '../../services/api';
 
-const CLASSES: Record<ConversionStatus, string> = {
-  Draft: 'badge-secondary',
-  Activating: 'badge-warning',
-  Active: 'badge-success',
-  Paused: 'badge-warning',
-  Archived: 'badge-secondary',
+const LOOK: Record<ConversionStatus, string> = {
+  Draft: '',
+  Activating: ' wait',
+  Active: ' good',
+  Paused: ' wait',
+  Archived: '',
 };
 
 const StatusBadge: React.FC<{ status: ConversionStatus }> = ({ status }) => (
-  <span className={`badge ${CLASSES[status]}`}>{status}</span>
+  <span className={`status-label${LOOK[status]}`}>{status}</span>
 );
 
 export default StatusBadge;

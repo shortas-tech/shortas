@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { apiService, ConversionDto } from '../../services/api';
 import { useAlert } from '../../contexts/AlertContext';
 import Dropdown from '../Dropdown';
+import LedgerSection from '../LedgerSection';
 import SecretDialog from './SecretDialog';
 import Snippet from './Snippet';
 import { refundSnippet, scriptSnippet, serverSnippet, SECRET_PLACEHOLDER, stepSnippet } from './snippets';
@@ -76,46 +77,41 @@ const InstallView: React.FC<Props> = ({ conversion, domain, canManage, onChange,
             ? 'The short domain’s name could not be loaded. Replace YOUR-SHORT-DOMAIN.'
             : 'Choose a short domain to complete these snippets.'}</div>
       )}
-      <section className="cv-card">
-        <h2>1. Script</h2>
-        <p className="cv-help">Put it on the landing page and on every page that reports a step.</p>
+      <LedgerSection title="1. Script" summary="Put it on the landing page and on every page that reports a step.">
         <Snippet label="script" code={scriptSnippet(conversion, domain)} />
-        <p className="cv-help">
+        <p className="field-hint">
           Add data-consent="required" to the second element to send nothing until shortas.consent(true).
         </p>
-      </section>
-      <section className="cv-card">
-        <h2>2. Steps</h2>
-        <p className="cv-help">Call each when its step happens.</p>
+      </LedgerSection>
+      <LedgerSection title="2. Steps" summary="Call each when its step happens.">
         <Snippet label="step calls" code={stepSnippet(conversion)} />
-      </section>
-      <section className="cv-card">
-        <h2>3. Server</h2>
-        <p className="cv-help">
-          Replace CLICK_ID with shortas.clickId("{conversion.publicKey}"), passed to your server with the form or order, and {SECRET_PLACEHOLDER} with the secret key.
-        </p>
+      </LedgerSection>
+      <LedgerSection
+        title="3. Server"
+        summary={<>Replace CLICK_ID with shortas.clickId("{conversion.publicKey}"), passed to your server with the form or order, and {SECRET_PLACEHOLDER} with the secret key.</>}
+      >
         <Snippet label="server request" code={serverSnippet(conversion, domain)} />
         <Snippet label="refund request" code={refundSnippet(conversion, domain)} />
         {canManage && !archived && (
-          <button className="btn btn-sm btn-outline-danger" disabled={rotating} onClick={rotate}>Rotate secret key</button>
+          <button type="button" className="btn btn-outline" disabled={rotating} onClick={rotate}>Rotate secret key</button>
         )}
-      </section>
-      <section className="cv-card">
-        <h2>Test</h2>
-        <p className="cv-help">
-          Sends a browser event from this page. It appears in the event log marked as a test and is not counted.
-        </p>
-        <div className="cv-actions" style={{ justifyContent: 'flex-start', marginTop: '0.5rem' }}>
+      </LedgerSection>
+      <LedgerSection
+        title="Test"
+        summary="Sends a browser event from this page. It appears in the event log marked as a test and is not counted."
+      >
+        <div className="cv-test">
           <Dropdown
+            label="Step"
             value={step}
             onChange={setStep}
             options={conversion.steps.map((s) => ({ value: s.key, label: s.name }))}
           />
-          <button className="btn btn-sm btn-secondary" disabled={!domain || archived || sending} onClick={sendTest}>
+          <button type="button" className="btn btn-outline" disabled={!domain || archived || sending} onClick={sendTest}>
             {sending ? 'Sending...' : 'Send test event'}
           </button>
         </div>
-      </section>
+      </LedgerSection>
       {secret && <SecretDialog secret={secret} onClose={() => setSecret(null)} />}
     </div>
   );

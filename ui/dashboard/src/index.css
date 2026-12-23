@@ -80,36 +80,9 @@ textarea:focus-visible {
 }
 
 /* Utility Classes */
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
-
-.text-center {
-  text-align: center;
-}
-
-.text-left {
-  text-align: left;
-}
-
-.text-right {
-  text-align: right;
-}
 
 .hidden {
   display: none;
-}
-
-.visible {
-  display: block;
 }
 
 /* Animation Classes */
@@ -120,10 +93,6 @@ textarea:focus-visible {
   to {
     opacity: 1;
   }
-}
-
-.fade-in {
-  animation: fadeIn 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @keyframes fadeSlideUp {
@@ -159,19 +128,6 @@ textarea:focus-visible {
   }
 }
 
-@keyframes slideIn {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: translateX(0);
-  }
-}
-
-.slide-in {
-  animation: slideIn 0.3s ease-out;
-}
-
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
@@ -185,14 +141,5 @@ textarea:focus-visible {
   body {
     background: white !important;
     color: black !important;
-  }
-  
-  .sidebar,
-  .main-header {
-    display: none !important;
-  }
-  
-  .main-content {
-    margin-left: 0 !important;
   }
 }

@@ -11,6 +11,7 @@ import {
 } from '../../services/api';
 import { useAlert } from '../../contexts/AlertContext';
 import Dropdown from '../Dropdown';
+import LedgerSection from '../LedgerSection';
 import LoadingSpinner from '../LoadingSpinner';
 import RoutePicker from './RoutePicker';
 import SecretDialog from './SecretDialog';
@@ -156,7 +157,11 @@ const ConversionEditor: React.FC<ConversionPageProps> = ({ workspaceId }) => {
   }
 
   const error = (field: string) =>
-    errors[field] && <span className="cv-error" role="alert">{errors[field]}</span>;
+    errors[field] && <span className="field-error" role="alert">{errors[field]}</span>;
+  const inputProps = (field: string) => ({
+    className: `form-control${errors[field] ? ' invalid' : ''}`,
+    'aria-invalid': !!errors[field] || undefined,
+  });
   // A domain that is no longer offered still has to be shown.
   const unknownDomain = form.domainId && !domains.some((d) => d.id === form.domainId);
 
@@ -169,18 +174,18 @@ const ConversionEditor: React.FC<ConversionPageProps> = ({ workspaceId }) => {
       </div>
 
       <form className="cv-form" onSubmit={save} noValidate>
-        <section className="cv-card">
-          <h2>Basics</h2>
+        <LedgerSection title="Basics">
           <div className="cv-grid">
-            <div className="form-group">
-              <label className="form-label" htmlFor="cv-name">Name</label>
-              <input id="cv-name" className="form-control" value={form.name} onChange={(e) => set({ name: e.target.value })} />
+            <div className="field">
+              <label className="field-label" htmlFor="cv-name">Name</label>
+              <input id="cv-name" {...inputProps('name')} value={form.name} onChange={(e) => set({ name: e.target.value })} />
               {error('name')}
             </div>
-            <div className="form-group">
-              <label className="form-label">Short domain</label>
+            <div className="field">
+              <span className="field-label">Short domain</span>
               <Dropdown
                 block
+                label="Short domain"
                 value={form.domainId ?? ''}
                 onChange={(v) => set({ domainId: v || null })}
                 error={!!errors.domainId}
@@ -194,25 +199,26 @@ const ConversionEditor: React.FC<ConversionPageProps> = ({ workspaceId }) => {
                   ...(unknownDomain ? [{ value: form.domainId!, label: 'Current domain' }] : []),
                 ]}
               />
-              {domainsFailed && <span className="cv-error">Failed to load domains.</span>}
+              {domainsFailed && <span className="field-error">Failed to load domains.</span>}
               {error('domainId') || (
-                <span className="cv-help">Serves the script and receives events. Needed for activation.</span>
+                <span className="field-hint">Serves the script and receives events. Needed for activation.</span>
               )}
             </div>
-            <div className="form-group">
-              <label className="form-label" htmlFor="cv-currency">Currency</label>
-              <input id="cv-currency" className="form-control" maxLength={3} value={form.currency} onChange={(e) => set({ currency: e.target.value.toUpperCase() })} />
+            <div className="field">
+              <label className="field-label" htmlFor="cv-currency">Currency</label>
+              <input id="cv-currency" {...inputProps('currency')} maxLength={3} value={form.currency} onChange={(e) => set({ currency: e.target.value.toUpperCase() })} />
               {error('currency')}
             </div>
-            <div className="form-group">
-              <label className="form-label" htmlFor="cv-window">Attribution window (days)</label>
-              <input id="cv-window" className="form-control" inputMode="numeric" value={form.windowDays} onChange={(e) => set({ windowDays: e.target.value })} />
+            <div className="field">
+              <label className="field-label" htmlFor="cv-window">Attribution window (days)</label>
+              <input id="cv-window" {...inputProps('windowDays')} inputMode="numeric" value={form.windowDays} onChange={(e) => set({ windowDays: e.target.value })} />
               {error('windowDays')}
             </div>
-            <div className="form-group">
-              <label className="form-label">Counting</label>
+            <div className="field">
+              <span className="field-label">Counting</span>
               <Dropdown
                 block
+                label="Counting"
                 value={form.counting}
                 onChange={(v) => set({ counting: v as CountingMode })}
                 options={[
@@ -220,56 +226,53 @@ const ConversionEditor: React.FC<ConversionPageProps> = ({ workspaceId }) => {
                   { value: 'Every', label: 'Every conversion' },
                 ]}
               />
-              <span className="cv-help">
+              <span className="field-hint">
                 {form.counting === 'Every'
                   ? 'Every distinct event counts. Good for orders.'
                   : 'Each step counts once per click. Good for signups.'}
               </span>
             </div>
           </div>
-        </section>
+        </LedgerSection>
 
-        <section className="cv-card">
-          <h2>Steps</h2>
-          <p className="cv-help">In order. The last one is the conversion, and its values are the revenue.</p>
+        <LedgerSection title="Steps" summary="In order. The last one is the conversion, and its values are the revenue.">
           {form.steps.map((step, i) => (
             <div className="cv-step" key={i}>
               <span className="cv-step-number">{i + 1}</span>
               <div>
-                <input className="form-control" aria-label={`Step ${i + 1} name`} placeholder="Name" value={step.name} onChange={(e) => setStep(i, { name: e.target.value })} />
+                <input {...inputProps(`steps[${i}].name`)} aria-label={`Step ${i + 1} name`} placeholder="Name" value={step.name} onChange={(e) => setStep(i, { name: e.target.value })} />
                 {error(`steps[${i}].name`)}
               </div>
               <div>
-                <input className="form-control" aria-label={`Step ${i + 1} key`} placeholder="key" value={step.key} disabled={step.saved} onChange={(e) => setStep(i, { key: e.target.value })} />
+                <input {...inputProps(`steps[${i}].key`)} aria-label={`Step ${i + 1} key`} placeholder="key" value={step.key} disabled={step.saved} onChange={(e) => setStep(i, { key: e.target.value })} />
                 {error(`steps[${i}].key`)}
               </div>
               <div>
-                <input className="form-control" aria-label={`Step ${i + 1} default value`} placeholder="Default value" inputMode="decimal" value={step.defaultValue ?? ''} onChange={(e) => setStep(i, { defaultValue: e.target.value.trim() })} />
+                <input {...inputProps(`steps[${i}].defaultValue`)} aria-label={`Step ${i + 1} default value`} placeholder="Default value" inputMode="decimal" value={step.defaultValue ?? ''} onChange={(e) => setStep(i, { defaultValue: e.target.value.trim() })} />
                 {error(`steps[${i}].defaultValue`)}
               </div>
               <div className="cv-step-buttons">
-                <button type="button" className="btn btn-xs btn-secondary" aria-label={`Move step ${i + 1} up`} disabled={i === 0} onClick={() => moveStep(i, -1)}><ArrowUp size={14} /></button>
-                <button type="button" className="btn btn-xs btn-secondary" aria-label={`Move step ${i + 1} down`} disabled={i === form.steps.length - 1} onClick={() => moveStep(i, 1)}><ArrowDown size={14} /></button>
-                <button type="button" className="btn btn-xs btn-outline-danger" aria-label={`Remove step ${i + 1}`} disabled={form.steps.length === 1} onClick={() => removeStep(i)}><Trash2 size={14} /></button>
+                <button type="button" className="row-btn" aria-label={`Move step ${i + 1} up`} disabled={i === 0} onClick={() => moveStep(i, -1)}><ArrowUp size={14} /></button>
+                <button type="button" className="row-btn" aria-label={`Move step ${i + 1} down`} disabled={i === form.steps.length - 1} onClick={() => moveStep(i, 1)}><ArrowDown size={14} /></button>
+                <button type="button" className="row-btn" aria-label={`Remove step ${i + 1}`} disabled={form.steps.length === 1} onClick={() => removeStep(i)}><Trash2 size={14} /></button>
               </div>
             </div>
           ))}
           {error('steps')}
           {!!existing?.archivedSteps.length && (
-            <p className="cv-help">
+            <p className="field-hint">
               Archived: {existing.archivedSteps.map((s) => `${s.name} (${s.key})`).join(', ')}. Add a step with the same key to bring one back.
             </p>
           )}
           {existing && existing.status !== 'Draft' && (
-            <p className="cv-help">Removed steps are archived: their events are kept and new ones rejected.</p>
+            <p className="field-hint">Removed steps are archived: their events are kept and new ones rejected.</p>
           )}
-          <button type="button" className="btn btn-sm btn-secondary" style={{ marginTop: '0.75rem' }} disabled={form.steps.length >= MAX_STEPS} onClick={() => set({ steps: [...form.steps, { key: '', name: '' }] })}>
+          <button type="button" className="btn btn-outline cv-more" disabled={form.steps.length >= MAX_STEPS} onClick={() => set({ steps: [...form.steps, { key: '', name: '' }] })}>
             <Plus size={14} /> Add step
           </button>
-        </section>
+        </LedgerSection>
 
-        <section className="cv-card">
-          <h2>Routes</h2>
+        <LedgerSection title="Routes">
           <label className="choice-row">
             <input type="radio" className="radio" name="cv-routes" checked={!form.filtered} onChange={() => set({ filtered: false })} />
             Every route in this workspace
@@ -282,26 +285,25 @@ const ConversionEditor: React.FC<ConversionPageProps> = ({ workspaceId }) => {
             <RoutePicker workspaceId={workspaceId} selected={form.routeIds} onChange={(routeIds) => set({ routeIds })} />
           )}
           {error('routeIds')}
-        </section>
+        </LedgerSection>
 
-        <section className="cv-card">
-          <h2>Trust</h2>
+        <LedgerSection title="Trust">
           <label className="switch-row">
             <span className="switch-row-text">Accept values only from servers</span>
             <input type="checkbox" role="switch" className="switch" checked={form.serverValuesOnly} onChange={(e) => set({ serverValuesOnly: e.target.checked })} />
           </label>
-          <div className="form-group" style={{ marginTop: '0.75rem' }}>
-            <label className="form-label" htmlFor="cv-origins">Allowed origins, one per line</label>
-            <textarea id="cv-origins" className="form-control" rows={3} placeholder="https://shop.example" value={form.origins} onChange={(e) => set({ origins: e.target.value })} />
+          <div className="field">
+            <label className="field-label" htmlFor="cv-origins">Allowed origins, one per line</label>
+            <textarea id="cv-origins" {...inputProps('allowedOrigins')} rows={3} placeholder="https://shop.example" value={form.origins} onChange={(e) => set({ origins: e.target.value })} />
             {error('allowedOrigins') || (
-              <span className="cv-help">Leave empty to allow any site. Browser events can be forged, so use server events when values matter.</span>
+              <span className="field-hint">Leave empty to allow any site. Browser events can be forged, so use server events when values matter.</span>
             )}
           </div>
-        </section>
+        </LedgerSection>
 
-        <div className="cv-actions">
-          <button type="button" className="btn btn-sm btn-secondary" disabled={saving} onClick={() => navigate(existing ? `/conversions/${existing.id}` : '/conversions')}>Cancel</button>
-          <button type="submit" className="btn btn-sm btn-primary" disabled={saving}>
+        <div className="form-actions">
+          <button type="button" className="btn btn-outline" disabled={saving} onClick={() => navigate(existing ? `/conversions/${existing.id}` : '/conversions')}>Cancel</button>
+          <button type="submit" className="btn btn-primary" disabled={saving}>
             {saving ? 'Saving...' : existing ? 'Save' : 'Create'}
           </button>
         </div>

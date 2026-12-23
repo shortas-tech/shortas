@@ -3,111 +3,9 @@ import { Bell, Check, X } from 'lucide-react';
 import { apiService, NotificationDto } from '../services/api';
 import { useAlert } from '../contexts/AlertContext';
 import { useWorkspace } from '../contexts/WorkspaceContext';
+import './NotificationBell.css';
 
 const POLL_INTERVAL_MS = 30000;
-
-const bellStyles = `
-.nb-wrapper {
-  position: relative;
-}
-
-.nb-button {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  border: 1px solid var(--border-primary);
-  background: var(--bg-elevated);
-  border-radius: var(--radius-lg);
-  color: var(--text-secondary);
-  cursor: pointer;
-  transition: background var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast);
-}
-
-.nb-button:hover {
-  background: var(--bg-tertiary);
-  border-color: var(--border-secondary);
-  color: var(--text-primary);
-}
-
-.nb-badge {
-  position: absolute;
-  top: -4px;
-  right: -4px;
-  min-width: 17px;
-  height: 17px;
-  padding: 0 4px;
-  border-radius: 999px;
-  background: var(--color-error);
-  color: #fff;
-  font-size: 0.625rem;
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  line-height: 1;
-  box-shadow: 0 0 0 2px var(--bg-secondary);
-}
-
-.nb-panel {
-  position: absolute;
-  top: calc(100% + 0.5rem);
-  right: 0;
-  width: 340px;
-  max-height: 420px;
-  overflow-y: auto;
-  background: var(--bg-elevated);
-  border: 1px solid var(--border-primary);
-  border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-xl);
-  z-index: 1000;
-  animation: slideDownFade 0.14s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.nb-panel-header {
-  padding: 0.75rem 1rem;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  color: var(--text-primary);
-  background: var(--bg-tertiary);
-  border-bottom: 1px solid var(--border-primary);
-}
-
-.nb-item {
-  padding: 0.75rem 1rem;
-  border-bottom: 1px solid var(--border-primary);
-  font-size: 0.8125rem;
-  transition: background var(--transition-fast);
-}
-
-.nb-item:hover {
-  background: var(--bg-tertiary);
-}
-
-.nb-item:last-child {
-  border-bottom: none;
-}
-
-.nb-item-text {
-  color: var(--text-primary);
-  margin-bottom: 0.5rem;
-  line-height: 1.4;
-}
-
-.nb-item-actions {
-  display: flex;
-  gap: 0.5rem;
-}
-
-.nb-empty {
-  padding: 2rem 1rem;
-  text-align: center;
-  font-size: 0.8125rem;
-  color: var(--text-muted);
-}
-`;
 
 // An invitation is any notification that carries the invitation to answer;
 // accept/decline need that id. Others (e.g. "Bob joined") carry none.
@@ -136,6 +34,7 @@ const NotificationBell: React.FC = () => {
   const [open, setOpen] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
 
   const load = useCallback(async () => {
     try {
@@ -161,6 +60,17 @@ const NotificationBell: React.FC = () => {
     document.addEventListener('mousedown', onClickOutside);
     return () => document.removeEventListener('mousedown', onClickOutside);
   }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setOpen(false);
+      buttonRef.current?.focus();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [open]);
 
   const unreadCount = notifications.filter((n) => n.status === 'Unread').length;
 
@@ -220,8 +130,15 @@ const NotificationBell: React.FC = () => {
 
   return (
     <div className="nb-wrapper" ref={wrapperRef}>
-      <style>{bellStyles}</style>
-      <button className="nb-button" onClick={handleOpen} title="Notifications">
+      <button
+        ref={buttonRef}
+        type="button"
+        className="nb-button"
+        onClick={handleOpen}
+        title="Notifications"
+        aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} new` : 'Notifications'}
+        aria-expanded={open}
+      >
         <Bell size={16} />
         {unreadCount > 0 && <span className="nb-badge">{unreadCount > 9 ? '9+' : unreadCount}</span>}
       </button>

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { Plus, Edit, Trash2, Search, Briefcase, Calendar, Shield, X, Users, UserMinus, Mail, Clock } from 'lucide-react';
+import { Edit, Mail, Plus, Search, Trash2, UserMinus, Users, X } from 'lucide-react';
 import {
   apiService,
   WorkspaceDto,
@@ -13,357 +13,15 @@ import { useAlert } from '../contexts/AlertContext';
 import { getUserInfo } from '../config/auth';
 import Dropdown from './Dropdown';
 import LoadingSpinner from './LoadingSpinner';
+import ActionsMenu from './ActionsMenu';
+import Dialog from './Dialog';
+import LedgerSection, { LoadError } from './LedgerSection';
 import './DesignSystem.css';
+import './Workspaces.css';
 import { useEntitlement } from '../hooks/useEntitlement';
 import { hasRoom } from '../utils/plans';
 import { LockMark, SuspendedBadge, SuspendedWorkspaceHint, UpgradeHint } from './plans/PlanHints';
 import { useWorkspace } from '../contexts/WorkspaceContext';
-
-// Workspace-specific widgets with no shared DesignSystem.css equivalent —
-// everything else (page header, toolbar, search box, card, badge, modal,
-// form fields, empty state) uses the canonical classes directly.
-const workspaceStyles = `
-.ws-section-title {
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
-  margin: 0 0 0.75rem;
-}
-
-.ws-section-title:not(:first-child) {
-  margin-top: 1.75rem;
-}
-
-.ws-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
-  gap: 1rem;
-  /* Stretch (not start) so every card in a row shares the tallest card's
-     height - otherwise cards without a description or without edit/delete
-     actions end up visibly shorter than their row neighbors. */
-  align-items: stretch;
-}
-
-.ws-grid > .card {
-  transition: transform var(--transition-fast), box-shadow var(--transition-normal), border-color var(--transition-fast);
-  animation: fadeSlideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-.ws-grid > .card:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-md);
-  border-color: var(--border-secondary);
-}
-
-.ws-card-top {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.875rem;
-  margin-bottom: 0.75rem;
-  /* Absorbs the extra height from stretching so the footer still lands at
-     the same spot regardless of name/description length. */
-  flex: 1;
-}
-
-.ws-icon {
-  width: 40px;
-  height: 40px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--radius-lg);
-  flex-shrink: 0;
-  transition: transform var(--transition-fast);
-}
-
-.ws-grid > .card:hover .ws-icon {
-  transform: scale(1.06);
-}
-
-.ws-icon-user {
-  background: var(--color-primary-light);
-  color: var(--color-primary);
-}
-
-.ws-icon-system {
-  background: rgba(139, 92, 246, 0.12);
-  color: #8b5cf6;
-}
-
-.ws-info {
-  flex: 1;
-  min-width: 0;
-}
-
-.ws-name-row {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  flex-wrap: wrap;
-  margin-bottom: 0.3rem;
-}
-
-.ws-name {
-  font-size: 0.9375rem;
-  font-weight: 600;
-  color: var(--text-primary);
-  margin: 0;
-  line-height: 1.3;
-  /* A name at or near the 255-char max has no natural break points, so
-     without this it overflows the card and the whole grid instead of
-     wrapping - min-width:0 lets it actually shrink inside the flex row. */
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  min-width: 0;
-  max-width: 100%;
-}
-
-.ws-desc {
-  font-size: 0.8125rem;
-  color: var(--text-secondary);
-  line-height: 1.5;
-  margin: 0;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  min-height: 2.25em;
-}
-
-.ws-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  margin-top: 0.875rem;
-  padding-top: 0.75rem;
-  border-top: 1px solid var(--border-primary);
-}
-
-.ws-meta-group {
-  display: flex;
-  align-items: center;
-  gap: 0.875rem;
-  flex-wrap: wrap;
-  min-width: 0;
-}
-
-.ws-meta {
-  display: flex;
-  align-items: center;
-  gap: 0.3rem;
-  font-size: 0.75rem;
-  color: var(--text-muted);
-  white-space: nowrap;
-}
-
-.ws-meta-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  font-size: 0.75rem;
-  color: var(--text-secondary);
-  background: none;
-  border: none;
-  padding: 0.2rem 0.45rem;
-  margin: -0.2rem -0.45rem;
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  white-space: nowrap;
-  font-weight: 600;
-  transition: background var(--transition-fast), color var(--transition-fast);
-}
-
-.ws-meta-btn:hover {
-  background: var(--color-primary-light);
-  color: var(--color-primary);
-}
-
-.ws-actions {
-  display: flex;
-  gap: 0.25rem;
-  flex-shrink: 0;
-  /* Reserve the same height as .ws-action-btn even when this card has no
-     edit/delete buttons to show, so the footer row is identical whether
-     or not a card happens to render any action buttons. */
-  min-height: 30px;
-}
-
-.ws-action-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  border: none;
-  background: transparent;
-  border-radius: var(--radius-md);
-  color: var(--text-muted);
-  cursor: pointer;
-  transition: background var(--transition-fast), color var(--transition-fast), transform var(--transition-fast);
-  flex-shrink: 0;
-}
-
-.ws-action-btn:hover {
-  background: var(--bg-tertiary);
-  color: var(--text-primary);
-}
-
-.ws-action-btn:active {
-  transform: scale(0.92);
-}
-
-.ws-action-btn.danger:hover {
-  background: var(--color-error-light);
-  color: var(--color-error);
-}
-
-/* Members modal */
-.wm-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  max-height: 340px;
-  overflow-y: auto;
-}
-
-.wm-row {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.625rem 0.75rem;
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--border-primary);
-  background: var(--bg-primary);
-  transition: background var(--transition-fast), border-color var(--transition-fast);
-}
-
-.wm-row:hover {
-  background: var(--bg-tertiary);
-  border-color: var(--border-secondary);
-}
-
-.wm-avatar {
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  background: var(--color-primary-light);
-  color: var(--color-primary);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.75rem;
-  font-weight: 700;
-  flex-shrink: 0;
-  text-transform: uppercase;
-}
-
-.wm-info {
-  flex: 1;
-  min-width: 0;
-}
-
-.wm-id {
-  font-family: var(--font-family-mono);
-  font-size: 0.75rem;
-  color: var(--text-primary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  display: block;
-}
-
-.wm-joined {
-  font-size: 0.6875rem;
-  color: var(--text-muted);
-}
-
-.wm-add-row {
-  display: flex;
-  gap: 0.5rem;
-  align-items: flex-end;
-  margin-top: 1rem;
-  padding-top: 1rem;
-  border-top: 1px solid var(--border-primary);
-}
-
-.wm-combobox {
-  position: relative;
-  flex: 1;
-}
-
-.wm-suggestions {
-  position: absolute;
-  top: calc(100% + 0.35rem);
-  left: 0;
-  right: 0;
-  z-index: 20;
-  background: var(--bg-elevated);
-  border: 1px solid var(--border-primary);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-xl);
-  max-height: 200px;
-  overflow-y: auto;
-  padding: 4px;
-  animation: slideDownFade 0.14s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.wm-suggestion-item {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  text-align: left;
-  padding: 0.5rem 0.75rem;
-  border: none;
-  border-radius: var(--radius-md);
-  background: none;
-  cursor: pointer;
-  font-size: 0.8125rem;
-  color: var(--text-primary);
-  transition: background var(--transition-fast);
-}
-
-.wm-suggestion-item:hover {
-  background: var(--bg-tertiary);
-}
-
-.wm-suggestion-name {
-  font-size: 0.6875rem;
-  color: var(--text-muted);
-}
-
-.wm-section-title {
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
-  margin: 1rem 0 0.5rem;
-}
-
-.wm-pending-row {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.5rem;
-  border-radius: var(--radius-md);
-  border: 1px dashed var(--border-primary);
-}
-
-.wm-input-error {
-  border-color: var(--color-error) !important;
-}
-
-.wm-error-hint {
-  display: block;
-  margin-top: 0.3rem;
-  font-size: 0.6875rem;
-  color: var(--color-error);
-}
-`;
 
 const roleLabel = (role: string) => (role === 'Member' ? 'User' : role);
 
@@ -394,14 +52,6 @@ const WorkspaceModal: React.FC<WorkspaceModalProps> = ({ show, workspace, onClos
     }
   }, [workspace, show]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && show && !saving) onClose();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [show, saving, onClose]);
-
   const handleSubmit = async () => {
     const trimmedName = name.trim();
     if (!trimmedName) {
@@ -430,51 +80,51 @@ const WorkspaceModal: React.FC<WorkspaceModalProps> = ({ show, workspace, onClos
   if (!show) return null;
 
   return (
-    <div className="modal-overlay" onClick={() => !saving && onClose()}>
-      <div className="modal" style={{ maxWidth: 460 }} onClick={(e) => e.stopPropagation()}>
-        <div className="modal-header">
-          <h3>{workspace ? 'Edit Workspace' : 'Create Workspace'}</h3>
-          <button className="modal-close" onClick={() => !saving && onClose()}>
-            <X size={16} />
-          </button>
-        </div>
-        <div className="modal-body">
-          <div className="form-group">
-            <label className="form-label">Name</label>
-            <input
-              className="form-control"
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && handleSubmit()}
-              placeholder="Marketing, Engineering, ..."
-              autoFocus
-              disabled={saving}
-              maxLength={255}
-            />
-          </div>
-          <div className="form-group">
-            <label className="form-label">Description (optional)</label>
-            <textarea
-              className="form-control"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="What is this workspace for?"
-              rows={3}
-              disabled={saving}
-              style={{ resize: 'vertical' }}
-              maxLength={2000}
-            />
-          </div>
-        </div>
-        <div className="modal-footer">
-          <button className="btn btn-outline btn-sm" onClick={onClose} disabled={saving}>Cancel</button>
-          <button className="btn btn-primary btn-sm" onClick={handleSubmit} disabled={saving}>
+    <Dialog
+      title={workspace ? 'Edit Workspace' : 'Create Workspace'}
+      width={460}
+      busy={saving}
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" className="btn btn-outline" onClick={onClose} disabled={saving}>Cancel</button>
+          <button type="button" className="btn btn-primary" onClick={handleSubmit} disabled={saving}>
             {saving ? 'Saving...' : workspace ? 'Save Changes' : 'Create Workspace'}
           </button>
+        </>
+      }
+    >
+      <div className="dialog-fields">
+        <div className="field">
+          <label className="field-label" htmlFor="workspace-name">Name</label>
+          <input
+            id="workspace-name"
+            className="form-control"
+            type="text"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && handleSubmit()}
+            placeholder="Marketing, Engineering, ..."
+            autoFocus
+            disabled={saving}
+            maxLength={255}
+          />
+        </div>
+        <div className="field">
+          <label className="field-label" htmlFor="workspace-description">Description (optional)</label>
+          <textarea
+            id="workspace-description"
+            className="form-control"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="What is this workspace for?"
+            rows={3}
+            disabled={saving}
+            maxLength={2000}
+          />
         </div>
       </div>
-    </div>
+    </Dialog>
   );
 };
 
@@ -573,12 +223,6 @@ const MembersModal: React.FC<MembersModalProps> = ({ workspace, canManage, isOwn
     document.addEventListener('mousedown', onClickOutside);
     return () => document.removeEventListener('mousedown', onClickOutside);
   }, []);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [onClose]);
 
   const handleRoleChange = async (member: UserWorkspaceDto, role: string) => {
     setBusyUserId(member.userId);
@@ -680,179 +324,174 @@ const MembersModal: React.FC<MembersModalProps> = ({ workspace, canManage, isOwn
   const inviteEmailHasError = trimmedInviteEmail.length > 0 && !isValidEmail(trimmedInviteEmail);
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="modal" style={{ maxWidth: 480 }} onClick={(e) => e.stopPropagation()}>
-        <div className="modal-header">
-          <h3>Members — {workspace.name}</h3>
-          <button className="modal-close" onClick={onClose}>
-            <X size={16} />
-          </button>
-        </div>
-        <div className="modal-body">
-          {loading ? (
-            <LoadingSpinner message="Loading members..." />
-          ) : error ? (
-            <div className="alert alert-error">{error}</div>
-          ) : members.length === 0 ? (
-            <div className="empty-state">
-              <div className="empty-state-icon"><Users size={24} /></div>
-              <div className="empty-state-title">No members</div>
-              <div className="empty-state-description">This workspace has no members yet.</div>
-            </div>
-          ) : (
-            <div className="wm-list">
-              {members.map((member) => {
-                const isSelf = currentUserId && member.userId === currentUserId;
-                const isBusy = busyUserId === member.userId;
-                const displayName = member.email || member.userId;
-                return (
-                  <div key={member.userId} className="wm-row">
-                    <div className="wm-avatar">{displayName.slice(0, 2)}</div>
-                    <div className="wm-info">
-                      <span className="wm-id" title={member.userId}>
-                        {displayName}{isSelf ? ' (You)' : ''}
-                      </span>
-                      <span className="wm-joined">Joined {formatDate(member.joinedAt)}</span>
-                    </div>
-                    {member.suspendedByPlan && <SuspendedBadge title="No access: the Owner's plan allows fewer members." />}
-                    {member.suspendedByPlan && isOwnerViewer && activeMembers.length > 0 && (
-                      <select
-                        className="form-control form-control-sm wm-swap"
-                        aria-label={`Restore ${displayName} in place of`}
-                        value=""
-                        disabled={isBusy}
-                        onChange={(e) => e.target.value && handleSwap(member, e.target.value)}
-                      >
-                        <option value="">Swap with…</option>
-                        {activeMembers.map((m) => (
-                          <option key={m.userId} value={m.userId}>{m.email || m.userId}</option>
-                        ))}
-                      </select>
-                    )}
-                    {member.role === 'Owner' ? (
-                      <span className="badge badge-secondary">Owner</span>
-                    ) : canManage ? (
-                      <>
-                        {isOwnerViewer ? (
-                          <Dropdown
-                            align="right"
-                            value={member.role}
-                            disabled={isBusy}
-                            onChange={(v) => handleRoleChange(member, v)}
-                            options={INVITE_ROLE_OPTIONS.map((r) => ({ value: r, label: roleLabel(r) }))}
-                          />
-                        ) : (
-                          <span className="badge badge-secondary">{roleLabel(member.role)}</span>
-                        )}
-                        <button
-                          className="ws-action-btn danger"
-                          title="Remove member"
-                          disabled={isBusy}
-                          onClick={() => handleRemove(member)}
-                        >
-                          <UserMinus size={14} />
-                        </button>
-                      </>
-                    ) : (
-                      <span className="badge badge-secondary">{roleLabel(member.role)}</span>
-                    )}
+    <Dialog
+      title={`Members — ${workspace.name}`}
+      width={560}
+      onClose={onClose}
+      footer={<button type="button" className="btn btn-outline" onClick={onClose}>Close</button>}
+    >
+      {loading ? (
+        <LoadingSpinner message="Loading members..." />
+      ) : error ? (
+        <div className="alert alert-error" role="alert">{error}</div>
+      ) : members.length === 0 ? (
+        <p className="field-hint">This workspace has no members yet.</p>
+      ) : (
+        <ul className="ledger-rows">
+          {members.map((member) => {
+            const isSelf = currentUserId && member.userId === currentUserId;
+            const isBusy = busyUserId === member.userId;
+            const displayName = member.email || member.userId;
+            const canChange = canManage && member.role !== 'Owner';
+            return (
+              <li key={member.userId} className="wm-row">
+                <div className="wm-info">
+                  <div className="ledger-name" title={displayName}>
+                    {displayName}{isSelf ? ' (You)' : ''}
                   </div>
-                );
-              })}
-            </div>
-          )}
-
-          {canManage && pendingInvitations.length > 0 && (
-            <>
-              <div className="wm-section-title">Pending invitations</div>
-              <div className="wm-list">
-                {pendingInvitations.map((invitation) => (
-                  <div key={invitation.id} className="wm-pending-row">
-                    <div className="wm-avatar"><Clock size={14} /></div>
-                    <div className="wm-info">
-                      <span className="wm-id">{invitation.invitedEmail}</span>
-                      <span className="wm-joined">Invited as {roleLabel(invitation.role)}</span>
-                    </div>
-                    <button
-                      className="ws-action-btn danger"
-                      title="Revoke invitation"
-                      disabled={busyInvitationId === invitation.id}
-                      onClick={() => handleRevokeInvitation(invitation)}
+                  <div className="ledger-detail">Joined {formatDate(member.joinedAt)}</div>
+                </div>
+                <div className="wm-actions">
+                  {member.suspendedByPlan && <SuspendedBadge title="No access: the Owner's plan allows fewer members." />}
+                  {member.suspendedByPlan && isOwnerViewer && activeMembers.length > 0 && (
+                    <select
+                      className="form-control form-control-sm"
+                      aria-label={`Restore ${displayName} in place of`}
+                      value=""
+                      disabled={isBusy}
+                      onChange={(e) => e.target.value && handleSwap(member, e.target.value)}
                     >
-                      <X size={14} />
+                      <option value="">Swap with…</option>
+                      {activeMembers.map((m) => (
+                        <option key={m.userId} value={m.userId}>{m.email || m.userId}</option>
+                      ))}
+                    </select>
+                  )}
+                  {canChange && isOwnerViewer ? (
+                    <Dropdown
+                      align="right"
+                      label={`Role of ${displayName}`}
+                      value={member.role}
+                      disabled={isBusy}
+                      onChange={(v) => handleRoleChange(member, v)}
+                      options={INVITE_ROLE_OPTIONS.map((r) => ({ value: r, label: roleLabel(r) }))}
+                    />
+                  ) : (
+                    <span className="status-label">{roleLabel(member.role)}</span>
+                  )}
+                  {canChange && (
+                    <button
+                      type="button"
+                      className="row-btn"
+                      title="Remove member"
+                      aria-label={`Remove member ${displayName}`}
+                      disabled={isBusy}
+                      onClick={() => handleRemove(member)}
+                    >
+                      <UserMinus size={14} aria-hidden="true" />
                     </button>
-                  </div>
-                ))}
-              </div>
-            </>
-          )}
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
 
-          {canManage && suspended && <SuspendedWorkspaceHint />}
-          {canManage && !suspended && !memberRoom && entitlements && (
-            <UpgradeHint
-              entitlement="workspace_members"
-              viewerIsOwner={isOwnerViewer}
-              message={`The Owner's plan allows ${entitlements.entitlements.values.workspace_members} members and invitations, and ${entitlements.memberUsage.used} are in use.`}
-            />
-          )}
-          {canManage && !suspended && memberRoom && (
-            <div className="wm-add-row">
-              <div className="wm-combobox" ref={comboboxRef}>
-                <label className="form-label">Invite by email</label>
-                <input
-                  className={`form-control ${inviteEmailHasError ? 'wm-input-error' : ''}`}
-                  type="email"
-                  value={inviteEmail}
-                  onChange={(e) => setInviteEmail(e.target.value)}
-                  onFocus={() => suggestions.length > 0 && setShowSuggestions(true)}
-                  onKeyDown={(e) => e.key === 'Enter' && handleInvite()}
-                  placeholder="name@company.com"
-                  disabled={inviting}
-                  aria-invalid={inviteEmailHasError}
-                  maxLength={255}
-                />
-                {inviteEmailHasError && <span className="wm-error-hint">Enter a valid email address</span>}
-                {showSuggestions && suggestions.length > 0 && (
-                  <div className="wm-suggestions">
-                    {suggestions.map((user) => (
-                      <button
-                        key={user.id}
-                        type="button"
-                        className="wm-suggestion-item"
-                        onClick={() => {
-                          setInviteEmail(user.email);
-                          setShowSuggestions(false);
-                        }}
-                      >
-                        <span>{user.email}</span>
-                        {user.name && <span className="wm-suggestion-name">{user.name}</span>}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-              <Dropdown
-                value={inviteRole}
-                onChange={setInviteRole}
+      {canManage && pendingInvitations.length > 0 && (
+        <>
+          <h4 className="field-label wm-section-title">Pending invitations</h4>
+          <ul className="ledger-rows">
+            {pendingInvitations.map((invitation) => (
+              <li key={invitation.id} className="wm-row">
+                <div className="wm-info">
+                  <div className="ledger-name" title={invitation.invitedEmail}>{invitation.invitedEmail}</div>
+                  <div className="ledger-detail">Invited as {roleLabel(invitation.role)}</div>
+                </div>
+                <button
+                  type="button"
+                  className="row-btn"
+                  title="Revoke invitation"
+                  aria-label={`Revoke invitation to ${invitation.invitedEmail}`}
+                  disabled={busyInvitationId === invitation.id}
+                  onClick={() => handleRevokeInvitation(invitation)}
+                >
+                  <X size={14} aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
+      {canManage && suspended && <SuspendedWorkspaceHint />}
+      {canManage && !suspended && !memberRoom && entitlements && (
+        <UpgradeHint
+          entitlement="workspace_members"
+          viewerIsOwner={isOwnerViewer}
+          message={`The Owner's plan allows ${entitlements.entitlements.values.workspace_members} members and invitations, and ${entitlements.memberUsage.used} are in use.`}
+        />
+      )}
+      {canManage && !suspended && memberRoom && (
+        <div ref={comboboxRef}>
+          <div className="wm-add-row">
+            <div className="field wm-combobox">
+              <label className="field-label" htmlFor="invite-email">Invite by email</label>
+              <input
+                id="invite-email"
+                className={`form-control${inviteEmailHasError ? ' invalid' : ''}`}
+                type="email"
+                value={inviteEmail}
+                onChange={(e) => setInviteEmail(e.target.value)}
+                onFocus={() => suggestions.length > 0 && setShowSuggestions(true)}
+                onKeyDown={(e) => e.key === 'Enter' && handleInvite()}
+                placeholder="name@company.com"
                 disabled={inviting}
-                options={INVITE_ROLE_OPTIONS.map((r) => ({ value: r, label: roleLabel(r) }))}
+                aria-invalid={inviteEmailHasError}
+                aria-describedby="invite-email-error"
+                maxLength={255}
               />
-              <button
-                className="btn btn-primary btn-sm"
-                onClick={handleInvite}
-                disabled={inviting || !trimmedInviteEmail || inviteEmailHasError}
-              >
-                <Mail size={14} />
-                Invite
-              </button>
+            </div>
+            <Dropdown
+              label="Role"
+              value={inviteRole}
+              onChange={setInviteRole}
+              disabled={inviting}
+              options={INVITE_ROLE_OPTIONS.map((r) => ({ value: r, label: roleLabel(r) }))}
+            />
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={handleInvite}
+              disabled={inviting || !trimmedInviteEmail || inviteEmailHasError}
+            >
+              <Mail size={14} aria-hidden="true" />
+              Invite
+            </button>
+          </div>
+          {inviteEmailHasError && <p id="invite-email-error" className="field-error">Enter a valid email address</p>}
+          {/* In the dialog's flow: a floating list would be cut off by it. */}
+          {showSuggestions && suggestions.length > 0 && (
+            <div className="wm-suggestions">
+              {suggestions.map((user) => (
+                <button
+                  key={user.id}
+                  type="button"
+                  className="action-menu-item"
+                  onClick={() => {
+                    setInviteEmail(user.email);
+                    setShowSuggestions(false);
+                  }}
+                >
+                  <span>{user.email}</span>
+                  {user.name && <span className="wm-suggestion-name">{user.name}</span>}
+                </button>
+              ))}
             </div>
           )}
         </div>
-        <div className="modal-footer">
-          <button className="btn btn-outline btn-sm" onClick={onClose}>Close</button>
-        </div>
-      </div>
-    </div>
+      )}
+    </Dialog>
   );
 };
 
@@ -962,7 +601,8 @@ const Workspaces: React.FC = () => {
 
   const createButton = (
     <button
-      className="btn btn-primary btn-sm"
+      type="button"
+      className="btn btn-primary"
       onClick={handleCreate}
       disabled={workspaceLimit.locked}
       title={workspaceLimit.locked ? 'Your plan allows no more workspaces' : undefined}
@@ -973,7 +613,7 @@ const Workspaces: React.FC = () => {
     </button>
   );
 
-  const renderCard = (ws: WorkspaceDto) => {
+  const renderRow = (ws: WorkspaceDto) => {
     const isSystem = ws.isSystem;
     const myMembership = myMemberships[ws.id];
     const canEdit = !isSystem && !ws.suspendedByPlan && (myMembership?.isOwner || myMembership?.isAdmin);
@@ -981,67 +621,65 @@ const Workspaces: React.FC = () => {
     const memberCount = memberCounts[ws.id];
 
     return (
-      <div key={ws.id} className="card" style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', height: '100%' }}>
-        <div className="ws-card-top">
-          <div className={`ws-icon ${isSystem ? 'ws-icon-system' : 'ws-icon-user'}`}>
-            {isSystem ? <Shield size={18} /> : <Briefcase size={18} />}
+      <li key={ws.id} className="ledger-row wraps">
+        <div className="ledger-row-main">
+          <div className="ledger-row-head">
+            <h4 className="ledger-name" title={ws.name}>{ws.name}</h4>
+            {isSystem && <span className="status-label info">System</span>}
+            {myMembership?.role && <span className="status-label">{roleLabel(myMembership.role)}</span>}
+            {ws.suspendedByPlan && <SuspendedBadge title="Read-only: the Owner's plan allows fewer workspaces." />}
+            {ws.membershipSuspended && <SuspendedBadge title="Your membership is suspended: the Owner's plan allows fewer members." />}
           </div>
-          <div className="ws-info">
-            <div className="ws-name-row">
-              <h3 className="ws-name">{ws.name}</h3>
-              {isSystem && <span className="badge badge-primary">System</span>}
-              {myMembership?.role && <span className="badge badge-secondary">{roleLabel(myMembership.role)}</span>}
-              {ws.suspendedByPlan && <SuspendedBadge title="Read-only: the Owner's plan allows fewer workspaces." />}
-              {ws.membershipSuspended && <SuspendedBadge title="Your membership is suspended: the Owner's plan allows fewer members." />}
-            </div>
-            <p className="ws-desc">{ws.description || 'No description.'}</p>
-          </div>
+          <div className="ledger-detail">{ws.description || 'No description.'}</div>
+          <div className="ledger-detail">Created {formatDate(ws.createdAt)}</div>
         </div>
-
-        <div className="ws-footer">
-          <div className="ws-meta-group">
-            <span className="ws-meta">
-              <Calendar size={12} />
-              {formatDate(ws.createdAt)}
-            </span>
-            <button className="ws-meta-btn" onClick={() => setMembersWorkspace(ws)}>
-              <Users size={12} />
-              {memberCount ?? '—'} member{memberCount === 1 ? '' : 's'}
+        <div className="ledger-row-actions">
+          {ws.suspendedByPlan && ws.userRole === 'Owner' && activeOwned.length > 0 && (
+            <select
+              className="form-control form-control-sm"
+              aria-label={`Make ${ws.name} active in place of`}
+              value=""
+              onChange={(e) => e.target.value && handleSwap(ws, e.target.value)}
+            >
+              <option value="">Swap with…</option>
+              {activeOwned.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+            </select>
+          )}
+          <button type="button" className="btn btn-outline btn-sm" onClick={() => setMembersWorkspace(ws)}>
+            <Users size={14} aria-hidden="true" />
+            {memberCount ?? '—'} member{memberCount === 1 ? '' : 's'}
+          </button>
+          {canEdit && (
+            <button type="button" className="btn btn-outline btn-sm" onClick={() => handleEdit(ws)}>
+              <Edit size={14} aria-hidden="true" />
+              Edit
             </button>
-          </div>
-          <div className="ws-actions">
-            {ws.suspendedByPlan && ws.userRole === 'Owner' && activeOwned.length > 0 && (
-              <select
-                className="form-control form-control-sm"
-                aria-label={`Make ${ws.name} active in place of`}
-                value=""
-                onChange={(e) => e.target.value && handleSwap(ws, e.target.value)}
-              >
-                <option value="">Swap with…</option>
-                {activeOwned.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-              </select>
-            )}
-            {canEdit && (
-              <button className="ws-action-btn" onClick={() => handleEdit(ws)} title="Edit">
-                <Edit size={14} />
-              </button>
-            )}
-            {canDelete && (
-              <button className="ws-action-btn danger" onClick={() => handleDelete(ws)} title="Delete">
-                <Trash2 size={14} />
-              </button>
-            )}
-          </div>
+          )}
+          {canDelete && (
+            <ActionsMenu
+              name={ws.name}
+              groups={[{
+                actions: [{
+                  key: 'delete',
+                  label: 'Delete workspace',
+                  icon: <Trash2 size={14} />,
+                  danger: true,
+                  onSelect: () => handleDelete(ws),
+                }],
+              }]}
+            />
+          )}
         </div>
-      </div>
+      </li>
     );
   };
+
+  const count = (n: number) => `${n} workspace${n !== 1 ? 's' : ''}`;
 
   if (loading) return <div className="container"><LoadingSpinner message="Loading workspaces..." /></div>;
 
   return (
     <>
-      <style>{workspaceStyles}</style>
       <div className="container">
         <div className="page-header">
           <div className="page-title-section">
@@ -1059,57 +697,38 @@ const Workspaces: React.FC = () => {
         )}
 
         <div className="toolbar">
-          <div className="toolbar-section">
-            <div className="search-box" style={{ flex: 1, maxWidth: 360, marginBottom: 0 }}>
-              <Search size={15} />
-              <input
-                type="text"
-                placeholder="Search workspaces..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-              />
-            </div>
-            <span className="text-sm text-muted" style={{ whiteSpace: 'nowrap' }}>
-              {filtered.length} workspace{filtered.length !== 1 ? 's' : ''}
-            </span>
+          <div className="search-box list-search">
+            <Search size={15} aria-hidden="true" />
+            <input
+              type="text"
+              placeholder="Search workspaces..."
+              aria-label="Search workspaces"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+            />
           </div>
         </div>
 
-        {error && (
-          <div className="alert alert-error" style={{ marginBottom: '1rem' }}>{error}</div>
-        )}
+        {error && <LoadError title="Error Loading Workspaces" message={error} onRetry={loadWorkspaces} />}
 
-        {/* Cards */}
-        {filtered.length === 0 ? (
-          <div className="ws-grid">
-            <div className="empty-state" style={{ gridColumn: '1 / -1' }}>
-              <div className="empty-state-icon">
-                <Briefcase size={24} />
-              </div>
-              <div className="empty-state-title">{searchTerm ? 'No matches' : 'No workspaces yet'}</div>
-              <div className="empty-state-description" style={{ maxWidth: 320, margin: '0 auto 1.25rem' }}>
-                {searchTerm
-                  ? 'Try a different search term.'
-                  : 'Create a workspace to organize your routes and collaborate with your team.'}
-              </div>
-              {!searchTerm && createButton}
+        {filtered.length === 0 && !error && (
+          <LedgerSection title={searchTerm ? 'No matches' : 'No workspaces yet'}>
+            <div className="ledger-empty">
+              {searchTerm
+                ? 'Try a different search term.'
+                : 'Create a workspace to organize your routes and collaborate with your team.'}
             </div>
-          </div>
-        ) : (
-          <>
-            {myWorkspaces.length > 0 && (
-              <>
-                <h2 className="ws-section-title">My Workspaces</h2>
-                <div className="ws-grid">{myWorkspaces.map(renderCard)}</div>
-              </>
-            )}
-            {sharedWorkspaces.length > 0 && (
-              <>
-                <h2 className="ws-section-title">Shared with Me</h2>
-                <div className="ws-grid">{sharedWorkspaces.map(renderCard)}</div>
-              </>
-            )}
-          </>
+          </LedgerSection>
+        )}
+        {myWorkspaces.length > 0 && (
+          <LedgerSection title="My Workspaces" summary={count(myWorkspaces.length)}>
+            <ul className="ledger-rows">{myWorkspaces.map(renderRow)}</ul>
+          </LedgerSection>
+        )}
+        {sharedWorkspaces.length > 0 && (
+          <LedgerSection title="Shared with Me" summary={count(sharedWorkspaces.length)}>
+            <ul className="ledger-rows">{sharedWorkspaces.map(renderRow)}</ul>
+          </LedgerSection>
         )}
       </div>
 

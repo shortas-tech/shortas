@@ -131,7 +131,7 @@ beforeEach(() => {
 
 const show = async (c = conversion()) => {
   render(<ConversionAnalytics conversion={c} />);
-  await screen.findByText('Conversion rate', { selector: '.stats-label' });
+  await screen.findByText('Conversion rate', { selector: '.figure-label' });
 };
 
 // A toolbar or filter field's dropdown trigger, found by the field's label.
@@ -144,7 +144,7 @@ const pick = (label: string, option: string) => {
 };
 const panel = () => document.getElementById('cva-filters') as HTMLElement;
 
-const tile = (label: string) => screen.getByText(label, { selector: '.stats-label' }).closest('.stats-card') as HTMLElement;
+const tile = (label: string) => screen.getByText(label, { selector: '.figure-label' }).closest('.figure') as HTMLElement;
 
 describe('key figures', () => {
   test('show each figure with its change from the previous period', async () => {

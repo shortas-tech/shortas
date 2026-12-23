@@ -120,6 +120,8 @@ const WorldMap: React.FC<WorldMapProps> = ({
                 <Geography
                   key={geo.rsmKey}
                   geography={geo}
+                  // Only hovering does anything; the countries are listed beside the map.
+                  tabIndex={-1}
                   onMouseEnter={(event) => {
                     setHoveredCountry(countryName);
                     onCountryHover?.(geoKey);

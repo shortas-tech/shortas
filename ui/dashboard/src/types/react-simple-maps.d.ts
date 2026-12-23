@@ -20,6 +20,7 @@ declare module 'react-simple-maps' {
 
   export interface GeographyProps {
     geography: any;
+    tabIndex?: number;
     fill?: string;
     stroke?: string;
     strokeWidth?: number;

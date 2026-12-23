@@ -26,7 +26,7 @@ The AI assistants and Settings pages SHALL limit their content column to the sam
 
 #### Scenario: Wide viewport
 - **WHEN** the Settings page is shown on a viewport wide enough for a content column over 820px
-- **THEN** its cards are 820px wide, match the AI assistants page's content width, and leave the extra space to their right
+- **THEN** its sections are 820px wide, match the AI assistants page's content width, and leave the extra space to their right
 
 #### Scenario: Narrow viewport
 - **WHEN** either page is shown on a viewport whose content area is narrower than 820px
@@ -49,3 +49,17 @@ The Settings page's Security card SHALL link to the account console page where t
 #### Scenario: No identity providers
 - **WHEN** the realm has no identity providers configured
 - **THEN** the Security card shows no Social Logins link
+
+### Requirement: Footer links
+The dashboard footer SHALL link to the Terms and the Privacy policy. It SHALL NOT link to GitHub.
+
+#### Scenario: Footer
+- **WHEN** a member scrolls to the end of any dashboard page
+- **THEN** the footer shows the copyright line, Terms and Privacy, and no GitHub link
+
+### Requirement: Forms use the narrow width
+The route form and the conversion form SHALL limit their content column to 820px, aligned to the shared left edge.
+
+#### Scenario: Create a route on a wide viewport
+- **WHEN** a member opens `/routes/new` on a 1440px-wide viewport
+- **THEN** the form is 820px wide and the spare space is to its right

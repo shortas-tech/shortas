@@ -8,11 +8,9 @@ describe('Footer', () => {
     expect(screen.getByText(`© ${year} Shortas`)).toBeInTheDocument();
   });
 
-  it('links to GitHub safely', () => {
+  it('links to Terms and Privacy, and not to GitHub', () => {
     render(<Footer />);
-    const githubLink = screen.getByRole('link', { name: 'GitHub' });
-    expect(githubLink).toHaveAttribute('href', 'https://github.com');
-    expect(githubLink).toHaveAttribute('target', '_blank');
-    expect(githubLink).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual(['Terms', 'Privacy']);
+    expect(document.querySelector('a[href*="github"]')).not.toBeInTheDocument();
   });
 });

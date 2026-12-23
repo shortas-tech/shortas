@@ -25,7 +25,10 @@ async function remove(confirmed: boolean) {
   mockShowConfirm.mockResolvedValue(confirmed);
   render(<Domains />);
   await screen.findByText('go.example.com');
-  fireEvent.click(screen.getByTitle(/delete/i));
+  fireEvent.click(screen.getByRole('button', { name: 'Actions for go.example.com' }));
+  const items = screen.getAllByRole('menuitem');
+  expect(items[items.length - 1]).toHaveTextContent('Delete domain');
+  fireEvent.click(items[items.length - 1]);
   await waitFor(() => expect(mockShowConfirm).toHaveBeenCalled());
   return mockShowConfirm.mock.calls[0][0];
 }
@@ -75,13 +78,11 @@ describe('DNS instructions', () => {
     id: 'd1', name: 'go.example.com', ownerId: 'u', verificationStatus: 'Pending', verificationReason: 'not_checked', ...extra,
   });
 
-  /** Opens the DNS panel and returns the TXT record section. */
-  async function openTxtSection() {
+  /** The TXT record of an unverified domain, whose instructions are open. */
+  async function txtRecord() {
     render(<Domains />);
     await screen.findByText('go.example.com');
-    fireEvent.click(screen.getByText('DNS Configuration Instructions'));
-    const heading = await screen.findByText('1. Ownership Verification (TXT Record)');
-    return within(heading.closest('.dom-dns-section') as HTMLElement);
+    return within(await screen.findByTestId('dns-txt'));
   }
 
   beforeEach(() => {
@@ -95,7 +96,7 @@ describe('DNS instructions', () => {
 
   it('shows and copies the stored challenge value, not the domain ID', async () => {
     listDomains([domain({ txtChallengeValue: VALUE })]);
-    const txt = await openTxtSection();
+    const txt = await txtRecord();
 
     expect(txt.getByText('_shortas-domain-challenge.go.example.com')).toBeInTheDocument();
     expect(txt.getByText(VALUE)).toBeInTheDocument();
@@ -110,7 +111,7 @@ describe('DNS instructions', () => {
 
   it('asks to re-add a domain that has no challenge value', async () => {
     listDomains([domain()]);
-    const txt = await openTxtSection();
+    const txt = await txtRecord();
 
     expect(txt.getByText('Remove and re-add this domain to get its verification record')).toBeInTheDocument();
     // Only the record name can be copied; never the domain ID.
@@ -124,6 +125,33 @@ describe('DNS instructions', () => {
     await screen.findByText('go.example.com');
 
     expect(screen.queryByText('DNS Configuration Instructions')).not.toBeInTheDocument();
+  });
+
+  it('starts closed for a verified domain and open for the others', async () => {
+    listDomains([
+      domain({ verificationStatus: 'Verified' }),
+      domain({ id: 'd2', name: 'two.example.com', txtChallengeValue: VALUE }),
+      domain({ id: 'd3', name: 'three.example.com', verificationStatus: 'Failed', verificationReason: 'a_record_invalid' }),
+    ]);
+    render(<Domains />);
+    expect(await screen.findAllByTestId('dns-txt')).toHaveLength(2);
+    expect(api.getDnsConfig).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('A record points to wrong IP')).toBeInTheDocument();
+    const [verified, pending] = screen.getAllByRole('button', { name: 'DNS Configuration Instructions' });
+    expect(verified).toHaveAttribute('aria-expanded', 'false');
+    expect(pending).toHaveAttribute('aria-expanded', 'true');
+
+    fireEvent.click(verified);
+    fireEvent.click(pending);
+    expect(screen.getByRole('table', { name: 'DNS records for go.example.com' })).toBeInTheDocument();
+    expect(screen.queryByRole('table', { name: 'DNS records for two.example.com' })).toBeNull();
+  });
+
+  it('copies an A record', async () => {
+    listDomains([domain()]);
+    render(<Domains />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Copy A record value' }));
+    expect(writeText).toHaveBeenLastCalledWith('203.0.113.10');
   });
 
   it('explains the shared_domain reason', async () => {

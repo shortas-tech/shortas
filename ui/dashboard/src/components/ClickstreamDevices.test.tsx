@@ -117,3 +117,26 @@ describe('Clickstream device filter', () => {
     expect(screen.queryByText('route-windows')).toBeNull();
   });
 });
+
+describe('Clickstream rows', () => {
+  it('name bot events as such, and only those', async () => {
+    await renderPage();
+    expect(within(rowOf('route-google')).getByText('Bot', { selector: '.status-label' })).toBeInTheDocument();
+    expect(within(rowOf('route-iphone')).queryByText('Bot', { selector: '.status-label' })).toBeNull();
+  });
+
+  it('show every recorded field', async () => {
+    await renderPage();
+    const row = rowOf('route-pixel');
+    for (const text of ['sho.rt', /example\.com/, 'Berlin, DE', '127.0.0.1', 'Pixel 8', 'Chrome Mobile', 'Android 14', 'New']) {
+      expect(within(row).getByText(text)).toBeInTheDocument();
+    }
+  });
+
+  it('stop refreshing when paused', async () => {
+    await renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
+    expect(screen.getByText('Paused')).toBeInTheDocument();
+    expect(screen.getByText('Updates paused')).toBeInTheDocument();
+  });
+});

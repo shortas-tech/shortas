@@ -134,11 +134,11 @@ describe('list', () => {
     const actions = (name: string) =>
       within(screen.getByText(name).closest('tr')!)
         .queryAllByRole('button')
-        .map((b) => b.textContent);
+        .map((b) => b.textContent || b.getAttribute('aria-label'));
     await screen.findByText('A');
-    expect(actions('A')).toEqual(['Activate', 'Archive']);
-    expect(actions('B')).toEqual(['Pause', 'Archive']);
-    expect(actions('C')).toEqual(['Activate', 'Archive']);
+    expect(actions('A')).toEqual(['Activate', 'Actions for A']);
+    expect(actions('B')).toEqual(['Pause', 'Actions for B']);
+    expect(actions('C')).toEqual(['Activate', 'Actions for C']);
     expect(actions('D')).toEqual([]);
     expect(screen.getAllByText('Cart → Sale')).toHaveLength(4);
   });
@@ -155,8 +155,11 @@ describe('list', () => {
   it('does nothing when the confirmation is declined', async () => {
     mockShowConfirm.mockResolvedValue(false);
     open('/conversions');
-    fireEvent.click(await screen.findByRole('button', { name: 'Archive' }));
-    await waitFor(() => expect(mockShowConfirm).toHaveBeenCalled());
+    fireEvent.click(await screen.findByRole('button', { name: 'Actions for Purchase' }));
+    const items = screen.getAllByRole('menuitem');
+    expect(items.map((i) => i.textContent)).toEqual(['Archive']);
+    fireEvent.click(items[0]);
+    await waitFor(() => expect(mockShowConfirm).toHaveBeenCalledWith(expect.any(String), 'Archive conversion', expect.anything()));
     expect(api.changeStatus).not.toHaveBeenCalled();
   });
 
@@ -197,7 +200,7 @@ describe('list', () => {
     expect(links('A')).toEqual([['Install', '/conversions/a/install']]);
     expect(links('D')).toEqual([['Install', '/conversions/d/install']]);
     const rowA = screen.getByText('A').closest('tr')!;
-    expect(within(rowA).getAllByRole('button').map((b) => b.textContent)).toEqual(['Pause', 'Archive']);
+    expect(within(rowA).getAllByRole('button').map((b) => b.textContent || b.getAttribute('aria-label'))).toEqual(['Pause', 'Actions for A']);
     for (const gone of ['Stats', 'Events', 'Edit']) expect(screen.queryByText(gone)).toBeNull();
     api.get.mockResolvedValue(conversion({ id: 'a', name: 'A', status: 'Active' }));
     fireEvent.click(screen.getByRole('link', { name: 'A' }));
@@ -532,14 +535,14 @@ describe('event log', () => {
     });
     await openLog();
     await screen.findByText('ev1');
-    expect(row('ev1')).toMatch(/Saleattributed49.5 EURbrowser/);
-    expect(row('ev2')).toMatch(/unattributedNo click ID49.5 EURserver/);
-    expect(row('ev3')).toContain('rejectedOrigin is not allowed');
-    expect(row('ev4')).toContain('rejectedInvalid value');
-    expect(row('ev5')).toContain('pendingWaiting for its click');
-    expect(row('ev6')).toContain('unattributedtest');
-    expect(row('ev1')).not.toContain('test');
-    expect(row('ev7')).toContain('RefundinvalidMore than was left to refund-40 EUR (29.5 applied)');
+    expect(row('ev1')).toMatch(/SaleAttributed49.5 EURbrowser/);
+    expect(row('ev2')).toMatch(/UnattributedNo click ID49.5 EURserver/);
+    expect(row('ev3')).toContain('RejectedOrigin is not allowed');
+    expect(row('ev4')).toContain('RejectedInvalid value');
+    expect(row('ev5')).toContain('PendingWaiting for its click');
+    expect(row('ev6')).toContain('UnattributedTest');
+    expect(row('ev1')).not.toContain('Test');
+    expect(row('ev7')).toContain('RefundInvalidMore than was left to refund-40 EUR (29.5 applied)');
     expect(row('ev8')).toContain('something_new');
   });
 

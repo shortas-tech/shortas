@@ -128,3 +128,26 @@ describe('members', () => {
     await waitFor(() => expect(api.plans.swapMember).toHaveBeenCalledWith('w1', 'late', 'early'));
   });
 });
+
+describe('actions by role', () => {
+  const rowButtons = () =>
+    screen.getAllByRole('button').map((b) => b.textContent || b.getAttribute('aria-label')).filter((t) => t !== 'Create Workspace');
+
+  it.each([
+    ['Owner', { isOwner: true, isAdmin: true }, ['1 member', 'Edit', 'Actions for Alpha']],
+    ['Admin', { isOwner: false, isAdmin: true }, ['1 member', 'Edit']],
+    ['Member', { isOwner: false, isAdmin: false }, ['1 member']],
+  ])('%s', async (role, extra, buttons) => {
+    api.workspaces.list.mockResolvedValue([ws('w1', 'Alpha', { userRole: role })]);
+    api.workspaces.getMembers.mockResolvedValue([member('me', role, extra)]);
+    await show();
+    expect(rowButtons()).toEqual(buttons);
+  });
+
+  it('keeps Delete last in the menu', async () => {
+    api.workspaces.list.mockResolvedValue([ws('w1', 'Alpha')]);
+    await show();
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for Alpha' }));
+    expect(screen.getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Delete workspace']);
+  });
+});
