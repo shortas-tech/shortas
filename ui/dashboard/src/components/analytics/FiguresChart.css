@@ -1,6 +1,7 @@
 /* Key figures as tabs on the chart they select. */
 .figures-chart {
   margin-bottom: 1.75rem;
+  padding-top: 1rem;
   border-top: 2px solid var(--rule-ink);
   border-bottom: 1px solid var(--border-primary);
 }
