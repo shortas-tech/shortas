@@ -57,7 +57,9 @@ The tabs of a conversion have a header line, except when a section follows direc
 ### Figure grids
 Each figure draws its top and left line, and the grid clips the outer ones, so lines run only between figures whatever their number. The figures beside the chart now do this too. A last odd figure spans the row in two columns.
 
-Beside the chart, the first figure is as tall as the tabs, so the lines under both meet. Values have the tabs' size, text has one left edge, also in Needs Attention, and that panel ends where the chart does. Below 1301px these figures share one row across the full width.
+Beside the chart, the first figure is as tall as the tabs, so the lines under both meet. Values have the tabs' size, text has one left edge, also in Needs Attention, and that panel ends where the chart does. The offer to create a first conversion takes the place of the first figure, with the same height and left edge. With only one or two items and no conversions, Needs Attention keeps its own height, because stretching it would leave a mostly empty panel.
+
+Below 1301px these figures share one row across the full width.
 
 The line under the tabs reaches the line beside them, and the amber edge of Needs Attention covers that line instead of standing next to it.
 

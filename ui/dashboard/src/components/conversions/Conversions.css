@@ -449,16 +449,20 @@
 
 /* One line in place of the card when the workspace has no conversions. */
 .db-conversions-offer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-  margin: 0 0 1rem;
-  padding: 0.5rem 0.75rem;
+  position: relative;
+  margin: 0;
+  /* As in .db-attention, the icon lines up with the figures; text clears it. */
+  padding: var(--space-ms) 0.75rem var(--space-ms) calc(0.75rem + 17px);
   border-left: 3px solid var(--bar-fill);
   background: var(--color-primary-alpha);
   font-size: 0.8125rem;
   color: var(--text-secondary);
+}
+
+.db-conversions-offer svg {
+  position: absolute;
+  top: calc(var(--space-ms) + 3px);
+  left: calc(0.75rem - 3px);
 }
 
 .db-conversions-offer a {
