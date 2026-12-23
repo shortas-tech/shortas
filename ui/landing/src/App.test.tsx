@@ -14,7 +14,6 @@ test('renders the sections in buying order', () => {
     'how-it-works',
     'pricing',
     'faq',
-    'open-source',
     'closing',
   ]);
 });
@@ -24,6 +23,12 @@ test('every link to a section has a section to go to', () => {
   const anchors = Array.from(container.querySelectorAll('a[href^="#"]')).map((a) => a.getAttribute('href') as string);
   expect(anchors.length).toBeGreaterThan(0);
   anchors.forEach((href) => expect(container.querySelector(href)).not.toBeNull());
+});
+
+test('offers only the hosted service', () => {
+  const { container } = render(<App />);
+  expect(container).not.toHaveTextContent(/open.source|self-host|github|source code|MIT license/i);
+  expect(container.querySelector('a[href*="github.com"], a[href*="/deployment"]')).toBeNull();
 });
 
 test('makes no claims the product cannot back up', () => {

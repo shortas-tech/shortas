@@ -1,109 +1,81 @@
-.how-it-works {
-  background: var(--color-bg);
-}
-
-.steps-container {
+.steps {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 28px;
-  position: relative;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 32px 44px;
+  list-style: none;
 }
 
 .step {
-  position: relative;
+  padding-top: 20px;
+  border-top: 2px solid var(--color-rule);
+}
+
+.step-head {
   display: flex;
-}
-
-.step-card {
-  width: 100%;
-  background: #ffffff;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: 28px 24px;
-  box-shadow: var(--shadow-xs);
-  position: relative;
-  z-index: 1;
-  transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
-}
-
-.step-card:hover {
-  border-color: var(--color-border-strong);
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-md);
-}
-
-.step-header {
-  display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 20px;
   flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-bottom: 14px;
 }
 
 .step-number {
-  width: 40px;
-  height: 40px;
-  background: var(--color-text);
-  color: #ffffff;
-  border-radius: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.9rem;
-  font-weight: 700;
-  font-family: var(--font-mono);
-  flex-shrink: 0;
+  font-family: var(--font-display);
+  font-size: 2.4rem;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1;
 }
 
 .step-preview {
   font-family: var(--font-mono);
-  font-size: 0.725rem;
-  font-weight: 500;
+  font-size: 0.75rem;
   color: var(--color-primary);
-  background: var(--color-primary-soft);
-  padding: 4px 10px;
-  border-radius: 999px;
 }
 
-.step-title {
-  font-size: 1.1875rem;
-  font-weight: 700;
-  margin-bottom: 10px;
-  color: var(--color-text);
-  letter-spacing: -0.015em;
+.step h3 {
+  margin-bottom: 8px;
+  font-size: 1.15625rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
 }
 
-.step-description {
-  color: var(--color-text-secondary);
-  line-height: 1.6;
+.step p {
   font-size: 0.9375rem;
+  color: var(--color-text-secondary);
 }
 
-.step-connector {
-  position: absolute;
-  top: 48px;
-  right: -28px;
-  width: 28px;
-  height: 2px;
-  background: repeating-linear-gradient(
-    90deg,
-    var(--color-border-strong) 0,
-    var(--color-border-strong) 5px,
-    transparent 5px,
-    transparent 9px
-  );
-  z-index: 0;
+@media (max-width: 960px) {
+  .steps {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 22px;
+  }
 }
 
-/* Mobile Styles */
-@media (max-width: 860px) {
-  .steps-container {
-    grid-template-columns: 1fr;
-    gap: 18px;
+@media (max-width: 767px) {
+  .steps {
+    gap: 14px;
   }
 
-  .step-connector {
-    display: none;
+  .step {
+    padding-top: 12px;
+  }
+
+  .step-head {
+    margin-bottom: 6px;
+  }
+
+  .step-number {
+    font-size: 1.65rem;
+  }
+
+  .step h3 {
+    margin-bottom: 4px;
+    font-size: 1.03125rem;
+  }
+
+  .step p {
+    font-size: 0.875rem;
+    line-height: 1.48;
   }
 }

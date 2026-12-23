@@ -1,70 +1,67 @@
 .closing {
-  background: var(--color-bg);
-  padding-top: 32px;
-}
-
-.closing-card {
-  position: relative;
-  overflow: hidden;
-  text-align: center;
-  padding: 64px 44px;
-  background: linear-gradient(135deg, #ffffff 0%, #f8fafc 45%, #eff6ff 100%);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-md);
-}
-
-.closing-card::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 3px;
-  background: linear-gradient(90deg, var(--color-primary) 0%, #60a5fa 65%, var(--color-amber) 100%);
+  padding-top: 0;
 }
 
 .closing-inner {
-  position: relative;
-  z-index: 1;
-  max-width: 640px;
-  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) auto;
+  gap: 24px 48px;
+  align-items: center;
+  padding-top: 36px;
+  border-top: 2px solid var(--color-rule);
 }
 
 .closing-title {
-  font-size: clamp(1.75rem, 1.3rem + 1.4vw, 2.35rem);
+  margin-bottom: 10px;
+  font-size: clamp(1.7rem, 1.25rem + 1.5vw, 2.35rem);
   font-weight: 800;
-  letter-spacing: -0.025em;
-  line-height: 1.15;
-  color: var(--color-text);
-  margin-bottom: 14px;
+  letter-spacing: -0.03em;
+  line-height: 1.14;
 }
 
 .closing-subtitle {
-  font-size: 1.0625rem;
+  max-width: 52ch;
   color: var(--color-text-secondary);
-  margin-bottom: 32px;
-  line-height: 1.6;
 }
 
 .closing-actions {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
-  gap: 12px;
+  gap: 10px;
 }
 
-@media (max-width: 768px) {
-  .closing-card {
-    padding: 44px 24px;
-    border-radius: var(--radius-lg);
+@media (max-width: 960px) {
+  .closing-inner {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 767px) {
+  .closing-inner {
+    gap: 16px;
+    padding-top: 22px;
   }
 
+  .closing-title {
+    margin-bottom: 6px;
+    font-size: 1.5rem;
+  }
+
+  .closing-subtitle {
+    font-size: 0.90625rem;
+    line-height: 1.5;
+  }
+}
+
+@media (max-width: 520px) {
   .closing-actions {
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
   }
 
   .closing-actions .btn {
-    width: 100%;
+    padding: 10px 12px;
+    font-size: 0.875rem;
   }
 }

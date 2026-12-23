@@ -19,9 +19,9 @@ describe('Footer', () => {
     expect(brand).toHaveTextContent('shortas.');
   });
 
-  it('groups links by product, contact, documentation and open source', () => {
+  it('groups links by product, contact and documentation', () => {
     render(<Footer />);
-    ['Product', 'Contact', 'Documentation', 'Open source'].forEach((name) =>
+    ['Product', 'Contact', 'Documentation'].forEach((name) =>
       expect(screen.getByRole('heading', { name })).toBeInTheDocument()
     );
   });
@@ -30,14 +30,5 @@ describe('Footer', () => {
     window.__APP_ENV__ = { REACT_APP_SALES_EMAIL: 'hello@example.com' };
     render(<Footer />);
     expect(screen.getByRole('link', { name: 'hello@example.com' })).toHaveAttribute('href', 'mailto:hello@example.com');
-  });
-
-  it('links to the public repository, but not to Discussions', () => {
-    render(<Footer />);
-    const source = screen.getByRole('link', { name: /source code/i });
-    expect(source).toHaveAttribute('href', 'https://github.com/FlyingCow/shortas');
-    expect(source).toHaveAttribute('target', '_blank');
-    expect(source).toHaveAttribute('rel', 'noopener noreferrer');
-    expect(screen.queryByRole('link', { name: /discussions/i })).toBeNull();
   });
 });

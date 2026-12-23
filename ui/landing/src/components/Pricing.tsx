@@ -1,6 +1,7 @@
 import React from 'react';
 import './Pricing.css';
 import { ArrowRightIcon, CheckIcon, MinusIcon } from './Icons';
+import SectionHead from './SectionHead';
 import { getDashboardUrl, getSalesEmail } from '../config/runtimeEnv';
 
 interface PlanItem {
@@ -111,13 +112,11 @@ const Pricing: React.FC = () => {
   };
 
   return (
-    <section id="pricing" className="pricing section">
+    <section id="pricing" className="pricing section section-alt">
       <div className="container">
-        <span className="section-eyebrow">Pricing</span>
-        <h2 className="section-title">Hosted Shortas, ready when you are</h2>
-        <p className="section-subtitle">
+        <SectionHead eyebrow="Pricing" title="Hosted Shortas, ready when you are">
           Let us run Shortas for you. Start free and move up as your links and traffic grow.
-        </p>
+        </SectionHead>
 
         <div className="pricing-grid">
           {PRICING_OPTIONS.map((option) => (
@@ -182,11 +181,6 @@ const Pricing: React.FC = () => {
             </article>
           ))}
         </div>
-
-        <p className="pricing-self-host">
-          Prefer to run it yourself? Self-hosting the open-source edition is free under the MIT
-          license. <a href="#open-source">See what it includes</a>
-        </p>
       </div>
     </section>
   );

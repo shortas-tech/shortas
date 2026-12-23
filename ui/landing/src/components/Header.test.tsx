@@ -59,12 +59,4 @@ describe('Header', () => {
     fireEvent.click(screen.getByRole('link', { name }));
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
   });
-
-  it('links to GitHub with safe external attributes', () => {
-    render(<Header />);
-    const githubLink = screen.getByRole('link', { name: /view source on github/i });
-    expect(githubLink).toHaveAttribute('href', 'https://github.com/FlyingCow/shortas');
-    expect(githubLink).toHaveAttribute('target', '_blank');
-    expect(githubLink).toHaveAttribute('rel', 'noopener noreferrer');
-  });
 });

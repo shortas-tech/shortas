@@ -97,12 +97,6 @@ describe('Pricing', () => {
     expect(card('Pro')).toContainElement(badges[0]);
   });
 
-  it('points to self-hosting under the MIT license', () => {
-    render(<Pricing />);
-    expect(screen.getByText(/self-hosting the open-source edition is free under the mit license/i)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /see what it includes/i })).toHaveAttribute('href', '#open-source');
-  });
-
   it('offers no checkout', () => {
     render(<Pricing />);
     expect(screen.queryByRole('form')).not.toBeInTheDocument();

@@ -1,0 +1,4700 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Shortas — Know which links bring in sales</title>
+  <meta name="description" content="Put your campaigns on short links with your own domain, then see the clicks, conversions and revenue behind each one.">
+  <link rel="canonical" href="https://shortas.com/">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://shortas.com/">
+  <meta property="og:title" content="Shortas — Know which links bring in sales">
+  <meta property="og:description" content="Put your campaigns on short links with your own domain, then see the clicks, conversions and revenue behind each one.">
+  <meta property="og:image" content="https://shortas.com/og-image.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:url" content="https://shortas.com/">
+  <meta name="twitter:title" content="Shortas — Know which links bring in sales">
+  <meta name="twitter:description" content="Put your campaigns on short links with your own domain, then see the clicks, conversions and revenue behind each one.">
+  <meta name="twitter:image" content="https://shortas.com/og-image.png">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      /* Exact token names and values from context/src/index.css */
+      --color-bg: #ffffff;
+      --color-bg-secondary: #f8fafc;
+      --color-bg-subtle: #f1f5f9;
+      --color-bg-elevated: #ffffff;
+      --color-bg-elevated-hover: #f8fafc;
+
+      --color-border: #e2e8f0;
+      --color-border-strong: #cbd5e1;
+
+      --color-text: #0f172a;
+      --color-text-secondary: #475569;
+      --color-text-muted: #64748b;
+
+      --color-primary: #2563eb;
+      --color-primary-light: #3b82f6;
+      --color-primary-dark: #1d4ed8;
+      --color-primary-soft: rgba(37, 99, 235, 0.08);
+      --color-primary-ring: rgba(37, 99, 235, 0.22);
+
+      --color-amber: #f59e0b;
+      --color-amber-dark: #b45309;
+      --color-amber-soft: rgba(245, 158, 11, 0.12);
+
+      --color-emerald: #059669;
+      --color-emerald-light: #10b981;
+      --color-emerald-soft: rgba(16, 185, 129, 0.1);
+
+      --color-accent: #4f46e5;
+      --color-accent-soft: rgba(79, 70, 229, 0.09);
+
+      --gradient-brand: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+      --gradient-text: linear-gradient(125deg, #1d4ed8 0%, #2563eb 55%, #4f46e5 100%);
+
+      --radius-xs: 6px;
+      --radius-sm: 10px;
+      --radius-md: 14px;
+      --radius-lg: 20px;
+      --radius-xl: 24px;
+
+      --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+      --shadow-sm: 0 2px 8px -2px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+      --shadow-md: 0 12px 30px -10px rgba(15, 23, 42, 0.1), 0 4px 10px -4px rgba(15, 23, 42, 0.05);
+      --shadow-lg: 0 24px 60px -18px rgba(15, 23, 42, 0.14), 0 8px 20px -8px rgba(15, 23, 42, 0.06);
+      --shadow-glow: 0 12px 32px -8px rgba(37, 99, 235, 0.32), 0 2px 6px rgba(37, 99, 235, 0.18);
+
+      --font-display: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+      --font-mono: 'JetBrains Mono', 'SF Mono', 'Fira Code', Menlo, Monaco, Consolas, monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      scroll-padding-top: 76px;
+      overflow-x: clip;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      background: var(--color-bg);
+      color: var(--color-text);
+      font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+      overflow-x: clip;
+    }
+
+    h1, h2, h3, h4 {
+      font-family: var(--font-display);
+      color: var(--color-text);
+      text-wrap: balance;
+    }
+
+    code {
+      font-family: var(--font-mono);
+    }
+
+    a {
+      color: inherit;
+    }
+
+    button {
+      font-family: inherit;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--color-primary);
+      outline-offset: 2px;
+    }
+
+    .btn-brand:focus-visible {
+      outline-color: var(--color-text);
+    }
+
+    .logo:focus-visible,
+    .nav-link:focus-visible,
+    .icon-link:focus-visible,
+    .inline-link:focus-visible,
+    .conv-setup a:focus-visible,
+    .footer-col a:focus-visible {
+      border-radius: 4px;
+    }
+
+    ::selection {
+      background: rgba(37, 99, 235, 0.16);
+      color: var(--color-text);
+    }
+
+    .visually-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    .skip-link {
+      position: absolute;
+      top: -100px;
+      left: 16px;
+      z-index: 300;
+      padding: 10px 16px;
+      background: var(--color-text);
+      color: #ffffff;
+      font-weight: 600;
+      font-size: 0.875rem;
+      text-decoration: none;
+      border-radius: var(--radius-xs);
+    }
+
+    .skip-link:focus {
+      top: 12px;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Layout */
+    .container {
+      width: 100%;
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 0 28px;
+    }
+
+    .section {
+      padding: 104px 0;
+    }
+
+    .section-alt {
+      background: var(--color-bg-secondary);
+      border-top: 1px solid var(--color-border);
+      border-bottom: 1px solid var(--color-border);
+    }
+
+    /* Editorial Masthead Header (Left-aligned, ruled) */
+    .section-head {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+      gap: 20px 56px;
+      align-items: end;
+      margin-bottom: 44px;
+    }
+
+    .section-head-single {
+      max-width: 680px;
+      margin-bottom: 40px;
+    }
+
+    .section-eyebrow-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px 14px;
+      margin-bottom: 12px;
+    }
+
+    .section-eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--color-primary);
+    }
+
+    .section-title {
+      font-size: clamp(1.75rem, 1.25rem + 1.8vw, 2.55rem);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.12;
+      color: var(--color-text);
+    }
+
+    .section-subtitle {
+      font-size: 1.03125rem;
+      line-height: 1.62;
+      color: var(--color-text-secondary);
+      max-width: 52ch;
+    }
+
+    .section-head-single .section-subtitle {
+      margin-top: 12px;
+    }
+
+    /* Shared editorial tags */
+    .example-label {
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border: 1px solid var(--color-border-strong);
+      border-radius: 3px;
+      background: var(--color-bg);
+      color: var(--color-text-secondary);
+      font-family: var(--font-mono);
+      font-size: 0.6875rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .pro-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 9px;
+      border-radius: 3px;
+      background: var(--color-accent-soft);
+      border: 1px solid rgba(79, 70, 229, 0.2);
+      color: var(--color-accent);
+      font-family: var(--font-mono);
+      font-size: 0.71875rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 11px 20px;
+      border-radius: var(--radius-xs);
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.90625rem;
+      transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+      cursor: pointer;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+
+    .btn-primary {
+      background: var(--color-text);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover {
+      background: #1e293b;
+    }
+
+    .btn-brand {
+      background: var(--color-primary);
+      color: #ffffff;
+    }
+
+    .btn-brand:hover {
+      background: var(--color-primary-dark);
+    }
+
+    .btn-secondary {
+      background: var(--color-bg);
+      color: var(--color-text);
+      border-color: var(--color-border-strong);
+    }
+
+    .btn-secondary:hover {
+      background: var(--color-bg-secondary);
+      border-color: var(--color-text-muted);
+    }
+
+    .btn-large {
+      padding: 13px 24px;
+      font-size: 0.9375rem;
+    }
+
+    /* =====================================================================
+       HEADER
+       ===================================================================== */
+    .header {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(255, 255, 255, 0.96);
+      border-bottom: 1px solid var(--color-border);
+      transition: border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .header-scrolled {
+      border-bottom-color: var(--color-border-strong);
+      box-shadow: var(--shadow-xs);
+    }
+
+    .nav-wrapper {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 64px;
+      gap: 20px;
+    }
+
+    .logo {
+      font-family: var(--font-display);
+      font-size: 1.2rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      color: var(--color-text);
+      text-decoration: none;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      white-space: nowrap;
+    }
+
+    .logo svg {
+      flex-shrink: 0;
+      display: block;
+    }
+
+    .logo-dot {
+      color: var(--color-amber);
+    }
+
+    .nav {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex: 1;
+      justify-content: center;
+    }
+
+    .nav-link {
+      color: var(--color-text-secondary);
+      text-decoration: none;
+      font-size: 0.875rem;
+      font-weight: 500;
+      padding: 6px 12px;
+      border-radius: var(--radius-xs);
+      transition: color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .nav-link:hover {
+      color: var(--color-text);
+      background: var(--color-bg-subtle);
+    }
+
+    .nav-link-mobile-only {
+      display: none;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .header-cta {
+      padding: 8px 16px;
+      font-size: 0.84375rem;
+    }
+
+    .icon-link {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      border-radius: var(--radius-xs);
+      color: var(--color-text-secondary);
+      transition: color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .icon-link:hover {
+      color: var(--color-text);
+      background: var(--color-bg-subtle);
+    }
+
+    .mobile-menu-toggle {
+      display: none;
+      background: var(--color-bg);
+      border: 1px solid var(--color-border-strong);
+      border-radius: var(--radius-xs);
+      color: var(--color-text);
+      cursor: pointer;
+      width: 36px;
+      height: 36px;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .mobile-menu-toggle .icon-menu {
+      display: block;
+    }
+
+    .mobile-menu-toggle .icon-close {
+      display: none;
+    }
+
+    .mobile-menu-toggle[aria-expanded="true"] .icon-menu {
+      display: none;
+    }
+
+    .mobile-menu-toggle[aria-expanded="true"] .icon-close {
+      display: block;
+    }
+
+    /* =====================================================================
+       HERO — EDITORIAL MASTHEAD + WIDE RANKED LEDGER
+       ===================================================================== */
+    .hero {
+      padding: 68px 0 88px;
+      background: var(--color-bg);
+    }
+
+    .hero-masthead {
+      display: grid;
+      grid-template-columns: minmax(0, 1.28fr) minmax(0, 0.82fr);
+      gap: 28px 56px;
+      align-items: end;
+      margin-bottom: 48px;
+    }
+
+    .hero-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--color-text-secondary);
+      margin-bottom: 16px;
+    }
+
+    .hero-kicker-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--color-amber);
+      flex-shrink: 0;
+    }
+
+    .hero-title {
+      font-size: clamp(2.4rem, 1.65rem + 3vw, 4.1rem);
+      font-weight: 800;
+      line-height: 1.03;
+      letter-spacing: -0.04em;
+      color: var(--color-text);
+    }
+
+    .hero-title-accent {
+      color: var(--color-primary);
+    }
+
+    .hero-lead {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .hero-subtitle {
+      font-size: 1.0625rem;
+      line-height: 1.6;
+      color: var(--color-text-secondary);
+    }
+
+    .hero-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .hero-note {
+      font-size: 0.84375rem;
+      color: var(--color-text-muted);
+      line-height: 1.5;
+    }
+
+    /* Wide Ranked Sales Ledger */
+    .ledger {
+      border-top: 2px solid var(--color-text);
+      border-bottom: 2px solid var(--color-text);
+      background: var(--color-bg);
+    }
+
+    .ledger-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px 20px;
+      flex-wrap: wrap;
+      padding: 14px 0;
+      border-bottom: 1px solid var(--color-border-strong);
+    }
+
+    .ledger-meta {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 8px 14px;
+      min-width: 0;
+    }
+
+    .ledger-title {
+      font-family: var(--font-display);
+      font-size: 1.0625rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--color-text);
+    }
+
+    .ledger-path {
+      font-family: var(--font-mono);
+      font-size: 0.78125rem;
+      color: var(--color-text-muted);
+    }
+
+    .ledger-controls {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .ledger-total-badge {
+      font-family: var(--font-mono);
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: #047857;
+    }
+
+    .sort-group {
+      display: inline-flex;
+      border: 1px solid var(--color-border-strong);
+      border-radius: var(--radius-xs);
+      background: var(--color-bg-secondary);
+    }
+
+    .sort-btn {
+      position: relative;
+      border: none;
+      background: transparent;
+      color: var(--color-text-secondary);
+      font-size: 0.78125rem;
+      font-weight: 600;
+      padding: 6px 12px;
+      cursor: pointer;
+      transition: background-color 0.14s ease, color 0.14s ease;
+    }
+
+    .sort-btn:first-child {
+      border-radius: 5px 0 0 5px;
+    }
+
+    .sort-btn:last-child {
+      border-radius: 0 5px 5px 0;
+    }
+
+    .sort-btn + .sort-btn {
+      border-left: 1px solid var(--color-border-strong);
+    }
+
+    .sort-btn:hover {
+      color: var(--color-text);
+    }
+
+    .sort-btn:focus-visible {
+      z-index: 1;
+    }
+
+    .sort-btn.is-active {
+      background: var(--color-text);
+      color: #ffffff;
+    }
+
+    /* Ranked Table */
+    .ledger-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .ledger-table thead th {
+      font-family: var(--font-mono);
+      font-size: 0.71875rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--color-text-muted);
+      padding: 11px 12px;
+      border-bottom: 1px solid var(--color-border);
+      text-align: left;
+      white-space: nowrap;
+    }
+
+    .ledger-table thead th:first-child {
+      padding-left: 4px;
+      width: 44px;
+    }
+
+    .ledger-table thead th.num {
+      text-align: right;
+    }
+
+    .ledger-table thead th:last-child {
+      padding-right: 4px;
+    }
+
+    .ledger-table thead th.is-sorted {
+      color: var(--color-text);
+    }
+
+    .ledger-row {
+      border-bottom: 1px solid var(--color-border);
+      transition: background-color 0.14s ease;
+      cursor: pointer;
+    }
+
+    .ledger-row:last-child {
+      border-bottom: none;
+    }
+
+    .ledger-row:hover {
+      background: var(--color-bg-secondary);
+    }
+
+    .ledger-row.is-selected {
+      background: var(--color-primary-soft);
+    }
+
+    .ledger-row td {
+      padding: 16px 12px;
+      vertical-align: middle;
+    }
+
+    .ledger-row td:first-child {
+      padding-left: 4px;
+    }
+
+    .ledger-row td:last-child {
+      padding-right: 4px;
+    }
+
+    .ledger-rank {
+      font-family: var(--font-mono);
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--color-text-muted);
+    }
+
+    .ledger-row-trigger {
+      background: none;
+      border: none;
+      padding: 2px 0;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 4px 10px;
+      width: 100%;
+      border-radius: 3px;
+    }
+
+    .ledger-row-trigger:focus-visible {
+      outline: 2px solid var(--color-primary);
+      outline-offset: 3px;
+    }
+
+    .ledger-url {
+      font-family: var(--font-mono);
+      font-size: 0.90625rem;
+      font-weight: 600;
+      color: var(--color-primary);
+      overflow-wrap: anywhere;
+    }
+
+    .ledger-domain {
+      color: var(--color-text-muted);
+      font-weight: 400;
+    }
+
+    .ledger-channel {
+      font-family: var(--font-mono);
+      font-size: 0.71875rem;
+      font-weight: 500;
+      color: var(--color-text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .ledger-num-cell {
+      text-align: right;
+    }
+
+    .ledger-metric-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 5px;
+    }
+
+    .ledger-clicks-val {
+      font-family: var(--font-display);
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: var(--color-text);
+      line-height: 1.1;
+    }
+
+    .ledger-conv-val {
+      font-family: var(--font-display);
+      font-size: 1.125rem;
+      font-weight: 700;
+      color: var(--color-text);
+      line-height: 1.1;
+    }
+
+    .ledger-sub-val {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--color-text-muted);
+    }
+
+    .ledger-rpc-val {
+      font-family: var(--font-mono);
+      font-size: 0.9375rem;
+      font-weight: 600;
+      color: var(--color-text-secondary);
+    }
+
+    .ledger-rev-val {
+      font-family: var(--font-display);
+      font-size: 1.45rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--color-emerald);
+      line-height: 1.1;
+    }
+
+    .ledger-bar-track {
+      width: 112px;
+      height: 5px;
+      background: var(--color-bg-subtle);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .ledger-bar-clicks {
+      height: 100%;
+      background: var(--color-primary);
+      border-radius: 2px;
+      transition: width 0.25s ease;
+    }
+
+    .ledger-bar-revenue {
+      height: 100%;
+      background: var(--color-emerald);
+      border-radius: 2px;
+      transition: width 0.25s ease;
+    }
+
+    .ledger-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px 24px;
+      flex-wrap: wrap;
+      padding: 13px 4px;
+      border-top: 1px solid var(--color-border-strong);
+      background: var(--color-bg-secondary);
+      font-size: 0.84375rem;
+    }
+
+    .ledger-foot-detail {
+      color: var(--color-text-secondary);
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px 14px;
+    }
+
+    .ledger-foot-detail code {
+      color: var(--color-text);
+      font-weight: 600;
+      font-size: 0.8125rem;
+    }
+
+    .ledger-foot-detail strong {
+      color: var(--color-text);
+    }
+
+    .ledger-insight {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
+      color: var(--color-text);
+    }
+
+    .hero-strip {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px 32px;
+      margin-top: 22px;
+    }
+
+    .hero-strip-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.875rem;
+      font-weight: 500;
+      color: var(--color-text-secondary);
+    }
+
+    .hero-strip-item svg {
+      color: var(--color-primary);
+      flex-shrink: 0;
+    }
+
+    /* =====================================================================
+       CONVERSION TRACKING — RULED POINTS + FUNNEL STATEMENT
+       ===================================================================== */
+    .conv-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+      gap: 44px 64px;
+      align-items: start;
+    }
+
+    .ruled-points {
+      list-style: none;
+      border-top: 1px solid var(--color-border-strong);
+    }
+
+    .ruled-point {
+      display: grid;
+      grid-template-columns: 32px minmax(0, 1fr);
+      gap: 14px;
+      padding: 18px 0;
+      border-bottom: 1px solid var(--color-border);
+    }
+
+    .ruled-num {
+      font-family: var(--font-mono);
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--color-text-muted);
+      padding-top: 3px;
+    }
+
+    .ruled-point h3 {
+      font-size: 1.0625rem;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      margin-bottom: 4px;
+    }
+
+    .ruled-point p {
+      font-size: 0.9375rem;
+      color: var(--color-text-secondary);
+      line-height: 1.58;
+    }
+
+    .conv-setup {
+      margin-top: 20px;
+      font-size: 0.90625rem;
+      color: var(--color-text-secondary);
+      line-height: 1.6;
+    }
+
+    .conv-setup a,
+    .inline-link {
+      color: var(--color-primary);
+      font-weight: 600;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .conv-setup a:hover,
+    .inline-link:hover {
+      color: var(--color-primary-dark);
+    }
+
+    .conv-actions {
+      margin-top: 18px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    /* Funnel Statement (ruled, no card box) */
+    .funnel-sheet {
+      border-top: 2px solid var(--color-text);
+      border-bottom: 1px solid var(--color-border-strong);
+      background: var(--color-bg);
+      padding: 20px 24px 22px;
+    }
+
+    .funnel-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .funnel-link {
+      font-family: var(--font-mono);
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--color-primary);
+      overflow-wrap: anywhere;
+      display: block;
+    }
+
+    .funnel-delta {
+      font-family: var(--font-mono);
+      font-size: 0.78125rem;
+      font-weight: 600;
+      color: #047857;
+      margin-top: 2px;
+      display: block;
+    }
+
+    .underline-tabs {
+      display: flex;
+      gap: 4px;
+      border-bottom: 1px solid var(--color-border);
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+
+    .underline-tab {
+      border: none;
+      border-bottom: 2px solid transparent;
+      background: transparent;
+      color: var(--color-text-secondary);
+      font-size: 0.8125rem;
+      font-weight: 600;
+      padding: 8px 12px;
+      margin-bottom: -1px;
+      cursor: pointer;
+      transition: color 0.14s ease, border-color 0.14s ease;
+    }
+
+    .underline-tab:hover {
+      color: var(--color-text);
+    }
+
+    .underline-tab:focus-visible {
+      outline: 2px solid var(--color-primary);
+      outline-offset: -2px;
+      border-radius: 3px;
+    }
+
+    .underline-tab.is-active {
+      color: var(--color-text);
+      border-bottom-color: var(--color-primary);
+    }
+
+    .funnel-steps {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .funnel-step-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 6px;
+    }
+
+    .funnel-step-label {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 4px 10px;
+      min-width: 0;
+    }
+
+    .funnel-step-idx {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--color-text-muted);
+      font-weight: 600;
+    }
+
+    .funnel-step-name {
+      font-weight: 600;
+      font-size: 0.9375rem;
+      color: var(--color-text);
+    }
+
+    .funnel-step-time {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--color-text-muted);
+    }
+
+    .funnel-step-nums {
+      flex-shrink: 0;
+      text-align: right;
+    }
+
+    .funnel-step-count {
+      font-family: var(--font-display);
+      font-weight: 800;
+      font-size: 1.0625rem;
+      color: var(--color-text);
+    }
+
+    .funnel-step-share {
+      font-family: var(--font-mono);
+      font-size: 0.78125rem;
+      color: var(--color-text-muted);
+      margin-left: 6px;
+    }
+
+    .funnel-track {
+      height: 7px;
+      background: var(--color-bg-subtle);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .funnel-fill {
+      height: 100%;
+      border-radius: 2px;
+      transition: width 0.28s ease;
+    }
+
+    .funnel-fill-0 { background: var(--color-primary); }
+    .funnel-fill-1 { background: var(--color-accent); }
+    .funnel-fill-2 { background: var(--color-emerald); }
+
+    .funnel-totals {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 20px;
+      margin-top: 22px;
+      padding-top: 18px;
+      border-top: 1px solid var(--color-border-strong);
+    }
+
+    .funnel-total dt {
+      font-family: var(--font-mono);
+      font-size: 0.71875rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--color-text-muted);
+      margin-bottom: 4px;
+    }
+
+    .funnel-total dd {
+      font-family: var(--font-display);
+      font-size: 1.75rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.1;
+      color: var(--color-text);
+    }
+
+    .funnel-total-rev dd {
+      color: var(--color-emerald);
+    }
+
+    .funnel-total-sub {
+      display: block;
+      margin-top: 4px;
+      font-size: 0.78125rem;
+      color: var(--color-text-muted);
+    }
+
+    /* =====================================================================
+       AGENCIES — WORKSPACE REGISTER LEDGER (360px safe)
+       ===================================================================== */
+    .agency-register {
+      border-top: 2px solid var(--color-text);
+      border-bottom: 1px solid var(--color-border-strong);
+      margin-bottom: 44px;
+    }
+
+    .agency-register-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px 16px;
+      flex-wrap: wrap;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--color-border);
+    }
+
+    .agency-active-name {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-display);
+      font-size: 0.9375rem;
+      font-weight: 700;
+      color: var(--color-text);
+    }
+
+    .agency-active-name svg {
+      color: var(--color-primary);
+      flex-shrink: 0;
+    }
+
+    .agency-scope-note {
+      font-size: 0.8125rem;
+      color: var(--color-text-muted);
+      margin-right: auto;
+    }
+
+    .agency-mobile-controls {
+      display: none;
+    }
+
+    .agency-mobile-ws-pills {
+      display: none;
+    }
+
+    .agency-register-body {
+      display: grid;
+      grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+    }
+
+    .agency-ws-col {
+      padding: 18px 28px 18px 0;
+      border-right: 1px solid var(--color-border);
+      min-width: 0;
+    }
+
+    .agency-members-col {
+      padding: 18px 0 18px 28px;
+      min-width: 0;
+    }
+
+    .register-label {
+      font-family: var(--font-mono);
+      font-size: 0.71875rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--color-text-muted);
+      margin-bottom: 10px;
+    }
+
+    .agency-ws-list {
+      display: flex;
+      flex-direction: column;
+      border-top: 1px solid var(--color-border);
+    }
+
+    .agency-ws-btn {
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid var(--color-border);
+      border-left: 3px solid transparent;
+      padding: 12px 12px 12px 14px;
+      cursor: pointer;
+      transition: background-color 0.14s ease, border-left-color 0.14s ease;
+    }
+
+    .agency-ws-btn:hover {
+      background: var(--color-bg-secondary);
+    }
+
+    .agency-ws-btn:focus-visible {
+      outline: 2px solid var(--color-primary);
+      outline-offset: -2px;
+    }
+
+    .agency-ws-btn.is-active {
+      background: var(--color-primary-soft);
+      border-left-color: var(--color-primary);
+    }
+
+    .agency-ws-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 3px;
+    }
+
+    .agency-ws-name {
+      font-family: var(--font-display);
+      font-size: 0.96875rem;
+      font-weight: 700;
+      color: var(--color-text);
+    }
+
+    .agency-ws-meta {
+      font-family: var(--font-mono);
+      font-size: 0.71875rem;
+      color: var(--color-text-muted);
+      flex-shrink: 0;
+    }
+
+    .agency-ws-desc {
+      display: block;
+      font-size: 0.84375rem;
+      color: var(--color-text-secondary);
+      line-height: 1.45;
+    }
+
+    .agency-members-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px 16px;
+      flex-wrap: wrap;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--color-border);
+      margin-bottom: 2px;
+    }
+
+    .agency-members-title {
+      font-family: var(--font-display);
+      font-size: 0.96875rem;
+      font-weight: 700;
+      color: var(--color-text);
+    }
+
+    .agency-members-note {
+      font-size: 0.78125rem;
+      color: var(--color-text-muted);
+    }
+
+    .member-list {
+      list-style: none;
+    }
+
+    .member-row {
+      display: grid;
+      grid-template-columns: 28px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--color-border);
+    }
+
+    .member-avatar {
+      width: 28px;
+      height: 28px;
+      border-radius: 4px;
+      background: var(--color-bg-subtle);
+      color: var(--color-text-secondary);
+      font-family: var(--font-mono);
+      font-size: 0.6875rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .member-info {
+      min-width: 0;
+    }
+
+    .member-email {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 0.78125rem;
+      color: var(--color-text);
+      overflow-wrap: anywhere;
+      word-break: break-word;
+      line-height: 1.35;
+    }
+
+    .member-joined {
+      display: block;
+      font-size: 0.75rem;
+      color: var(--color-text-muted);
+    }
+
+    .role-tag {
+      font-family: var(--font-mono);
+      font-size: 0.6875rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 3px;
+      white-space: nowrap;
+    }
+
+    .role-tag.is-owner {
+      background: var(--color-bg-subtle);
+      color: var(--color-text);
+    }
+
+    .role-tag.is-admin {
+      background: var(--color-primary-soft);
+      color: var(--color-primary);
+    }
+
+    .role-tag.is-user {
+      background: var(--color-amber-soft);
+      color: var(--color-amber-dark);
+    }
+
+    .role-tag.is-pending {
+      border: 1px dashed var(--color-border-strong);
+      color: var(--color-text-secondary);
+      background: var(--color-bg-secondary);
+    }
+
+    .agency-pending {
+      margin-top: 14px;
+    }
+
+    .agency-pending .member-row {
+      border-bottom: none;
+      padding-bottom: 2px;
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    /* Three Ruled Pillars (No cards) */
+    .pillars-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 28px 36px;
+    }
+
+    .pillar {
+      border-top: 1px solid var(--color-border-strong);
+      padding-top: 18px;
+    }
+
+    .pillar-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+      color: var(--color-primary);
+    }
+
+    .pillar h3 {
+      font-size: 1.03125rem;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      color: var(--color-text);
+    }
+
+    .pillar p {
+      font-size: 0.90625rem;
+      color: var(--color-text-secondary);
+      line-height: 1.58;
+    }
+
+    /* =====================================================================
+       FEATURES — THE RULED INDEX (Name on left, what you can do on right)
+       ===================================================================== */
+    .feature-index {
+      list-style: none;
+      border-top: 2px solid var(--color-text);
+    }
+
+    .feature-row {
+      display: grid;
+      grid-template-columns: minmax(0, 0.38fr) minmax(0, 0.62fr);
+      gap: 14px 48px;
+      padding: 24px 0;
+      border-bottom: 1px solid var(--color-border-strong);
+      align-items: start;
+    }
+
+    .feature-name-col {
+      min-width: 0;
+    }
+
+    .feature-heading {
+      margin: 0;
+      font-size: inherit;
+      font-weight: inherit;
+    }
+
+    .feature-toggle {
+      width: 100%;
+      background: none;
+      border: none;
+      padding: 0;
+      text-align: left;
+      display: flex;
+      align-items: baseline;
+      gap: 14px;
+      color: inherit;
+      cursor: default;
+      pointer-events: none;
+      border-radius: 3px;
+    }
+
+    .feature-chevron {
+      display: none;
+      color: var(--color-text-muted);
+      flex-shrink: 0;
+      margin-left: auto;
+      align-self: center;
+      transition: transform 0.18s ease, color 0.18s ease;
+    }
+
+    .feature-idx {
+      font-family: var(--font-mono);
+      font-size: 0.78125rem;
+      font-weight: 600;
+      color: var(--color-text-muted);
+      flex-shrink: 0;
+    }
+
+    .feature-name {
+      font-family: var(--font-display);
+      font-size: 1.15625rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--color-text);
+      line-height: 1.25;
+      text-wrap: balance;
+    }
+
+    .feature-desc-col {
+      min-width: 0;
+    }
+
+    .feature-desc {
+      font-size: 0.96875rem;
+      line-height: 1.62;
+      color: var(--color-text-secondary);
+    }
+
+    .feature-specs {
+      margin-top: 10px;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--color-text-muted);
+      line-height: 1.5;
+    }
+
+    /* Compact inline interactive specimens inside Ruled Index */
+    .inline-specimen {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px dashed var(--color-border-strong);
+    }
+
+    .specimen-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 12px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+
+    .specimen-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .specimen-pill {
+      padding: 4px 10px;
+      border: 1px solid var(--color-border-strong);
+      border-radius: 4px;
+      background: var(--color-bg);
+      color: var(--color-text-secondary);
+      font-size: 0.75rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+    }
+
+    .specimen-pill:hover:not(.is-active) {
+      color: var(--color-text);
+      border-color: var(--color-text-muted);
+    }
+
+    .specimen-pill.is-active {
+      background: var(--color-text);
+      border-color: var(--color-text);
+      color: #ffffff;
+    }
+
+    .route-readout {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px 10px;
+      padding: 9px 12px;
+      background: var(--color-bg);
+      border: 1px solid var(--color-border);
+      font-family: var(--font-mono);
+      font-size: 0.78125rem;
+    }
+
+    .route-match-tag {
+      color: #047857;
+      font-weight: 700;
+    }
+
+    .route-cond {
+      color: var(--color-text-secondary);
+    }
+
+    .route-dest {
+      color: var(--color-primary);
+      font-weight: 600;
+      overflow-wrap: anywhere;
+    }
+
+    /* Inline QR specimen */
+    .qr-specimen {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px 24px;
+      flex-wrap: wrap;
+    }
+
+    .qr-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .qr-control-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .qr-swatches {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .qr-swatch {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 2px solid #ffffff;
+      box-shadow: 0 0 0 1px var(--color-border-strong);
+      cursor: pointer;
+    }
+
+    .qr-swatch.is-active {
+      box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px var(--color-primary);
+    }
+
+    .qr-swatch:focus-visible {
+      outline: 2px solid var(--color-primary);
+      outline-offset: 3px;
+    }
+
+    .qr-ecc {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--color-text-muted);
+    }
+
+    .qr-preview-box {
+      width: 96px;
+      height: 96px;
+      padding: 6px;
+      background: #ffffff;
+      border: 1px solid var(--color-border-strong);
+      flex-shrink: 0;
+    }
+
+    .qr-preview-box svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* =====================================================================
+       AI ASSISTANTS — EDITORIAL SPLIT + RULED TRANSCRIPT
+       ===================================================================== */
+    .ai-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+      gap: 40px 64px;
+      align-items: start;
+    }
+
+    .ai-copy .section-title {
+      margin-bottom: 14px;
+    }
+
+    .ai-copy .section-subtitle {
+      margin-bottom: 24px;
+    }
+
+    .ai-actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 24px;
+    }
+
+    .ai-clients-bar {
+      padding-top: 16px;
+      border-top: 1px solid var(--color-border);
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 6px 14px;
+    }
+
+    .ai-clients-label {
+      font-family: var(--font-mono);
+      font-size: 0.71875rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--color-text-muted);
+    }
+
+    .ai-clients-list {
+      list-style: none;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 14px;
+      font-family: var(--font-mono);
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--color-text);
+    }
+
+    /* Ruled MCP Transcript */
+    .transcript {
+      border-top: 2px solid var(--color-text);
+      border-bottom: 1px solid var(--color-border-strong);
+      background: var(--color-bg-secondary);
+      padding: 18px 22px 20px;
+    }
+
+    .transcript-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--color-border);
+      margin-bottom: 16px;
+    }
+
+    .transcript-meta {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .transcript-tag {
+      font-family: var(--font-mono);
+      font-size: 0.71875rem;
+      color: var(--color-text-muted);
+    }
+
+    .transcript-body {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .transcript-entry {
+      display: grid;
+      grid-template-columns: 74px minmax(0, 1fr);
+      gap: 12px;
+      align-items: baseline;
+    }
+
+    .transcript-role {
+      font-family: var(--font-mono);
+      font-size: 0.6875rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--color-text-muted);
+    }
+
+    .transcript-prompt {
+      font-size: 0.9375rem;
+      font-weight: 600;
+      color: var(--color-text);
+      border-left: 2px solid var(--color-primary);
+      padding-left: 12px;
+      line-height: 1.5;
+    }
+
+    .transcript-tool {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 0.78125rem;
+      color: var(--color-text-secondary);
+      padding: 6px 0;
+      border-top: 1px dashed var(--color-border-strong);
+      border-bottom: 1px dashed var(--color-border-strong);
+    }
+
+    .transcript-tool-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--color-amber);
+    }
+
+    .transcript-tool-status {
+      color: #047857;
+      font-weight: 700;
+    }
+
+    .transcript-reply {
+      font-size: 0.9375rem;
+      color: var(--color-text-secondary);
+      line-height: 1.58;
+    }
+
+    .transcript-reply code {
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--color-primary);
+      background: var(--color-primary-soft);
+      padding: 1px 5px;
+      border-radius: 3px;
+    }
+
+    /* =====================================================================
+       HOW IT WORKS — THREE GENEROUS NUMERAL COLUMNS
+       ===================================================================== */
+    .steps-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 32px 44px;
+      list-style: none;
+    }
+
+    .step-item {
+      border-top: 2px solid var(--color-text);
+      padding-top: 20px;
+    }
+
+    .step-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .step-num {
+      font-family: var(--font-display);
+      font-size: 2.4rem;
+      font-weight: 800;
+      letter-spacing: -0.04em;
+      line-height: 1;
+      color: var(--color-text);
+    }
+
+    .step-tag {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--color-primary);
+      font-weight: 500;
+    }
+
+    .step-title {
+      font-size: 1.15625rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 8px;
+    }
+
+    .step-desc {
+      font-size: 0.9375rem;
+      color: var(--color-text-secondary);
+      line-height: 1.6;
+    }
+
+    /* =====================================================================
+       PRICING — BOXES RESERVED FOR PRICING
+       ===================================================================== */
+    .pricing-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 24px;
+      align-items: stretch;
+    }
+
+    .pricing-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      background: var(--color-bg);
+      border: 1px solid var(--color-border-strong);
+      border-radius: var(--radius-md);
+      padding: 32px 26px 26px;
+      box-shadow: var(--shadow-xs);
+    }
+
+    .pricing-card-popular {
+      border: 2px solid var(--color-primary);
+      box-shadow: var(--shadow-md);
+    }
+
+    .pricing-badge {
+      position: absolute;
+      top: -12px;
+      left: 24px;
+      padding: 3px 10px;
+      border-radius: 4px;
+      background: var(--color-primary);
+      color: #ffffff;
+      font-family: var(--font-mono);
+      font-size: 0.6875rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .pricing-name {
+      font-size: 1.125rem;
+      font-weight: 800;
+      letter-spacing: -0.015em;
+      margin-bottom: 10px;
+    }
+
+    .pricing-price {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .pricing-amount {
+      font-family: var(--font-display);
+      font-size: 2.25rem;
+      font-weight: 800;
+      letter-spacing: -0.035em;
+      line-height: 1.08;
+      color: var(--color-text);
+    }
+
+    .pricing-period {
+      font-size: 0.90625rem;
+      font-weight: 500;
+      color: var(--color-text-muted);
+    }
+
+    .pricing-description {
+      font-size: 0.90625rem;
+      color: var(--color-text-secondary);
+      line-height: 1.55;
+      min-height: 44px;
+    }
+
+    .pricing-divider {
+      height: 1px;
+      background: var(--color-border);
+      margin: 20px 0;
+    }
+
+    .pricing-items {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 26px;
+      flex: 1;
+    }
+
+    .pricing-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: 0.90625rem;
+      line-height: 1.45;
+      color: var(--color-text);
+    }
+
+    .pricing-item-excluded {
+      color: var(--color-text-muted);
+    }
+
+    .pricing-check {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    .pricing-check-yes {
+      color: var(--color-primary);
+    }
+
+    .pricing-card-popular .pricing-check-yes {
+      color: var(--color-emerald);
+    }
+
+    .pricing-check-no {
+      color: var(--color-text-muted);
+    }
+
+    .pricing-cta {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .pricing-cta .btn {
+      width: 100%;
+    }
+
+    .pricing-note {
+      font-size: 0.78125rem;
+      color: var(--color-text-muted);
+      text-align: center;
+      line-height: 1.45;
+    }
+
+    .pricing-email {
+      font-family: var(--font-mono);
+      color: var(--color-text);
+      font-weight: 600;
+      user-select: all;
+      overflow-wrap: anywhere;
+    }
+
+    .pricing-self-host {
+      margin-top: 28px;
+      padding-top: 20px;
+      border-top: 1px solid var(--color-border);
+      font-size: 0.90625rem;
+      color: var(--color-text-secondary);
+    }
+
+    /* =====================================================================
+       FAQ — RULED ACCORDION
+       ===================================================================== */
+    .faq-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 0.72fr) minmax(0, 1.28fr);
+      gap: 32px 64px;
+      align-items: start;
+    }
+
+    .faq-intro {
+      position: sticky;
+      top: 88px;
+    }
+
+    .faq-intro .section-title {
+      margin-bottom: 12px;
+    }
+
+    .faq-list {
+      border-top: 2px solid var(--color-text);
+    }
+
+    .faq-item {
+      border-bottom: 1px solid var(--color-border-strong);
+    }
+
+    .faq-item summary {
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 18px 4px;
+      font-family: var(--font-display);
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--color-text);
+      cursor: pointer;
+    }
+
+    .faq-item summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .faq-item summary:hover {
+      color: var(--color-primary);
+    }
+
+    .faq-item summary:focus-visible {
+      outline: 2px solid var(--color-primary);
+      outline-offset: -2px;
+      border-radius: 4px;
+    }
+
+    .faq-chevron {
+      color: var(--color-text-muted);
+      flex-shrink: 0;
+      transition: transform 0.18s ease, color 0.18s ease;
+    }
+
+    .faq-item[open] .faq-chevron {
+      transform: rotate(180deg);
+      color: var(--color-primary);
+    }
+
+    .faq-answer {
+      padding: 0 4px 20px;
+      color: var(--color-text-secondary);
+      font-size: 0.9375rem;
+      line-height: 1.65;
+      max-width: 64ch;
+    }
+
+    /* =====================================================================
+       OPEN SOURCE — EDITORIAL BAND
+       ===================================================================== */
+    .open-source {
+      padding: 76px 0;
+      border-bottom: 1px solid var(--color-border);
+    }
+
+    .open-source-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1.2fr) auto;
+      gap: 28px 56px;
+      align-items: center;
+    }
+
+    .license-tag {
+      font-family: var(--font-mono);
+      font-size: 0.71875rem;
+      font-weight: 600;
+      color: var(--color-text-secondary);
+      border: 1px solid var(--color-border-strong);
+      padding: 2px 8px;
+      border-radius: 3px;
+    }
+
+    .open-source .section-title {
+      font-size: clamp(1.55rem, 1.2rem + 1.1vw, 2.05rem);
+      margin-bottom: 10px;
+    }
+
+    .open-source-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-width: 204px;
+    }
+
+    /* =====================================================================
+       CLOSING CTA — EDITORIAL FINALE
+       ===================================================================== */
+    .closing {
+      padding: 84px 0;
+    }
+
+    .closing-inner {
+      border-top: 2px solid var(--color-text);
+      padding-top: 36px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.2fr) auto;
+      gap: 24px 48px;
+      align-items: center;
+    }
+
+    .closing-title {
+      font-size: clamp(1.7rem, 1.25rem + 1.5vw, 2.35rem);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.14;
+      margin-bottom: 10px;
+    }
+
+    .closing-subtitle {
+      font-size: 1rem;
+      color: var(--color-text-secondary);
+      max-width: 52ch;
+    }
+
+    .closing-actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* =====================================================================
+       FOOTER
+       ===================================================================== */
+    .footer {
+      background: var(--color-bg-secondary);
+      border-top: 1px solid var(--color-border);
+      padding: 64px 0 32px;
+    }
+
+    .footer-grid {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr 1fr 1fr;
+      gap: 36px 40px;
+      margin-bottom: 40px;
+    }
+
+    .footer-brand {
+      max-width: 300px;
+    }
+
+    .footer-logo h3 {
+      font-family: var(--font-display);
+      font-size: 1.25rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      margin-bottom: 10px;
+      white-space: nowrap;
+    }
+
+    .footer-logo svg {
+      flex-shrink: 0;
+      display: block;
+    }
+
+    .footer-logo-dot {
+      color: var(--color-amber);
+    }
+
+    .footer-tagline {
+      font-size: 0.90625rem;
+      color: var(--color-text-secondary);
+      line-height: 1.58;
+      margin-bottom: 18px;
+    }
+
+    .footer-col h4 {
+      font-family: var(--font-mono);
+      font-size: 0.71875rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--color-text);
+      margin-bottom: 12px;
+    }
+
+    .footer-col ul {
+      list-style: none;
+    }
+
+    .footer-col li {
+      margin-bottom: 8px;
+    }
+
+    .footer-col a {
+      font-size: 0.875rem;
+      color: var(--color-text-secondary);
+      text-decoration: none;
+      transition: color 0.14s ease;
+    }
+
+    .footer-col a:hover {
+      color: var(--color-primary);
+    }
+
+    .footer-bottom {
+      padding-top: 20px;
+      border-top: 1px solid var(--color-border);
+      font-size: 0.84375rem;
+      color: var(--color-text-muted);
+    }
+
+    /* =====================================================================
+       RESPONSIVE BREAKPOINTS (1440px down to 360px, zero sideways scroll)
+       ===================================================================== */
+    @media (max-width: 960px) {
+      .hero-masthead,
+      .section-head,
+      .conv-grid,
+      .ai-grid,
+      .faq-grid,
+      .open-source-row,
+      .closing-inner {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .hero-masthead {
+        gap: 20px;
+        margin-bottom: 36px;
+      }
+
+      .section-head {
+        gap: 12px;
+        margin-bottom: 32px;
+      }
+
+      .agency-register-body {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .agency-ws-col {
+        padding: 16px 0;
+        border-right: none;
+        border-bottom: 1px solid var(--color-border);
+      }
+
+      .agency-members-col {
+        padding: 16px 0;
+      }
+
+      .agency-scope-note {
+        display: none;
+      }
+
+      .pillars-grid,
+      .steps-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 22px;
+      }
+
+      .pricing-grid {
+        grid-template-columns: minmax(0, 1fr);
+        max-width: 460px;
+      }
+
+      .pricing-description {
+        min-height: 0;
+      }
+
+      .faq-intro {
+        position: static;
+      }
+
+      .open-source-actions {
+        flex-direction: row;
+        flex-wrap: wrap;
+        min-width: 0;
+      }
+    }
+
+    @media (max-width: 900px) {
+      .nav {
+        position: fixed;
+        top: 64px;
+        left: 0;
+        right: 0;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 2px;
+        background: var(--color-bg);
+        border-bottom: 1px solid var(--color-border-strong);
+        box-shadow: var(--shadow-md);
+        padding: 10px 20px 18px;
+        transform: translateY(-8px);
+        opacity: 0;
+        pointer-events: none;
+        visibility: hidden;
+        transition: opacity 0.18s ease, transform 0.18s ease, visibility 0.18s ease;
+      }
+
+      .nav.nav-open {
+        transform: translateY(0);
+        opacity: 1;
+        pointer-events: auto;
+        visibility: visible;
+      }
+
+      .nav-link {
+        width: 100%;
+        padding: 11px 8px;
+      }
+
+      .nav-link-mobile-only {
+        display: block;
+      }
+
+      .header-actions .icon-link {
+        display: none;
+      }
+
+      .mobile-menu-toggle {
+        display: inline-flex;
+      }
+    }
+
+    @media (max-width: 767px) {
+      .container {
+        padding: 0 18px;
+      }
+
+      .section {
+        padding: 36px 0;
+      }
+
+      .hero {
+        padding: 24px 0 36px;
+      }
+
+      .open-source,
+      .closing {
+        padding: 32px 0;
+      }
+
+      .footer {
+        padding: 32px 0 20px;
+      }
+
+      .hero-masthead {
+        gap: 14px;
+        margin-bottom: 22px;
+      }
+
+      .hero-kicker {
+        margin-bottom: 10px;
+      }
+
+      .hero-title {
+        font-size: 2.05rem;
+      }
+
+      .hero-lead {
+        gap: 12px;
+      }
+
+      .hero-subtitle {
+        font-size: 0.96875rem;
+        line-height: 1.5;
+      }
+
+      .section-head {
+        gap: 8px;
+        margin-bottom: 20px;
+      }
+
+      .section-eyebrow-row {
+        margin-bottom: 8px;
+      }
+
+      .section-title {
+        font-size: 1.55rem;
+        line-height: 1.15;
+      }
+
+      .section-subtitle {
+        font-size: 0.9375rem;
+        line-height: 1.5;
+      }
+
+      /* Mobile stacked ledger rows — clean 2-row grid, zero overflow at 360px */
+      .ledger-bar {
+        padding: 10px 0;
+        gap: 8px 12px;
+      }
+
+      .ledger-table thead {
+        display: none;
+      }
+
+      .ledger-table,
+      .ledger-table tbody {
+        display: block;
+        width: 100%;
+      }
+
+      .ledger-row {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 6px 8px;
+        padding: 10px 4px;
+      }
+
+      .ledger-row td {
+        padding: 0;
+        display: block;
+      }
+
+      .ledger-row td:first-child {
+        display: none;
+      }
+
+      .ledger-row td.ledger-cell-link {
+        grid-column: 1 / -1;
+      }
+
+      .ledger-row td.ledger-cell-rpc {
+        display: none;
+      }
+
+      .ledger-num-cell {
+        text-align: left;
+      }
+
+      .ledger-metric-stack {
+        align-items: flex-start;
+        gap: 3px;
+      }
+
+      .ledger-cell-clicks::before,
+      .ledger-cell-conv::before,
+      .ledger-cell-rev::before {
+        content: attr(data-label);
+        display: block;
+        font-family: var(--font-mono);
+        font-size: 0.65625rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--color-text-muted);
+        margin-bottom: 2px;
+      }
+
+      .ledger-clicks-val,
+      .ledger-conv-val {
+        font-size: 1rem;
+      }
+
+      .ledger-rev-val {
+        font-size: 1.09375rem;
+      }
+
+      .ledger-bar-track {
+        width: 100%;
+        max-width: 88px;
+      }
+
+      .ledger-url::before {
+        content: attr(data-rank) " ";
+        color: var(--color-text-muted);
+        font-size: 0.78125rem;
+      }
+
+      .ledger-foot {
+        padding: 10px 4px;
+        gap: 6px 12px;
+        font-size: 0.8125rem;
+      }
+
+      .hero-strip {
+        margin-top: 14px;
+        gap: 8px 16px;
+      }
+
+      .hero-strip-item {
+        font-size: 0.8125rem;
+      }
+
+      /* Conversions compact below 768px */
+      .conv-grid {
+        gap: 20px;
+      }
+
+      .ruled-point {
+        grid-template-columns: 26px minmax(0, 1fr);
+        gap: 10px;
+        padding: 11px 0;
+      }
+
+      .ruled-point h3 {
+        font-size: 0.96875rem;
+        margin-bottom: 2px;
+      }
+
+      .ruled-point p {
+        font-size: 0.875rem;
+        line-height: 1.48;
+      }
+
+      .conv-setup {
+        margin-top: 12px;
+        font-size: 0.84375rem;
+        line-height: 1.5;
+      }
+
+      .conv-actions {
+        margin-top: 12px;
+      }
+
+      .funnel-sheet {
+        padding: 14px;
+      }
+
+      .funnel-head {
+        margin-bottom: 10px;
+      }
+
+      .underline-tabs {
+        margin-bottom: 12px;
+      }
+
+      .funnel-steps {
+        gap: 11px;
+      }
+
+      .funnel-totals {
+        margin-top: 14px;
+        padding-top: 12px;
+        gap: 14px;
+      }
+
+      .funnel-total dd {
+        font-size: 1.45rem;
+      }
+
+      /* Agencies below 768px: show Members OR Workspaces, never both at full length */
+      .agency-register {
+        margin-bottom: 22px;
+      }
+
+      .agency-register-bar {
+        padding: 10px 0;
+      }
+
+      .agency-mobile-controls {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        border-bottom: 1px solid var(--color-border);
+      }
+
+      .agency-view-tabs {
+        display: flex;
+        gap: 4px;
+      }
+
+      .agency-mobile-ws-pills {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        padding: 10px 0 4px;
+      }
+
+      .agency-register[data-mobile-view="members"] .agency-ws-col {
+        display: none;
+      }
+
+      .agency-register[data-mobile-view="workspaces"] .agency-members-col {
+        display: none;
+      }
+
+      .agency-register[data-mobile-view="workspaces"] .agency-mobile-ws-pills {
+        display: none;
+      }
+
+      .agency-ws-col,
+      .agency-members-col {
+        padding: 12px 0;
+        border-bottom: none;
+      }
+
+      .agency-ws-btn {
+        padding: 10px 10px 10px 12px;
+      }
+
+      .member-row {
+        padding: 8px 0;
+      }
+
+      .agency-pending {
+        margin-top: 10px;
+      }
+
+      .pillars-grid {
+        gap: 14px;
+      }
+
+      .pillar {
+        padding-top: 12px;
+      }
+
+      .pillar-head {
+        margin-bottom: 4px;
+      }
+
+      .pillar h3 {
+        font-size: 0.96875rem;
+      }
+
+      .pillar p {
+        font-size: 0.84375rem;
+        line-height: 1.48;
+      }
+
+      /* Features below 768px: collapsible accordion, first item open */
+      .feature-row {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0;
+        padding: 0;
+      }
+
+      .feature-toggle {
+        padding: 13px 2px;
+        align-items: center;
+        cursor: pointer;
+        pointer-events: auto;
+      }
+
+      .feature-toggle:focus-visible {
+        outline: 2px solid var(--color-primary);
+        outline-offset: -2px;
+        border-radius: 4px;
+      }
+
+      .feature-name {
+        font-size: 1rem;
+      }
+
+      .feature-chevron {
+        display: block;
+      }
+
+      .feature-row.is-open .feature-chevron {
+        transform: rotate(180deg);
+        color: var(--color-primary);
+      }
+
+      .feature-desc-col {
+        display: none;
+        padding: 0 0 14px;
+      }
+
+      .feature-row.is-open .feature-desc-col {
+        display: block;
+      }
+
+      .feature-desc {
+        font-size: 0.875rem;
+        line-height: 1.5;
+      }
+
+      .feature-specs {
+        display: none;
+      }
+
+      .inline-specimen {
+        margin-top: 10px;
+        padding-top: 10px;
+      }
+
+      /* AI Assistants compact below 768px */
+      .ai-grid {
+        gap: 20px;
+      }
+
+      .ai-copy .section-title {
+        margin-bottom: 8px;
+      }
+
+      .ai-copy .section-subtitle {
+        margin-bottom: 14px;
+      }
+
+      .ai-actions {
+        margin-bottom: 14px;
+      }
+
+      .ai-clients-bar {
+        padding-top: 12px;
+      }
+
+      .transcript {
+        padding: 14px;
+      }
+
+      .transcript-bar {
+        padding-bottom: 10px;
+        margin-bottom: 12px;
+      }
+
+      .transcript-body {
+        gap: 10px;
+      }
+
+      .transcript-entry {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 3px;
+      }
+
+      .transcript-prompt,
+      .transcript-reply {
+        font-size: 0.875rem;
+        line-height: 1.48;
+      }
+
+      /* How it works compact below 768px */
+      .steps-grid {
+        gap: 14px;
+      }
+
+      .step-item {
+        padding-top: 12px;
+      }
+
+      .step-top {
+        margin-bottom: 6px;
+      }
+
+      .step-num {
+        font-size: 1.65rem;
+      }
+
+      .step-title {
+        font-size: 1.03125rem;
+        margin-bottom: 4px;
+      }
+
+      .step-desc {
+        font-size: 0.875rem;
+        line-height: 1.48;
+      }
+
+      /* Pricing tightened below 768px (keeps all limits & specs) */
+      .pricing-grid {
+        gap: 16px;
+      }
+
+      .pricing-card {
+        padding: 20px 16px 16px;
+      }
+
+      .pricing-name {
+        font-size: 1rem;
+        margin-bottom: 4px;
+      }
+
+      .pricing-price {
+        margin-bottom: 6px;
+      }
+
+      .pricing-amount {
+        font-size: 1.75rem;
+      }
+
+      .pricing-description {
+        font-size: 0.84375rem;
+        line-height: 1.42;
+      }
+
+      .pricing-divider {
+        margin: 12px 0;
+      }
+
+      .pricing-items {
+        gap: 5px;
+        margin-bottom: 14px;
+      }
+
+      .pricing-item {
+        font-size: 0.84375rem;
+        line-height: 1.35;
+        gap: 8px;
+      }
+
+      .pricing-check {
+        width: 15px;
+        height: 15px;
+        margin-top: 1px;
+      }
+
+      .pricing-cta {
+        gap: 6px;
+      }
+
+      .pricing-cta .btn {
+        padding: 9px 16px;
+        font-size: 0.875rem;
+      }
+
+      .pricing-note {
+        font-size: 0.75rem;
+      }
+
+      .pricing-self-host {
+        margin-top: 16px;
+        padding-top: 14px;
+        font-size: 0.84375rem;
+      }
+
+      /* FAQ compact below 768px */
+      .faq-grid {
+        gap: 16px;
+      }
+
+      .faq-intro .section-title {
+        margin-bottom: 8px;
+      }
+
+      .faq-item summary {
+        padding: 12px 4px;
+        font-size: 0.9375rem;
+      }
+
+      .faq-answer {
+        padding: 0 4px 14px;
+        font-size: 0.875rem;
+        line-height: 1.55;
+      }
+
+      /* Open source & Closing CTA compact below 768px */
+      .open-source-row {
+        gap: 16px;
+      }
+
+      .open-source .section-title {
+        font-size: 1.45rem;
+        margin-bottom: 8px;
+      }
+
+      .closing-inner {
+        padding-top: 22px;
+        gap: 16px;
+      }
+
+      .closing-title {
+        font-size: 1.5rem;
+        margin-bottom: 6px;
+      }
+
+      .closing-subtitle {
+        font-size: 0.90625rem;
+        line-height: 1.5;
+      }
+
+      /* Footer compact below 768px */
+      .footer-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 18px 16px;
+        margin-bottom: 20px;
+      }
+
+      .footer-brand {
+        grid-column: 1 / -1;
+        max-width: none;
+      }
+
+      .footer-tagline {
+        font-size: 0.84375rem;
+        margin-bottom: 12px;
+      }
+
+      .footer-col h4 {
+        margin-bottom: 8px;
+      }
+
+      .footer-col li {
+        margin-bottom: 5px;
+      }
+
+      .footer-col a {
+        font-size: 0.8125rem;
+      }
+
+      .footer-bottom {
+        padding-top: 14px;
+        font-size: 0.8125rem;
+      }
+    }
+
+    @media (max-width: 520px) {
+      .nav-wrapper {
+        gap: 10px;
+      }
+
+      .logo {
+        font-size: 1.1rem;
+        gap: 7px;
+      }
+
+      .header-actions {
+        gap: 6px;
+      }
+
+      .header-cta {
+        padding: 7px 12px;
+        font-size: 0.8125rem;
+      }
+
+      .hero-actions,
+      .closing-actions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        width: 100%;
+      }
+
+      .hero-actions .btn,
+      .closing-actions .btn {
+        width: 100%;
+        padding: 10px 12px;
+        font-size: 0.875rem;
+      }
+
+      .ai-actions,
+      .open-source-actions {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 8px;
+        width: 100%;
+      }
+
+      .ai-actions .btn,
+      .open-source-actions .btn {
+        width: 100%;
+        padding: 10px 14px;
+        font-size: 0.875rem;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html {
+        scroll-behavior: auto;
+      }
+
+      *,
+      *::before,
+      *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <a href="#main" class="skip-link">Skip to content</a>
+
+  <!-- =====================================================================
+       HEADER
+       ===================================================================== -->
+  <header class="header" id="site-header">
+    <div class="container">
+      <div class="nav-wrapper">
+        <a href="#top" class="logo" aria-label="Shortas">
+          <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+            <rect width="32" height="32" rx="7" fill="#0f172a"/>
+            <rect x="0.5" y="0.5" width="31" height="31" rx="6.5" fill="none" stroke="#ffffff" stroke-opacity="0.14"/>
+            <path d="M18.5 13.2c-.8-1.2-2.1-1.8-3.6-1.8-2 0-3.5 1-3.5 2.6 0 3.6 7.3 2 7.3 5.9 0 1.7-1.6 2.8-3.8 2.8-1.7 0-3.1-.7-3.8-1.9" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="23" cy="21.5" r="2.6" fill="#f59e0b"/>
+          </svg>
+          <span aria-hidden="true">shortas<span class="logo-dot">.</span></span>
+        </a>
+
+        <nav class="nav" id="primary-nav" aria-label="Primary">
+          <a href="#conversions" class="nav-link">Conversions</a>
+          <a href="#agencies" class="nav-link">Agencies</a>
+          <a href="#features" class="nav-link">Features</a>
+          <a href="#pricing" class="nav-link">Pricing</a>
+          <a href="#faq" class="nav-link">FAQ</a>
+          <a href="https://shortas.work/" target="_blank" rel="noopener noreferrer" class="nav-link">Docs</a>
+        </nav>
+
+        <div class="header-actions">
+          <a href="https://app.shortas.com" class="btn btn-primary header-cta">Start free</a>
+          <button type="button" class="mobile-menu-toggle" id="menu-toggle" aria-label="Toggle menu" aria-expanded="false" aria-controls="primary-nav">
+            <svg class="icon-menu" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 6h18"/><path d="M3 12h18"/><path d="M3 18h18"/>
+            </svg>
+            <svg class="icon-close" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 6 6 18"/><path d="M6 6 18 18"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- =====================================================================
+         1. HERO
+         ===================================================================== -->
+    <section class="hero" id="top">
+      <div class="container">
+        <div class="hero-masthead">
+          <div>
+            <p class="hero-kicker">
+              <span class="hero-kicker-dot" aria-hidden="true"></span>
+              For marketing teams and agencies
+            </p>
+            <h1 class="hero-title">
+              Know which links <span class="hero-title-accent">bring in sales</span>
+            </h1>
+          </div>
+
+          <div class="hero-lead">
+            <p class="hero-subtitle">
+              Put your campaigns on short links with your own domain, then see the clicks, conversions and revenue behind each one.
+            </p>
+            <div class="hero-actions">
+              <a href="https://app.shortas.com" class="btn btn-brand btn-large">
+                Start free
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M5 12h14"/><path d="m13 6 6 6-6 6"/>
+                </svg>
+              </a>
+              <a href="#pricing" class="btn btn-secondary btn-large">See pricing</a>
+            </div>
+            <p class="hero-note">
+              Free to start, no credit card. Conversion tracking is included in Pro.
+            </p>
+          </div>
+        </div>
+
+        <!-- Wide Ranked Sales Ledger -->
+        <figure class="ledger" aria-label="Example sales ledger of three campaign links">
+          <figcaption class="ledger-bar">
+            <div class="ledger-meta">
+              <span class="ledger-title">Spring sale</span>
+              <span class="ledger-path">campaigns / spring-sale</span>
+              <span class="example-label">Example</span>
+            </div>
+            <div class="ledger-controls">
+              <span class="ledger-total-badge tabular">€4,998 attributed</span>
+              <div class="sort-group" role="group" aria-label="Sort example links">
+                <button type="button" class="sort-btn is-active" data-sort="revenue" aria-pressed="true">Sort by revenue</button>
+                <button type="button" class="sort-btn" data-sort="clicks" aria-pressed="false">Sort by clicks</button>
+              </div>
+            </div>
+          </figcaption>
+
+          <table class="ledger-table tabular">
+            <thead>
+              <tr>
+                <th scope="col">Rank</th>
+                <th scope="col">Short link</th>
+                <th scope="col" class="num" id="th-clicks">Clicks</th>
+                <th scope="col" class="num">Conversions</th>
+                <th scope="col" class="num">Rev / click</th>
+                <th scope="col" class="num is-sorted" id="th-revenue">Revenue</th>
+              </tr>
+            </thead>
+            <tbody id="ledger-tbody">
+              <!-- Initial server-rendered state (also updated by JS) -->
+              <tr class="ledger-row is-selected" data-link="/newsletter">
+                <td class="ledger-rank">#1</td>
+                <td class="ledger-cell-link">
+                  <button type="button" class="ledger-row-trigger" aria-pressed="true">
+                    <span class="ledger-url" data-rank="#1"><span class="ledger-domain">go.yourbrand.com</span>/newsletter</span>
+                    <span class="ledger-channel">Email</span>
+                  </button>
+                </td>
+                <td class="ledger-num-cell ledger-cell-clicks" data-label="Clicks">
+                  <div class="ledger-metric-stack">
+                    <span class="ledger-clicks-val">1,240</span>
+                    <div class="ledger-bar-track" aria-hidden="true"><div class="ledger-bar-clicks" style="width:25%"></div></div>
+                  </div>
+                </td>
+                <td class="ledger-num-cell ledger-cell-conv" data-label="Conversions">
+                  <div class="ledger-metric-stack">
+                    <span class="ledger-conv-val">62</span>
+                    <span class="ledger-sub-val">5.0% rate</span>
+                  </div>
+                </td>
+                <td class="ledger-num-cell ledger-cell-rpc">
+                  <span class="ledger-rpc-val">€2.45</span>
+                </td>
+                <td class="ledger-num-cell ledger-cell-rev" data-label="Revenue">
+                  <div class="ledger-metric-stack">
+                    <span class="ledger-rev-val">€3,038</span>
+                    <div class="ledger-bar-track" aria-hidden="true"><div class="ledger-bar-revenue" style="width:100%"></div></div>
+                  </div>
+                </td>
+              </tr>
+              <tr class="ledger-row" data-link="/partners">
+                <td class="ledger-rank">#2</td>
+                <td class="ledger-cell-link">
+                  <button type="button" class="ledger-row-trigger" aria-pressed="false">
+                    <span class="ledger-url" data-rank="#2"><span class="ledger-domain">go.yourbrand.com</span>/partners</span>
+                    <span class="ledger-channel">Partner</span>
+                  </button>
+                </td>
+                <td class="ledger-num-cell ledger-cell-clicks" data-label="Clicks">
+                  <div class="ledger-metric-stack">
+                    <span class="ledger-clicks-val">860</span>
+                    <div class="ledger-bar-track" aria-hidden="true"><div class="ledger-bar-clicks" style="width:18%"></div></div>
+                  </div>
+                </td>
+                <td class="ledger-num-cell ledger-cell-conv" data-label="Conversions">
+                  <div class="ledger-metric-stack">
+                    <span class="ledger-conv-val">31</span>
+                    <span class="ledger-sub-val">3.6% rate</span>
+                  </div>
+                </td>
+                <td class="ledger-num-cell ledger-cell-rpc">
+                  <span class="ledger-rpc-val">€1.77</span>
+                </td>
+                <td class="ledger-num-cell ledger-cell-rev" data-label="Revenue">
+                  <div class="ledger-metric-stack">
+                    <span class="ledger-rev-val">€1,519</span>
+                    <div class="ledger-bar-track" aria-hidden="true"><div class="ledger-bar-revenue" style="width:50%"></div></div>
+                  </div>
+                </td>
+              </tr>
+              <tr class="ledger-row" data-link="/instagram">
+                <td class="ledger-rank">#3</td>
+                <td class="ledger-cell-link">
+                  <button type="button" class="ledger-row-trigger" aria-pressed="false">
+                    <span class="ledger-url" data-rank="#3"><span class="ledger-domain">go.yourbrand.com</span>/instagram</span>
+                    <span class="ledger-channel">Social</span>
+                  </button>
+                </td>
+                <td class="ledger-num-cell ledger-cell-clicks" data-label="Clicks">
+                  <div class="ledger-metric-stack">
+                    <span class="ledger-clicks-val">4,910</span>
+                    <div class="ledger-bar-track" aria-hidden="true"><div class="ledger-bar-clicks" style="width:100%"></div></div>
+                  </div>
+                </td>
+                <td class="ledger-num-cell ledger-cell-conv" data-label="Conversions">
+                  <div class="ledger-metric-stack">
+                    <span class="ledger-conv-val">9</span>
+                    <span class="ledger-sub-val">0.2% rate</span>
+                  </div>
+                </td>
+                <td class="ledger-num-cell ledger-cell-rpc">
+                  <span class="ledger-rpc-val">€0.09</span>
+                </td>
+                <td class="ledger-num-cell ledger-cell-rev" data-label="Revenue">
+                  <div class="ledger-metric-stack">
+                    <span class="ledger-rev-val">€441</span>
+                    <div class="ledger-bar-track" aria-hidden="true"><div class="ledger-bar-revenue" style="width:15%"></div></div>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div class="ledger-foot tabular">
+            <div class="ledger-foot-detail" id="ledger-detail" aria-live="polite">
+              <span>Selected: <code>/newsletter</code></span>
+              <span>Conv. rate <strong>5.0%</strong></span>
+              <span>Rev / click <strong>€2.45</strong></span>
+            </div>
+            <p class="ledger-insight">
+              <span class="hero-kicker-dot" aria-hidden="true"></span>
+              The most clicked link earned the least.
+            </p>
+          </div>
+        </figure>
+
+        <div class="hero-strip">
+          <span class="hero-strip-item">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9.5 14.5 14.5 9.5"/><path d="M11 6.5 12.3 5.2a3.6 3.6 0 0 1 5.1 5.1L16 11.7"/><path d="M13 17.5 11.7 18.8a3.6 3.6 0 0 1-5.1-5.1L8 12.3"/>
+            </svg>
+            Your own domains
+          </span>
+          <span class="hero-strip-item">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1"/><path d="M14 14h2.5v2.5"/><path d="M20.5 14v.01"/><path d="M14 20.5h2.5"/><path d="M20.5 17.5v3"/>
+            </svg>
+            Branded QR codes
+          </span>
+          <span class="hero-strip-item">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="9" cy="8" r="3"/><path d="M3.5 20c0-3.3 2.5-6 5.5-6s5.5 2.7 5.5 6"/><path d="M16 8.2a3 3 0 1 1 1.3 5.6"/><path d="M15.3 14c2.6.3 4.7 2.8 4.7 6"/>
+            </svg>
+            Team workspaces
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         2. CONVERSION TRACKING
+         ===================================================================== -->
+    <section id="conversions" class="section section-alt" aria-labelledby="conversions-heading">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="section-eyebrow-row">
+              <span class="section-eyebrow">Conversion tracking</span>
+              <span class="pro-label">Included in Pro</span>
+            </div>
+            <h2 id="conversions-heading" class="section-title">Follow every link from click to sale</h2>
+          </div>
+          <p class="section-subtitle">
+            Clicks tell you what got attention. Conversion tracking tells you what made money.
+          </p>
+        </div>
+
+        <div class="conv-grid">
+          <div>
+            <ol class="ruled-points">
+              <li class="ruled-point">
+                <span class="ruled-num">01</span>
+                <div>
+                  <h3>Revenue per link, less refunds</h3>
+                  <p>See net earnings after refunds next to conversion rate and average order value.</p>
+                </div>
+              </li>
+              <li class="ruled-point">
+                <span class="ruled-num">02</span>
+                <div>
+                  <h3>A funnel from click to sale</h3>
+                  <p>Define your own steps — signup, trial, purchase — and see drop-off and step times.</p>
+                </div>
+              </li>
+              <li class="ruled-point">
+                <span class="ruled-num">03</span>
+                <div>
+                  <h3>Find what works</h3>
+                  <p>Break results down by link, country, device and browser, compared with the prior period.</p>
+                </div>
+              </li>
+            </ol>
+
+            <p class="conv-setup">
+              Add a small script to your website or send events from your server.
+              <a href="https://shortas.work/api/conversion-tracking" target="_blank" rel="noopener noreferrer">Read the setup guide</a>
+            </p>
+
+            <div class="conv-actions">
+              <a href="#pricing" class="btn btn-secondary">
+                Compare plans
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M5 12h14"/><path d="m13 6 6 6-6 6"/>
+                </svg>
+              </a>
+            </div>
+          </div>
+
+          <figure class="funnel-sheet" aria-label="Example funnel from click to purchase">
+            <figcaption class="funnel-head">
+              <div>
+                <span class="funnel-link">go.yourbrand.com/newsletter</span>
+                <span class="funnel-delta tabular" id="funnel-delta">+18% vs previous 30d</span>
+              </div>
+              <span class="example-label">Example</span>
+            </figcaption>
+
+            <div class="underline-tabs" role="group" aria-label="Filter example funnel by device">
+              <button type="button" class="underline-tab is-active" data-funnel="all" aria-pressed="true">All traffic</button>
+              <button type="button" class="underline-tab" data-funnel="desktop" aria-pressed="false">Desktop</button>
+              <button type="button" class="underline-tab" data-funnel="mobile" aria-pressed="false">Mobile</button>
+            </div>
+
+            <ol class="funnel-steps tabular" id="funnel-steps" aria-live="polite">
+              <li>
+                <div class="funnel-step-top">
+                  <div class="funnel-step-label">
+                    <span class="funnel-step-idx">01</span>
+                    <span class="funnel-step-name">Clicks</span>
+                  </div>
+                  <div class="funnel-step-nums">
+                    <span class="funnel-step-count">1,240</span>
+                    <span class="funnel-step-share">100%</span>
+                  </div>
+                </div>
+                <div class="funnel-track" aria-hidden="true"><div class="funnel-fill funnel-fill-0" style="width:100%"></div></div>
+              </li>
+              <li>
+                <div class="funnel-step-top">
+                  <div class="funnel-step-label">
+                    <span class="funnel-step-idx">02</span>
+                    <span class="funnel-step-name">Added to cart</span>
+                    <span class="funnel-step-time">1m 40s median</span>
+                  </div>
+                  <div class="funnel-step-nums">
+                    <span class="funnel-step-count">310</span>
+                    <span class="funnel-step-share">25%</span>
+                  </div>
+                </div>
+                <div class="funnel-track" aria-hidden="true"><div class="funnel-fill funnel-fill-1" style="width:25%"></div></div>
+              </li>
+              <li>
+                <div class="funnel-step-top">
+                  <div class="funnel-step-label">
+                    <span class="funnel-step-idx">03</span>
+                    <span class="funnel-step-name">Purchase</span>
+                    <span class="funnel-step-time">4m 15s median</span>
+                  </div>
+                  <div class="funnel-step-nums">
+                    <span class="funnel-step-count">62</span>
+                    <span class="funnel-step-share">5%</span>
+                  </div>
+                </div>
+                <div class="funnel-track" aria-hidden="true"><div class="funnel-fill funnel-fill-2" style="width:5%"></div></div>
+              </li>
+            </ol>
+
+            <dl class="funnel-totals tabular">
+              <div class="funnel-total funnel-total-rev">
+                <dt>Net revenue</dt>
+                <dd id="funnel-rev">€3,038</dd>
+                <span class="funnel-total-sub" id="funnel-refunds">€98 refunded</span>
+              </div>
+              <div class="funnel-total">
+                <dt>Average value</dt>
+                <dd id="funnel-avg">€49</dd>
+                <span class="funnel-total-sub">Per completed order</span>
+              </div>
+            </dl>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         3. AGENCIES
+         ===================================================================== -->
+    <section id="agencies" class="section" aria-labelledby="agencies-heading">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="section-eyebrow-row">
+              <span class="section-eyebrow">For agencies</span>
+            </div>
+            <h2 id="agencies-heading" class="section-title">Every client in their own space</h2>
+          </div>
+          <p class="section-subtitle">
+            Run links for all your clients from one account. Pro includes 10 workspaces and 10 custom domains.
+          </p>
+        </div>
+
+        <figure class="agency-register" id="agency-register" data-mobile-view="members" aria-label="Example client workspaces and members">
+          <figcaption class="agency-register-bar">
+            <span class="agency-active-name">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3.5 18V6.5A1.5 1.5 0 0 1 5 5h4l2 2.5h8A1.5 1.5 0 0 1 20.5 9v9a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18z"/>
+              </svg>
+              <span id="agency-bar-name">Nordic Roast</span>
+            </span>
+            <span class="agency-scope-note">Routes, domains and analytics stay scoped to this workspace</span>
+            <span class="example-label">Example</span>
+          </figcaption>
+
+          <div class="agency-mobile-controls">
+            <div class="agency-view-tabs" role="group" aria-label="Choose agency view">
+              <button type="button" class="underline-tab is-active" data-agency-view="members" aria-pressed="true">Members (3)</button>
+              <button type="button" class="underline-tab" data-agency-view="workspaces" aria-pressed="false">Workspaces (3)</button>
+            </div>
+          </div>
+
+          <div class="agency-mobile-ws-pills" role="group" aria-label="Switch active client workspace">
+            <button type="button" class="specimen-pill is-active" data-ws-pill="nordic" aria-pressed="true">Nordic Roast</button>
+            <button type="button" class="specimen-pill" data-ws-pill="velvet" aria-pressed="false">Velvet Studio</button>
+            <button type="button" class="specimen-pill" data-ws-pill="kite" aria-pressed="false">Kite Athletics</button>
+          </div>
+
+          <div class="agency-register-body">
+            <div class="agency-ws-col">
+              <p class="register-label">Workspaces</p>
+              <div class="agency-ws-list" role="group" aria-label="Select example workspace">
+                <button type="button" class="agency-ws-btn is-active" data-ws="nordic" aria-pressed="true">
+                  <span class="agency-ws-top">
+                    <span class="agency-ws-name">Nordic Roast</span>
+                    <span class="agency-ws-meta">Owner · 3 members</span>
+                  </span>
+                  <span class="agency-ws-desc">Campaign links, QR packaging and conversion tracking for Nordic Roast.</span>
+                </button>
+                <button type="button" class="agency-ws-btn" data-ws="velvet" aria-pressed="false">
+                  <span class="agency-ws-top">
+                    <span class="agency-ws-name">Velvet Studio</span>
+                    <span class="agency-ws-meta">Owner · 3 members</span>
+                  </span>
+                  <span class="agency-ws-desc">Seasonal lookbook campaigns and retail event QR links.</span>
+                </button>
+                <button type="button" class="agency-ws-btn" data-ws="kite" aria-pressed="false">
+                  <span class="agency-ws-top">
+                    <span class="agency-ws-name">Kite Athletics</span>
+                    <span class="agency-ws-meta">Owner · 3 members</span>
+                  </span>
+                  <span class="agency-ws-desc">Paid social, partner links and app store routing rules.</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="agency-members-col" aria-live="polite">
+              <div class="agency-members-head">
+                <span class="agency-members-title" id="agency-members-title">Members — Nordic Roast</span>
+                <span class="agency-members-note">Admins manage links · Users view results</span>
+              </div>
+
+              <ul class="member-list" id="agency-members-list">
+                <li class="member-row">
+                  <span class="member-avatar" aria-hidden="true">YO</span>
+                  <div class="member-info">
+                    <span class="member-email">you@agency.example</span>
+                    <span class="member-joined">Joined Feb 14, 2026</span>
+                  </div>
+                  <span class="role-tag is-owner">Owner</span>
+                </li>
+                <li class="member-row">
+                  <span class="member-avatar" aria-hidden="true">SA</span>
+                  <div class="member-info">
+                    <span class="member-email">sara@agency.example</span>
+                    <span class="member-joined">Joined Feb 15, 2026</span>
+                  </div>
+                  <span class="role-tag is-admin">Admin</span>
+                </li>
+                <li class="member-row">
+                  <span class="member-avatar" aria-hidden="true">HE</span>
+                  <div class="member-info">
+                    <span class="member-email">henrik@nordicroast.example</span>
+                    <span class="member-joined">Joined Feb 18, 2026</span>
+                  </div>
+                  <span class="role-tag is-user">User</span>
+                </li>
+              </ul>
+
+              <div class="agency-pending" id="agency-pending-box">
+                <p class="register-label">Pending invitation</p>
+                <div class="member-row">
+                  <div class="member-info">
+                    <span class="member-email" id="agency-pending-email">marketing@nordicroast.example</span>
+                    <span class="member-joined" id="agency-pending-role">Invited as User</span>
+                  </div>
+                  <span class="role-tag is-pending">Pending</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </figure>
+
+        <div class="pillars-grid">
+          <div class="pillar">
+            <div class="pillar-head">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3.5 18V6.5A1.5 1.5 0 0 1 5 5h4l2 2.5h8A1.5 1.5 0 0 1 20.5 9v9a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18z"/>
+              </svg>
+              <h3>A workspace for each client</h3>
+            </div>
+            <p>Keep each client’s links and analytics separate and switch between them from one account.</p>
+          </div>
+          <div class="pillar">
+            <div class="pillar-head">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.5 2.5 3.8 5.7 3.8 9s-1.3 6.5-3.8 9c-2.5-2.5-3.8-5.7-3.8-9s1.3-6.5 3.8-9z"/>
+              </svg>
+              <h3>Links on the client’s own domain</h3>
+            </div>
+            <p>Point a client’s domain at Shortas so their links carry their brand, not yours.</p>
+          </div>
+          <div class="pillar">
+            <div class="pillar-head">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="9" cy="8" r="3"/><path d="M3.5 20c0-3.3 2.5-6 5.5-6s5.5 2.7 5.5 6"/><path d="M16 8.2a3 3 0 1 1 1.3 5.6"/><path d="M15.3 14c2.6.3 4.7 2.8 4.7 6"/>
+              </svg>
+              <h3>Clients see results, not settings</h3>
+            </div>
+            <p>Invite teammates as admins and clients as view-only members. Neither needs a paid plan.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         4. FEATURES — THE RULED INDEX
+         ===================================================================== -->
+    <section id="features" class="section section-alt" aria-labelledby="features-heading">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="section-eyebrow-row">
+              <span class="section-eyebrow">Features</span>
+            </div>
+            <h2 id="features-heading" class="section-title">Everything inside your link dashboard</h2>
+          </div>
+          <p class="section-subtitle">
+            Routing, custom domains, QR codes, analytics and link checks — built to work together in one place.
+          </p>
+        </div>
+
+        <ol class="feature-index" id="feature-index">
+          <!-- 01 Conditional routing (open by default on mobile) -->
+          <li class="feature-row is-open">
+            <div class="feature-name-col">
+              <h3 class="feature-heading">
+                <button type="button" class="feature-toggle" aria-expanded="true" aria-controls="feature-panel-1">
+                  <span class="feature-idx">01</span>
+                  <span class="feature-name">Conditional routing</span>
+                  <svg class="feature-chevron" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                </button>
+              </h3>
+            </div>
+            <div class="feature-desc-col" id="feature-panel-1">
+              <p class="feature-desc">
+                Send one link to different pages by country, OS, device, browser, language, schedule, or a percentage split, and compare results by branch.
+              </p>
+              <div class="inline-specimen">
+                <div class="specimen-top">
+                  <div class="specimen-pills" role="group" aria-label="Simulate visitor for go.yourbrand.com/app">
+                    <button type="button" class="specimen-pill is-active" data-visitor="ios-us" aria-pressed="true">iPhone · US</button>
+                    <button type="button" class="specimen-pill" data-visitor="desktop-de" aria-pressed="false">Desktop · DE</button>
+                    <button type="button" class="specimen-pill" data-visitor="split-b" aria-pressed="false">A/B test (20%)</button>
+                    <button type="button" class="specimen-pill" data-visitor="fallback" aria-pressed="false">Other visitor</button>
+                  </div>
+                  <span class="example-label">Example</span>
+                </div>
+                <div class="route-readout" id="route-readout" aria-live="polite">
+                  <span class="route-match-tag">302</span>
+                  <span class="route-cond">OS is iOS →</span>
+                  <span class="route-dest">https://apps.apple.com/app/yourbrand</span>
+                </div>
+              </div>
+            </div>
+          </li>
+
+          <!-- 02 Custom domains with automatic certificates -->
+          <li class="feature-row">
+            <div class="feature-name-col">
+              <h3 class="feature-heading">
+                <button type="button" class="feature-toggle" aria-expanded="false" aria-controls="feature-panel-2">
+                  <span class="feature-idx">02</span>
+                  <span class="feature-name">Custom domains &amp; automatic TLS</span>
+                  <svg class="feature-chevron" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                </button>
+              </h3>
+            </div>
+            <div class="feature-desc-col" id="feature-panel-2">
+              <p class="feature-desc">
+                Verify your own domain with guided TXT and CNAME records. Shortas issues and renews HTTPS certificates automatically and lets you set custom index and 404 pages.
+              </p>
+              <p class="feature-specs">Guided DNS checks · Automatic certificates · Custom index &amp; 404 fallbacks</p>
+            </div>
+          </li>
+
+          <!-- 03 QR code designer -->
+          <li class="feature-row">
+            <div class="feature-name-col">
+              <h3 class="feature-heading">
+                <button type="button" class="feature-toggle" aria-expanded="false" aria-controls="feature-panel-3">
+                  <span class="feature-idx">03</span>
+                  <span class="feature-name">QR code designer</span>
+                  <svg class="feature-chevron" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                </button>
+              </h3>
+            </div>
+            <div class="feature-desc-col" id="feature-panel-3">
+              <p class="feature-desc">
+                Style branded SVG QR codes for any link. Choose colors, dot style and a center logo with automatic high error correction for print, packaging and slides.
+              </p>
+              <div class="inline-specimen">
+                <div class="qr-specimen">
+                  <div class="qr-controls">
+                    <div class="qr-control-row">
+                      <div class="specimen-pills" role="group" aria-label="QR dot style">
+                        <button type="button" class="specimen-pill" data-qr-style="square" aria-pressed="false">Square</button>
+                        <button type="button" class="specimen-pill is-active" data-qr-style="rounded" aria-pressed="true">Rounded</button>
+                        <button type="button" class="specimen-pill" data-qr-style="dots" aria-pressed="false">Dots</button>
+                      </div>
+                      <span class="example-label">Example</span>
+                    </div>
+                    <div class="qr-control-row">
+                      <div class="qr-swatches" role="group" aria-label="QR foreground color">
+                        <button type="button" class="qr-swatch" data-qr-color="#0f172a" style="background:#0f172a" aria-label="Ink navy" aria-pressed="false"></button>
+                        <button type="button" class="qr-swatch is-active" data-qr-color="#2563eb" style="background:#2563eb" aria-label="Cobalt blue" aria-pressed="true"></button>
+                        <button type="button" class="qr-swatch" data-qr-color="#059669" style="background:#059669" aria-label="Emerald" aria-pressed="false"></button>
+                        <button type="button" class="qr-swatch" data-qr-color="#4f46e5" style="background:#4f46e5" aria-label="Indigo" aria-pressed="false"></button>
+                      </div>
+                      <button type="button" class="specimen-pill is-active" id="qr-logo-toggle" aria-pressed="true">Logo: On</button>
+                      <span class="qr-ecc" id="qr-ecc-label">ECC H · SVG</span>
+                    </div>
+                  </div>
+                  <div class="qr-preview-box" aria-label="Interactive QR code preview">
+                    <svg id="qr-svg" viewBox="0 0 130 130" role="img" aria-label="Example QR code"></svg>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </li>
+
+          <!-- 04 Click analytics & live clickstream -->
+          <li class="feature-row">
+            <div class="feature-name-col">
+              <h3 class="feature-heading">
+                <button type="button" class="feature-toggle" aria-expanded="false" aria-controls="feature-panel-4">
+                  <span class="feature-idx">04</span>
+                  <span class="feature-name">Click analytics &amp; live clickstream</span>
+                  <svg class="feature-chevron" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                </button>
+              </h3>
+            </div>
+            <div class="feature-desc-col" id="feature-panel-4">
+              <p class="feature-desc">
+                Separate clicks, 30-minute sessions and distinct visitors, filter bots, spot in-app browsers like Instagram and LinkedIn, read heatmaps and world maps, and watch clicks arrive every 5 seconds.
+              </p>
+              <p class="feature-specs">Human vs. bot split · In-app browser attribution · Heatmaps · 5s live stream</p>
+            </div>
+          </li>
+
+          <!-- 05 Link checks -->
+          <li class="feature-row">
+            <div class="feature-name-col">
+              <h3 class="feature-heading">
+                <button type="button" class="feature-toggle" aria-expanded="false" aria-controls="feature-panel-5">
+                  <span class="feature-idx">05</span>
+                  <span class="feature-name">Link checks</span>
+                  <svg class="feature-chevron" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                </button>
+              </h3>
+            </div>
+            <div class="feature-desc-col" id="feature-panel-5">
+              <p class="feature-desc">
+                Destinations are checked for known threats, and a link is blocked when one is found.
+              </p>
+              <p class="feature-specs">Automatic threat checks · Blocked-route visibility</p>
+            </div>
+          </li>
+
+          <!-- 06 Social previews & redirect codes -->
+          <li class="feature-row">
+            <div class="feature-name-col">
+              <h3 class="feature-heading">
+                <button type="button" class="feature-toggle" aria-expanded="false" aria-controls="feature-panel-6">
+                  <span class="feature-idx">06</span>
+                  <span class="feature-name">Social previews &amp; redirect codes</span>
+                  <svg class="feature-chevron" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                </button>
+              </h3>
+            </div>
+            <div class="feature-desc-col" id="feature-panel-6">
+              <p class="feature-desc">
+                Set custom OpenGraph titles, descriptions and preview images for Slack, WhatsApp and X, tag links, and choose 301, 302, 307 or 308 redirects.
+              </p>
+              <p class="feature-specs">Custom OpenGraph metadata · Route tags · 301 / 302 / 307 / 308</p>
+            </div>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         5. AI ASSISTANTS
+         ===================================================================== -->
+    <section id="ai" class="section" aria-labelledby="ai-heading">
+      <div class="container">
+        <div class="ai-grid">
+          <div class="ai-copy">
+            <div class="section-eyebrow-row">
+              <span class="section-eyebrow">AI assistants</span>
+              <span class="pro-label">Included in Pro</span>
+            </div>
+            <h2 id="ai-heading" class="section-title">Manage your links by asking</h2>
+            <p class="section-subtitle">
+              Connect Claude, Cursor or VS Code to Shortas. Ask which links did best this month or create links in bulk. The assistant can only do what you can do yourself.
+            </p>
+
+            <div class="ai-actions">
+              <a href="https://app.shortas.com/ai" class="btn btn-brand">
+                Connect an assistant
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M5 12h14"/><path d="m13 6 6 6-6 6"/>
+                </svg>
+              </a>
+              <a href="https://shortas.work/api/mcp" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">
+                Read the guide
+              </a>
+            </div>
+
+            <div class="ai-clients-bar">
+              <span class="ai-clients-label">Works with</span>
+              <ul class="ai-clients-list" aria-label="Supported AI assistants">
+                <li>Claude</li>
+                <li>Claude Code</li>
+                <li>Cursor</li>
+                <li>VS Code</li>
+              </ul>
+            </div>
+          </div>
+
+          <figure class="transcript" aria-label="Example conversation with an AI assistant">
+            <figcaption class="transcript-bar">
+              <div class="specimen-pills" role="group" aria-label="Switch AI assistant example">
+                <button type="button" class="specimen-pill is-active" data-ai="routing" aria-pressed="true">Device routing</button>
+                <button type="button" class="specimen-pill" data-ai="split" aria-pressed="false">Traffic split</button>
+                <button type="button" class="specimen-pill" data-ai="bulk" aria-pressed="false">Bulk create</button>
+              </div>
+              <div class="transcript-meta">
+                <span class="transcript-tag">MCP · OAuth</span>
+                <span class="example-label">Example</span>
+              </div>
+            </figcaption>
+
+            <div class="transcript-body" aria-live="polite">
+              <div class="transcript-entry">
+                <span class="transcript-role">Prompt</span>
+                <p class="transcript-prompt" id="ai-prompt">
+                  Make go.yourbrand.com/app send iPhone users to the App Store and everyone else to Google Play.
+                </p>
+              </div>
+              <div class="transcript-entry">
+                <span class="transcript-role">Action</span>
+                <div class="transcript-tool">
+                  <span class="transcript-tool-dot" aria-hidden="true"></span>
+                  <span id="ai-tool-name">shortas · update_link</span>
+                  <span class="transcript-tool-status" id="ai-tool-status">done</span>
+                </div>
+              </div>
+              <div class="transcript-entry">
+                <span class="transcript-role">Result</span>
+                <p class="transcript-reply" id="ai-reply">
+                  Done. iPhone visitors to <code>go.yourbrand.com/app</code> now go to the App Store, and everyone else goes to Google Play.
+                </p>
+              </div>
+            </div>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         6. HOW IT WORKS
+         ===================================================================== -->
+    <section id="how-it-works" class="section section-alt" aria-labelledby="how-heading">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="section-eyebrow-row">
+              <span class="section-eyebrow">How it works</span>
+            </div>
+            <h2 id="how-heading" class="section-title">From domain to first click in three steps</h2>
+          </div>
+          <p class="section-subtitle">
+            Nothing to install. You do everything in the dashboard.
+          </p>
+        </div>
+
+        <ol class="steps-grid">
+          <li class="step-item">
+            <div class="step-top">
+              <span class="step-num tabular" aria-hidden="true">01</span>
+              <span class="step-tag">go.yourbrand.com · HTTPS ready</span>
+            </div>
+            <h3 class="step-title">Add your domain</h3>
+            <p class="step-desc">
+              Enter a domain like go.yourbrand.com and add the DNS records we show you. We take care of the certificate.
+            </p>
+          </li>
+          <li class="step-item">
+            <div class="step-top">
+              <span class="step-num tabular" aria-hidden="true">02</span>
+              <span class="step-tag">/spring-sale · rules &amp; QR</span>
+            </div>
+            <h3 class="step-title">Create a link</h3>
+            <p class="step-desc">
+              Paste your destination, choose a short name, and add routing rules or a QR code if you need them.
+            </p>
+          </li>
+          <li class="step-item">
+            <div class="step-top">
+              <span class="step-num tabular" aria-hidden="true">03</span>
+              <span class="step-tag">clicks · conversions · revenue</span>
+            </div>
+            <h3 class="step-title">See results</h3>
+            <p class="step-desc">
+              Share the link and watch clicks arrive. With Pro, follow them through to conversions and revenue.
+            </p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         7. PRICING (Boxes reserved for pricing)
+         ===================================================================== -->
+    <section id="pricing" class="section" aria-labelledby="pricing-heading">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="section-eyebrow-row">
+              <span class="section-eyebrow">Pricing</span>
+            </div>
+            <h2 id="pricing-heading" class="section-title">Hosted Shortas, ready when you are</h2>
+          </div>
+          <p class="section-subtitle">
+            Let us run Shortas for you. Start free and move up as your links and traffic grow.
+          </p>
+        </div>
+
+        <div class="pricing-grid">
+          <!-- Free -->
+          <article class="pricing-card" aria-labelledby="pricing-free-name">
+            <h3 id="pricing-free-name" class="pricing-name">Free</h3>
+            <p class="pricing-price tabular">
+              <span class="pricing-amount">0 EUR</span>
+            </p>
+            <p class="pricing-description">For trying Shortas and small personal projects.</p>
+            <div class="pricing-divider" aria-hidden="true"></div>
+            <ul class="pricing-items">
+              <li class="pricing-item">
+                <span class="pricing-check pricing-check-yes" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg></span>
+                <span>50 links</span>
+              </li>
+              <li class="pricing-item">
+                <span class="pricing-check pricing-check-yes" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg></span>
+                <span>10,000 clicks per month</span>
+              </li>
+              <li class="pricing-item">
+                <span class="pricing-check pricing-check-yes" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg></span>
+                <span>1 custom domain</span>
+              </li>
+              <li class="pricing-item">
+                <span class="pricing-check pricing-check-yes" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg></span>
+                <span>1 workspace, 2 members</span>
+              </li>
+              <li class="pricing-item">
+                <span class="pricing-check pricing-check-yes" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg></span>
+                <span>Click analytics and QR codes</span>
+              </li>
+              <li class="pricing-item pricing-item-excluded">
+                <span class="pricing-check pricing-check-no" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12h12"/></svg></span>
+                <span><span class="visually-hidden">Not included: </span>Conversion tracking</span>
+              </li>
+              <li class="pricing-item pricing-item-excluded">
+                <span class="pricing-check pricing-check-no" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12h12"/></svg></span>
+                <span><span class="visually-hidden">Not included: </span>MCP server for AI assistants</span>
+              </li>
+            </ul>
+            <div class="pricing-cta">
+              <a href="https://app.shortas.com" class="btn btn-secondary">Get started</a>
+              <p class="pricing-note">No credit card required.</p>
+            </div>
+          </article>
+
+          <!-- Pro (Most popular) -->
+          <article class="pricing-card pricing-card-popular" aria-labelledby="pricing-pro-name">
+            <span class="pricing-badge">Most popular</span>
+            <h3 id="pricing-pro-name" class="pricing-name">Pro</h3>
+            <p class="pricing-price tabular">
+              <span class="pricing-amount">9 EUR</span>
+              <span class="pricing-period">/ month</span>
+            </p>
+            <p class="pricing-description">For teams running campaigns on their own domains.</p>
+            <div class="pricing-divider" aria-hidden="true"></div>
+            <ul class="pricing-items">
+              <li class="pricing-item">
+                <span class="pricing-check pricing-check-yes" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg></span>
+                <span>5,000 links</span>
+              </li>
+              <li class="pricing-item">
+                <span class="pricing-check pricing-check-yes" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg></span>
+                <span>500,000 clicks per month</span>
+              </li>
+              <li class="pricing-item">
+                <span class="pricing-check pricing-check-yes" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg></span>
+                <span>10 custom domains</span>
+              </li>
+              <li class="pricing-item">
+                <span class="pricing-check pricing-check-yes" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg></span>
+                <span>10 workspaces, 20 members each</span>
+              </li>
+              <li class="pricing-item">
+                <span class="pricing-check pricing-check-yes" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg></span>
+                <span>Click analytics and QR codes</span>
+              </li>
+              <li class="pricing-item">
+                <span class="pricing-check pricing-check-yes" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg></span>
+                <span>Conversion tracking</span>
+              </li>
+              <li class="pricing-item">
+                <span class="pricing-check pricing-check-yes" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg></span>
+                <span>MCP server for AI assistants</span>
+              </li>
+            </ul>
+            <div class="pricing-cta">
+              <a href="https://app.shortas.com/?upgrade=pro" class="btn btn-brand">
+                Get Pro
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M5 12h14"/><path d="m13 6 6 6-6 6"/>
+                </svg>
+              </a>
+              <p class="pricing-note">Billed monthly through Polar. Cancel anytime from the dashboard.</p>
+            </div>
+          </article>
+
+          <!-- Dedicated -->
+          <article class="pricing-card" aria-labelledby="pricing-dedicated-name">
+            <h3 id="pricing-dedicated-name" class="pricing-name">Dedicated</h3>
+            <p class="pricing-price">
+              <span class="pricing-amount">Custom pricing</span>
+            </p>
+            <p class="pricing-description">A managed, single-tenant Shortas instance run for you.</p>
+            <div class="pricing-divider" aria-hidden="true"></div>
+            <ul class="pricing-items">
+              <li class="pricing-item">
+                <span class="pricing-check pricing-check-yes" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg></span>
+                <span>Single-tenant instance on its own infrastructure</span>
+              </li>
+              <li class="pricing-item">
+                <span class="pricing-check pricing-check-yes" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg></span>
+                <span>Limits sized to your traffic, up to unlimited</span>
+              </li>
+              <li class="pricing-item">
+                <span class="pricing-check pricing-check-yes" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg></span>
+                <span>Your own domains with automatic TLS</span>
+              </li>
+              <li class="pricing-item">
+                <span class="pricing-check pricing-check-yes" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg></span>
+                <span>Everything in Pro</span>
+              </li>
+              <li class="pricing-item">
+                <span class="pricing-check pricing-check-yes" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg></span>
+                <span>Direct support from the team</span>
+              </li>
+            </ul>
+            <div class="pricing-cta">
+              <a href="mailto:sales@shortas.com?subject=Shortas%20Dedicated%20instance" class="btn btn-secondary">Contact sales</a>
+              <p class="pricing-note">or write to <span class="pricing-email">sales@shortas.com</span></p>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         8. FAQ
+         ===================================================================== -->
+    <section id="faq" class="section section-alt" aria-labelledby="faq-heading">
+      <div class="container">
+        <div class="faq-grid">
+          <div class="faq-intro">
+            <div class="section-eyebrow-row">
+              <span class="section-eyebrow">FAQ</span>
+            </div>
+            <h2 id="faq-heading" class="section-title">Good to know before you start</h2>
+            <p class="section-subtitle">
+              Clear answers about limits, team billing and cancellations.
+            </p>
+          </div>
+
+          <div class="faq-list">
+            <details class="faq-item">
+              <summary>
+                <span>What happens if I go over my monthly clicks?</span>
+                <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+              </summary>
+              <p class="faq-answer">
+                Your links keep redirecting and every click is still recorded. Analytics are paused until the next calendar month, or until you upgrade. Then you can see everything, including the clicks made in the meantime.
+              </p>
+            </details>
+
+            <details class="faq-item">
+              <summary>
+                <span>What happens when I reach another limit?</span>
+                <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+              </summary>
+              <p class="faq-answer">
+                Everything you already have keeps working. To add more links, domains, workspaces or members, upgrade or remove some first.
+              </p>
+            </details>
+
+            <details class="faq-item">
+              <summary>
+                <span>What happens when I cancel Pro?</span>
+                <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+              </summary>
+              <p class="faq-answer">
+                You keep Pro until the end of the period you paid for, then move to Free. Conversion tracking and AI assistants are paused, and links, domains, workspaces and members above the Free limits are suspended, not deleted. Suspended links stop redirecting until you upgrade again. The oldest ones stay active, and you can choose others instead.
+              </p>
+            </details>
+
+            <details class="faq-item">
+              <summary>
+                <span>Do the people I invite have to pay?</span>
+                <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+              </summary>
+              <p class="faq-answer">
+                No. The plan of the workspace owner applies in the workspace, so on Pro your teammates and clients can work with everything in it, including conversion tracking. The exception is AI assistants: each person who wants to connect one needs Pro.
+              </p>
+            </details>
+
+            <details class="faq-item">
+              <summary>
+                <span>How does payment work?</span>
+                <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+              </summary>
+              <p class="faq-answer">
+                Pro is billed monthly through Polar, which takes the payment and handles VAT and other sales tax. You can change your card, get invoices and cancel from the dashboard.
+              </p>
+            </details>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         10. CLOSING CALL TO ACTION
+         ===================================================================== -->
+    <section class="closing" aria-labelledby="closing-heading">
+      <div class="container">
+        <div class="closing-inner">
+          <div>
+            <h2 id="closing-heading" class="closing-title">See what your next campaign really brings in</h2>
+            <p class="closing-subtitle">
+              Start with 50 links and your own domain for free. Upgrade when you want to track sales.
+            </p>
+          </div>
+          <div class="closing-actions">
+            <a href="https://app.shortas.com" class="btn btn-brand btn-large">
+              Start free
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 12h14"/><path d="m13 6 6 6-6 6"/>
+              </svg>
+            </a>
+            <a href="mailto:sales@shortas.com" class="btn btn-secondary btn-large">Contact sales</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- =====================================================================
+       11. FOOTER
+       ===================================================================== -->
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-col footer-brand">
+          <div class="footer-logo">
+            <h3>
+              <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+                <rect width="32" height="32" rx="7" fill="#0f172a"/>
+                <rect x="0.5" y="0.5" width="31" height="31" rx="6.5" fill="none" stroke="#ffffff" stroke-opacity="0.14"/>
+                <path d="M18.5 13.2c-.8-1.2-2.1-1.8-3.6-1.8-2 0-3.5 1-3.5 2.6 0 3.6 7.3 2 7.3 5.9 0 1.7-1.6 2.8-3.8 2.8-1.7 0-3.1-.7-3.8-1.9" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+                <circle cx="23" cy="21.5" r="2.6" fill="#f59e0b"/>
+              </svg>
+              <span aria-hidden="true">shortas<span class="footer-logo-dot">.</span></span>
+              <span class="visually-hidden">Shortas</span>
+            </h3>
+            <p class="footer-tagline">Short links on your own domain, with the sales behind every click.</p>
+          </div>
+          <h4>Contact</h4>
+          <ul>
+            <li><a href="mailto:sales@shortas.com">sales@shortas.com</a></li>
+          </ul>
+        </div>
+
+        <div class="footer-col">
+          <h4>Product</h4>
+          <ul>
+            <li><a href="#conversions">Conversion tracking</a></li>
+            <li><a href="#agencies">For agencies</a></li>
+            <li><a href="#features">Features</a></li>
+            <li><a href="#ai">AI assistants</a></li>
+            <li><a href="#pricing">Pricing</a></li>
+            <li><a href="#faq">FAQ</a></li>
+          </ul>
+        </div>
+
+        <div class="footer-col">
+          <h4>Documentation</h4>
+          <ul>
+            <li><a href="https://shortas.work/api/conversion-tracking" target="_blank" rel="noopener noreferrer">Set up conversion tracking</a></li>
+            <li><a href="https://shortas.work/api/mcp" target="_blank" rel="noopener noreferrer">Connect an AI assistant</a></li>
+            <li><a href="https://shortas.work/api/" target="_blank" rel="noopener noreferrer">API reference</a></li>
+            <li><a href="https://shortas.work/architecture/" target="_blank" rel="noopener noreferrer">Architecture</a></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <p>&copy; 2026 Shortas</p>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* -------------------------------------------------------------------
+         Header scroll state & mobile navigation
+         ------------------------------------------------------------------- */
+      const header = document.getElementById('site-header');
+      const menuToggle = document.getElementById('menu-toggle');
+      const nav = document.getElementById('primary-nav');
+
+      function onScroll() {
+        header.classList.toggle('header-scrolled', window.scrollY > 12);
+      }
+      onScroll();
+      window.addEventListener('scroll', onScroll, { passive: true });
+
+      function setMenuOpen(open) {
+        nav.classList.toggle('nav-open', open);
+        menuToggle.setAttribute('aria-expanded', String(open));
+      }
+
+      menuToggle.addEventListener('click', function () {
+        const isOpen = nav.classList.contains('nav-open');
+        setMenuOpen(!isOpen);
+      });
+
+      nav.querySelectorAll('a').forEach(function (link) {
+        link.addEventListener('click', function () {
+          setMenuOpen(false);
+        });
+      });
+
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && nav.classList.contains('nav-open')) {
+          setMenuOpen(false);
+          menuToggle.focus();
+        }
+      });
+
+      /* -------------------------------------------------------------------
+         1. Hero Ranked Sales Ledger
+         ------------------------------------------------------------------- */
+      const HERO_LINKS = [
+        {
+          link: '/newsletter',
+          channel: 'Email',
+          clicks: '1,240',
+          clicksNum: 1240,
+          conversions: '62',
+          conversionRate: '5.0%',
+          revenue: '€3,038',
+          revenueNum: 3038,
+          revenuePerClick: '€2.45',
+          revenueShare: 100,
+          clickShare: 25
+        },
+        {
+          link: '/partners',
+          channel: 'Partner',
+          clicks: '860',
+          clicksNum: 860,
+          conversions: '31',
+          conversionRate: '3.6%',
+          revenue: '€1,519',
+          revenueNum: 1519,
+          revenuePerClick: '€1.77',
+          revenueShare: 50,
+          clickShare: 18
+        },
+        {
+          link: '/instagram',
+          channel: 'Social',
+          clicks: '4,910',
+          clicksNum: 4910,
+          conversions: '9',
+          conversionRate: '0.2%',
+          revenue: '€441',
+          revenueNum: 441,
+          revenuePerClick: '€0.09',
+          revenueShare: 15,
+          clickShare: 100
+        }
+      ];
+
+      let heroSort = 'revenue';
+      let heroSelected = '/newsletter';
+
+      const ledgerTbody = document.getElementById('ledger-tbody');
+      const ledgerDetail = document.getElementById('ledger-detail');
+      const thClicks = document.getElementById('th-clicks');
+      const thRevenue = document.getElementById('th-revenue');
+      const sortButtons = document.querySelectorAll('[data-sort]');
+
+      function renderLedger() {
+        const sorted = HERO_LINKS.slice().sort(function (a, b) {
+          return heroSort === 'revenue' ? b.revenueNum - a.revenueNum : b.clicksNum - a.clicksNum;
+        });
+
+        thClicks.classList.toggle('is-sorted', heroSort === 'clicks');
+        thRevenue.classList.toggle('is-sorted', heroSort === 'revenue');
+
+        ledgerTbody.innerHTML = sorted
+          .map(function (row, idx) {
+            const rank = '#' + (idx + 1);
+            const selected = row.link === heroSelected;
+            return (
+              '<tr class="ledger-row' + (selected ? ' is-selected' : '') + '" data-link="' + row.link + '">' +
+                '<td class="ledger-rank">' + rank + '</td>' +
+                '<td class="ledger-cell-link">' +
+                  '<button type="button" class="ledger-row-trigger" aria-pressed="' + selected + '">' +
+                    '<span class="ledger-url" data-rank="' + rank + '"><span class="ledger-domain">go.yourbrand.com</span>' + row.link + '</span>' +
+                    '<span class="ledger-channel">' + row.channel + '</span>' +
+                  '</button>' +
+                '</td>' +
+                '<td class="ledger-num-cell ledger-cell-clicks" data-label="Clicks">' +
+                  '<div class="ledger-metric-stack">' +
+                    '<span class="ledger-clicks-val">' + row.clicks + '</span>' +
+                    '<div class="ledger-bar-track" aria-hidden="true"><div class="ledger-bar-clicks" style="width:' + row.clickShare + '%"></div></div>' +
+                  '</div>' +
+                '</td>' +
+                '<td class="ledger-num-cell ledger-cell-conv" data-label="Conversions">' +
+                  '<div class="ledger-metric-stack">' +
+                    '<span class="ledger-conv-val">' + row.conversions + '</span>' +
+                    '<span class="ledger-sub-val">' + row.conversionRate + ' rate</span>' +
+                  '</div>' +
+                '</td>' +
+                '<td class="ledger-num-cell ledger-cell-rpc">' +
+                  '<span class="ledger-rpc-val">' + row.revenuePerClick + '</span>' +
+                '</td>' +
+                '<td class="ledger-num-cell ledger-cell-rev" data-label="Revenue">' +
+                  '<div class="ledger-metric-stack">' +
+                    '<span class="ledger-rev-val">' + row.revenue + '</span>' +
+                    '<div class="ledger-bar-track" aria-hidden="true"><div class="ledger-bar-revenue" style="width:' + row.revenueShare + '%"></div></div>' +
+                  '</div>' +
+                '</td>' +
+              '</tr>'
+            );
+          })
+          .join('');
+
+        const active = HERO_LINKS.find(function (item) { return item.link === heroSelected; }) || HERO_LINKS[0];
+        ledgerDetail.innerHTML =
+          '<span>Selected: <code>' + active.link + '</code></span>' +
+          '<span>Conv. rate <strong>' + active.conversionRate + '</strong></span>' +
+          '<span>Rev / click <strong>' + active.revenuePerClick + '</strong></span>';
+      }
+
+      sortButtons.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          heroSort = btn.getAttribute('data-sort');
+          sortButtons.forEach(function (b) {
+            const active = b === btn;
+            b.classList.toggle('is-active', active);
+            b.setAttribute('aria-pressed', String(active));
+          });
+          renderLedger();
+        });
+      });
+
+      ledgerTbody.addEventListener('click', function (e) {
+        const row = e.target.closest('.ledger-row');
+        if (!row) return;
+        const link = row.getAttribute('data-link');
+        if (link && link !== heroSelected) {
+          heroSelected = link;
+          renderLedger();
+          const trigger = ledgerTbody.querySelector('.ledger-row[data-link="' + link + '"] .ledger-row-trigger');
+          if (trigger && e.target.closest('button')) trigger.focus();
+        }
+      });
+
+      /* -------------------------------------------------------------------
+         2. Conversion Tracking Funnel
+         ------------------------------------------------------------------- */
+      const FUNNEL_DATA = {
+        all: {
+          delta: '+18% vs previous 30d',
+          rev: '€3,038',
+          refunds: '€98 refunded',
+          avg: '€49',
+          steps: [
+            { idx: '01', name: 'Clicks', count: '1,240', share: 100 },
+            { idx: '02', name: 'Added to cart', count: '310', share: 25, timing: '1m 40s median' },
+            { idx: '03', name: 'Purchase', count: '62', share: 5, timing: '4m 15s median' }
+          ]
+        },
+        desktop: {
+          delta: '+24% vs previous 30d',
+          rev: '€2,288',
+          refunds: '€49 refunded',
+          avg: '€52',
+          steps: [
+            { idx: '01', name: 'Clicks', count: '710', share: 100 },
+            { idx: '02', name: 'Added to cart', count: '206', share: 29, timing: '1m 18s median' },
+            { idx: '03', name: 'Purchase', count: '44', share: 6.2, timing: '3m 50s median' }
+          ]
+        },
+        mobile: {
+          delta: '+9% vs previous 30d',
+          rev: '€750',
+          refunds: '€49 refunded',
+          avg: '€42',
+          steps: [
+            { idx: '01', name: 'Clicks', count: '530', share: 100 },
+            { idx: '02', name: 'Added to cart', count: '104', share: 19.6, timing: '2m 05s median' },
+            { idx: '03', name: 'Purchase', count: '18', share: 3.4, timing: '5m 10s median' }
+          ]
+        }
+      };
+
+      const funnelTabs = document.querySelectorAll('[data-funnel]');
+      const funnelDelta = document.getElementById('funnel-delta');
+      const funnelSteps = document.getElementById('funnel-steps');
+      const funnelRev = document.getElementById('funnel-rev');
+      const funnelRefunds = document.getElementById('funnel-refunds');
+      const funnelAvg = document.getElementById('funnel-avg');
+
+      funnelTabs.forEach(function (tab) {
+        tab.addEventListener('click', function () {
+          const seg = FUNNEL_DATA[tab.getAttribute('data-funnel')];
+          if (!seg) return;
+          funnelTabs.forEach(function (t) {
+            const active = t === tab;
+            t.classList.toggle('is-active', active);
+            t.setAttribute('aria-pressed', String(active));
+          });
+          funnelDelta.textContent = seg.delta;
+          funnelRev.textContent = seg.rev;
+          funnelRefunds.textContent = seg.refunds;
+          funnelAvg.textContent = seg.avg;
+          funnelSteps.innerHTML = seg.steps
+            .map(function (s, i) {
+              const width = Math.max(s.share, 4);
+              return (
+                '<li>' +
+                  '<div class="funnel-step-top">' +
+                    '<div class="funnel-step-label">' +
+                      '<span class="funnel-step-idx">' + s.idx + '</span>' +
+                      '<span class="funnel-step-name">' + s.name + '</span>' +
+                      (s.timing ? '<span class="funnel-step-time">' + s.timing + '</span>' : '') +
+                    '</div>' +
+                    '<div class="funnel-step-nums">' +
+                      '<span class="funnel-step-count">' + s.count + '</span>' +
+                      '<span class="funnel-step-share">' + s.share + '%</span>' +
+                    '</div>' +
+                  '</div>' +
+                  '<div class="funnel-track" aria-hidden="true"><div class="funnel-fill funnel-fill-' + i + '" style="width:' + width + '%"></div></div>' +
+                '</li>'
+              );
+            })
+            .join('');
+        });
+      });
+
+      /* -------------------------------------------------------------------
+         3. Agencies Workspace Register
+         ------------------------------------------------------------------- */
+      const WORKSPACES = {
+        nordic: {
+          name: 'Nordic Roast',
+          members: [
+            { initials: 'YO', email: 'you@agency.example', joined: 'Feb 14, 2026', role: 'Owner' },
+            { initials: 'SA', email: 'sara@agency.example', joined: 'Feb 15, 2026', role: 'Admin' },
+            { initials: 'HE', email: 'henrik@nordicroast.example', joined: 'Feb 18, 2026', role: 'User' }
+          ],
+          pending: { email: 'marketing@nordicroast.example', role: 'User' }
+        },
+        velvet: {
+          name: 'Velvet Studio',
+          members: [
+            { initials: 'YO', email: 'you@agency.example', joined: 'Mar 3, 2026', role: 'Owner' },
+            { initials: 'SA', email: 'sara@agency.example', joined: 'Mar 4, 2026', role: 'Admin' },
+            { initials: 'CL', email: 'claire@velvetstudio.example', joined: 'Mar 6, 2026', role: 'User' }
+          ],
+          pending: null
+        },
+        kite: {
+          name: 'Kite Athletics',
+          members: [
+            { initials: 'YO', email: 'you@agency.example', joined: 'Apr 9, 2026', role: 'Owner' },
+            { initials: 'MA', email: 'marcus@agency.example', joined: 'Apr 10, 2026', role: 'Admin' },
+            { initials: 'NI', email: 'nina@kite.example', joined: 'Apr 12, 2026', role: 'User' }
+          ],
+          pending: null
+        }
+      };
+
+      const agencyRegister = document.getElementById('agency-register');
+      const agencyViewTabs = document.querySelectorAll('[data-agency-view]');
+      const wsButtons = document.querySelectorAll('[data-ws]');
+      const wsPills = document.querySelectorAll('[data-ws-pill]');
+      const agencyBarName = document.getElementById('agency-bar-name');
+      const agencyMembersTitle = document.getElementById('agency-members-title');
+      const agencyMembersList = document.getElementById('agency-members-list');
+      const agencyPendingBox = document.getElementById('agency-pending-box');
+      const agencyPendingEmail = document.getElementById('agency-pending-email');
+      const agencyPendingRole = document.getElementById('agency-pending-role');
+
+      function setAgencyMobileView(view) {
+        agencyRegister.setAttribute('data-mobile-view', view);
+        agencyViewTabs.forEach(function (tab) {
+          const active = tab.getAttribute('data-agency-view') === view;
+          tab.classList.toggle('is-active', active);
+          tab.setAttribute('aria-pressed', String(active));
+        });
+      }
+
+      agencyViewTabs.forEach(function (tab) {
+        tab.addEventListener('click', function () {
+          setAgencyMobileView(tab.getAttribute('data-agency-view'));
+        });
+      });
+
+      function selectWorkspace(wsId) {
+        const ws = WORKSPACES[wsId];
+        if (!ws) return;
+        wsButtons.forEach(function (b) {
+          const active = b.getAttribute('data-ws') === wsId;
+          b.classList.toggle('is-active', active);
+          b.setAttribute('aria-pressed', String(active));
+        });
+        wsPills.forEach(function (p) {
+          const active = p.getAttribute('data-ws-pill') === wsId;
+          p.classList.toggle('is-active', active);
+          p.setAttribute('aria-pressed', String(active));
+        });
+        agencyBarName.textContent = ws.name;
+        agencyMembersTitle.textContent = 'Members — ' + ws.name;
+        agencyMembersList.innerHTML = ws.members
+          .map(function (m) {
+            const cls = m.role === 'Owner' ? 'is-owner' : m.role === 'Admin' ? 'is-admin' : 'is-user';
+            return (
+              '<li class="member-row">' +
+                '<span class="member-avatar" aria-hidden="true">' + m.initials + '</span>' +
+                '<div class="member-info">' +
+                  '<span class="member-email">' + m.email + '</span>' +
+                  '<span class="member-joined">Joined ' + m.joined + '</span>' +
+                '</div>' +
+                '<span class="role-tag ' + cls + '">' + m.role + '</span>' +
+              '</li>'
+            );
+          })
+          .join('');
+
+        if (ws.pending) {
+          agencyPendingBox.hidden = false;
+          agencyPendingEmail.textContent = ws.pending.email;
+          agencyPendingRole.textContent = 'Invited as ' + ws.pending.role;
+        } else {
+          agencyPendingBox.hidden = true;
+        }
+      }
+
+      wsButtons.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          selectWorkspace(btn.getAttribute('data-ws'));
+          if (window.matchMedia('(max-width: 767px)').matches) {
+            setAgencyMobileView('members');
+          }
+        });
+      });
+
+      wsPills.forEach(function (pill) {
+        pill.addEventListener('click', function () {
+          selectWorkspace(pill.getAttribute('data-ws-pill'));
+        });
+      });
+
+      /* -------------------------------------------------------------------
+         4. Features Mobile Accordion (< 768px only; desktop always open)
+         ------------------------------------------------------------------- */
+      const mobileMq = window.matchMedia('(max-width: 767px)');
+      const featureRows = document.querySelectorAll('#feature-index .feature-row');
+
+      function syncFeatureAccordion() {
+        const isMobile = mobileMq.matches;
+        featureRows.forEach(function (row) {
+          const btn = row.querySelector('.feature-toggle');
+          if (!btn) return;
+          if (isMobile) {
+            btn.removeAttribute('tabindex');
+            btn.setAttribute('aria-expanded', String(row.classList.contains('is-open')));
+          } else {
+            btn.setAttribute('tabindex', '-1');
+            btn.setAttribute('aria-expanded', 'true');
+          }
+        });
+      }
+
+      featureRows.forEach(function (row) {
+        const btn = row.querySelector('.feature-toggle');
+        if (!btn) return;
+        btn.addEventListener('click', function () {
+          if (!mobileMq.matches) return;
+          const isOpen = row.classList.toggle('is-open');
+          btn.setAttribute('aria-expanded', String(isOpen));
+        });
+      });
+
+      syncFeatureAccordion();
+      if (mobileMq.addEventListener) {
+        mobileMq.addEventListener('change', syncFeatureAccordion);
+      } else if (mobileMq.addListener) {
+        mobileMq.addListener(syncFeatureAccordion);
+      }
+
+      /* -------------------------------------------------------------------
+         4a. Features: Inline Conditional Routing Simulator
+         ------------------------------------------------------------------- */
+      const ROUTE_PRESETS = {
+        'ios-us': { cond: 'OS is iOS →', dest: 'https://apps.apple.com/app/yourbrand' },
+        'desktop-de': { cond: 'Country is DE →', dest: 'https://shop.yourbrand.com/de' },
+        'split-b': { cond: 'Random % > 80 →', dest: 'https://yourbrand.com/pricing-b' },
+        'fallback': { cond: 'Default destination →', dest: 'https://yourbrand.com/app' }
+      };
+
+      const visitorButtons = document.querySelectorAll('[data-visitor]');
+      const routeReadout = document.getElementById('route-readout');
+
+      visitorButtons.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const preset = ROUTE_PRESETS[btn.getAttribute('data-visitor')];
+          if (!preset) return;
+          visitorButtons.forEach(function (b) {
+            const active = b === btn;
+            b.classList.toggle('is-active', active);
+            b.setAttribute('aria-pressed', String(active));
+          });
+          routeReadout.innerHTML =
+            '<span class="route-match-tag">302</span>' +
+            '<span class="route-cond">' + preset.cond + '</span>' +
+            '<span class="route-dest">' + preset.dest + '</span>';
+        });
+      });
+
+      /* -------------------------------------------------------------------
+         4b. Features: Inline QR Code Designer
+         ------------------------------------------------------------------- */
+      const QR_MATRIX = [
+        [1, 1, 1, 1, 1, 0, 1, 0, 1, 1, 1, 1, 1],
+        [1, 0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 0, 1],
+        [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1],
+        [1, 0, 0, 0, 1, 0, 1, 1, 1, 0, 0, 0, 1],
+        [1, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1],
+        [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0],
+        [1, 0, 1, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1],
+        [0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0],
+        [1, 1, 1, 1, 1, 0, 1, 1, 0, 1, 1, 0, 1],
+        [1, 0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0],
+        [1, 0, 1, 0, 1, 0, 1, 0, 1, 1, 0, 1, 1],
+        [1, 0, 0, 0, 1, 0, 1, 1, 0, 0, 1, 0, 1],
+        [1, 1, 1, 1, 1, 0, 0, 1, 1, 0, 1, 1, 1]
+      ];
+
+      let qrStyle = 'rounded';
+      let qrColor = '#2563eb';
+      let qrLogo = true;
+
+      const qrSvg = document.getElementById('qr-svg');
+      const qrStyleBtns = document.querySelectorAll('[data-qr-style]');
+      const qrColorBtns = document.querySelectorAll('[data-qr-color]');
+      const qrLogoToggle = document.getElementById('qr-logo-toggle');
+      const qrEccLabel = document.getElementById('qr-ecc-label');
+
+      function renderQr() {
+        let parts = ['<rect width="130" height="130" rx="6" fill="#ffffff"/>'];
+        for (let r = 0; r < QR_MATRIX.length; r++) {
+          for (let c = 0; c < QR_MATRIX[r].length; c++) {
+            if (!QR_MATRIX[r][c]) continue;
+            if (qrLogo && r >= 5 && r <= 7 && c >= 5 && c <= 7) continue;
+            const x = c * 10 + 1;
+            const y = r * 10 + 1;
+            if (qrStyle === 'dots') {
+              parts.push('<circle cx="' + (x + 4) + '" cy="' + (y + 4) + '" r="3.8" fill="' + qrColor + '"/>');
+            } else {
+              const rx = qrStyle === 'rounded' ? '2.6' : '0.4';
+              parts.push('<rect x="' + x + '" y="' + y + '" width="8" height="8" rx="' + rx + '" fill="' + qrColor + '"/>');
+            }
+          }
+        }
+        if (qrLogo) {
+          parts.push(
+            '<g>' +
+              '<rect x="49" y="49" width="32" height="32" rx="7" fill="#0f172a"/>' +
+              '<path d="M68.5 62.2c-.8-1.2-2.1-1.8-3.6-1.8-2 0-3.5 1-3.5 2.6 0 3.6 7.3 2 7.3 5.9 0 1.7-1.6 2.8-3.8 2.8-1.7 0-3.1-.7-3.8-1.9" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>' +
+              '<circle cx="73" cy="70.5" r="2.6" fill="#f59e0b"/>' +
+            '</g>'
+          );
+        }
+        qrSvg.innerHTML = parts.join('');
+        qrEccLabel.textContent = 'ECC ' + (qrLogo ? 'H' : 'M') + ' · SVG';
+      }
+
+      renderQr();
+
+      qrStyleBtns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          qrStyle = btn.getAttribute('data-qr-style');
+          qrStyleBtns.forEach(function (b) {
+            const active = b === btn;
+            b.classList.toggle('is-active', active);
+            b.setAttribute('aria-pressed', String(active));
+          });
+          renderQr();
+        });
+      });
+
+      qrColorBtns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          qrColor = btn.getAttribute('data-qr-color');
+          qrColorBtns.forEach(function (b) {
+            const active = b === btn;
+            b.classList.toggle('is-active', active);
+            b.setAttribute('aria-pressed', String(active));
+          });
+          renderQr();
+        });
+      });
+
+      qrLogoToggle.addEventListener('click', function () {
+        qrLogo = !qrLogo;
+        qrLogoToggle.classList.toggle('is-active', qrLogo);
+        qrLogoToggle.setAttribute('aria-pressed', String(qrLogo));
+        qrLogoToggle.textContent = qrLogo ? 'Logo: On' : 'Logo: Off';
+        renderQr();
+      });
+
+      /* -------------------------------------------------------------------
+         5. AI Assistants Transcript Scenarios
+         ------------------------------------------------------------------- */
+      const AI_SCENARIOS = {
+        routing: {
+          prompt: 'Make go.yourbrand.com/app send iPhone users to the App Store and everyone else to Google Play.',
+          tool: 'shortas · update_link',
+          status: 'done',
+          reply: 'Done. iPhone visitors to <code>go.yourbrand.com/app</code> now go to the App Store, and everyone else goes to Google Play.'
+        },
+        split: {
+          prompt: 'Send 20% of go.yourbrand.com/pricing visitors to yourbrand.com/pricing-b.',
+          tool: 'shortas · update_link',
+          status: 'done',
+          reply: 'Updated <code>go.yourbrand.com/pricing</code> to route 20% of visitors to /pricing-b while the rest keep going to the main page.'
+        },
+        bulk: {
+          prompt: 'Create short links for these 20 URLs and tag them q4-campaign.',
+          tool: 'shortas · create_links',
+          status: '20 created',
+          reply: 'Created 20 links tagged <code>q4-campaign</code> in your active workspace, ready to share.'
+        }
+      };
+
+      const aiButtons = document.querySelectorAll('[data-ai]');
+      const aiPrompt = document.getElementById('ai-prompt');
+      const aiToolName = document.getElementById('ai-tool-name');
+      const aiToolStatus = document.getElementById('ai-tool-status');
+      const aiReply = document.getElementById('ai-reply');
+
+      aiButtons.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const sc = AI_SCENARIOS[btn.getAttribute('data-ai')];
+          if (!sc) return;
+          aiButtons.forEach(function (b) {
+            const active = b === btn;
+            b.classList.toggle('is-active', active);
+            b.setAttribute('aria-pressed', String(active));
+          });
+          aiPrompt.textContent = sc.prompt;
+          aiToolName.textContent = sc.tool;
+          aiToolStatus.textContent = sc.status;
+          aiReply.innerHTML = sc.reply;
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

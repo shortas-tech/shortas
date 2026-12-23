@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines how the public landing page presents the hosted Shortas options (Free, Pro and a dedicated managed instance), with their limits, prices and calls to action, alongside the free self-hosted alternative.
+Defines how the public landing page presents the hosted Shortas options (Free, Pro and a dedicated managed instance), with their limits, prices and calls to action.
 
 ## Requirements
 
