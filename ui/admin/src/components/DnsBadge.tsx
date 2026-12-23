@@ -1,19 +1,17 @@
 import React from 'react';
 import { DnsStatus } from '../api';
 import { DNS_LABELS } from '../dns';
+import StatusLabel, { Tone } from './StatusLabel';
 
-const CLASS: Record<DnsStatus, string> = {
-  verified: 'badge badge-ok',
-  failed: 'badge badge-danger',
-  pending: 'badge badge-warn',
-  shared: 'badge badge-neutral',
+const TONE: Record<DnsStatus, Tone | undefined> = {
+  verified: 'good',
+  failed: 'bad',
+  pending: 'wait',
+  shared: undefined,
 };
 
 const DnsBadge: React.FC<{ status: DnsStatus }> = ({ status }) => (
-  <span className={CLASS[status]}>
-    {status !== 'shared' && <span className="badge-dot" aria-hidden="true" />}
-    {DNS_LABELS[status]}
-  </span>
+  <StatusLabel tone={TONE[status]}>{DNS_LABELS[status]}</StatusLabel>
 );
 
 export default DnsBadge;

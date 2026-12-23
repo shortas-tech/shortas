@@ -1,11 +1,23 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Layers, Search, X } from 'lucide-react';
 import { api } from '../api';
+import LedgerTable, { Cell, Column, None, Row } from '../components/LedgerTable';
+import { FilterNote, Toolbar } from '../components/ListParts';
 import OwnerLink from '../components/OwnerLink';
+import PageHeader from '../components/PageHeader';
 import Pager from '../components/Pager';
 import { LoadState, NoMatch, PlanSuspended } from '../components/States';
 import { useFilters, useUrlPages } from '../components/usePages';
+
+const COLUMNS: Column[] = [
+  { name: 'Workspace', area: 'name', width: '20%' },
+  { name: 'Type', area: 'type', width: '9%' },
+  { name: 'Owner', area: 'owner', width: '24%' },
+  { name: 'Members', area: 'members', width: '9%', num: true },
+  { name: 'Routes', area: 'routes', width: '9%', num: true },
+  { name: 'Plan', area: 'plan', width: '17%' },
+  { name: 'Created', area: 'created', width: '12%' },
+];
 
 /** Every workspace, searchable by name or owner. */
 const Workspaces: React.FC = () => {
@@ -19,110 +31,66 @@ const Workspaces: React.FC = () => {
     [q, suspended, owner]
   );
 
+  const clearFilters = () => {
+    setDraft('');
+    setFilters({ q: '', suspended: '' });
+  };
+
   return (
     <>
-      <div className="page-header">
-        <div className="page-header-main">
-          <h1>Workspaces</h1>
-          <p className="page-subtitle">Find a workspace, its members and its links.</p>
-        </div>
-      </div>
+      <PageHeader title="Workspaces" subtitle="Find a workspace, its members and its links." />
 
-      <div className="filters-card">
-        <form
-          className="filters"
-          role="search"
-          onSubmit={(e) => {
-            e.preventDefault();
-            setFilters({ q: draft.trim() });
-          }}
-        >
-          <div className="search-field">
-            <Search size={15} className="search-field-icon" aria-hidden="true" />
-            <input
-              type="search"
-              aria-label="Search by workspace or owner email"
-              placeholder="Workspace or owner email"
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-            />
-          </div>
-          <select aria-label="Plan suspension" value={suspended} onChange={(e) => setFilters({ suspended: e.target.value })}>
-            <option value="">Suspended or not</option>
-            <option value="true">Suspended by plan</option>
-            <option value="false">Not suspended</option>
-          </select>
-          <button type="submit" className="btn btn-primary">
-            Search
-          </button>
-          {(q || suspended) && (
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={() => {
-                setDraft('');
-                setFilters({ q: '', suspended: '' });
-              }}
-            >
-              <X size={14} aria-hidden="true" /> Clear
-            </button>
-          )}
-        </form>
-      </div>
+      <Toolbar
+        onSearch={() => setFilters({ q: draft.trim() })}
+        onClear={q || suspended ? clearFilters : undefined}
+      >
+        <input
+          className="list-search"
+          type="search"
+          aria-label="Search by workspace or owner email"
+          placeholder="Workspace or owner email"
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+        />
+        <select aria-label="Plan suspension" value={suspended} onChange={(e) => setFilters({ suspended: e.target.value })}>
+          <option value="">Suspended or not</option>
+          <option value="true">Suspended by plan</option>
+          <option value="false">Not suspended</option>
+        </select>
+      </Toolbar>
 
       {owner && (
-        <div className="filter-banner">
-          <span>
-            Owned by <Link to={`/users/${encodeURIComponent(owner)}`}>{items?.[0]?.ownerEmail ?? owner}</Link>
-          </span>
-          <span className="meta-dot">·</span>
-          <button type="button" className="btn btn-link" onClick={() => setFilters({ owner: '' })}>
-            Show every owner
-          </button>
-        </div>
+        <FilterNote action="Show every owner" onRemove={() => setFilters({ owner: '' })}>
+          Owned by <Link to={`/users/${encodeURIComponent(owner)}`}>{items?.[0]?.ownerEmail ?? owner}</Link>
+        </FilterNote>
       )}
 
       <LoadState error={error} loading={loading && !items} />
-      {items && items.length === 0 && <NoMatch icon={Layers} text="No workspaces match." />}
+      {items && items.length === 0 && <NoMatch text="No workspaces match." />}
       {items && items.length > 0 && (
-        <div className="table-card">
-          <div className="table-scroll">
-            <table className="table-cards">
-              <thead>
-                <tr>
-                  <th>Workspace</th>
-                  <th>Type</th>
-                  <th>Owner</th>
-                  <th className="num">Members</th>
-                  <th className="num">Routes</th>
-                  <th>Plan</th>
-                  <th>Created</th>
-                </tr>
-              </thead>
-              <tbody>
-                {items.map((w) => (
-                  <tr key={w.id}>
-                    <td className="cell-break">
-                      <Link className="cell-primary" to={`/workspaces/${w.id}`}>
-                        {w.name}
-                      </Link>
-                    </td>
-                    <td data-label="Type">
-                      <span className="badge badge-neutral">{w.type}</span>
-                    </td>
-                    <td data-label="Owner" className="cell-break">
-                      <OwnerLink of={w} none="No owner" />
-                    </td>
-                    <td data-label="Members" className="num">{w.members.toLocaleString()}</td>
-                    <td data-label="Routes" className="num">{w.routes.toLocaleString()}</td>
-                    <td data-label="Plan">{w.planSuspended ? <PlanSuspended /> : <span className="muted">—</span>}</td>
-                    <td data-label="Created" className="nowrap muted small">{new Date(w.createdAt).toLocaleDateString()}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <LedgerTable
+          opens
+          columns={COLUMNS}
+          pairs={['minmax(0, 1.2fr) minmax(0, 1.8fr) minmax(0, 0.8fr) minmax(0, 0.9fr)', 'name owner members created', 'type plan routes created']}
+        >
+          {items.map((w) => (
+            <Row key={w.id}>
+              <Cell area="name">
+                <Link className="ledger-name" to={`/workspaces/${w.id}`}>
+                  {w.name}
+                </Link>
+              </Cell>
+              <Cell area="type" label="Type">{w.type}</Cell>
+              <Cell area="owner" label="Owner" wide>
+                <OwnerLink of={w} none="No owner" />
+              </Cell>
+              <Cell area="members" label="Members" num>{w.members.toLocaleString()}</Cell>
+              <Cell area="routes" label="Routes" num>{w.routes.toLocaleString()}</Cell>
+              <Cell area="plan" label="Plan" wide={w.planSuspended}>{w.planSuspended ? <PlanSuspended /> : <None />}</Cell>
+              <Cell area="created" label="Created" className="muted">{new Date(w.createdAt).toLocaleDateString()}</Cell>
+            </Row>
+          ))}
+        </LedgerTable>
       )}
       <Pager label="Workspaces" {...pager} />
     </>

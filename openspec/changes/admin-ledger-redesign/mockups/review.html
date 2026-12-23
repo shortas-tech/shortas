@@ -1,0 +1,2017 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Review — Shortas Admin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    /* =====================================================================
+       Design tokens — aligned with Shortas Dashboard Ledger (light only)
+       ===================================================================== */
+    :root {
+      --primary-100: #dbeafe;
+      --primary-600: #2563eb;
+      --primary-700: #1d4ed8;
+
+      --success-50: #f0fdf4;
+      --success-100: #dcfce7;
+      --success-800: #166534;
+
+      --warning-100: #fef3c7;
+      --warning-500: #f59e0b;
+      --warning-800: #92400e;
+
+      --error-100: #fee2e2;
+      --error-700: #b91c1c;
+      --error-800: #991b1b;
+
+      --bg-primary: #f5f7fa;
+      --bg-secondary: #ffffff;
+      --bg-tertiary: #f1f4f8;
+      --bg-elevated: #ffffff;
+      --bg-overlay: rgba(15, 23, 42, 0.45);
+
+      --text-primary: #0f172a;
+      --text-secondary: #334155;
+      --text-tertiary: #475569;
+      --text-muted: #56657b;
+      --text-inverse: #ffffff;
+
+      --border-primary: #e2e8f0;
+      --border-secondary: #cbd5e1;
+
+      --rule-ink: #0f172a;
+      --brand-amber: #f59e0b;
+
+      --ink-accent: var(--primary-700);
+      --ink-success: var(--success-800);
+      --ink-warning: var(--warning-800);
+      --ink-error: var(--error-700);
+
+      --bar-fill: var(--primary-600);
+      --fill-primary: var(--primary-600);
+      --fill-primary-hover: var(--primary-700);
+      --fill-error: var(--error-700);
+      --fill-error-hover: var(--error-800);
+      --color-primary-alpha: rgba(59, 130, 246, 0.1);
+      --color-success-light: var(--success-50);
+
+      --shadow-lg: 0 10px 24px -4px rgba(15, 23, 42, 0.08), 0 4px 8px -4px rgba(15, 23, 42, 0.04);
+
+      /* Strict vertical spacing scale: 2, 4, 8, 12, 16, 24, 32, 48px */
+      --space-2xs: 2px;
+      --space-xs: 4px;
+      --space-sm: 8px;
+      --space-ms: 12px;
+      --space-md: 16px;
+      --space-lg: 24px;
+      --space-xl: 32px;
+      --space-2xl: 48px;
+
+      /* Row minimum heights */
+      --row-compact: 36px;
+      --row-head: 44px;
+      --row-detail: 52px;
+
+      /* Shell dimensions */
+      --admin-bar-height: 4px;
+      --sidebar-width: 232px;
+      --topbar-height: 56px;
+      --actions-col-width: 216px;
+
+      /* Corners & controls */
+      --radius-xs: 3px;
+      --radius-sm: 3px;
+      --radius-md: 4px;
+      --control-height: 34px;
+
+      /* Typography */
+      --font-family-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-family-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+      --transition-fast: 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+
+      --z-sticky: 1020;
+      --z-fixed: 1030;
+      --z-admin-bar: 1035;
+      --z-drawer-backdrop: 1040;
+      --z-drawer: 1050;
+      --z-modal-backdrop: 1060;
+      --z-modal: 1070;
+    }
+
+    @media (pointer: coarse) {
+      :root {
+        --control-height: 40px;
+      }
+    }
+
+    /* =====================================================================
+       Base & Reset
+       ===================================================================== */
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      font-size: 16px;
+    }
+
+    body {
+      margin: 0;
+      font-family: var(--font-family-sans);
+      font-size: 0.875rem;
+      line-height: 1.5;
+      color: var(--text-primary);
+      background: var(--bg-secondary);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    body.scroll-locked {
+      overflow: hidden;
+    }
+
+    h1, h2, h3, p, ul {
+      margin: 0;
+    }
+
+    a {
+      color: var(--ink-accent);
+      text-decoration: none;
+    }
+
+    a:hover {
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    button,
+    textarea {
+      font: inherit;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--bar-fill);
+      outline-offset: 2px;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Addresses: JetBrains Mono only, break solely at <wbr> after / . - = */
+    .address {
+      font-family: var(--font-family-mono);
+      word-break: normal;
+      overflow-wrap: normal;
+    }
+
+    /* Skip link for keyboard navigation */
+    .skip-link {
+      position: fixed;
+      top: var(--space-sm);
+      left: var(--space-sm);
+      z-index: 2000;
+      padding: var(--space-sm) var(--space-ms);
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      border: 1px solid var(--rule-ink);
+      border-radius: var(--radius-xs);
+      font-size: 0.8125rem;
+      font-weight: 600;
+      transform: translateY(-200%);
+    }
+
+    .skip-link:focus-visible {
+      transform: translateY(0);
+    }
+
+    /* =====================================================================
+       Admin Top Bar Marker (4px ink across the very top of the window)
+       ===================================================================== */
+    .admin-top-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: var(--admin-bar-height);
+      background: var(--rule-ink);
+      z-index: var(--z-admin-bar);
+      pointer-events: none;
+    }
+
+    /* =====================================================================
+       App Shell — Light Sidebar + White Content + Mobile Topbar
+       ===================================================================== */
+    .app-layout {
+      display: flex;
+      min-height: 100vh;
+      padding-top: var(--admin-bar-height);
+    }
+
+    .app-sidebar {
+      position: fixed;
+      top: var(--admin-bar-height);
+      left: 0;
+      bottom: 0;
+      width: var(--sidebar-width);
+      background: var(--bg-primary);
+      border-right: 1px solid var(--border-primary);
+      display: flex;
+      flex-direction: column;
+      z-index: var(--z-fixed);
+      overflow: hidden;
+    }
+
+    .sidebar-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: var(--topbar-height);
+      flex-shrink: 0;
+      border-bottom: 1px solid var(--border-primary);
+      padding: 0 var(--space-md);
+      gap: var(--space-sm);
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-sm);
+      min-width: 0;
+      color: var(--text-primary);
+      text-decoration: none;
+    }
+
+    .brand:hover {
+      text-decoration: none;
+      color: var(--text-primary);
+    }
+
+    .brand-mark {
+      width: 26px;
+      height: 26px;
+      flex-shrink: 0;
+      display: block;
+    }
+
+    .brand-wordmark {
+      font-size: 1.0625rem;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      line-height: 1;
+      color: var(--text-primary);
+    }
+
+    .brand-dot {
+      color: var(--brand-amber);
+    }
+
+    .brand-admin-label {
+      display: inline-flex;
+      align-items: center;
+      padding: 1px 5px;
+      border: 1px solid var(--rule-ink);
+      border-radius: var(--radius-xs);
+      font-size: 0.6875rem;
+      font-weight: 600;
+      line-height: 1.35;
+      color: var(--rule-ink);
+      flex-shrink: 0;
+    }
+
+    .sidebar-close {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      width: 36px;
+      height: 36px;
+      flex-shrink: 0;
+      border: 0;
+      border-radius: var(--radius-md);
+      background: transparent;
+      color: var(--text-secondary);
+      cursor: pointer;
+    }
+
+    .sidebar-close:hover {
+      background: var(--bg-tertiary);
+      color: var(--text-primary);
+    }
+
+    .sidebar-nav {
+      flex: 1;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: var(--space-ms) 0;
+    }
+
+    .sidebar-nav-list {
+      list-style: none;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2xs);
+    }
+
+    .sidebar-nav-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      min-height: var(--row-compact);
+      padding: var(--space-xs) var(--space-md) var(--space-xs) 13px;
+      border: 0;
+      border-left: 3px solid transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 0.875rem;
+      font-weight: 500;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: background var(--transition-fast), color var(--transition-fast);
+    }
+
+    .sidebar-nav-item svg {
+      flex-shrink: 0;
+      color: var(--text-tertiary);
+      transition: color var(--transition-fast);
+    }
+
+    .sidebar-nav-item:hover {
+      background: var(--bg-tertiary);
+      color: var(--text-primary);
+      text-decoration: none;
+    }
+
+    .sidebar-nav-item:hover svg {
+      color: var(--text-primary);
+    }
+
+    .sidebar-nav-item.active {
+      background: var(--bg-secondary);
+      border-left-color: var(--bar-fill);
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .sidebar-nav-item.active svg {
+      color: var(--ink-accent);
+    }
+
+    .sidebar-nav-item:focus-visible {
+      outline-offset: -2px;
+    }
+
+    .sidebar-footer {
+      flex-shrink: 0;
+      border-top: 1px solid var(--border-primary);
+      padding: var(--space-ms) var(--space-md);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+    }
+
+    .sidebar-user {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2xs);
+      min-width: 0;
+    }
+
+    .sidebar-user-name {
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .sidebar-user-email {
+      font-size: 0.75rem;
+      color: var(--text-tertiary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .sidebar-signout {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-sm);
+      width: 100%;
+      min-height: var(--control-height);
+      padding: var(--space-xs) var(--space-sm);
+      margin-left: calc(var(--space-sm) * -1);
+      border: 0;
+      border-radius: var(--radius-md);
+      background: transparent;
+      color: var(--text-tertiary);
+      font-size: 0.8125rem;
+      font-weight: 500;
+      text-align: left;
+      cursor: pointer;
+      transition: background var(--transition-fast), color var(--transition-fast);
+    }
+
+    .sidebar-signout:hover {
+      background: var(--bg-tertiary);
+      color: var(--text-primary);
+    }
+
+    .sidebar-backdrop {
+      display: none;
+    }
+
+    /* Mobile top bar — hidden on desktop (>= 768px) */
+    .mobile-topbar {
+      display: none;
+      position: sticky;
+      top: var(--admin-bar-height);
+      height: var(--topbar-height);
+      background: var(--bg-secondary);
+      border-bottom: 1px solid var(--border-primary);
+      padding: 0 var(--space-md);
+      align-items: center;
+      gap: var(--space-sm);
+      z-index: var(--z-sticky);
+      flex-shrink: 0;
+    }
+
+    .topbar-menu-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 40px;
+      height: 40px;
+      margin-left: calc(var(--space-sm) * -1);
+      border: 0;
+      border-radius: var(--radius-md);
+      background: transparent;
+      color: var(--text-primary);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .topbar-menu-btn:hover {
+      background: var(--bg-tertiary);
+    }
+
+    /* Main Content Area */
+    .app-main-wrapper {
+      margin-left: var(--sidebar-width);
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-secondary);
+    }
+
+    .app-main {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .container {
+      max-width: 1400px;
+      margin: 0;
+      padding: var(--space-lg) var(--space-lg) var(--space-2xl);
+    }
+
+    /* =====================================================================
+       Page Header & Status Line
+       ===================================================================== */
+    .page-header {
+      margin-bottom: var(--space-md);
+    }
+
+    .page-title {
+      font-size: 1.5rem;
+      font-weight: 700;
+      line-height: 1.25;
+      letter-spacing: -0.025em;
+      color: var(--text-primary);
+      margin-bottom: var(--space-xs);
+    }
+
+    .page-subtitle {
+      font-size: 0.875rem;
+      color: var(--text-muted);
+    }
+
+    .status-banner {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--space-sm);
+      padding: var(--space-ms) var(--space-md);
+      margin-bottom: var(--space-md);
+      background: var(--color-success-light);
+      border: 1px solid var(--border-secondary);
+      border-left: 3px solid var(--ink-success);
+      border-radius: 0;
+      font-size: 0.875rem;
+      color: var(--text-primary);
+    }
+
+    .status-banner[hidden] {
+      display: none;
+    }
+
+    .status-banner:focus {
+      outline: none;
+    }
+
+    .status-banner:focus-visible {
+      outline: 2px solid var(--bar-fill);
+      outline-offset: 2px;
+    }
+
+    .status-banner-icon {
+      flex-shrink: 0;
+      color: var(--ink-success);
+      margin-top: 2px;
+    }
+
+    .status-banner-text {
+      min-width: 0;
+    }
+
+    /* =====================================================================
+       Buttons — Dashboard Ledger System (neither Allow nor Keep blocked is red)
+       ===================================================================== */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: var(--control-height);
+      min-width: 80px;
+      padding: 0 var(--space-ms);
+      border: 1px solid transparent;
+      border-radius: var(--radius-md);
+      font-size: 0.8125rem;
+      font-weight: 600;
+      line-height: 1.2;
+      text-decoration: none;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-outline {
+      background: var(--bg-secondary);
+      border-color: var(--border-secondary);
+      color: var(--text-primary);
+    }
+
+    .btn-outline:hover:not(:disabled) {
+      background: var(--bg-tertiary);
+    }
+
+    .btn-primary {
+      background: var(--fill-primary);
+      border-color: var(--fill-primary);
+      color: var(--text-inverse);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--fill-primary-hover);
+      border-color: var(--fill-primary-hover);
+      color: var(--text-inverse);
+    }
+
+    /* =====================================================================
+       Square Outlined Status Labels (never pills)
+       ===================================================================== */
+    .status-label {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+      flex-shrink: 0;
+      padding: 1px 6px;
+      border: 1px solid currentColor;
+      border-radius: var(--radius-xs);
+      font-family: var(--font-family-sans);
+      font-size: 0.75rem;
+      font-weight: 600;
+      line-height: 1.35;
+      white-space: nowrap;
+      color: var(--text-tertiary);
+    }
+
+    .status-label.good {
+      color: var(--ink-success);
+    }
+
+    .status-label.wait {
+      color: var(--ink-warning);
+    }
+
+    .status-label.bad {
+      color: var(--ink-error);
+    }
+
+    /* =====================================================================
+       Ledger Section & Review Docket
+       ===================================================================== */
+    .ledger-section {
+      min-width: 0;
+      border-top: 2px solid var(--rule-ink);
+    }
+
+    .ledger-head {
+      display: flex;
+      align-items: center;
+      min-height: var(--row-head);
+      padding: var(--space-sm) 0;
+      border-bottom: 1px solid var(--border-primary);
+    }
+
+    .ledger-title {
+      font-size: 0.9375rem;
+      font-weight: 700;
+      line-height: 1.35;
+      letter-spacing: -0.015em;
+      color: var(--text-primary);
+    }
+
+    /* Docket list: 1px rules ONLY between entries, no line after last entry */
+    .docket-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+
+    .docket-entry {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) var(--actions-col-width);
+      align-items: start;
+      gap: var(--space-ms) var(--space-xl);
+      min-height: var(--row-detail);
+      padding: var(--space-md) 0;
+    }
+
+    .docket-entry + .docket-entry {
+      border-top: 1px solid var(--border-primary);
+    }
+
+    .docket-main {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+    }
+
+    /* Tier 1: Short link + waiting time + optional secondary status */
+    .docket-head {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: var(--space-xs) var(--space-md);
+      min-width: 0;
+    }
+
+    .docket-short-link {
+      font-size: 0.9375rem;
+      font-weight: 600;
+      line-height: 1.4;
+      color: var(--text-primary);
+      text-decoration: none;
+    }
+
+    .docket-short-link:hover {
+      color: var(--ink-accent);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    .docket-head-meta {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: var(--space-xs) var(--space-sm);
+    }
+
+    .docket-waiting {
+      font-size: 0.8125rem;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .docket-waiting strong {
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    /* Tier 2: Evidence block — the primary visual focus */
+    .evidence-panel {
+      background: var(--bg-primary);
+      border-left: 3px solid var(--ink-error);
+      padding: var(--space-sm) var(--space-ms);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+      min-width: 0;
+    }
+
+    .evidence-panel.is-cleared {
+      border-left-color: var(--ink-success);
+    }
+
+    .evidence-header {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: var(--space-xs) var(--space-sm);
+      font-size: 0.75rem;
+      color: var(--text-tertiary);
+    }
+
+    .evidence-caption {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--text-tertiary);
+    }
+
+    .evidence-cleared-note {
+      font-size: 0.8125rem;
+      color: var(--text-tertiary);
+    }
+
+    .findings-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .finding-item {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: var(--space-xs) var(--space-ms);
+      padding: var(--space-xs) 0;
+      min-width: 0;
+    }
+
+    .finding-item:first-child {
+      padding-top: 0;
+    }
+
+    .finding-item:last-child {
+      padding-bottom: 0;
+    }
+
+    .finding-item + .finding-item {
+      border-top: 1px solid var(--border-primary);
+      padding-top: var(--space-sm);
+      margin-top: var(--space-xs);
+    }
+
+    .finding-url {
+      font-size: 0.875rem;
+      font-weight: 500;
+      line-height: 1.45;
+      color: var(--text-primary);
+      user-select: text;
+    }
+
+    .evidence-panel.is-cleared .finding-url {
+      color: var(--text-secondary);
+      font-weight: 400;
+    }
+
+    .finding-threats {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: var(--space-xs);
+    }
+
+    /* Tier 3: Quiet detail — owner and dates */
+    .docket-detail {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: var(--space-xs) var(--space-md);
+      font-size: 0.8125rem;
+      color: var(--text-muted);
+      line-height: 1.45;
+    }
+
+    .docket-detail-item {
+      display: inline-flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: var(--space-xs);
+      min-width: 0;
+    }
+
+    .docket-owner-link {
+      color: var(--ink-accent);
+      font-weight: 500;
+      overflow-wrap: break-word;
+    }
+
+    /* Decisions — fixed place on the right */
+    .docket-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: var(--space-sm);
+    }
+
+    /* Empty State */
+    .ledger-empty {
+      display: flex;
+      align-items: center;
+      gap: var(--space-sm);
+      padding: var(--space-md) 0 0;
+      font-size: 0.875rem;
+      color: var(--text-muted);
+    }
+
+    .ledger-empty[hidden] {
+      display: none;
+    }
+
+    .ledger-empty svg {
+      flex-shrink: 0;
+      color: var(--text-muted);
+    }
+
+    /* =====================================================================
+       Confirmation Dialog (Ledger Modal — elevated with shadow)
+       ===================================================================== */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: var(--bg-overlay);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: var(--space-md);
+      z-index: var(--z-modal-backdrop);
+    }
+
+    .modal-overlay[hidden] {
+      display: none;
+    }
+
+    .modal {
+      position: relative;
+      z-index: var(--z-modal);
+      width: 100%;
+      max-width: 520px;
+      max-height: calc(100vh - 32px);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-secondary);
+      border-top: 2px solid var(--rule-ink);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-lg);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: var(--space-ms);
+      padding: var(--space-md) var(--space-lg);
+      border-bottom: 1px solid var(--border-primary);
+    }
+
+    .modal-title {
+      font-size: 1rem;
+      font-weight: 700;
+      line-height: 1.35;
+      letter-spacing: -0.015em;
+      color: var(--text-primary);
+      min-width: 0;
+    }
+
+    .modal-title .address {
+      font-weight: 600;
+      font-size: 0.9375em;
+    }
+
+    .modal-close {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      margin: -2px -4px 0 0;
+      border: 0;
+      border-radius: var(--radius-sm);
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background var(--transition-fast), color var(--transition-fast);
+    }
+
+    .modal-close:hover {
+      background: var(--bg-tertiary);
+      color: var(--text-primary);
+    }
+
+    .modal-form {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      flex: 1;
+    }
+
+    .modal-body {
+      padding: var(--space-md) var(--space-lg);
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-md);
+      flex: 1;
+      min-height: 0;
+    }
+
+    .modal-consequence {
+      font-size: 0.875rem;
+      line-height: 1.5;
+      color: var(--text-secondary);
+    }
+
+    .modal-findings-wrap {
+      max-height: 11rem;
+      overflow-y: auto;
+      background: var(--bg-primary);
+      border: 1px solid var(--border-primary);
+      border-left: 3px solid var(--ink-error);
+      border-radius: var(--radius-xs);
+      padding: var(--space-sm) var(--space-ms);
+    }
+
+    .modal-findings-wrap[hidden] {
+      display: none;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+      min-width: 0;
+    }
+
+    .field-label-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--space-sm);
+    }
+
+    .field-label {
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .field-required {
+      color: var(--ink-error);
+    }
+
+    .char-count {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .char-count.is-over {
+      color: var(--ink-error);
+      font-weight: 600;
+    }
+
+    .form-control {
+      width: 100%;
+      padding: var(--space-sm) 10px;
+      border: 1px solid var(--border-secondary);
+      border-radius: var(--radius-md);
+      font-size: 0.875rem;
+      line-height: 1.5;
+      color: var(--text-primary);
+      background: var(--bg-secondary);
+      resize: vertical;
+      min-height: 84px;
+      transition: border-color var(--transition-fast);
+    }
+
+    .form-control::placeholder {
+      color: var(--text-muted);
+      opacity: 1;
+    }
+
+    .form-control:hover:not(:focus) {
+      border-color: var(--text-muted);
+    }
+
+    .form-control:focus {
+      outline: none;
+      border-color: var(--bar-fill);
+      box-shadow: 0 0 0 2px var(--color-primary-alpha);
+    }
+
+    .form-control.invalid {
+      border-color: var(--ink-error);
+    }
+
+    .field-error {
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: var(--ink-error);
+    }
+
+    .field-error[hidden] {
+      display: none;
+    }
+
+    .modal-footer {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+      padding: var(--space-ms) var(--space-lg);
+      border-top: 1px solid var(--border-primary);
+      background: var(--bg-primary);
+    }
+
+    /* =====================================================================
+       Responsive — Below 768px (Phones & Narrow Viewports)
+       ===================================================================== */
+    @media (max-width: 767px) {
+      .mobile-topbar {
+        display: flex;
+      }
+
+      .app-sidebar {
+        max-width: 85vw;
+        transform: translateX(-100%);
+        visibility: hidden;
+        transition: transform 0.2s ease, visibility 0s linear 0.2s;
+        z-index: var(--z-drawer);
+      }
+
+      .app-sidebar.is-open {
+        transform: translateX(0);
+        visibility: visible;
+        box-shadow: var(--shadow-lg);
+        transition: transform 0.2s ease, visibility 0s linear 0s;
+      }
+
+      .sidebar-close {
+        display: inline-flex;
+      }
+
+      .sidebar-backdrop {
+        display: block;
+        position: fixed;
+        inset: var(--admin-bar-height) 0 0 0;
+        background: var(--bg-overlay);
+        z-index: var(--z-drawer-backdrop);
+      }
+
+      .sidebar-backdrop[hidden] {
+        display: none;
+      }
+
+      .app-main-wrapper {
+        margin-left: 0;
+      }
+
+      .container {
+        padding: var(--space-md) var(--space-md) var(--space-xl);
+      }
+
+      .docket-entry {
+        grid-template-columns: 1fr;
+        gap: var(--space-ms);
+      }
+
+      .docket-actions {
+        justify-content: flex-start;
+      }
+
+      .docket-actions .btn {
+        flex: 1;
+      }
+
+      .modal-header,
+      .modal-body,
+      .modal-footer {
+        padding-left: var(--space-md);
+        padding-right: var(--space-md);
+      }
+
+      .modal-footer .btn {
+        flex: 1;
+      }
+    }
+
+    /* =====================================================================
+       Reduced Motion
+       ===================================================================== */
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <!-- 4px ink bar across the very top marks the admin -->
+  <div class="admin-top-bar" aria-hidden="true"></div>
+
+  <div class="app-layout">
+    <!-- Backdrop for mobile drawer -->
+    <div class="sidebar-backdrop" id="sidebar-backdrop" hidden></div>
+
+    <!-- Navigation Sidebar (static on >=768px, off-canvas drawer below 768px) -->
+    <aside class="app-sidebar" id="app-sidebar" aria-label="Admin navigation">
+      <div class="sidebar-header">
+        <a class="brand" href="#">
+          <svg class="brand-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" aria-hidden="true">
+            <rect width="32" height="32" rx="7" fill="#0f172a"/>
+            <path d="M18.5 13.2c-.8-1.2-2.1-1.8-3.6-1.8-2 0-3.5 1-3.5 2.6 0 3.6 7.3 2 7.3 5.9 0 1.7-1.6 2.8-3.8 2.8-1.7 0-3.1-.7-3.8-1.9" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="23" cy="21.5" r="2.6" fill="#f59e0b"/>
+          </svg>
+          <span class="brand-wordmark">shortas<span class="brand-dot">.</span></span>
+          <span class="brand-admin-label">Admin</span>
+        </a>
+        <button type="button" class="sidebar-close" id="sidebar-close" aria-label="Close navigation menu">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 6 6 18"/>
+            <path d="m6 6 12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <nav class="sidebar-nav" aria-label="Admin">
+        <ul class="sidebar-nav-list">
+          <li>
+            <a class="sidebar-nav-item" href="#">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m12 14 4-4"/>
+                <path d="M3.34 19a10 10 0 1 1 17.32 0"/>
+              </svg>
+              <span>Overview</span>
+            </a>
+          </li>
+          <li>
+            <a class="sidebar-nav-item active" href="#" aria-current="page">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>
+                <path d="M12 8v4"/>
+                <path d="M12 16h.01"/>
+              </svg>
+              <span>Review</span>
+            </a>
+          </li>
+          <li>
+            <a class="sidebar-nav-item" href="#">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+                <circle cx="9" cy="7" r="4"/>
+                <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
+                <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+              </svg>
+              <span>Users</span>
+            </a>
+          </li>
+          <li>
+            <a class="sidebar-nav-item" href="#">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/>
+                <path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/>
+                <path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>
+              </svg>
+              <span>Workspaces</span>
+            </a>
+          </li>
+          <li>
+            <a class="sidebar-nav-item" href="#">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"/>
+                <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/>
+                <path d="M2 12h20"/>
+              </svg>
+              <span>Domains</span>
+            </a>
+          </li>
+          <li>
+            <a class="sidebar-nav-item" href="#">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect width="20" height="14" x="2" y="5" rx="2"/>
+                <line x1="2" x2="22" y1="10" y2="10"/>
+              </svg>
+              <span>Plans</span>
+            </a>
+          </li>
+          <li>
+            <a class="sidebar-nav-item" href="#">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M9 17H7A5 5 0 0 1 7 7h2"/>
+                <path d="M15 7h2a5 5 0 1 1 0 10h-2"/>
+                <line x1="8" x2="16" y1="12" y2="12"/>
+              </svg>
+              <span>Routes</span>
+            </a>
+          </li>
+          <li>
+            <a class="sidebar-nav-item" href="#">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M15 12h-5"/>
+                <path d="M15 8h-5"/>
+                <path d="M19 17V5a2 2 0 0 0-2-2H4"/>
+                <path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"/>
+              </svg>
+              <span>Audit</span>
+            </a>
+          </li>
+        </ul>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="sidebar-user">
+          <span class="sidebar-user-name">Alice Example</span>
+          <span class="sidebar-user-email">alice@example.com</span>
+        </div>
+        <button type="button" class="sidebar-signout">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+            <polyline points="16 17 21 12 16 7"/>
+            <line x1="21" x2="9" y1="12" y2="12"/>
+          </svg>
+          <span>Sign out</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Column -->
+    <div class="app-main-wrapper" id="app-main-wrapper">
+      <!-- Mobile-only 56px Top Bar (<768px) -->
+      <header class="mobile-topbar" id="mobile-topbar">
+        <button
+          type="button"
+          class="topbar-menu-btn"
+          id="menu-btn"
+          aria-label="Open navigation menu"
+          aria-controls="app-sidebar"
+          aria-expanded="false"
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="4" x2="20" y1="6" y2="6"/>
+            <line x1="4" x2="20" y1="12" y2="12"/>
+            <line x1="4" x2="20" y1="18" y2="18"/>
+          </svg>
+        </button>
+        <a class="brand" href="#">
+          <svg class="brand-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" aria-hidden="true">
+            <rect width="32" height="32" rx="7" fill="#0f172a"/>
+            <path d="M18.5 13.2c-.8-1.2-2.1-1.8-3.6-1.8-2 0-3.5 1-3.5 2.6 0 3.6 7.3 2 7.3 5.9 0 1.7-1.6 2.8-3.8 2.8-1.7 0-3.1-.7-3.8-1.9" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="23" cy="21.5" r="2.6" fill="#f59e0b"/>
+          </svg>
+          <span class="brand-wordmark">shortas<span class="brand-dot">.</span></span>
+          <span class="brand-admin-label">Admin</span>
+        </a>
+      </header>
+
+      <main class="app-main" id="main-content" tabindex="-1">
+        <div class="container">
+          <div class="page-header">
+            <h1 class="page-title">Review</h1>
+            <p class="page-subtitle">Routes blocked by a safety check that wait for a decision, longest first.</p>
+          </div>
+
+          <div class="status-banner" id="status-banner" role="status" aria-live="polite" tabindex="-1" hidden>
+            <svg class="status-banner-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10"/>
+              <path d="m9 12 2 2 4-4"/>
+            </svg>
+            <span class="status-banner-text" id="status-banner-text"></span>
+          </div>
+
+          <section class="ledger-section" aria-labelledby="queue-heading">
+            <div class="ledger-head">
+              <h2 class="ledger-title" id="queue-heading">Waiting for decision</h2>
+            </div>
+
+            <ul class="docket-list" id="docket-list"></ul>
+
+            <p class="ledger-empty" id="empty-state" hidden>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>
+                <path d="m9 12 2 2 4-4"/>
+              </svg>
+              <span>Nothing needs review.</span>
+            </p>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Confirmation Dialog -->
+  <div class="modal-overlay" id="decision-overlay" hidden>
+    <div
+      class="modal"
+      id="decision-dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="dialog-title"
+      aria-describedby="dialog-consequence"
+    >
+      <div class="modal-header">
+        <h2 class="modal-title" id="dialog-title"></h2>
+        <button type="button" class="modal-close" id="dialog-close" aria-label="Close dialog">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 6 6 18"/>
+            <path d="m6 6 12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <form class="modal-form" id="dialog-form" novalidate>
+        <div class="modal-body">
+          <p class="modal-consequence" id="dialog-consequence"></p>
+
+          <div class="modal-findings-wrap" id="dialog-findings-wrap" hidden>
+            <ul class="findings-list" id="dialog-findings"></ul>
+          </div>
+
+          <div class="field">
+            <div class="field-label-row">
+              <label class="field-label" for="decision-reason">
+                Reason <span class="field-required" aria-hidden="true">*</span>
+              </label>
+              <span class="char-count tabular" id="reason-count">0 / 500</span>
+            </div>
+            <textarea
+              id="decision-reason"
+              class="form-control"
+              rows="3"
+              maxlength="500"
+              placeholder="Shown to administrators only"
+              required
+              aria-describedby="reason-error"
+            ></textarea>
+            <p class="field-error" id="reason-error" role="alert" hidden></p>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" id="dialog-cancel">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="dialog-confirm"></button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const THREAT_LABELS = {
+        SOCIAL_ENGINEERING: 'Social engineering',
+        MALWARE: 'Malware',
+      };
+
+      const initialRoutes = [
+        {
+          id: 'route-1',
+          shortUrl: 'https://r.brightside.example/login-check',
+          routeHref: '#route-login-check',
+          ownerEmail: 'kim@brightside.example',
+          ownerHref: '#user-kim',
+          waiting: '12 days',
+          planSuspended: false,
+          clearedAt: null,
+          flaggedSince: '12/11/2026, 4:53:51 PM',
+          lastCheckedAt: '12/23/2026, 4:53:51 PM',
+          findings: [
+            {
+              url: 'https://shop.example/sale/login-verify',
+              threats: ['SOCIAL_ENGINEERING'],
+            },
+          ],
+        },
+        {
+          id: 'route-2',
+          shortUrl: 'https://go.acme.example/spring-sale',
+          routeHref: '#route-spring-sale',
+          ownerEmail: 'dana@acme.example',
+          ownerHref: '#user-dana',
+          waiting: '2 days',
+          planSuspended: true,
+          clearedAt: null,
+          flaggedSince: '12/21/2026, 4:53:51 PM',
+          lastCheckedAt: '12/23/2026, 4:53:51 PM',
+          findings: [
+            {
+              url: 'https://shop.example/a',
+              threats: ['MALWARE'],
+            },
+            {
+              url: 'https://cdn.shop.example/files/setup',
+              threats: ['SOCIAL_ENGINEERING', 'MALWARE'],
+            },
+          ],
+        },
+        {
+          id: 'route-3',
+          shortUrl: 'https://promo.lumen.example/docs',
+          routeHref: '#route-docs',
+          ownerEmail: 'sam@lumen.example',
+          ownerHref: '#user-sam',
+          waiting: '5 hours',
+          planSuspended: false,
+          clearedAt: '12/23/2026, 3:10:00 PM',
+          flaggedSince: null,
+          lastCheckedAt: null,
+          findings: [
+            {
+              url: 'https://files.example/old',
+              threats: ['MALWARE'],
+            },
+          ],
+        },
+      ];
+
+      let routes = initialRoutes.slice();
+
+      // DOM references
+      const docketList = document.getElementById('docket-list');
+      const emptyState = document.getElementById('empty-state');
+      const statusBanner = document.getElementById('status-banner');
+      const statusBannerText = document.getElementById('status-banner-text');
+
+      // Dialog DOM
+      const overlay = document.getElementById('decision-overlay');
+      const dialog = document.getElementById('decision-dialog');
+      const dialogTitle = document.getElementById('dialog-title');
+      const dialogConsequence = document.getElementById('dialog-consequence');
+      const dialogFindingsWrap = document.getElementById('dialog-findings-wrap');
+      const dialogFindings = document.getElementById('dialog-findings');
+      const dialogForm = document.getElementById('dialog-form');
+      const reasonInput = document.getElementById('decision-reason');
+      const reasonCount = document.getElementById('reason-count');
+      const reasonError = document.getElementById('reason-error');
+      const dialogCancel = document.getElementById('dialog-cancel');
+      const dialogClose = document.getElementById('dialog-close');
+      const dialogConfirm = document.getElementById('dialog-confirm');
+
+      // Shell / Drawer DOM
+      const appLayout = document.querySelector('.app-layout');
+      const sidebar = document.getElementById('app-sidebar');
+      const sidebarBackdrop = document.getElementById('sidebar-backdrop');
+      const sidebarClose = document.getElementById('sidebar-close');
+      const menuBtn = document.getElementById('menu-btn');
+      const mainWrapper = document.getElementById('app-main-wrapper');
+      const mobileQuery = window.matchMedia('(max-width: 767px)');
+
+      let activeDecision = null;
+      let drawerOpen = false;
+
+      /**
+       * Inserts <wbr> strictly after / . - or = so addresses never break
+       * inside a word while keeping clean copy-pasteable text.
+       */
+      function appendBreakableAddress(parent, text) {
+        const parts = text.split(/([/.\-=])/);
+        for (let i = 0; i < parts.length; i++) {
+          const part = parts[i];
+          if (!part) continue;
+          parent.appendChild(document.createTextNode(part));
+          if (/^[/.\-=]$/.test(part) && i < parts.length - 1) {
+            parent.appendChild(document.createElement('wbr'));
+          }
+        }
+      }
+
+      function threatLabel(code) {
+        return THREAT_LABELS[code] || code;
+      }
+
+      function activeFindings(route) {
+        return route.clearedAt ? [] : route.findings;
+      }
+
+      function buildFindingsItems(findings, isHistorical) {
+        const frag = document.createDocumentFragment();
+        findings.forEach((finding) => {
+          const li = document.createElement('li');
+          li.className = 'finding-item';
+
+          const urlSpan = document.createElement('span');
+          urlSpan.className = 'address finding-url';
+          appendBreakableAddress(urlSpan, finding.url);
+          li.appendChild(urlSpan);
+
+          const threatsWrap = document.createElement('span');
+          threatsWrap.className = 'finding-threats';
+          finding.threats.forEach((code) => {
+            const label = document.createElement('span');
+            label.className = isHistorical ? 'status-label' : 'status-label bad';
+            label.textContent = threatLabel(code);
+            threatsWrap.appendChild(label);
+          });
+          li.appendChild(threatsWrap);
+
+          frag.appendChild(li);
+        });
+        return frag;
+      }
+
+      function renderQueue() {
+        docketList.textContent = '';
+
+        if (routes.length === 0) {
+          emptyState.hidden = false;
+          return;
+        }
+
+        emptyState.hidden = true;
+
+        routes.forEach((route, index) => {
+          const li = document.createElement('li');
+          li.className = 'docket-entry';
+          li.dataset.routeId = route.id;
+
+          // Main left column
+          const main = document.createElement('div');
+          main.className = 'docket-main';
+
+          // Tier 1: Short link + waiting time (+ suspended by plan if applicable)
+          const head = document.createElement('div');
+          head.className = 'docket-head';
+
+          const shortLink = document.createElement('a');
+          shortLink.className = 'address docket-short-link';
+          shortLink.href = route.routeHref;
+          appendBreakableAddress(shortLink, route.shortUrl);
+          head.appendChild(shortLink);
+
+          const headMeta = document.createElement('span');
+          headMeta.className = 'docket-head-meta';
+
+          const waiting = document.createElement('span');
+          waiting.className = 'docket-waiting';
+          waiting.appendChild(document.createTextNode('Waiting '));
+          const waitingVal = document.createElement('strong');
+          waitingVal.className = 'tabular';
+          waitingVal.textContent = route.waiting;
+          waiting.appendChild(waitingVal);
+          headMeta.appendChild(waiting);
+
+          if (route.planSuspended) {
+            const suspended = document.createElement('span');
+            suspended.className = 'status-label wait';
+            suspended.textContent = 'Also suspended by plan';
+            headMeta.appendChild(suspended);
+          }
+
+          head.appendChild(headMeta);
+          main.appendChild(head);
+
+          // Tier 2: Evidence panel (flagged addresses as plain text, never links)
+          const evidence = document.createElement('div');
+          evidence.className = route.clearedAt ? 'evidence-panel is-cleared' : 'evidence-panel';
+
+          const evHeader = document.createElement('div');
+          evHeader.className = 'evidence-header';
+
+          if (route.clearedAt) {
+            const clearedBadge = document.createElement('span');
+            clearedBadge.className = 'status-label good';
+            clearedBadge.textContent = 'No longer flagged';
+            evHeader.appendChild(clearedBadge);
+
+            const clearedNote = document.createElement('span');
+            clearedNote.className = 'evidence-cleared-note tabular';
+            clearedNote.textContent = 'since ' + route.clearedAt + '. Flagged before:';
+            evHeader.appendChild(clearedNote);
+          } else {
+            const caption = document.createElement('span');
+            caption.className = 'evidence-caption';
+            caption.textContent = route.findings.length > 1 ? 'Flagged addresses' : 'Flagged address';
+            evHeader.appendChild(caption);
+          }
+
+          evidence.appendChild(evHeader);
+
+          const findingsUl = document.createElement('ul');
+          findingsUl.className = 'findings-list';
+          findingsUl.appendChild(buildFindingsItems(route.findings, Boolean(route.clearedAt)));
+          evidence.appendChild(findingsUl);
+
+          main.appendChild(evidence);
+
+          // Tier 3: Quiet detail — owner and dates
+          const detail = document.createElement('div');
+          detail.className = 'docket-detail';
+
+          const ownerItem = document.createElement('span');
+          ownerItem.className = 'docket-detail-item';
+          ownerItem.appendChild(document.createTextNode('Owner '));
+          const ownerLink = document.createElement('a');
+          ownerLink.className = 'docket-owner-link';
+          ownerLink.href = route.ownerHref;
+          ownerLink.textContent = route.ownerEmail;
+          ownerItem.appendChild(ownerLink);
+          detail.appendChild(ownerItem);
+
+          if (route.flaggedSince || route.lastCheckedAt) {
+            const datesItem = document.createElement('span');
+            datesItem.className = 'docket-detail-item tabular';
+            const dateParts = [];
+            if (route.flaggedSince) dateParts.push('Flagged since ' + route.flaggedSince + '.');
+            if (route.lastCheckedAt) dateParts.push('Last checked ' + route.lastCheckedAt + '.');
+            datesItem.textContent = dateParts.join(' ');
+            detail.appendChild(datesItem);
+          }
+
+          main.appendChild(detail);
+          li.appendChild(main);
+
+          // Fixed right column: Decisions (below on phones)
+          const actions = document.createElement('div');
+          actions.className = 'docket-actions';
+          actions.setAttribute('role', 'group');
+          actions.setAttribute('aria-label', 'Decision for ' + route.shortUrl);
+
+          const allowBtn = document.createElement('button');
+          allowBtn.type = 'button';
+          allowBtn.className = 'btn btn-outline';
+          allowBtn.textContent = 'Allow';
+          allowBtn.setAttribute('aria-label', 'Allow ' + route.shortUrl);
+          allowBtn.addEventListener('click', function () {
+            openDecisionDialog(route, 'allow', allowBtn, index);
+          });
+
+          const keepBtn = document.createElement('button');
+          keepBtn.type = 'button';
+          keepBtn.className = 'btn btn-outline';
+          keepBtn.textContent = 'Keep blocked';
+          keepBtn.setAttribute('aria-label', 'Keep ' + route.shortUrl + ' blocked');
+          keepBtn.addEventListener('click', function () {
+            openDecisionDialog(route, 'keep', keepBtn, index);
+          });
+
+          actions.appendChild(allowBtn);
+          actions.appendChild(keepBtn);
+          li.appendChild(actions);
+
+          docketList.appendChild(li);
+        });
+      }
+
+      // =====================================================================
+      // Confirmation Dialog (focus trap, validation, focus return)
+      // =====================================================================
+      function getFocusable(container) {
+        return Array.from(
+          container.querySelectorAll(
+            'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          )
+        ).filter((el) => !el.hidden && el.offsetParent !== null);
+      }
+
+      function buildConsequenceText(route, decision) {
+        const currentFindings = activeFindings(route);
+        if (decision === 'allow') {
+          const parts = ['Lifts the safety block.'];
+          if (route.planSuspended) {
+            parts.push('The route stays suspended by plan.');
+          } else {
+            parts.push('The route redirects again within a minute.');
+          }
+          if (currentFindings.length > 0) {
+            parts.push(
+              'The addresses below are approved for this route although they are flagged. Another flagged address or threat blocks it again.'
+            );
+          } else {
+            parts.push('Nothing is flagged any more. A check that finds a threat blocks it again.');
+          }
+          return parts.join(' ');
+        }
+
+        if (currentFindings.length > 0) {
+          return 'The route stays blocked and leaves the review queue. It returns when a check finds another address or threat, or none any more.';
+        }
+        return 'The route stays blocked and leaves the review queue. It returns when a check finds a threat.';
+      }
+
+      function updateReasonCounter() {
+        const len = reasonInput.value.length;
+        reasonCount.textContent = len + ' / 500';
+        reasonCount.classList.toggle('is-over', len > 500);
+      }
+
+      function clearReasonError() {
+        reasonError.textContent = '';
+        reasonError.hidden = true;
+        reasonInput.classList.remove('invalid');
+        reasonInput.removeAttribute('aria-invalid');
+      }
+
+      function openDecisionDialog(route, decision, triggerEl, entryIndex) {
+        activeDecision = { route, decision, triggerEl, entryIndex };
+
+        // Title with breakable address
+        dialogTitle.textContent = '';
+        if (decision === 'allow') {
+          dialogTitle.appendChild(document.createTextNode('Allow '));
+          const addr = document.createElement('span');
+          addr.className = 'address';
+          appendBreakableAddress(addr, route.shortUrl);
+          dialogTitle.appendChild(addr);
+          dialogConfirm.textContent = 'Allow route';
+        } else {
+          dialogTitle.appendChild(document.createTextNode('Keep '));
+          const addr = document.createElement('span');
+          addr.className = 'address';
+          appendBreakableAddress(addr, route.shortUrl);
+          dialogTitle.appendChild(addr);
+          dialogTitle.appendChild(document.createTextNode(' blocked'));
+          dialogConfirm.textContent = 'Keep blocked';
+        }
+
+        dialogConsequence.textContent = buildConsequenceText(route, decision);
+
+        const currentFindings = activeFindings(route);
+        dialogFindings.textContent = '';
+        if (currentFindings.length > 0) {
+          dialogFindings.appendChild(buildFindingsItems(currentFindings, false));
+          dialogFindingsWrap.hidden = false;
+        } else {
+          dialogFindingsWrap.hidden = true;
+        }
+
+        reasonInput.value = '';
+        clearReasonError();
+        updateReasonCounter();
+
+        appLayout.inert = true;
+        document.body.classList.add('scroll-locked');
+        overlay.hidden = false;
+
+        requestAnimationFrame(function () {
+          reasonInput.focus();
+        });
+      }
+
+      function closeDecisionDialog(restoreFocus) {
+        if (!activeDecision) return;
+        const trigger = activeDecision.triggerEl;
+        activeDecision = null;
+
+        overlay.hidden = true;
+        appLayout.inert = false;
+        syncDrawerInert();
+        if (!drawerOpen) {
+          document.body.classList.remove('scroll-locked');
+        }
+
+        if (restoreFocus && trigger && document.body.contains(trigger)) {
+          trigger.focus();
+        }
+      }
+
+      reasonInput.addEventListener('input', function () {
+        updateReasonCounter();
+        if (reasonInput.value.trim().length > 0) {
+          clearReasonError();
+        }
+      });
+
+      dialogForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        if (!activeDecision) return;
+
+        const reason = reasonInput.value.trim();
+        if (!reason) {
+          reasonError.textContent = 'Enter a reason before continuing.';
+          reasonError.hidden = false;
+          reasonInput.classList.add('invalid');
+          reasonInput.setAttribute('aria-invalid', 'true');
+          reasonInput.focus();
+          return;
+        }
+
+        const { route, decision, entryIndex } = activeDecision;
+        routes = routes.filter((r) => r.id !== route.id);
+
+        closeDecisionDialog(false);
+        renderQueue();
+
+        // Update status line
+        statusBannerText.textContent = '';
+        if (decision === 'allow') {
+          statusBannerText.appendChild(document.createTextNode('Allowed '));
+          const addr = document.createElement('span');
+          addr.className = 'address';
+          appendBreakableAddress(addr, route.shortUrl);
+          statusBannerText.appendChild(addr);
+        } else {
+          statusBannerText.appendChild(document.createTextNode('Kept '));
+          const addr = document.createElement('span');
+          addr.className = 'address';
+          appendBreakableAddress(addr, route.shortUrl);
+          statusBannerText.appendChild(addr);
+          statusBannerText.appendChild(document.createTextNode(' blocked'));
+        }
+        statusBanner.hidden = false;
+
+        // Move focus sensibly after the entry leaves the list
+        const remainingLinks = docketList.querySelectorAll('.docket-short-link');
+        if (remainingLinks.length > 0) {
+          const nextIdx = Math.min(entryIndex, remainingLinks.length - 1);
+          remainingLinks[nextIdx].focus();
+        } else {
+          statusBanner.focus();
+        }
+      });
+
+      dialogCancel.addEventListener('click', function () {
+        closeDecisionDialog(true);
+      });
+
+      dialogClose.addEventListener('click', function () {
+        closeDecisionDialog(true);
+      });
+
+      overlay.addEventListener('click', function (e) {
+        if (e.target === overlay) {
+          closeDecisionDialog(true);
+        }
+      });
+
+      dialog.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          closeDecisionDialog(true);
+          return;
+        }
+        if (e.key === 'Tab') {
+          const focusables = getFocusable(dialog);
+          if (focusables.length === 0) return;
+          const first = focusables[0];
+          const last = focusables[focusables.length - 1];
+          if (e.shiftKey && document.activeElement === first) {
+            e.preventDefault();
+            last.focus();
+          } else if (!e.shiftKey && document.activeElement === last) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
+      });
+
+      // =====================================================================
+      // Mobile Navigation Drawer (<768px)
+      // =====================================================================
+      function syncDrawerInert() {
+        if (mobileQuery.matches) {
+          if (drawerOpen) {
+            sidebar.inert = false;
+            sidebar.removeAttribute('aria-hidden');
+            mainWrapper.inert = true;
+          } else {
+            sidebar.inert = true;
+            sidebar.setAttribute('aria-hidden', 'true');
+            mainWrapper.inert = false;
+          }
+        } else {
+          drawerOpen = false;
+          sidebar.classList.remove('is-open');
+          sidebar.inert = false;
+          sidebar.removeAttribute('aria-hidden');
+          sidebarBackdrop.hidden = true;
+          mainWrapper.inert = false;
+          menuBtn.setAttribute('aria-expanded', 'false');
+          if (!activeDecision) {
+            document.body.classList.remove('scroll-locked');
+          }
+        }
+      }
+
+      function openDrawer() {
+        if (!mobileQuery.matches) return;
+        drawerOpen = true;
+        sidebar.classList.add('is-open');
+        sidebarBackdrop.hidden = false;
+        menuBtn.setAttribute('aria-expanded', 'true');
+        document.body.classList.add('scroll-locked');
+        syncDrawerInert();
+
+        requestAnimationFrame(function () {
+          sidebarClose.focus();
+        });
+      }
+
+      function closeDrawer(restoreFocus) {
+        if (!drawerOpen) return;
+        drawerOpen = false;
+        sidebar.classList.remove('is-open');
+        sidebarBackdrop.hidden = true;
+        menuBtn.setAttribute('aria-expanded', 'false');
+        if (!activeDecision) {
+          document.body.classList.remove('scroll-locked');
+        }
+        syncDrawerInert();
+
+        if (restoreFocus) {
+          menuBtn.focus();
+        }
+      }
+
+      menuBtn.addEventListener('click', openDrawer);
+      sidebarClose.addEventListener('click', function () {
+        closeDrawer(true);
+      });
+      sidebarBackdrop.addEventListener('click', function () {
+        closeDrawer(true);
+      });
+
+      sidebar.addEventListener('keydown', function (e) {
+        if (!drawerOpen) return;
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          closeDrawer(true);
+          return;
+        }
+        if (e.key === 'Tab') {
+          const focusables = getFocusable(sidebar);
+          if (focusables.length === 0) return;
+          const first = focusables[0];
+          const last = focusables[focusables.length - 1];
+          if (e.shiftKey && document.activeElement === first) {
+            e.preventDefault();
+            last.focus();
+          } else if (!e.shiftKey && document.activeElement === last) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
+      });
+
+      // Keep mockup navigation links from jumping scroll position
+      sidebar.querySelectorAll('a[href="#"]').forEach(function (link) {
+        link.addEventListener('click', function (e) {
+          e.preventDefault();
+          if (drawerOpen) closeDrawer(true);
+        });
+      });
+
+      document.querySelectorAll('.mobile-topbar a[href="#"]').forEach(function (link) {
+        link.addEventListener('click', function (e) {
+          e.preventDefault();
+        });
+      });
+
+      document.addEventListener('keydown', function (e) {
+        if (e.key !== 'Escape') return;
+        if (activeDecision) {
+          e.preventDefault();
+          closeDecisionDialog(true);
+        } else if (drawerOpen) {
+          e.preventDefault();
+          closeDrawer(true);
+        }
+      });
+
+      mobileQuery.addEventListener('change', syncDrawerInert);
+
+      // Initial render
+      renderQueue();
+      syncDrawerInert();
+    })();
+  </script>
+</body>
+</html>

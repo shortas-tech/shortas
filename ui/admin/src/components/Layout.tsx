@@ -1,8 +1,8 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
-import { CreditCard, Gauge, Globe, Layers, Link2, LogOut, ScrollText, ShieldAlert, Users } from 'lucide-react';
+import { CreditCard, Gauge, Globe, Layers, Link2, LogOut, Menu, ScrollText, ShieldAlert, Users, X } from 'lucide-react';
 import { currentUser, signOut } from '../config/auth';
-
+import Logo from './Logo';
 
 const NAV = [
   { to: '/', label: 'Overview', icon: Gauge, end: true },
@@ -15,81 +15,117 @@ const NAV = [
   { to: '/audit', label: 'Audit', icon: ScrollText },
 ];
 
-export const BrandMark: React.FC<{ className?: string }> = ({ className = 'brand-mark' }) => (
-  <svg className={className} viewBox="0 0 32 32" aria-hidden="true">
-    <rect width="32" height="32" rx="7" fill="#1e293b" />
-    <path
-      d="M18.5 13.2c-.8-1.2-2.1-1.8-3.6-1.8-2 0-3.5 1-3.5 2.6 0 3.6 7.3 2 7.3 5.9 0 1.7-1.6 2.8-3.8 2.8-1.7 0-3.1-.7-3.8-1.9"
-      fill="none"
-      stroke="#ffffff"
-      strokeWidth="3"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-    <circle cx="23" cy="21.5" r="2.6" fill="#f59e0b" />
-  </svg>
-);
+/** As in index.css: below this the navigation is a drawer. */
+const PHONE = '(max-width: 767px)';
 
-export function initials(name?: string | null, email?: string | null): string {
-  const source = (name || email || 'A').trim();
-  const parts = source.split(/[\s@._-]+/).filter(Boolean);
-  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
-  return source.slice(0, 2).toUpperCase();
+function useIsPhone(): boolean {
+  const [query] = useState(() => window.matchMedia?.(PHONE));
+  const [matches, setMatches] = useState(query?.matches ?? false);
+  useEffect(() => {
+    const update = () => setMatches(query?.matches ?? false);
+    query?.addEventListener('change', update);
+    return () => query?.removeEventListener('change', update);
+  }, [query]);
+  return matches;
 }
+
+/** Out of reach for the keyboard, the mouse and assistive technology. React 18 has no prop for it. */
+const inert = (when: boolean) => (when ? { inert: '' } : {});
 
 const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const me = currentUser();
   const displayName = me.name ?? me.email ?? 'Administrator';
+  const phone = useIsPhone();
+  const [opened, setOpened] = useState(false);
+  const open = phone && opened;
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const close = () => setOpened(false);
+
+  useEffect(() => {
+    if (!phone) setOpened(false);
+  }, [phone]);
+
+  useEffect(() => {
+    if (!open) return;
+    const button = menuButton.current;
+    closeButton.current?.focus();
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpened(false);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.body.style.overflow = '';
+      button?.focus();
+    };
+  }, [open]);
 
   return (
-    <div className="shell">
-      <nav className="sidebar" aria-label="Admin">
-        <Link to="/" className="brand">
-          <BrandMark />
-          <span className="brand-text">
-            Shortas <span className="brand-tag">Admin</span>
-          </span>
-        </Link>
-
-        <div className="nav-section">
-          <div className="nav-heading">Console</div>
-          <ul>
-            {NAV.map(({ to, label, icon: Icon, end }) => (
-              <li key={to}>
-                <NavLink to={to} end={end}>
-                  <Icon size={17} aria-hidden="true" />
-                  <span>{label}</span>
-                </NavLink>
-              </li>
-            ))}
-          </ul>
+    <>
+      <div className="admin-bar" />
+      <nav
+        id="navigation"
+        className={open ? 'app-sidebar is-open' : 'app-sidebar'}
+        aria-label="Admin"
+        {...inert(phone && !open)}
+      >
+        <div className="sidebar-header">
+          <Link to="/" className="logo" aria-label="Shortas Admin" onClick={close}>
+            <Logo />
+          </Link>
+          <button ref={closeButton} type="button" className="icon-btn" aria-label="Close menu" onClick={close}>
+            <X size={18} aria-hidden="true" />
+          </button>
         </div>
-
+        <ul className="sidebar-nav">
+          {NAV.map(({ to, label, icon: Icon, end }) => (
+            <li key={to}>
+              <NavLink to={to} end={end} className="sidebar-nav-item" onClick={close}>
+                <Icon size={16} aria-hidden="true" />
+                {label}
+              </NavLink>
+            </li>
+          ))}
+        </ul>
         <div className="sidebar-footer">
-          <div className="sidebar-user">
-            <span className="avatar" aria-hidden="true">
-              {initials(me.name, me.email)}
+          <span className="sidebar-user-name" title={displayName}>
+            {displayName}
+          </span>
+          {me.name && me.email && (
+            <span className="sidebar-user-email" title={me.email}>
+              {me.email}
             </span>
-            <div className="sidebar-user-meta">
-              <span className="sidebar-user-name" title={displayName}>
-                {displayName}
-              </span>
-              {me.name && me.email && (
-                <span className="sidebar-user-email" title={me.email}>
-                  {me.email}
-                </span>
-              )}
-            </div>
-          </div>
-          <button type="button" className="btn sidebar-signout" onClick={signOut}>
-            <LogOut size={15} aria-hidden="true" /> Sign out
+          )}
+          <button type="button" className="sidebar-signout" onClick={signOut}>
+            <LogOut size={14} aria-hidden="true" /> Sign out
           </button>
         </div>
       </nav>
-      <main className="content">
-        <div className="content-inner">{children}</div>
-      </main>
-    </div>
+      {open && <div className="app-backdrop" data-testid="backdrop" onClick={close} />}
+      <div className="app-main" {...inert(open)}>
+        <div className="app-topbar">
+          <button
+            ref={menuButton}
+            type="button"
+            className="icon-btn"
+            aria-label="Open menu"
+            aria-expanded={open}
+            aria-controls="navigation"
+            onClick={() => setOpened(true)}
+          >
+            <Menu size={20} aria-hidden="true" />
+          </button>
+          {phone && (
+            <Link to="/" className="logo" aria-label="Shortas Admin">
+              <Logo />
+            </Link>
+          )}
+        </div>
+        <main className="page">{children}</main>
+      </div>
+    </>
   );
 };
 

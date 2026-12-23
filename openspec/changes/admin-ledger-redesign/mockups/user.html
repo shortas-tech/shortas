@@ -1,0 +1,2571 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>dana@acme.example — Users — Shortas Admin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    /* ===== TOKENS (from dashboard-DesignSystem.css, light theme only) ===== */
+    :root {
+      --bg-primary: #f5f7fa;
+      --bg-secondary: #ffffff;
+      --bg-tertiary: #f1f4f8;
+      --bg-elevated: #ffffff;
+      --bg-overlay: rgba(15, 23, 42, 0.45);
+
+      --text-primary: #0f172a;
+      --text-secondary: #334155;
+      --text-tertiary: #475569;
+      --text-muted: #56657b;
+      --text-inverse: #ffffff;
+
+      --border-primary: #e2e8f0;
+      --border-secondary: #cbd5e1;
+
+      --rule-ink: #0f172a;
+      --brand-amber: #f59e0b;
+
+      --primary-600: #2563eb;
+      --primary-700: #1d4ed8;
+      --success-800: #166534;
+      --warning-800: #92400e;
+      --error-50: #fef2f2;
+      --error-200: #fecaca;
+      --error-700: #b91c1c;
+      --error-800: #991b1b;
+
+      --ink-accent: var(--primary-700);
+      --ink-success: var(--success-800);
+      --ink-warning: var(--warning-800);
+      --ink-error: var(--error-700);
+
+      --bar-fill: var(--primary-600);
+      --fill-primary: var(--primary-600);
+      --fill-primary-hover: var(--primary-700);
+      --fill-error: var(--error-700);
+      --fill-error-hover: var(--error-800);
+
+      --shadow-lg: 0 10px 24px -4px rgba(15, 23, 42, 0.08), 0 4px 8px -4px rgba(15, 23, 42, 0.04);
+
+      /* Vertical gaps use only these steps: 2, 4, 8, 12, 16, 24, 32, 48px */
+      --space-2xs: 2px;
+      --space-xs: 4px;
+      --space-sm: 8px;
+      --space-ms: 12px;
+      --space-md: 16px;
+      --space-lg: 24px;
+      --space-xl: 32px;
+      --space-2xl: 48px;
+
+      /* Row heights */
+      --row-compact: 36px;
+      --row-head: 44px;
+      --row-detail: 52px;
+
+      /* Shell */
+      --admin-bar-height: 4px;
+      --sidebar-width: 232px;
+      --topbar-height: 56px;
+
+      /* Controls & corners */
+      --control-height: 34px;
+      --radius-xs: 3px;
+      --radius-sm: 3px;
+      --radius-md: 4px;
+
+      /* Typography */
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
+
+      --transition-fast: 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+
+      --z-bar: 1100;
+      --z-sticky: 1020;
+      --z-fixed: 1030;
+      --z-backdrop: 1040;
+      --z-modal: 1050;
+    }
+
+    @media (pointer: coarse) {
+      :root {
+        --control-height: 40px;
+      }
+    }
+
+    /* ===== BASE ===== */
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      background: var(--bg-secondary);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 16px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg-secondary);
+      color: var(--text-primary);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    body.lock-scroll {
+      overflow: hidden;
+    }
+
+    a {
+      color: var(--ink-accent);
+      text-decoration: none;
+    }
+
+    a:hover {
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    button,
+    input,
+    select,
+    textarea {
+      font-family: inherit;
+      font-size: inherit;
+      color: inherit;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--bar-fill);
+      outline-offset: 2px;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Entitlement keys: JetBrains Mono; never break inside a word */
+    .address {
+      font-family: var(--font-mono);
+      font-size: 0.92em;
+      overflow-wrap: normal;
+      word-break: normal;
+    }
+
+    /* ===== 4PX INK ADMIN BAR ===== */
+    .admin-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: var(--admin-bar-height);
+      background: var(--rule-ink);
+      z-index: var(--z-bar);
+    }
+
+    /* ===== SHELL ===== */
+    .app-shell {
+      display: flex;
+      flex: 1 0 auto;
+      padding-top: var(--admin-bar-height);
+      min-height: calc(100vh - 44px);
+      background: var(--bg-secondary);
+    }
+
+    /* Sidebar (desktop fixed-feel via sticky so it stops cleanly above the outside mockup bar) */
+    .app-sidebar {
+      position: sticky;
+      top: var(--admin-bar-height);
+      align-self: flex-start;
+      height: calc(100vh - var(--admin-bar-height));
+      width: var(--sidebar-width);
+      flex-shrink: 0;
+      background: var(--bg-primary);
+      border-right: 1px solid var(--border-primary);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      z-index: var(--z-fixed);
+    }
+
+    .sidebar-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: var(--topbar-height);
+      flex-shrink: 0;
+      padding: 0 var(--space-md);
+      border-bottom: 1px solid var(--border-primary);
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-sm);
+      color: var(--text-primary);
+      text-decoration: none;
+      min-width: 0;
+    }
+
+    .brand:hover {
+      text-decoration: none;
+    }
+
+    .brand-mark {
+      width: 26px;
+      height: 26px;
+      flex-shrink: 0;
+      display: block;
+    }
+
+    .brand-wordmark {
+      font-size: 1.0625rem;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      line-height: 1;
+      color: var(--text-primary);
+    }
+
+    .brand-dot {
+      color: var(--brand-amber);
+    }
+
+    .admin-label {
+      display: inline-flex;
+      align-items: center;
+      padding: var(--space-2xs) 6px;
+      border: 1px solid var(--rule-ink);
+      border-radius: var(--radius-xs);
+      font-size: 0.6875rem;
+      font-weight: 600;
+      line-height: 1.25;
+      color: var(--rule-ink);
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+    }
+
+    .sidebar-close,
+    .topbar-menu-btn {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      width: 40px;
+      height: 40px;
+      padding: 0;
+      border: 0;
+      border-radius: var(--radius-md);
+      background: transparent;
+      color: var(--text-secondary);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .sidebar-close:hover,
+    .topbar-menu-btn:hover {
+      background: var(--bg-tertiary);
+      color: var(--text-primary);
+    }
+
+    .sidebar-nav {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2xs);
+      padding: var(--space-ms) 0;
+      overflow-y: auto;
+      overflow-x: hidden;
+    }
+
+    .sidebar-nav ul {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2xs);
+    }
+
+    .sidebar-nav-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      min-height: var(--row-compact);
+      padding: var(--space-xs) var(--space-md) var(--space-xs) 13px;
+      border-left: 3px solid transparent;
+      color: var(--text-secondary);
+      font-size: 0.875rem;
+      font-weight: 500;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: background var(--transition-fast), color var(--transition-fast);
+    }
+
+    .sidebar-nav-item svg {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+      color: var(--text-tertiary);
+    }
+
+    .sidebar-nav-item:hover {
+      background: var(--bg-tertiary);
+      color: var(--text-primary);
+      text-decoration: none;
+    }
+
+    .sidebar-nav-item.active {
+      background: var(--bg-secondary);
+      border-left-color: var(--bar-fill);
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .sidebar-nav-item.active svg {
+      color: var(--ink-accent);
+    }
+
+    .sidebar-footer {
+      flex-shrink: 0;
+      padding: var(--space-ms) var(--space-md);
+      border-top: 1px solid var(--border-primary);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+    }
+
+    .sidebar-account {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2xs);
+      min-width: 0;
+    }
+
+    .sidebar-account-name {
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      line-height: 1.3;
+    }
+
+    .sidebar-account-email {
+      font-size: 0.75rem;
+      color: var(--text-tertiary);
+      line-height: 1.35;
+    }
+
+    .sidebar-signout {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-sm);
+      width: calc(100% + var(--space-md));
+      min-height: var(--control-height);
+      padding: 0 var(--space-sm);
+      margin-inline: calc(-1 * var(--space-sm));
+      border: 0;
+      border-radius: var(--radius-md);
+      background: transparent;
+      color: var(--text-tertiary);
+      font-size: 0.8125rem;
+      font-weight: 500;
+      text-align: left;
+      cursor: pointer;
+      transition: background var(--transition-fast), color var(--transition-fast);
+    }
+
+    .sidebar-signout:hover {
+      background: var(--bg-tertiary);
+      color: var(--text-primary);
+    }
+
+    .sidebar-signout svg {
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
+    }
+
+    .sidebar-backdrop {
+      display: none;
+    }
+
+    /* Mobile Topbar (hidden on desktop >= 768px) */
+    .mobile-topbar {
+      display: none;
+    }
+
+    /* Main Content Wrapper */
+    .app-main {
+      flex: 1;
+      min-width: 0;
+      background: var(--bg-secondary);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1400px;
+      margin: 0;
+      padding: var(--space-md) var(--space-lg) var(--space-xl);
+    }
+
+    /* ===== PAGE HEADER ===== */
+    .back-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.8125rem;
+      font-weight: 500;
+      color: var(--text-muted);
+      margin-bottom: var(--space-xs);
+    }
+
+    .back-link:hover {
+      color: var(--text-primary);
+      text-decoration: none;
+    }
+
+    .back-link svg {
+      width: 14px;
+      height: 14px;
+      flex-shrink: 0;
+    }
+
+    .page-header {
+      margin-bottom: var(--space-md);
+    }
+
+    .page-title-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: var(--space-xs) var(--space-ms);
+      margin-bottom: var(--space-xs);
+    }
+
+    .page-title {
+      margin: 0;
+      font-size: 1.375rem;
+      font-weight: 700;
+      line-height: 1.25;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+    }
+
+    .page-subtitle {
+      margin: 0 0 var(--space-xs);
+      font-size: 0.875rem;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+
+    .facts-strip {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: var(--space-xs) var(--space-sm);
+      font-size: 0.8125rem;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .facts-sep {
+      color: var(--border-secondary);
+      user-select: none;
+    }
+
+    .facts-strip a {
+      font-weight: 500;
+    }
+
+    /* ===== STATUS LABELS (square outlined words, never pills) ===== */
+    .status-label {
+      display: inline-flex;
+      align-items: center;
+      flex-shrink: 0;
+      padding: var(--space-2xs) 6px;
+      border: 1px solid currentColor;
+      border-radius: var(--radius-xs);
+      font-size: 0.75rem;
+      font-weight: 600;
+      line-height: 1.25;
+      white-space: nowrap;
+      color: var(--text-muted);
+      background: transparent;
+    }
+
+    .status-label.good {
+      color: var(--ink-success);
+    }
+
+    .status-label.wait {
+      color: var(--ink-warning);
+    }
+
+    .status-label.bad {
+      color: var(--ink-error);
+    }
+
+    .status-label.quiet {
+      border-color: var(--border-primary);
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    /* ===== NOTICES & FEEDBACK ===== */
+    .block-notice {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: var(--space-ms) var(--space-md);
+      padding: var(--space-ms) var(--space-md);
+      margin-bottom: var(--space-md);
+      background: var(--error-50);
+      border: 1px solid var(--error-200);
+      border-left: 3px solid var(--ink-error);
+      border-radius: 0;
+    }
+
+    .block-notice[hidden] {
+      display: none;
+    }
+
+    .block-notice-body {
+      flex: 1 1 240px;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2xs);
+    }
+
+    .block-notice-title {
+      margin: 0;
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--ink-error);
+      line-height: 1.4;
+    }
+
+    .block-notice-detail {
+      margin: 0;
+      font-size: 0.8125rem;
+      color: var(--text-secondary);
+      line-height: 1.45;
+    }
+
+    .feedback-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      padding: var(--space-sm) var(--space-ms);
+      margin-bottom: var(--space-md);
+      border: 1px solid var(--border-secondary);
+      border-left: 3px solid var(--ink-success);
+      background: var(--bg-primary);
+      font-size: 0.8125rem;
+      color: var(--text-primary);
+    }
+
+    .feedback-banner[hidden] {
+      display: none;
+    }
+
+    .feedback-dismiss {
+      border: 0;
+      background: none;
+      color: var(--text-muted);
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: var(--space-xs) var(--space-sm);
+      border-radius: var(--radius-xs);
+      cursor: pointer;
+    }
+
+    .feedback-dismiss:hover {
+      background: var(--bg-tertiary);
+      color: var(--text-primary);
+    }
+
+    /* ===== LEDGER SECTIONS ===== */
+    .ledger-section {
+      min-width: 0;
+      margin: 0 0 var(--space-xl);
+      border-top: 2px solid var(--rule-ink);
+    }
+
+    .ledger-section:last-child {
+      margin-bottom: 0;
+    }
+
+    .ledger-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: var(--space-sm) var(--space-md);
+      min-height: var(--row-head);
+      padding: var(--space-sm) 0;
+      border-bottom: 1px solid var(--border-primary);
+    }
+
+    /* No line below heading when visible column names follow */
+    .ledger-head.has-table {
+      border-bottom: 0;
+    }
+
+    .ledger-head-text {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: var(--space-2xs) var(--space-ms);
+      min-width: 0;
+    }
+
+    .ledger-title {
+      margin: 0;
+      font-size: 0.9375rem;
+      font-weight: 700;
+      line-height: 1.35;
+      letter-spacing: -0.015em;
+      color: var(--text-primary);
+    }
+
+    .ledger-summary {
+      margin: 0;
+      font-size: 0.8125rem;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ledger-controls {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+    }
+
+    /* ===== CONTROLS & BUTTONS ===== */
+    .control-label {
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .form-control,
+    .ledger-select {
+      height: var(--control-height);
+      padding: 0 10px;
+      border: 1px solid var(--border-secondary);
+      border-radius: var(--radius-md);
+      background: var(--bg-secondary);
+      color: var(--text-primary);
+      font-size: 0.8125rem;
+      line-height: 1.4;
+      transition: border-color var(--transition-fast);
+    }
+
+    .ledger-select {
+      appearance: none;
+      -webkit-appearance: none;
+      padding-right: 30px;
+      cursor: pointer;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2356657b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 8px center;
+      background-size: 14px 14px;
+    }
+
+    .form-control:hover,
+    .ledger-select:hover {
+      border-color: var(--text-muted);
+    }
+
+    .form-control:focus,
+    .ledger-select:focus {
+      outline: none;
+      border-color: var(--bar-fill);
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.14);
+    }
+
+    .form-control.invalid {
+      border-color: var(--ink-error);
+    }
+
+    textarea.form-control {
+      height: auto;
+      min-height: 80px;
+      padding: var(--space-sm) 10px;
+      width: 100%;
+      resize: vertical;
+      font-size: 0.875rem;
+      line-height: 1.5;
+    }
+
+    .form-control::placeholder {
+      color: var(--text-muted);
+      opacity: 1;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: var(--control-height);
+      min-width: 72px;
+      padding: 0 12px;
+      border: 1px solid transparent;
+      border-radius: var(--radius-md);
+      font-size: 0.8125rem;
+      font-weight: 600;
+      line-height: 1.2;
+      text-decoration: none;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--fill-primary);
+      border-color: var(--fill-primary);
+      color: var(--text-inverse);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--fill-primary-hover);
+      border-color: var(--fill-primary-hover);
+    }
+
+    .btn-outline {
+      background: var(--bg-secondary);
+      border-color: var(--border-secondary);
+      color: var(--text-primary);
+    }
+
+    .btn-outline:hover:not(:disabled) {
+      background: var(--bg-tertiary);
+    }
+
+    .btn-danger {
+      background: var(--fill-error);
+      border-color: var(--fill-error);
+      color: var(--text-inverse);
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background: var(--fill-error-hover);
+      border-color: var(--fill-error-hover);
+    }
+
+    .btn-danger-outline {
+      background: var(--bg-secondary);
+      border-color: var(--ink-error);
+      color: var(--ink-error);
+    }
+
+    .btn-danger-outline:hover:not(:disabled) {
+      background: var(--error-50);
+    }
+
+    .link-btn {
+      display: inline-flex;
+      align-items: center;
+      padding: var(--space-xs) 0;
+      border: 0;
+      background: none;
+      font-size: 0.8125rem;
+      font-weight: 500;
+      color: var(--ink-accent);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .link-btn:hover {
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    .link-btn.danger {
+      color: var(--ink-error);
+    }
+
+    /* ===== LEDGER TABLES ===== */
+    .ledger-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.8125rem;
+      color: var(--text-primary);
+    }
+
+    .ledger-table th {
+      padding: var(--space-sm) 10px;
+      border-bottom: 1px solid var(--border-secondary);
+      text-align: left;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .ledger-table th.col-effective {
+      color: var(--text-primary);
+      font-weight: 700;
+    }
+
+    .ledger-table td {
+      height: var(--row-compact);
+      padding: var(--space-sm) 10px;
+      vertical-align: middle;
+    }
+
+    /* 1px rules ONLY between rows; no line after the last row */
+    .ledger-table tbody tr + tr > td {
+      border-top: 1px solid var(--border-primary);
+    }
+
+    .ledger-table tr > :first-child {
+      padding-left: 0;
+    }
+
+    .ledger-table tr > :last-child {
+      padding-right: 0;
+    }
+
+    .ledger-table .num {
+      text-align: right;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .entitlement-key-cell {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-sm);
+      flex-wrap: wrap;
+    }
+
+    .entitlement-key {
+      font-weight: 500;
+      color: var(--text-primary);
+    }
+
+    .val-plan {
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .val-grant {
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .val-grant.has-grant {
+      color: var(--text-secondary);
+      font-weight: 600;
+    }
+
+    /* Effective is the value that matters: make it the strongest */
+    .val-effective {
+      font-size: 0.875rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .val-used {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: var(--space-xs) var(--space-sm);
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .val-muted {
+      color: var(--text-muted);
+    }
+
+    .cell-action {
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    .ws-name {
+      font-weight: 600;
+      color: var(--ink-accent);
+    }
+
+    /* ===== GRANT FORM (inline under entitlements table, no card box) ===== */
+    .grant-form-wrap {
+      margin-top: var(--space-md);
+    }
+
+    .grant-form {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+    }
+
+    .grant-form .ledger-select {
+      font-family: var(--font-mono);
+      font-size: 0.8125rem;
+      min-width: 190px;
+    }
+
+    .grant-form .form-control {
+      flex: 1 1 220px;
+      max-width: 340px;
+    }
+
+    .field-error {
+      margin: var(--space-xs) 0 0;
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: var(--ink-error);
+    }
+
+    .field-error[hidden] {
+      display: none;
+    }
+
+    /* ===== ACCESS ROW ===== */
+    .ledger-rows {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .ledger-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: var(--space-sm) var(--space-md);
+      min-height: var(--row-detail);
+      padding: var(--space-sm) 0;
+      font-size: 0.875rem;
+    }
+
+    .ledger-row:not([hidden]) + .ledger-row:not([hidden]) {
+      border-top: 1px solid var(--border-primary);
+    }
+
+    .access-text {
+      margin: 0;
+      color: var(--text-primary);
+      font-weight: 500;
+    }
+
+    .access-sub {
+      margin: var(--space-2xs) 0 0;
+      font-size: 0.8125rem;
+      color: var(--text-muted);
+    }
+
+    /* ===== COMPACT HISTORY ROWS ===== */
+    .history-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .history-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) auto;
+      align-items: baseline;
+      gap: var(--space-2xs) var(--space-md);
+      min-height: var(--row-compact);
+      padding: var(--space-sm) 0;
+      font-size: 0.8125rem;
+      line-height: 1.4;
+    }
+
+    .history-row + .history-row {
+      border-top: 1px solid var(--border-primary);
+    }
+
+    .history-what {
+      min-width: 0;
+      color: var(--text-secondary);
+    }
+
+    .history-what strong {
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .history-detail {
+      min-width: 0;
+      color: var(--text-secondary);
+    }
+
+    .history-time {
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      text-align: right;
+    }
+
+    /* ===== MODAL DIALOGS (the only shadowed surfaces) ===== */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: var(--bg-overlay);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: var(--space-md);
+      z-index: var(--z-modal);
+    }
+
+    .modal-overlay[hidden] {
+      display: none;
+    }
+
+    .modal {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      max-width: 480px;
+      max-height: 90vh;
+      overflow: hidden;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-secondary);
+      border-top: 2px solid var(--rule-ink);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-lg);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: var(--space-ms);
+      padding: var(--space-ms) var(--space-md);
+      border-bottom: 1px solid var(--border-primary);
+    }
+
+    .modal-title {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 700;
+      line-height: 1.35;
+      color: var(--text-primary);
+      min-width: 0;
+    }
+
+    .modal-close {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      border: 0;
+      border-radius: var(--radius-sm);
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .modal-close:hover {
+      background: var(--bg-tertiary);
+      color: var(--text-primary);
+    }
+
+    .modal-body {
+      padding: var(--space-md);
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-ms);
+    }
+
+    .modal-consequence {
+      margin: 0;
+      font-size: 0.875rem;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+
+    .modal-footer {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+      padding: var(--space-ms) var(--space-md);
+      border-top: 1px solid var(--border-primary);
+      background: var(--bg-primary);
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+
+    .field-label {
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .field-required {
+      color: var(--ink-error);
+    }
+
+    .change-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.8125rem;
+    }
+
+    .change-table th {
+      padding: var(--space-xs) var(--space-sm);
+      border-bottom: 1px solid var(--border-secondary);
+      text-align: left;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .change-table td {
+      padding: var(--space-xs) var(--space-sm);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .change-table tbody tr + tr > td {
+      border-top: 1px solid var(--border-primary);
+    }
+
+    .change-table tr > :first-child {
+      padding-left: 0;
+    }
+
+    .change-table tr > :last-child {
+      padding-right: 0;
+    }
+
+    .change-after {
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    /* ===== MOCKUP STATE SWITCH (OUTSIDE PAGE FRAME) ===== */
+    .mockup-frame-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: var(--space-sm) var(--space-md);
+      padding: var(--space-sm) var(--space-lg);
+      background: var(--bg-tertiary);
+      border-top: 1px dashed var(--border-secondary);
+      font-size: 0.75rem;
+      color: var(--text-tertiary);
+    }
+
+    .mockup-frame-label {
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .mockup-switch-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-sm);
+      cursor: pointer;
+      user-select: none;
+      color: var(--text-primary);
+      font-weight: 500;
+    }
+
+    .mockup-switch {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 36px;
+      height: 20px;
+      margin: 0;
+      border-radius: 999px;
+      border: 1.5px solid var(--text-muted);
+      background-color: var(--text-muted);
+      background-repeat: no-repeat;
+      background-size: 16px 16px;
+      background-position: left 1px center;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%23ffffff'/%3E%3C/svg%3E");
+      cursor: pointer;
+      transition: background-color var(--transition-fast), border-color var(--transition-fast), background-position var(--transition-fast);
+    }
+
+    .mockup-switch:checked {
+      background-color: var(--fill-error);
+      border-color: var(--fill-error);
+      background-position: right 1px center;
+    }
+
+    /* ===== RESPONSIVE: COMPACT TABLET (768px - 1024px) ===== */
+    @media (min-width: 768px) and (max-width: 1024px) {
+      .ledger-table th,
+      .ledger-table td {
+        padding-left: 6px;
+        padding-right: 6px;
+      }
+
+      .ledger-table th,
+      .cell-action,
+      .link-btn {
+        white-space: normal;
+      }
+
+      .history-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+      }
+
+      .history-what {
+        grid-column: 1 / -1;
+      }
+    }
+
+    /* ===== RESPONSIVE: BELOW 768PX (PHONES) ===== */
+    @media (max-width: 767px) {
+      .app-shell {
+        flex-direction: column;
+      }
+
+      .mobile-topbar {
+        display: flex;
+        align-items: center;
+        gap: var(--space-sm);
+        position: sticky;
+        top: var(--admin-bar-height);
+        height: var(--topbar-height);
+        padding: 0 var(--space-md) 0 var(--space-sm);
+        background: var(--bg-secondary);
+        border-bottom: 1px solid var(--border-primary);
+        z-index: var(--z-sticky);
+        flex-shrink: 0;
+      }
+
+      .topbar-menu-btn,
+      .sidebar-close {
+        display: inline-flex;
+      }
+
+      .app-sidebar {
+        position: fixed;
+        top: var(--admin-bar-height);
+        left: 0;
+        bottom: 0;
+        height: auto;
+        width: var(--sidebar-width);
+        max-width: 85vw;
+        transform: translateX(-100%);
+        visibility: hidden;
+        transition: transform 0.2s ease, visibility 0s linear 0.2s;
+        z-index: var(--z-modal);
+      }
+
+      .app-sidebar.is-open {
+        transform: translateX(0);
+        visibility: visible;
+        box-shadow: var(--shadow-lg);
+        transition: transform 0.2s ease, visibility 0s linear 0s;
+      }
+
+      .sidebar-backdrop.is-open {
+        display: block;
+        position: fixed;
+        top: var(--admin-bar-height);
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: var(--bg-overlay);
+        z-index: var(--z-backdrop);
+      }
+
+      .container {
+        padding: var(--space-md) var(--space-md) var(--space-lg);
+      }
+
+      .ledger-section {
+        margin-bottom: var(--space-lg);
+      }
+
+      /* Column names are hidden on phones, so the heading draws the 1px separator */
+      .ledger-head.has-table {
+        border-bottom: 1px solid var(--border-primary);
+      }
+
+      /* Compact 2-per-line stacked ledger tables on phones */
+      .ledger-table.stacks,
+      .ledger-table.stacks tbody {
+        display: block;
+      }
+
+      .ledger-table.stacks thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
+
+      .ledger-table.stacks tbody tr {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: var(--space-xs) var(--space-ms);
+        padding: var(--space-sm) 0;
+      }
+
+      .ledger-table.stacks tbody tr + tr {
+        border-top: 1px solid var(--border-primary);
+      }
+
+      .ledger-table.stacks tbody tr + tr > td {
+        border-top: 0;
+      }
+
+      .ledger-table.stacks td {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: var(--space-2xs) 6px;
+        height: auto;
+        padding: 0;
+        text-align: left;
+        min-width: 0;
+      }
+
+      .ledger-table.stacks td.num {
+        text-align: left;
+        white-space: normal;
+      }
+
+      .ledger-table.stacks td:not([data-label]) {
+        grid-column: 1 / -1;
+      }
+
+      .ledger-table.stacks td.cell-action {
+        grid-column: 1 / -1;
+        text-align: left;
+        margin-top: var(--space-2xs);
+      }
+
+      .ledger-table.stacks td:empty {
+        display: none;
+      }
+
+      .ledger-table.stacks td[data-label]::before {
+        content: attr(data-label);
+        font-size: 0.75rem;
+        font-weight: 500;
+        color: var(--text-muted);
+        flex-shrink: 0;
+      }
+
+      /* Grant form on phones */
+      .grant-form .ledger-select,
+      .grant-form .form-control {
+        flex: 1 1 100%;
+        max-width: none;
+        width: 100%;
+      }
+
+      .grant-form .btn {
+        width: 100%;
+      }
+
+      /* History rows compact on phones: action+actor on top, detail + time below */
+      .history-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: var(--space-2xs) var(--space-sm);
+      }
+
+      .history-what {
+        grid-column: 1 / -1;
+      }
+
+      .history-detail {
+        grid-column: 1 / 2;
+      }
+
+      .history-time {
+        grid-column: 2 / 3;
+        font-size: 0.75rem;
+      }
+
+      .mockup-frame-bar {
+        padding: var(--space-sm) var(--space-md);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- 4px ink bar across the very top of the window -->
+  <div class="admin-bar" aria-hidden="true"></div>
+
+  <div class="app-shell">
+    <!-- Mobile top bar (< 768px) -->
+    <header class="mobile-topbar">
+      <button
+        type="button"
+        class="topbar-menu-btn"
+        id="menu-open-btn"
+        aria-label="Open navigation"
+        aria-expanded="false"
+        aria-controls="admin-sidebar"
+      >
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="3" y1="6" x2="21" y2="6"></line>
+          <line x1="3" y1="12" x2="21" y2="12"></line>
+          <line x1="3" y1="18" x2="21" y2="18"></line>
+        </svg>
+      </button>
+      <a href="#" class="brand">
+        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+          <rect width="32" height="32" rx="7" fill="#0f172a"/>
+          <path d="M18.5 13.2c-.8-1.2-2.1-1.8-3.6-1.8-2 0-3.5 1-3.5 2.6 0 3.6 7.3 2 7.3 5.9 0 1.7-1.6 2.8-3.8 2.8-1.7 0-3.1-.7-3.8-1.9" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="23" cy="21.5" r="2.6" fill="#f59e0b"/>
+        </svg>
+        <span class="brand-wordmark">shortas<span class="brand-dot">.</span></span>
+        <span class="admin-label">Admin</span>
+      </a>
+    </header>
+
+    <!-- Backdrop for mobile drawer -->
+    <div class="sidebar-backdrop" id="sidebar-backdrop" aria-hidden="true"></div>
+
+    <!-- Sidebar -->
+    <aside class="app-sidebar" id="admin-sidebar" aria-label="Admin navigation">
+      <div class="sidebar-header">
+        <a href="#" class="brand">
+          <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+            <rect width="32" height="32" rx="7" fill="#0f172a"/>
+            <path d="M18.5 13.2c-.8-1.2-2.1-1.8-3.6-1.8-2 0-3.5 1-3.5 2.6 0 3.6 7.3 2 7.3 5.9 0 1.7-1.6 2.8-3.8 2.8-1.7 0-3.1-.7-3.8-1.9" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="23" cy="21.5" r="2.6" fill="#f59e0b"/>
+          </svg>
+          <span class="brand-wordmark">shortas<span class="brand-dot">.</span></span>
+          <span class="admin-label">Admin</span>
+        </a>
+        <button type="button" class="sidebar-close" id="menu-close-btn" aria-label="Close navigation">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <nav class="sidebar-nav" aria-label="Admin">
+        <ul>
+          <li>
+            <a href="#" class="sidebar-nav-item">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m12 14 4-4"></path>
+                <path d="M3.34 19a10 10 0 1 1 17.32 0"></path>
+              </svg>
+              <span>Overview</span>
+            </a>
+          </li>
+          <li>
+            <a href="#" class="sidebar-nav-item">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"></path>
+                <path d="M12 8v4"></path>
+                <path d="M12 16h.01"></path>
+              </svg>
+              <span>Review</span>
+            </a>
+          </li>
+          <li>
+            <a href="#" class="sidebar-nav-item active" aria-current="page">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+                <circle cx="9" cy="7" r="4"></circle>
+                <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
+                <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+              </svg>
+              <span>Users</span>
+            </a>
+          </li>
+          <li>
+            <a href="#" class="sidebar-nav-item">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+                <polyline points="2 17 12 22 22 17"></polyline>
+                <polyline points="2 12 12 17 22 12"></polyline>
+              </svg>
+              <span>Workspaces</span>
+            </a>
+          </li>
+          <li>
+            <a href="#" class="sidebar-nav-item">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="2" y1="12" x2="22" y2="12"></line>
+                <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+              </svg>
+              <span>Domains</span>
+            </a>
+          </li>
+          <li>
+            <a href="#" class="sidebar-nav-item">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect width="20" height="14" x="2" y="5" rx="2"></rect>
+                <line x1="2" y1="10" x2="22" y2="10"></line>
+              </svg>
+              <span>Plans</span>
+            </a>
+          </li>
+          <li>
+            <a href="#" class="sidebar-nav-item">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M9 17H7A5 5 0 0 1 7 7h2"></path>
+                <path d="M15 7h2a5 5 0 1 1 0 10h-2"></path>
+                <line x1="8" y1="12" x2="16" y2="12"></line>
+              </svg>
+              <span>Routes</span>
+            </a>
+          </li>
+          <li>
+            <a href="#" class="sidebar-nav-item">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M8 21h12a2 2 0 0 0 2-2v-2H10v2a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v3h4"></path>
+                <path d="M19 17V5a2 2 0 0 0-2-2H4"></path>
+                <path d="M15 8h-5"></path>
+                <path d="M15 12h-5"></path>
+              </svg>
+              <span>Audit</span>
+            </a>
+          </li>
+        </ul>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="sidebar-account">
+          <span class="sidebar-account-name">Alice Example</span>
+          <span class="sidebar-account-email">alice@example.<wbr>com</span>
+        </div>
+        <button type="button" class="sidebar-signout">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+            <polyline points="16 17 21 12 16 7"></polyline>
+            <line x1="21" y1="12" x2="9" y2="12"></line>
+          </svg>
+          <span>Sign out</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main page content -->
+    <main class="app-main">
+      <div class="container">
+        <!-- Identity and key facts -->
+        <div class="page-header">
+          <a href="#" class="back-link">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="19" y1="12" x2="5" y2="12"></line>
+              <polyline points="12 19 5 12 12 5"></polyline>
+            </svg>
+            <span>Users</span>
+          </a>
+          <div class="page-title-row">
+            <h1 class="page-title">dana@acme.<wbr>example</h1>
+            <span class="status-label good" id="header-status">Active</span>
+          </div>
+          <p class="page-subtitle">Dana Reed</p>
+          <div class="facts-strip">
+            <span>Signed up 12/2/2026</span>
+            <span class="facts-sep" aria-hidden="true">&middot;</span>
+            <span>1 owned workspace</span>
+            <span class="facts-sep" aria-hidden="true">&middot;</span>
+            <a href="#">40 routes</a>
+            <span class="facts-sep" aria-hidden="true">&middot;</span>
+            <a href="#">Domains</a>
+          </div>
+        </div>
+
+        <!-- Blocked notice directly under header (shown when blocked) -->
+        <div class="block-notice" id="block-notice" role="status" hidden>
+          <div class="block-notice-body">
+            <p class="block-notice-title" id="block-notice-title">
+              Blocked 12/23/2026, 9:53:51 AM by alice@example.<wbr>com: Spam campaign
+            </p>
+            <p class="block-notice-detail">
+              Their routes are served as blocked and the API refuses their requests. They can still sign in.
+            </p>
+          </div>
+          <button type="button" class="btn btn-outline" id="notice-unblock-btn">Unblock user</button>
+        </div>
+
+        <!-- Action confirmation feedback (shown after changes) -->
+        <div class="feedback-banner" id="feedback-banner" role="status" hidden>
+          <span id="feedback-text"></span>
+          <button type="button" class="feedback-dismiss" id="feedback-dismiss">Dismiss</button>
+        </div>
+
+        <!-- 1. Plan and entitlements -->
+        <section class="ledger-section" aria-labelledby="plan-heading">
+          <div class="ledger-head has-table">
+            <div class="ledger-head-text">
+              <h2 class="ledger-title" id="plan-heading">Plan and entitlements</h2>
+            </div>
+            <div class="ledger-controls">
+              <label class="control-label" for="plan-select">Plan</label>
+              <select id="plan-select" class="ledger-select">
+                <option value="free" selected>Free</option>
+                <option value="pro">Pro</option>
+              </select>
+            </div>
+          </div>
+
+          <table class="ledger-table stacks" role="table" aria-label="Entitlements">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th role="columnheader" scope="col">Feature or limit</th>
+                <th role="columnheader" scope="col">Plan</th>
+                <th role="columnheader" scope="col">Grant</th>
+                <th role="columnheader" scope="col" class="col-effective">Effective</th>
+                <th role="columnheader" scope="col">Used</th>
+                <th role="columnheader" scope="col"><span class="sr-only">Action</span></th>
+              </tr>
+            </thead>
+            <tbody role="rowgroup" id="entitlements-tbody">
+              <!-- Populated and updated by script -->
+            </tbody>
+          </table>
+
+          <div class="grant-form-wrap">
+            <form class="grant-form" id="grant-form" aria-label="Grant" novalidate>
+              <select id="grant-key" class="ledger-select" aria-label="Grant key">
+                <option value="conversions">conversions</option>
+                <option value="mcp">mcp</option>
+                <option value="custom_domains">custom_domains</option>
+                <option value="workspaces">workspaces</option>
+                <option value="workspace_members">workspace_members</option>
+                <option value="routes" selected>routes</option>
+                <option value="monthly_clicks">monthly_clicks</option>
+              </select>
+              <input
+                type="text"
+                id="grant-value"
+                class="form-control"
+                aria-label="Grant value"
+                placeholder="a number, or unlimited"
+              >
+              <button type="submit" class="btn btn-primary">Grant</button>
+            </form>
+            <p class="field-error" id="grant-error" role="alert" hidden></p>
+          </div>
+        </section>
+
+        <!-- 2. Owned workspaces -->
+        <section class="ledger-section" aria-labelledby="workspaces-heading">
+          <div class="ledger-head has-table">
+            <div class="ledger-head-text">
+              <h2 class="ledger-title" id="workspaces-heading">Owned workspaces</h2>
+              <p class="ledger-summary">1</p>
+            </div>
+          </div>
+
+          <table class="ledger-table stacks" role="table" aria-label="Owned workspaces">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th role="columnheader" scope="col">Workspace</th>
+                <th role="columnheader" scope="col">Type</th>
+                <th role="columnheader" scope="col" class="num">Members</th>
+                <th role="columnheader" scope="col" class="num">Routes</th>
+              </tr>
+            </thead>
+            <tbody role="rowgroup">
+              <tr role="row">
+                <td role="cell"><a href="#" class="ws-name">Marketing</a></td>
+                <td role="cell" data-label="Type"><span class="status-label quiet">User</span></td>
+                <td role="cell" data-label="Members" class="num">3</td>
+                <td role="cell" data-label="Routes" class="num">40</td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+
+        <!-- 3. Access -->
+        <section class="ledger-section" aria-labelledby="access-heading">
+          <div class="ledger-head">
+            <div class="ledger-head-text">
+              <h2 class="ledger-title" id="access-heading">Access</h2>
+            </div>
+          </div>
+
+          <div class="ledger-row" id="access-active-row">
+            <p class="access-text">Not blocked.</p>
+            <button type="button" class="btn btn-danger-outline" id="open-block-btn">Block user</button>
+          </div>
+
+          <div class="ledger-row" id="access-blocked-row" hidden>
+            <p class="access-text">Blocked. See the top of the page.</p>
+          </div>
+        </section>
+
+        <!-- 4. History -->
+        <section class="ledger-section" aria-labelledby="history-heading">
+          <div class="ledger-head">
+            <div class="ledger-head-text">
+              <h2 class="ledger-title" id="history-heading">History</h2>
+              <p class="ledger-summary" id="history-count">3</p>
+            </div>
+          </div>
+
+          <ul class="history-list" id="history-list">
+            <!-- Populated by script -->
+          </ul>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- Outside the page frame: Mockup state switch -->
+  <aside class="mockup-frame-bar" aria-label="Mockup state">
+    <span class="mockup-frame-label">Mockup state</span>
+    <label class="mockup-switch-wrap" for="mockup-blocked-toggle">
+      <input type="checkbox" id="mockup-blocked-toggle" class="mockup-switch">
+      <span>Blocked user</span>
+    </label>
+  </aside>
+
+  <!-- Shared Modal Dialog -->
+  <div class="modal-overlay" id="modal-overlay" hidden>
+    <div class="modal" id="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-header">
+        <h3 class="modal-title" id="modal-title"></h3>
+        <button type="button" class="modal-close" id="modal-close-btn" aria-label="Close dialog">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body" id="modal-body"></div>
+      <div class="modal-footer" id="modal-footer"></div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* ===== SAMPLE DATA ===== */
+      const USER_EMAIL = 'dana@acme.example';
+      const ADMIN_EMAIL = 'alice@example.com';
+
+      const PLANS = {
+        free: {
+          key: 'free',
+          name: 'Free',
+          entitlements: {
+            conversions: false,
+            mcp: false,
+            custom_domains: 1,
+            workspaces: 1,
+            workspace_members: 1,
+            routes: 50,
+            monthly_clicks: 10000
+          }
+        },
+        pro: {
+          key: 'pro',
+          name: 'Pro',
+          entitlements: {
+            conversions: true,
+            mcp: true,
+            custom_domains: 5,
+            workspaces: 5,
+            workspace_members: 10,
+            routes: 1000,
+            monthly_clicks: 'unlimited'
+          }
+        }
+      };
+
+      const ENTITLEMENT_KEYS = [
+        'conversions',
+        'mcp',
+        'custom_domains',
+        'workspaces',
+        'workspace_members',
+        'routes',
+        'monthly_clicks'
+      ];
+
+      const ENTITLEMENT_KINDS = {
+        conversions: 'flag',
+        mcp: 'flag',
+        custom_domains: 'limit',
+        workspaces: 'limit',
+        workspace_members: 'limit',
+        routes: 'limit',
+        monthly_clicks: 'limit'
+      };
+
+      const USAGE = {
+        custom_domains: { used: 1, suspended: 1 },
+        routes: { used: 40, suspended: 0 },
+        monthly_clicks: { used: 4200, suspended: 0 }
+      };
+
+      const DEFAULT_BLOCK = {
+        at: '12/23/2026, 9:53:51 AM',
+        by: ADMIN_EMAIL,
+        reason: 'Spam campaign'
+      };
+
+      const state = {
+        planKey: 'free',
+        grants: { routes: 200 },
+        blocked: null,
+        history: [
+          {
+            action: 'Changed plan',
+            actor: ADMIN_EMAIL,
+            detail: 'Free to Pro',
+            time: '12/23/2026, 2:53:50 AM'
+          },
+          {
+            action: 'Unblocked user',
+            actor: ADMIN_EMAIL,
+            detail: 'Reason: Mistaken report',
+            time: '12/22/2026, 6:10:00 PM'
+          },
+          {
+            action: 'Blocked user',
+            actor: ADMIN_EMAIL,
+            detail: 'Reason: Reported phishing',
+            time: '12/22/2026, 4:53:50 PM'
+          }
+        ]
+      };
+
+      /* ===== HELPERS ===== */
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      /* Allow breaks ONLY after / . - or = */
+      function formatAddressHtml(str) {
+        return escapeHtml(str).replace(/([/.\-=])/g, '$1<wbr>');
+      }
+
+      function formatValue(val) {
+        if (val === true) return 'on';
+        if (val === false) return 'off';
+        if (val === 'unlimited') return 'unlimited';
+        if (typeof val === 'number') return val.toLocaleString('en-US');
+        return String(val);
+      }
+
+      function effectiveValue(planKey, grants, key) {
+        if (Object.prototype.hasOwnProperty.call(grants, key)) {
+          return grants[key];
+        }
+        return PLANS[planKey].entitlements[key];
+      }
+
+      function computeChanges(nextPlanKey, nextGrants) {
+        const changes = [];
+        for (const key of ENTITLEMENT_KEYS) {
+          const before = effectiveValue(state.planKey, state.grants, key);
+          const after = effectiveValue(nextPlanKey, nextGrants, key);
+          if (before !== after) {
+            changes.push({ key, before, after });
+          }
+        }
+        return changes;
+      }
+
+      function parseGrantValue(key, raw) {
+        const trimmed = raw.trim().toLowerCase();
+        const kind = ENTITLEMENT_KINDS[key];
+        if (!trimmed) {
+          throw new Error('Enter a value for ' + key + '.');
+        }
+        if (kind === 'flag') {
+          if (trimmed === 'true' || trimmed === 'on') return true;
+          if (trimmed === 'false' || trimmed === 'off') return false;
+          throw new Error(key + ' is a flag: enter true or false.');
+        }
+        if (trimmed === 'unlimited') return 'unlimited';
+        if (/^\d+$/.test(trimmed)) {
+          const n = Number(trimmed);
+          if (Number.isSafeInteger(n) && n >= 0) return n;
+        }
+        throw new Error(key + ' is a limit: enter a whole number, or unlimited.');
+      }
+
+      function nowString() {
+        return new Date().toLocaleString('en-US');
+      }
+
+      /* ===== DOM REFS ===== */
+      const headerStatus = document.getElementById('header-status');
+      const blockNotice = document.getElementById('block-notice');
+      const blockNoticeTitle = document.getElementById('block-notice-title');
+      const noticeUnblockBtn = document.getElementById('notice-unblock-btn');
+      const feedbackBanner = document.getElementById('feedback-banner');
+      const feedbackText = document.getElementById('feedback-text');
+      const feedbackDismiss = document.getElementById('feedback-dismiss');
+
+      const planSelect = document.getElementById('plan-select');
+      const entitlementsTbody = document.getElementById('entitlements-tbody');
+      const grantForm = document.getElementById('grant-form');
+      const grantKeySelect = document.getElementById('grant-key');
+      const grantValueInput = document.getElementById('grant-value');
+      const grantError = document.getElementById('grant-error');
+
+      const accessActiveRow = document.getElementById('access-active-row');
+      const accessBlockedRow = document.getElementById('access-blocked-row');
+      const openBlockBtn = document.getElementById('open-block-btn');
+
+      const historyList = document.getElementById('history-list');
+      const historyCount = document.getElementById('history-count');
+      const mockupToggle = document.getElementById('mockup-blocked-toggle');
+
+      /* ===== RENDERING ===== */
+      function showFeedback(text) {
+        feedbackText.textContent = text;
+        feedbackBanner.hidden = false;
+      }
+
+      feedbackDismiss.addEventListener('click', function () {
+        feedbackBanner.hidden = true;
+      });
+
+      function renderBlockedState() {
+        const isBlocked = Boolean(state.blocked);
+        mockupToggle.checked = isBlocked;
+
+        if (isBlocked) {
+          headerStatus.textContent = 'Blocked';
+          headerStatus.className = 'status-label bad';
+
+          blockNoticeTitle.innerHTML =
+            'Blocked ' +
+            escapeHtml(state.blocked.at) +
+            ' by ' +
+            formatAddressHtml(state.blocked.by) +
+            ': ' +
+            escapeHtml(state.blocked.reason);
+          blockNotice.hidden = false;
+
+          accessActiveRow.hidden = true;
+          accessBlockedRow.hidden = false;
+        } else {
+          headerStatus.textContent = 'Active';
+          headerStatus.className = 'status-label good';
+          blockNotice.hidden = true;
+
+          accessActiveRow.hidden = false;
+          accessBlockedRow.hidden = true;
+        }
+      }
+
+      function renderEntitlements() {
+        planSelect.value = state.planKey;
+        const plan = PLANS[state.planKey];
+        const rowsHtml = ENTITLEMENT_KEYS.map(function (key) {
+          const kind = ENTITLEMENT_KINDS[key];
+          const planVal = plan.entitlements[key];
+          const hasGrant = Object.prototype.hasOwnProperty.call(state.grants, key);
+          const grantVal = hasGrant ? state.grants[key] : null;
+          const effVal = hasGrant ? grantVal : planVal;
+
+          let usedHtml = '<span class="val-muted">&mdash;</span>';
+          const usage = USAGE[key];
+          if (usage) {
+            const limitPart = typeof effVal === 'number' ? ' of ' + effVal.toLocaleString('en-US') : '';
+            const suspPart =
+              usage.suspended > 0 && effVal <= 1
+                ? '<span class="status-label wait">' + usage.suspended.toLocaleString('en-US') + ' suspended</span>'
+                : '';
+            usedHtml =
+              '<span class="val-used"><span>' +
+              usage.used.toLocaleString('en-US') +
+              limitPart +
+              '</span>' +
+              suspPart +
+              '</span>';
+          }
+
+          const actionHtml = hasGrant
+            ? '<button type="button" class="link-btn danger" data-remove-grant="' + key + '">Remove grant</button>'
+            : '';
+
+          return (
+            '<tr role="row">' +
+            '<td role="cell">' +
+            '<span class="entitlement-key-cell">' +
+            '<span class="address entitlement-key">' + escapeHtml(key) + '</span>' +
+            '<span class="status-label quiet">' + kind + '</span>' +
+            '</span>' +
+            '</td>' +
+            '<td role="cell" data-label="Plan" class="val-plan">' + escapeHtml(formatValue(planVal)) + '</td>' +
+            '<td role="cell" data-label="Grant" class="val-grant' + (hasGrant ? ' has-grant' : '') + '">' +
+            (hasGrant ? escapeHtml(formatValue(grantVal)) : '&mdash;') +
+            '</td>' +
+            '<td role="cell" data-label="Effective" class="val-effective">' + escapeHtml(formatValue(effVal)) + '</td>' +
+            '<td role="cell" data-label="Used">' + usedHtml + '</td>' +
+            '<td role="cell" class="cell-action">' + actionHtml + '</td>' +
+            '</tr>'
+          );
+        }).join('');
+
+        entitlementsTbody.innerHTML = rowsHtml;
+      }
+
+      function renderHistory() {
+        historyCount.textContent = String(state.history.length);
+        historyList.innerHTML = state.history
+          .map(function (entry) {
+            const actorPart = entry.actor
+              ? ' by ' + formatAddressHtml(entry.actor)
+              : '';
+            return (
+              '<li class="history-row">' +
+              '<span class="history-what"><strong>' + escapeHtml(entry.action) + '</strong>' + actorPart + '</span>' +
+              '<span class="history-detail">' + escapeHtml(entry.detail) + '</span>' +
+              '<span class="history-time">' + escapeHtml(entry.time) + '</span>' +
+              '</li>'
+            );
+          })
+          .join('');
+      }
+
+      function updateGrantPlaceholder() {
+        const key = grantKeySelect.value;
+        grantValueInput.placeholder =
+          ENTITLEMENT_KINDS[key] === 'flag' ? 'true or false' : 'a number, or unlimited';
+      }
+
+      /* ===== FOCUS TRAP HELPER ===== */
+      function getFocusable(container) {
+        return Array.from(
+          container.querySelectorAll(
+            'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          )
+        ).filter(function (el) {
+          return !el.hidden && el.offsetParent !== null;
+        });
+      }
+
+      function handleFocusTrap(container, e) {
+        if (e.key !== 'Tab') return;
+        const focusable = getFocusable(container);
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (e.shiftKey) {
+          if (document.activeElement === first || !container.contains(document.activeElement)) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else if (document.activeElement === last || !container.contains(document.activeElement)) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+
+      /* ===== MODAL DIALOG ENGINE ===== */
+      const modalOverlay = document.getElementById('modal-overlay');
+      const modalDialog = document.getElementById('modal-dialog');
+      const modalTitle = document.getElementById('modal-title');
+      const modalBody = document.getElementById('modal-body');
+      const modalFooter = document.getElementById('modal-footer');
+      const modalCloseBtn = document.getElementById('modal-close-btn');
+
+      let activeModal = null;
+
+      function closeModal(restoreFocus) {
+        if (!activeModal) return;
+        const { triggerEl, onCancel } = activeModal;
+        activeModal = null;
+        modalOverlay.hidden = true;
+        document.body.classList.remove('lock-scroll');
+        if (onCancel) onCancel();
+        if (restoreFocus !== false && triggerEl && typeof triggerEl.focus === 'function') {
+          triggerEl.focus();
+        }
+      }
+
+      function openModal(opts) {
+        activeModal = {
+          triggerEl: opts.triggerEl || document.activeElement,
+          onCancel: opts.onCancel || null
+        };
+        modalTitle.innerHTML = opts.titleHtml;
+        modalBody.innerHTML = opts.bodyHtml;
+        modalFooter.innerHTML = '';
+
+        const cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.className = 'btn btn-outline';
+        cancelBtn.textContent = 'Cancel';
+        cancelBtn.addEventListener('click', function () {
+          closeModal(true);
+        });
+
+        const confirmBtn = document.createElement('button');
+        confirmBtn.type = 'button';
+        confirmBtn.className = opts.danger ? 'btn btn-danger' : 'btn btn-primary';
+        confirmBtn.textContent = opts.confirmLabel;
+        confirmBtn.addEventListener('click', function () {
+          const ok = opts.onConfirm();
+          if (ok !== false) {
+            const trigger = activeModal ? activeModal.triggerEl : null;
+            activeModal = null;
+            modalOverlay.hidden = true;
+            document.body.classList.remove('lock-scroll');
+            if (opts.returnFocusEl && typeof opts.returnFocusEl.focus === 'function') {
+              opts.returnFocusEl.focus();
+            } else if (trigger && typeof trigger.focus === 'function' && trigger.offsetParent !== null) {
+              trigger.focus();
+            }
+          }
+        });
+
+        modalFooter.appendChild(cancelBtn);
+        modalFooter.appendChild(confirmBtn);
+
+        modalOverlay.hidden = false;
+        document.body.classList.add('lock-scroll');
+
+        if (opts.focusSelector) {
+          const target = modalBody.querySelector(opts.focusSelector);
+          if (target) {
+            target.focus();
+            return;
+          }
+        }
+        confirmBtn.focus();
+      }
+
+      modalCloseBtn.addEventListener('click', function () {
+        closeModal(true);
+      });
+
+      modalOverlay.addEventListener('click', function (e) {
+        if (e.target === modalOverlay) closeModal(true);
+      });
+
+      document.addEventListener('keydown', function (e) {
+        if (!activeModal) return;
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          closeModal(true);
+          return;
+        }
+        handleFocusTrap(modalDialog, e);
+      });
+
+      function buildChangesHtml(changes) {
+        if (changes.length === 0) {
+          return '<p class="modal-consequence">None of the user\u2019s effective values change.</p>';
+        }
+        const rows = changes
+          .map(function (c) {
+            return (
+              '<tr>' +
+              '<td><span class="address">' + escapeHtml(c.key) + '</span></td>' +
+              '<td class="val-plan">' + escapeHtml(formatValue(c.before)) + '</td>' +
+              '<td class="change-after">' + escapeHtml(formatValue(c.after)) + '</td>' +
+              '</tr>'
+            );
+          })
+          .join('');
+        return (
+          '<table class="change-table">' +
+          '<thead><tr><th>Effective value</th><th>Before</th><th>After</th></tr></thead>' +
+          '<tbody>' + rows + '</tbody>' +
+          '</table>'
+        );
+      }
+
+      /* ===== ACTIONS ===== */
+      planSelect.addEventListener('change', function () {
+        const pickedKey = planSelect.value;
+        if (pickedKey === state.planKey) return;
+        const fromPlan = PLANS[state.planKey];
+        const toPlan = PLANS[pickedKey];
+        const changes = computeChanges(pickedKey, state.grants);
+
+        openModal({
+          triggerEl: planSelect,
+          titleHtml:
+            'Move ' + formatAddressHtml(USER_EMAIL) + ' to ' + escapeHtml(toPlan.name),
+          bodyHtml:
+            '<p class="modal-consequence">From ' +
+            escapeHtml(fromPlan.name) +
+            ' to ' +
+            escapeHtml(toPlan.name) +
+            '. Their grants stay.</p>' +
+            buildChangesHtml(changes),
+          confirmLabel: 'Change plan',
+          danger: false,
+          onCancel: function () {
+            planSelect.value = state.planKey;
+          },
+          onConfirm: function () {
+            const oldName = fromPlan.name;
+            state.planKey = pickedKey;
+            state.history.unshift({
+              action: 'Changed plan',
+              actor: ADMIN_EMAIL,
+              detail: oldName + ' to ' + toPlan.name,
+              time: nowString()
+            });
+            renderEntitlements();
+            renderHistory();
+            showFeedback('Plan changed to ' + toPlan.name + '.');
+          }
+        });
+      });
+
+      entitlementsTbody.addEventListener('click', function (e) {
+        const btn = e.target.closest('[data-remove-grant]');
+        if (!btn) return;
+        const key = btn.getAttribute('data-remove-grant');
+        const nextGrants = Object.assign({}, state.grants);
+        delete nextGrants[key];
+        const changes = computeChanges(state.planKey, nextGrants);
+        const currentPlan = PLANS[state.planKey];
+
+        openModal({
+          triggerEl: btn,
+          returnFocusEl: planSelect,
+          titleHtml:
+            'Remove the <span class="address">' +
+            escapeHtml(key) +
+            '</span> grant of ' +
+            formatAddressHtml(USER_EMAIL),
+          bodyHtml:
+            '<p class="modal-consequence"><span class="address">' +
+            escapeHtml(key) +
+            '</span> returns to the value of their plan, ' +
+            escapeHtml(currentPlan.name) +
+            '.</p>' +
+            buildChangesHtml(changes),
+          confirmLabel: 'Remove grant',
+          danger: true,
+          onConfirm: function () {
+            const before = formatValue(state.grants[key]);
+            delete state.grants[key];
+            const after = formatValue(PLANS[state.planKey].entitlements[key]);
+            state.history.unshift({
+              action: 'Removed grant',
+              actor: ADMIN_EMAIL,
+              detail: key + ': ' + before + ' to ' + after,
+              time: nowString()
+            });
+            renderEntitlements();
+            renderHistory();
+            showFeedback('Removed the ' + key + ' grant.');
+          }
+        });
+      });
+
+      grantKeySelect.addEventListener('change', function () {
+        updateGrantPlaceholder();
+        grantError.hidden = true;
+        grantValueInput.classList.remove('invalid');
+      });
+
+      grantValueInput.addEventListener('input', function () {
+        grantError.hidden = true;
+        grantValueInput.classList.remove('invalid');
+      });
+
+      grantForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        const key = grantKeySelect.value;
+        let parsed;
+        try {
+          parsed = parseGrantValue(key, grantValueInput.value);
+        } catch (err) {
+          grantError.textContent = err.message;
+          grantError.hidden = false;
+          grantValueInput.classList.add('invalid');
+          grantValueInput.focus();
+          return;
+        }
+
+        grantError.hidden = true;
+        grantValueInput.classList.remove('invalid');
+
+        const nextGrants = Object.assign({}, state.grants);
+        nextGrants[key] = parsed;
+        const changes = computeChanges(state.planKey, nextGrants);
+
+        openModal({
+          triggerEl: grantForm.querySelector('button[type="submit"]'),
+          titleHtml:
+            'Grant <span class="address">' +
+            escapeHtml(key) +
+            '</span> to ' +
+            formatAddressHtml(USER_EMAIL),
+          bodyHtml:
+            '<p class="modal-consequence">Sets <span class="address">' +
+            escapeHtml(key) +
+            '</span> to ' +
+            escapeHtml(formatValue(parsed)) +
+            ' for this user, whatever their plan.</p>' +
+            buildChangesHtml(changes),
+          confirmLabel: 'Set grant',
+          danger: false,
+          onConfirm: function () {
+            state.grants[key] = parsed;
+            grantValueInput.value = '';
+            state.history.unshift({
+              action: 'Set grant',
+              actor: ADMIN_EMAIL,
+              detail: key + ': ' + formatValue(parsed),
+              time: nowString()
+            });
+            renderEntitlements();
+            renderHistory();
+            showFeedback('Granted ' + key + ': ' + formatValue(parsed) + '.');
+          }
+        });
+      });
+
+      function openBlockDialog(triggerEl) {
+        openModal({
+          triggerEl: triggerEl,
+          returnFocusEl: noticeUnblockBtn,
+          titleHtml: 'Block ' + formatAddressHtml(USER_EMAIL),
+          bodyHtml:
+            '<p class="modal-consequence">Affects 40 routes and 1 owned workspace.</p>' +
+            '<div class="field">' +
+            '<label class="field-label" for="modal-reason">Reason <span class="field-required" aria-hidden="true">*</span></label>' +
+            '<textarea id="modal-reason" class="form-control" rows="3" required aria-required="true" placeholder="Why is this user being blocked?"></textarea>' +
+            '<p class="field-error" id="modal-reason-error" role="alert" hidden></p>' +
+            '</div>',
+          focusSelector: '#modal-reason',
+          confirmLabel: 'Block user',
+          danger: true,
+          onConfirm: function () {
+            const textarea = document.getElementById('modal-reason');
+            const errEl = document.getElementById('modal-reason-error');
+            const reason = textarea.value.trim();
+            if (!reason) {
+              errEl.textContent = 'Enter a reason.';
+              errEl.hidden = false;
+              textarea.classList.add('invalid');
+              textarea.focus();
+              return false;
+            }
+            const ts = nowString();
+            state.blocked = { at: ts, by: ADMIN_EMAIL, reason: reason };
+            state.history.unshift({
+              action: 'Blocked user',
+              actor: ADMIN_EMAIL,
+              detail: 'Reason: ' + reason,
+              time: ts
+            });
+            renderBlockedState();
+            renderHistory();
+            showFeedback('User blocked.');
+            return true;
+          }
+        });
+      }
+
+      function openUnblockDialog(triggerEl) {
+        openModal({
+          triggerEl: triggerEl,
+          returnFocusEl: openBlockBtn,
+          titleHtml: 'Unblock ' + formatAddressHtml(USER_EMAIL),
+          bodyHtml:
+            '<p class="modal-consequence">Their access returns and their routes are served by their own status again. Routes blocked by an administrator, a safety check or their plan stay blocked.</p>' +
+            '<div class="field">' +
+            '<label class="field-label" for="modal-reason">Reason <span class="field-required" aria-hidden="true">*</span></label>' +
+            '<textarea id="modal-reason" class="form-control" rows="3" required aria-required="true" placeholder="Why is this user being unblocked?"></textarea>' +
+            '<p class="field-error" id="modal-reason-error" role="alert" hidden></p>' +
+            '</div>',
+          focusSelector: '#modal-reason',
+          confirmLabel: 'Unblock user',
+          danger: false,
+          onConfirm: function () {
+            const textarea = document.getElementById('modal-reason');
+            const errEl = document.getElementById('modal-reason-error');
+            const reason = textarea.value.trim();
+            if (!reason) {
+              errEl.textContent = 'Enter a reason.';
+              errEl.hidden = false;
+              textarea.classList.add('invalid');
+              textarea.focus();
+              return false;
+            }
+            const ts = nowString();
+            state.blocked = null;
+            state.history.unshift({
+              action: 'Unblocked user',
+              actor: ADMIN_EMAIL,
+              detail: 'Reason: ' + reason,
+              time: ts
+            });
+            renderBlockedState();
+            renderHistory();
+            showFeedback('User unblocked.');
+            return true;
+          }
+        });
+      }
+
+      openBlockBtn.addEventListener('click', function () {
+        openBlockDialog(openBlockBtn);
+      });
+
+      noticeUnblockBtn.addEventListener('click', function () {
+        openUnblockDialog(noticeUnblockBtn);
+      });
+
+      /* ===== MOCKUP STATE SWITCH (OUTSIDE PAGE FRAME) ===== */
+      mockupToggle.addEventListener('change', function () {
+        state.blocked = mockupToggle.checked ? Object.assign({}, DEFAULT_BLOCK) : null;
+        renderBlockedState();
+      });
+
+      /* ===== MOBILE NAVIGATION DRAWER ===== */
+      const sidebar = document.getElementById('admin-sidebar');
+      const sidebarBackdrop = document.getElementById('sidebar-backdrop');
+      const menuOpenBtn = document.getElementById('menu-open-btn');
+      const menuCloseBtn = document.getElementById('menu-close-btn');
+      const mobileMedia = window.matchMedia('(max-width: 767px)');
+
+      let drawerOpen = false;
+
+      function syncDrawerAccessibility() {
+        if (mobileMedia.matches) {
+          sidebar.inert = !drawerOpen;
+          sidebar.setAttribute('aria-hidden', drawerOpen ? 'false' : 'true');
+        } else {
+          drawerOpen = false;
+          sidebar.classList.remove('is-open');
+          sidebarBackdrop.classList.remove('is-open');
+          sidebar.inert = false;
+          sidebar.removeAttribute('aria-hidden');
+          menuOpenBtn.setAttribute('aria-expanded', 'false');
+          if (!activeModal) document.body.classList.remove('lock-scroll');
+        }
+      }
+
+      function openDrawer() {
+        if (!mobileMedia.matches) return;
+        drawerOpen = true;
+        sidebar.classList.add('is-open');
+        sidebarBackdrop.classList.add('is-open');
+        menuOpenBtn.setAttribute('aria-expanded', 'true');
+        document.body.classList.add('lock-scroll');
+        syncDrawerAccessibility();
+        menuCloseBtn.focus();
+      }
+
+      function closeDrawer(restoreFocus) {
+        if (!drawerOpen) return;
+        drawerOpen = false;
+        sidebar.classList.remove('is-open');
+        sidebarBackdrop.classList.remove('is-open');
+        menuOpenBtn.setAttribute('aria-expanded', 'false');
+        if (!activeModal) document.body.classList.remove('lock-scroll');
+        syncDrawerAccessibility();
+        if (restoreFocus !== false) {
+          menuOpenBtn.focus();
+        }
+      }
+
+      menuOpenBtn.addEventListener('click', openDrawer);
+      menuCloseBtn.addEventListener('click', function () {
+        closeDrawer(true);
+      });
+      sidebarBackdrop.addEventListener('click', function () {
+        closeDrawer(true);
+      });
+
+      document.addEventListener('keydown', function (e) {
+        if (!drawerOpen || activeModal) return;
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          closeDrawer(true);
+          return;
+        }
+        handleFocusTrap(sidebar, e);
+      });
+
+      if (typeof mobileMedia.addEventListener === 'function') {
+        mobileMedia.addEventListener('change', syncDrawerAccessibility);
+      } else {
+        mobileMedia.addListener(syncDrawerAccessibility);
+      }
+
+      /* Prevent hash navigation jump on placeholder nav links */
+      document.querySelectorAll('a[href="#"]').forEach(function (link) {
+        link.addEventListener('click', function (e) {
+          e.preventDefault();
+          if (drawerOpen) closeDrawer(true);
+        });
+      });
+
+      /* ===== INITIAL RENDER ===== */
+      updateGrantPlaceholder();
+      renderEntitlements();
+      renderBlockedState();
+      renderHistory();
+      syncDrawerAccessibility();
+    })();
+  </script>
+</body>
+</html>

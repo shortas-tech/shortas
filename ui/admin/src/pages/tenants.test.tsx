@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { api } from '../api';
 import { domain, overview, page, PLANS, renderAt, route, SHARED, userDetail, userPlan, workspace } from '../testUtils';
 
-jest.mock('../config/keycloak', () => ({
+jest.mock('../config/auth', () => ({
   currentUser: () => ({ id: 'admin-1', email: 'alice@shortas.com' }),
   signOut: jest.fn(),
   token: async () => 'token',

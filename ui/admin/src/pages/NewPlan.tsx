@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { AlertCircle, ArrowLeft } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { api, errorMessage } from '../api';
+import LedgerSection from '../components/LedgerSection';
+import Notice from '../components/Notice';
+import PageHeader from '../components/PageHeader';
 import PlanFields from '../components/PlanFields';
 import { fromDraft, toDraft } from '../planDraft';
 
@@ -26,35 +28,30 @@ const NewPlan: React.FC = () => {
   };
 
   return (
-    <>
-      <div>
-        <Link to="/plans" className="back-link">
-          <ArrowLeft size={14} aria-hidden="true" /> Plans
-        </Link>
-        <div className="page-header">
-          <div className="page-header-main">
-            <h1>New plan</h1>
-            <p className="page-subtitle">Nobody is on it until you move them to it or make it the default.</p>
-          </div>
-        </div>
-      </div>
-      <form className="panel" onSubmit={create} aria-label="New plan" noValidate>
-        <div className="panel-body">
-          <PlanFields draft={draft} onChange={setDraft} isNew />
-          {error && (
-            <div className="alert alert-error" role="alert">
-              <AlertCircle size={16} aria-hidden="true" />
-              <span>{error}</span>
+    <div className="page-narrow">
+      <PageHeader
+        title="New plan"
+        subtitle="Nobody is on it until you move them to it or make it the default."
+        back={{ to: '/plans', label: 'Plans' }}
+      />
+      <form onSubmit={create} aria-label="New plan" noValidate>
+        <LedgerSection id="details-title" title="Details">
+          <div className="ledger-body">
+            <PlanFields draft={draft} onChange={setDraft} isNew />
+            {error && (
+              <Notice tone="bad" role="alert">
+                {error}
+              </Notice>
+            )}
+            <div className="form-buttons">
+              <button type="submit" className="btn btn-primary" disabled={busy}>
+                {busy ? 'Saving…' : 'Create plan'}
+              </button>
             </div>
-          )}
-          <div className="actions">
-            <button type="submit" className="btn btn-primary" disabled={busy}>
-              {busy ? 'Saving…' : 'Create plan'}
-            </button>
           </div>
-        </div>
+        </LedgerSection>
       </form>
-    </>
+    </div>
   );
 };
 

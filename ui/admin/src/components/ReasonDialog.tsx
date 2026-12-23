@@ -32,10 +32,10 @@ const ReasonDialog: React.FC<Props> = ({ onConfirm, children, ...dialog }) => {
   return (
     <ConfirmDialog {...dialog} onConfirm={confirm}>
       {children}
-      <div className="dialog-field">
+      <div className="field">
         <div className="dialog-label-row">
-          <label htmlFor="reason">Reason</label>
-          <span className={count > MAX ? 'char-count char-count-over' : 'char-count'}>
+          <label className="field-label" htmlFor="reason">Reason</label>
+          <span className={count > MAX ? 'char-count over' : 'char-count'}>
             {count} / {MAX}
           </span>
         </div>

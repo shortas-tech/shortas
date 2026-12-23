@@ -1,7 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { BrowserRouter, Link, Route, Routes as Switch } from 'react-router-dom';
-import { AlertCircle, Compass, LogOut, ShieldAlert } from 'lucide-react';
-import Layout, { BrandMark } from './components/Layout';
+import { LogOut } from 'lucide-react';
+import Layout from './components/Layout';
+import Logo from './components/Logo';
+import PageHeader from './components/PageHeader';
+import { Loading } from './components/States';
 import Overview from './pages/Overview';
 import Review from './pages/Review';
 import Users from './pages/Users';
@@ -21,18 +24,25 @@ import { isAdmin, signIn, signOut } from './config/auth';
 type Session = 'loading' | 'admin' | 'forbidden' | { error: string };
 
 const NotFound: React.FC = () => (
-  <div className="panel">
-    <div className="empty-state">
-      <div className="empty-state-icon" aria-hidden="true">
-        <Compass size={20} />
-      </div>
-      <h2>Page not found.</h2>
-      <p className="muted small">The admin page you requested does not exist.</p>
-      <Link to="/" className="btn btn-sm">
-        Back to overview
-      </Link>
-    </div>
-  </div>
+  <>
+    <PageHeader title="Page not found" subtitle="The admin page you requested does not exist." />
+    <Link to="/" className="btn">
+      Back to overview
+    </Link>
+  </>
+);
+
+/** What is shown instead of the panel: its logo, a rule and a message. */
+const Frame: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <>
+    <div className="admin-bar" />
+    <main className="page-frame">
+      <span className="logo">
+        <Logo />
+      </span>
+      <div className="page-frame-body">{children}</div>
+    </main>
+  </>
 );
 
 /** The admin pages, for a signed-in system administrator. */
@@ -69,44 +79,30 @@ const App: React.FC = () => {
 
   if (session === 'loading') {
     return (
-      <div className="state-screen">
-        <div className="state-card">
-          <BrandMark />
-          <div className="loading-state" style={{ padding: '0.25rem 0' }}>
-            <span className="spinner" aria-hidden="true" />
-            <span>Signing in…</span>
-          </div>
-        </div>
-      </div>
+      <Frame>
+        <Loading text="Signing in…" />
+      </Frame>
     );
   }
   if (session === 'forbidden') {
     return (
-      <div className="state-screen">
-        <div className="state-card" data-testid="not-admin">
-          <div className="state-card-icon state-card-icon-danger" aria-hidden="true">
-            <ShieldAlert size={22} />
-          </div>
-          <h1>Not a system administrator</h1>
-          <p>This panel is for users with the administrator role. Ask another administrator if you need access.</p>
-          <button type="button" className="btn" onClick={signOut}>
-            <LogOut size={15} aria-hidden="true" /> Sign out
-          </button>
-        </div>
-      </div>
+      <Frame>
+        <h1 className="page-title" data-testid="not-admin">
+          Not a system administrator
+        </h1>
+        <p>This panel is for users with the administrator role. Ask another administrator if you need access.</p>
+        <button type="button" className="btn" onClick={signOut}>
+          <LogOut size={14} aria-hidden="true" /> Sign out
+        </button>
+      </Frame>
     );
   }
   if (typeof session === 'object') {
     return (
-      <div className="state-screen">
-        <div className="state-card">
-          <div className="state-card-icon state-card-icon-danger" aria-hidden="true">
-            <AlertCircle size={22} />
-          </div>
-          <h1>Sign-in failed</h1>
-          <p className="form-error">{session.error}</p>
-        </div>
-      </div>
+      <Frame>
+        <h1 className="page-title">Sign-in failed</h1>
+        <p role="alert">{session.error}</p>
+      </Frame>
     );
   }
   return (

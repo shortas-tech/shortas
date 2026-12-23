@@ -10,7 +10,7 @@ export interface Change {
 
 /** Values before and after a change that is not applied yet. */
 const ChangeTable: React.FC<{ heading: string; changes: Change[] }> = ({ heading, changes }) => (
-  <table className="change-table">
+  <table className="ledger-table">
     <thead>
       <tr>
         <th>{heading}</th>
@@ -21,9 +21,9 @@ const ChangeTable: React.FC<{ heading: string; changes: Change[] }> = ({ heading
     <tbody>
       {changes.map((c) => (
         <tr key={c.label}>
-          <td className={c.code ? 'mono' : undefined}>{c.label}</td>
+          <td>{c.code ? <span className="address">{c.label}</span> : c.label}</td>
           <td className={c.code ? 'muted nowrap' : 'muted'}>{c.before}</td>
-          <td className={c.code ? 'cell-primary nowrap' : 'cell-primary'}>{c.after}</td>
+          <td className={c.code ? 'strong nowrap' : 'strong'}>{c.after}</td>
         </tr>
       ))}
     </tbody>

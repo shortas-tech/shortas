@@ -1,19 +1,20 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertCircle, Link2, Search, X } from 'lucide-react';
 import { AdminRoute, api, RouteStatus, shortUrl, STATUS_LABELS } from '../api';
+import Address, { AddressLink } from '../components/Address';
+import LedgerTable, { Cell, Column, None, Row } from '../components/LedgerTable';
+import { FilterNote, Toolbar } from '../components/ListParts';
+import PageHeader from '../components/PageHeader';
 import Pager from '../components/Pager';
+import { LoadState, NoMatch } from '../components/States';
+import StatusLabel, { Tone } from '../components/StatusLabel';
 import { useLoad } from '../components/useLoad';
 import { useFilters, useUrlPages } from '../components/usePages';
+import { threatName } from '../threats';
 
 const STATUSES = Object.keys(STATUS_LABELS) as RouteStatus[];
 
-const STATUS_BADGE_CLASS: Record<RouteStatus, string> = {
-  active: 'badge badge-ok',
-  safety: 'badge badge-danger',
-  admin: 'badge badge-danger',
-  plan: 'badge badge-warn',
-};
+const STATUS_TONE: Record<RouteStatus, Tone> = { active: 'good', safety: 'bad', admin: 'bad', plan: 'wait' };
 
 /**
  * A blocked Owner stops their routes with the same status as an
@@ -22,12 +23,20 @@ const STATUS_BADGE_CLASS: Record<RouteStatus, string> = {
 export const StatusBadge: React.FC<{ route: Pick<AdminRoute, 'status' | 'threat' | 'adminBlockedAt'> }> = ({
   route,
 }) => (
-  <span className={STATUS_BADGE_CLASS[route.status]}>
-    <span className="badge-dot" aria-hidden="true" />
+  <StatusLabel tone={STATUS_TONE[route.status]}>
     {route.status === 'admin' && !route.adminBlockedAt ? 'Owner blocked' : STATUS_LABELS[route.status]}
-    {route.status === 'safety' && route.threat ? `: ${route.threat}` : ''}
-  </span>
+    {route.status === 'safety' && route.threat ? `: ${threatName(route.threat)}` : ''}
+  </StatusLabel>
 );
+
+const COLUMNS: Column[] = [
+  { name: 'Short link', area: 'link', width: '22%' },
+  { name: 'Destination', area: 'dest', width: '22%' },
+  { name: 'Status', area: 'status', width: '15%' },
+  { name: 'Workspace', area: 'workspace', width: '11%' },
+  { name: 'Owner', area: 'owner', width: '20%' },
+  { name: 'Created', area: 'created', width: '10%' },
+];
 
 /** Main routes of every workspace, filtered by how they are served. */
 const Routes: React.FC = () => {
@@ -61,160 +70,95 @@ const Routes: React.FC = () => {
 
   return (
     <>
-      <div className="page-header">
-        <div className="page-header-main">
-          <h1>Routes</h1>
-          <p className="page-subtitle">Inspect short links, destination targets, and active moderation blocks.</p>
-        </div>
-      </div>
+      <PageHeader title="Routes" subtitle="Inspect short links, destination targets, and active moderation blocks." />
 
-      <div className="filters-card">
-        <form
-          className="filters"
-          role="search"
-          onSubmit={(e) => {
-            e.preventDefault();
-            setFilters({ q: draft.trim(), domain: domainDraft.trim() });
-          }}
+      <Toolbar
+        onSearch={() => setFilters({ q: draft.trim(), domain: domainDraft.trim() })}
+        onClear={hasFilters ? clearFilters : undefined}
+      >
+        <input
+          className="list-search"
+          type="search"
+          aria-label="Search short URL or destination"
+          placeholder="Short URL or destination"
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+        />
+        <input
+          className="list-search"
+          aria-label="Domain"
+          placeholder="Domain, e.g. go.acme.com"
+          value={domainDraft}
+          onChange={(e) => setDomainDraft(e.target.value)}
+        />
+        <select
+          aria-label="Status"
+          value={allowed ? 'allowed' : status}
+          onChange={({ target: { value } }) =>
+            setFilters(value === 'allowed' ? { status: '', allowed: 'true' } : { status: value, allowed: '' })
+          }
         >
-          <div className="search-field">
-            <Search size={15} className="search-field-icon" aria-hidden="true" />
-            <input
-              type="search"
-              aria-label="Search short URL or destination"
-              placeholder="Short URL or destination"
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-            />
-          </div>
-          <input
-            className="domain-field"
-            aria-label="Domain"
-            placeholder="Domain, e.g. go.acme.com"
-            value={domainDraft}
-            onChange={(e) => setDomainDraft(e.target.value)}
-          />
-          <select
-            aria-label="Status"
-            value={allowed ? 'allowed' : status}
-            onChange={({ target: { value } }) =>
-              setFilters(value === 'allowed' ? { status: '', allowed: 'true' } : { status: value, allowed: '' })
-            }
-          >
-            <option value="">Any status</option>
-            {STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {STATUS_LABELS[s]}
-              </option>
-            ))}
-            <option value="allowed">Allowed although flagged</option>
-          </select>
-          <button type="submit" className="btn btn-primary">
-            Search
-          </button>
-          {hasFilters && (
-            <button type="button" className="btn btn-sm" onClick={clearFilters}>
-              <X size={14} aria-hidden="true" /> Clear
-            </button>
-          )}
-        </form>
-      </div>
+          <option value="">Any status</option>
+          {STATUSES.map((s) => (
+            <option key={s} value={s}>
+              {STATUS_LABELS[s]}
+            </option>
+          ))}
+          <option value="allowed">Allowed although flagged</option>
+        </select>
+      </Toolbar>
 
       {owner && (
-        <div className="filter-banner">
-          <span>
-            Owned by <Link to={`/users/${encodeURIComponent(owner)}`}>{routes?.[0]?.ownerEmail ?? owner}</Link>
-          </span>
-          <span className="meta-dot">·</span>
-          <button type="button" className="btn btn-link" onClick={() => setFilters({ owner: '' })}>
-            Show every owner
-          </button>
-        </div>
+        <FilterNote action="Show every owner" onRemove={() => setFilters({ owner: '' })}>
+          Owned by <Link to={`/users/${encodeURIComponent(owner)}`}>{routes?.[0]?.ownerEmail ?? owner}</Link>
+        </FilterNote>
       )}
 
       {workspace && (
-        <div className="filter-banner">
-          <span>
-            In workspace <Link to={`/workspaces/${workspace}`}>{inWorkspace.data?.name ?? workspace}</Link>
-          </span>
-          <span className="meta-dot">·</span>
-          <button type="button" className="btn btn-link" onClick={() => setFilters({ workspace: '' })}>
-            Show every workspace
-          </button>
-        </div>
+        <FilterNote action="Show every workspace" onRemove={() => setFilters({ workspace: '' })}>
+          In workspace <Link to={`/workspaces/${workspace}`}>{inWorkspace.data?.name ?? workspace}</Link>
+        </FilterNote>
       )}
 
-      {error && (
-        <div className="alert alert-error" role="alert">
-          <AlertCircle size={16} aria-hidden="true" />
-          <span>{error}</span>
-        </div>
-      )}
-      {loading && !routes && (
-        <div className="loading-state">
-          <span className="spinner" aria-hidden="true" />
-          <span>Loading…</span>
-        </div>
-      )}
-      {routes && routes.length === 0 && (
-        <div className="table-card">
-          <div className="empty-state">
-            <div className="empty-state-icon" aria-hidden="true">
-              <Link2 size={18} />
-            </div>
-            <p>No routes match.</p>
-          </div>
-        </div>
-      )}
+      <LoadState error={error} loading={loading && !routes} />
+      {routes && routes.length === 0 && <NoMatch text="No routes match." />}
       {routes && routes.length > 0 && (
-        <div className="table-card">
-          <div className="table-scroll">
-            <table className="table-cards">
-              <thead>
-                <tr>
-                  <th>Short link</th>
-                  <th>Destination</th>
-                  <th>Status</th>
-                  <th>Workspace</th>
-                  <th>Owner</th>
-                  <th>Created</th>
-                </tr>
-              </thead>
-              <tbody>
-                {routes.map((r) => (
-                  <tr key={r.id}>
-                    <td className="cell-break cell-url">
-                      <Link className="cell-primary" to={`/routes/${r.id}`}>
-                        {shortUrl(r)}
-                      </Link>
-                    </td>
-                    <td data-label="Destination" className="truncate muted" title={r.dest ?? undefined}>
-                      {r.dest ?? '—'}
-                    </td>
-                    <td data-label="Status">
-                      <StatusBadge route={r} />
-                    </td>
-                    <td data-label="Workspace">
-                      {r.workspaceId ? (
-                        <Link to={`/workspaces/${r.workspaceId}`}>{r.workspace ?? r.workspaceId}</Link>
-                      ) : (
-                        <span className="muted">—</span>
-                      )}
-                    </td>
-                    <td data-label="Owner" className="cell-break">
-                      {r.ownerId ? (
-                        <Link to={`/users/${encodeURIComponent(r.ownerId)}`}>{r.ownerEmail ?? r.ownerId}</Link>
-                      ) : (
-                        <span className="muted">—</span>
-                      )}
-                    </td>
-                    <td data-label="Created" className="nowrap muted small">{new Date(r.createdAt).toLocaleDateString()}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <LedgerTable
+          opens
+          columns={COLUMNS}
+          pairs={['minmax(0, 1.6fr) minmax(0, 1.4fr) minmax(0, 1fr)', 'link workspace status', 'dest owner created']}
+        >
+          {routes.map((r) => (
+            <Row key={r.id}>
+              <Cell area="link">
+                <AddressLink className="ledger-name" to={`/routes/${r.id}`}>{shortUrl(r)}</AddressLink>
+              </Cell>
+              <Cell area="dest" label="Destination" wide className="muted">
+                {r.dest ? (
+                  <span className="clamp" title={r.dest}>
+                    <Address>{r.dest}</Address>
+                  </span>
+                ) : (
+                  <None />
+                )}
+              </Cell>
+              <Cell area="status" label="Status" wide>
+                <StatusBadge route={r} />
+              </Cell>
+              <Cell area="workspace" label="Workspace">
+                {r.workspaceId ? <Link to={`/workspaces/${r.workspaceId}`}>{r.workspace ?? r.workspaceId}</Link> : <None />}
+              </Cell>
+              <Cell area="owner" label="Owner">
+                {r.ownerId ? (
+                  <Link to={`/users/${encodeURIComponent(r.ownerId)}`}>{r.ownerEmail ?? r.ownerId}</Link>
+                ) : (
+                  <None />
+                )}
+              </Cell>
+              <Cell area="created" label="Created" className="muted">{new Date(r.createdAt).toLocaleDateString()}</Cell>
+            </Row>
+          ))}
+        </LedgerTable>
       )}
       <Pager label="Routes" {...pager} />
     </>

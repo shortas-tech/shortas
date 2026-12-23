@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AlertCircle, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { errorMessage } from '../api';
+import { wrapAddress } from './Address';
+import Notice from './Notice';
 
 interface Props {
   /** E.g. "Block route go.acme.com/spring". */
@@ -93,26 +94,16 @@ const ConfirmDialog: React.FC<Props> = ({ title, consequence, action, danger, di
         onChange={() => setError(null)}
         noValidate
       >
+        <h2 id="dialog-title" className="dialog-title" aria-label={title}>
+          {wrapAddress(title)}
+        </h2>
         <div className="dialog-body">
-          <div className="dialog-header">
-            <div className={danger ? 'dialog-icon dialog-icon-danger' : 'dialog-icon'} aria-hidden="true">
-              {danger ? <ShieldAlert size={18} /> : <ShieldCheck size={18} />}
-            </div>
-            <div className="dialog-title-wrap">
-              <h2 id="dialog-title">{title}</h2>
-              <p id="dialog-consequence" className="dialog-consequence">
-                {consequence}
-              </p>
-            </div>
-          </div>
-
+          <p id="dialog-consequence">{consequence}</p>
           {children}
-
           {error && (
-            <div className="alert alert-error" role="alert">
-              <AlertCircle size={16} aria-hidden="true" />
-              <span>{error}</span>
-            </div>
+            <Notice tone="bad" role="alert">
+              {error}
+            </Notice>
           )}
         </div>
 

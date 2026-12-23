@@ -1,5 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import StatusLabel from './StatusLabel';
 
 interface Owned {
   ownerId?: string | null;
@@ -10,9 +11,9 @@ interface Owned {
 /** Links to the owner of a domain or workspace, marked when blocked. */
 const OwnerLink: React.FC<{ of: Owned; none?: string }> = ({ of, none = '—' }) =>
   of.ownerId ? (
-    <span className="cell-row">
+    <span className="row">
       <Link to={`/users/${encodeURIComponent(of.ownerId)}`}>{of.ownerEmail ?? of.ownerId}</Link>
-      {of.ownerBlocked && <span className="badge badge-danger">blocked</span>}
+      {of.ownerBlocked && <StatusLabel tone="bad">blocked</StatusLabel>}
     </span>
   ) : (
     <span className="muted">{none}</span>

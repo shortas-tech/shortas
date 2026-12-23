@@ -1,11 +1,14 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { AlertCircle, ArrowLeft, CheckCircle2, CreditCard, Settings } from 'lucide-react';
 import { AdminPlan, api, count, errorMessage, isConflict, PlanInput } from '../api';
 import AuditHistory from '../components/AuditHistory';
 import ConfirmDialog from '../components/ConfirmDialog';
+import LedgerSection from '../components/LedgerSection';
+import Notice from '../components/Notice';
+import PageHeader from '../components/PageHeader';
 import PlanFields from '../components/PlanFields';
 import SavePlanDialog, { editChanges } from '../components/SavePlanDialog';
+import { LoadState } from '../components/States';
 import { useLoad } from '../components/useLoad';
 import { fromDraft, toDraft } from '../planDraft';
 import { PlanBadges } from './Plans';
@@ -66,66 +69,54 @@ const PlanEditor: React.FC<EditorProps> = ({ plan, onChanged, onMessage }) => {
 
   return (
     <>
-      <form className="panel" onSubmit={review} aria-label="Plan" noValidate>
-        <div className="panel-header">
-          <div className="panel-header-title">
-            <CreditCard size={16} className="panel-header-icon" aria-hidden="true" />
-            <h2>Details</h2>
-          </div>
-        </div>
-        <div className="panel-body">
-          <PlanFields draft={draft} onChange={setDraft} />
-          <div className="actions">
-            <button type="submit" className="btn btn-primary">
-              Review and save
-            </button>
-            {typed && (
-              <button type="button" className="btn" onClick={() => setDraft(saved)}>
-                Undo changes
+      <form onSubmit={review} aria-label="Plan" noValidate>
+        <LedgerSection id="details-title" title="Details">
+          <div className="ledger-body">
+            <PlanFields draft={draft} onChange={setDraft} />
+            <div className="form-buttons">
+              <button type="submit" className="btn btn-primary">
+                Review and save
               </button>
-            )}
+              {typed && (
+                <button type="button" className="btn" onClick={() => setDraft(saved)}>
+                  Undo changes
+                </button>
+              )}
+            </div>
           </div>
-        </div>
+        </LedgerSection>
       </form>
 
-      <section className="panel" aria-labelledby="manage-title">
-        <div className="panel-header">
-          <div className="panel-header-title">
-            <Settings size={16} className="panel-header-icon" aria-hidden="true" />
-            <h2 id="manage-title">Default and deletion</h2>
+      <LedgerSection id="manage-title" title="Default and deletion">
+        <div className="ledger-row">
+          <div className="ledger-row-main">
+            <p>{plan.isDefault ? 'This is the default plan.' : 'Not the default plan.'}</p>
+            <p className="ledger-detail">
+              {plan.isDefault
+                ? 'New users, and users whose subscription ends, get it. To change that, make another plan the default.'
+                : typed
+                  ? 'Save or undo your changes before making it the default.'
+                  : 'New users, and users whose subscription ends, get the default plan.'}
+            </p>
           </div>
+          {!plan.isDefault && (
+            <button type="button" className="btn" disabled={typed} onClick={() => setDialog({ kind: 'default' })}>
+              Make default
+            </button>
+          )}
         </div>
-        <div className="panel-body">
-          <div className="access-row">
-            <div>
-              <p className="cell-primary">{plan.isDefault ? 'This is the default plan.' : 'Not the default plan.'}</p>
-              <p className="muted small">
-                {plan.isDefault
-                  ? 'New users, and users whose subscription ends, get it. To change that, make another plan the default.'
-                  : typed
-                    ? 'Save or undo your changes before making it the default.'
-                    : 'New users, and users whose subscription ends, get the default plan.'}
-              </p>
-            </div>
-            {!plan.isDefault && (
-              <button type="button" className="btn" disabled={typed} onClick={() => setDialog({ kind: 'default' })}>
-                Make default
-              </button>
-            )}
+        <div className="ledger-row">
+          <div className="ledger-row-main">
+            <p>{kept.length > 0 ? 'Cannot be deleted.' : 'Nobody is on this plan.'}</p>
+            {kept.length > 0 && <p className="ledger-detail">Because {kept.join(' and ')}.</p>}
           </div>
-          <div className="access-row">
-            <div>
-              <p className="cell-primary">{kept.length > 0 ? 'Cannot be deleted.' : 'Nobody is on this plan.'}</p>
-              {kept.length > 0 && <p className="muted small">Because {kept.join(' and ')}.</p>}
-            </div>
-            {kept.length === 0 && (
-              <button type="button" className="btn btn-danger" onClick={() => setDialog({ kind: 'delete' })}>
-                Delete plan
-              </button>
-            )}
-          </div>
+          {kept.length === 0 && (
+            <button type="button" className="btn btn-danger-outline" onClick={() => setDialog({ kind: 'delete' })}>
+              Delete plan
+            </button>
+          )}
         </div>
-      </section>
+      </LedgerSection>
 
       {dialog?.kind === 'save' && (
         <SavePlanDialog
@@ -174,42 +165,25 @@ const PlanDetail: React.FC = () => {
   const [message, setMessage] = useState<Message>({});
 
   return (
-    <>
-      <div>
-        <Link to="/plans" className="back-link">
-          <ArrowLeft size={14} aria-hidden="true" /> Plans
-        </Link>
-        {plan && (
-          <div className="page-header-main">
-            <div className="detail-title-row">
-              <h1>{plan.name}</h1>
-              <PlanBadges plan={plan} />
-            </div>
-            <div className="meta-strip">
-              <Link to={`/users?plan=${plan.id}`}>{count(plan.users, 'user')}</Link>
-            </div>
-          </div>
-        )}
-      </div>
+    <div className="page-narrow">
+      <PageHeader
+        title={plan?.name ?? 'Plan'}
+        back={{ to: '/plans', label: 'Plans' }}
+        labels={plan && <PlanBadges plan={plan} />}
+        facts={plan ? [<Link to={`/users?plan=${plan.id}`}>{count(plan.users, 'user')}</Link>] : undefined}
+      />
 
-      {(error ?? message.error) && (
-        <div className="alert alert-error" role="alert">
-          <AlertCircle size={16} aria-hidden="true" />
-          <span>{error ?? message.error}</span>
-        </div>
+      {message.error && !error && (
+        <Notice tone="bad" role="alert">
+          {message.error}
+        </Notice>
       )}
       {message.ok && (
-        <div className="alert alert-ok" role="status">
-          <CheckCircle2 size={16} aria-hidden="true" />
-          <span>{message.ok}</span>
-        </div>
+        <Notice tone="good" role="status">
+          {message.ok}
+        </Notice>
       )}
-      {!plan && !error && (
-        <div className="loading-state">
-          <span className="spinner" aria-hidden="true" />
-          <span>Loading…</span>
-        </div>
-      )}
+      <LoadState error={error} loading={!plan} />
       {plan && (
         <>
           <PlanEditor
@@ -224,7 +198,7 @@ const PlanDetail: React.FC = () => {
           <AuditHistory targetType="plan" targetId={plan.id} refreshKey={round} />
         </>
       )}
-    </>
+    </div>
   );
 };
 

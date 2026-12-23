@@ -1,9 +1,14 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertCircle, CheckCircle2, ShieldCheck } from 'lucide-react';
 import { AdminRoute, api, count, shortUrl } from '../api';
+import { AddressLink } from '../components/Address';
+import LedgerSection from '../components/LedgerSection';
+import Notice from '../components/Notice';
+import PageHeader from '../components/PageHeader';
 import Pager from '../components/Pager';
-import { Decision, DecisionDialog, Evidence, Outcome } from '../components/Safety';
+import { checkTimes, Decision, DecisionDialog, Evidence, Outcome } from '../components/Safety';
+import { LoadState, NoMatch } from '../components/States';
+import StatusLabel from '../components/StatusLabel';
 import { useUrlPages } from '../components/usePages';
 
 /** "5 minutes", "3 hours", "12 days". */
@@ -13,6 +18,44 @@ export function elapsed(since: string, now = Date.now()): string {
   if (minutes < 48 * 60) return count(Math.floor(minutes / 60), 'hour');
   return count(Math.floor(minutes / 1440), 'day');
 }
+
+/** One route: its short link and waiting time, the evidence, then the quiet details. */
+const Entry: React.FC<{ route: AdminRoute; onDecide: (decision: Decision) => void }> = ({ route: r, onDecide }) => {
+  const url = shortUrl(r);
+  const since = r.safety?.waitingSince;
+  const times = checkTimes(r.safety);
+  return (
+    <li className="docket-entry">
+      <div className="docket-main">
+        <div className="row">
+          <AddressLink className="ledger-name" to={`/routes/${r.id}`}>{url}</AddressLink>
+          {since && (
+            <span className="muted small" title={new Date(since).toLocaleString()}>
+              Waiting <strong>{elapsed(since)}</strong>
+            </span>
+          )}
+          {r.planSuspended && <StatusLabel tone="wait">Also suspended by plan</StatusLabel>}
+        </div>
+        <Evidence safety={r.safety} />
+        <div className="row ledger-detail">
+          <span>
+            Owner{' '}
+            {r.ownerId ? <Link to={`/users/${encodeURIComponent(r.ownerId)}`}>{r.ownerEmail ?? r.ownerId}</Link> : '—'}
+          </span>
+          {times && <span>{times}</span>}
+        </div>
+      </div>
+      <div className="docket-actions" role="group" aria-label={`Decision on ${url}`}>
+        <button type="button" className="btn" onClick={() => onDecide('allow')}>
+          Allow
+        </button>
+        <button type="button" className="btn" onClick={() => onDecide('keep')}>
+          Keep blocked
+        </button>
+      </div>
+    </li>
+  );
+};
 
 /** Safety blocks that wait for an administrator's decision, longest first. */
 const Review: React.FC = () => {
@@ -24,104 +67,30 @@ const Review: React.FC = () => {
 
   return (
     <>
-      <div className="page-header">
-        <div className="page-header-main">
-          <h1>Review</h1>
-          <p className="page-subtitle">Routes blocked by a safety check that wait for a decision, longest first.</p>
-        </div>
-      </div>
+      <PageHeader title="Review" subtitle="Routes blocked by a safety check that wait for a decision, longest first." />
 
       {outcome && (
-        <div className={outcome.ok ? 'alert alert-ok' : 'alert alert-warn'} role={outcome.ok ? 'status' : 'alert'}>
-          {outcome.ok ? <CheckCircle2 size={16} aria-hidden="true" /> : <AlertCircle size={16} aria-hidden="true" />}
-          <span>{outcome.text}</span>
-        </div>
+        <Notice
+          key={round}
+          tone={outcome.ok ? 'good' : 'wait'}
+          role={outcome.ok ? 'status' : 'alert'}
+          takeFocus={!deciding}
+        >
+          {outcome.text}
+        </Notice>
       )}
-      {error && (
-        <div className="alert alert-error" role="alert">
-          <AlertCircle size={16} aria-hidden="true" />
-          <span>{error}</span>
-        </div>
-      )}
-      {loading && !routes && (
-        <div className="loading-state">
-          <span className="spinner" aria-hidden="true" />
-          <span>Loading…</span>
-        </div>
-      )}
+      <LoadState error={error} loading={loading && !routes} />
       {routes && routes.length === 0 && (
-        <div className="table-card">
-          <div className="empty-state">
-            <div className="empty-state-icon" aria-hidden="true">
-              <ShieldCheck size={18} />
-            </div>
-            <p>{laterPage ? 'Nothing is left on this page.' : 'Nothing needs review.'}</p>
-          </div>
-        </div>
+        <NoMatch text={laterPage ? 'Nothing is left on this page.' : 'Nothing needs review.'} />
       )}
       {routes && routes.length > 0 && (
-        <div className="table-card">
-          <div className="table-scroll">
-            <table className="table-cards">
-              <thead>
-                <tr>
-                  <th>Short link</th>
-                  <th>Flagged addresses</th>
-                  <th>Owner</th>
-                  <th>Waiting</th>
-                  <th>Decision</th>
-                </tr>
-              </thead>
-              <tbody>
-                {routes.map((r) => (
-                  <tr key={r.id}>
-                    <td className="cell-break">
-                      <Link className="cell-primary" to={`/routes/${r.id}`}>
-                        {shortUrl(r)}
-                      </Link>
-                      {r.planSuspended && (
-                        <div>
-                          <span className="badge badge-warn">Also suspended by plan</span>
-                        </div>
-                      )}
-                    </td>
-                    <td data-label="Flagged" className="cell-evidence">
-                      <Evidence safety={r.safety} />
-                    </td>
-                    <td data-label="Owner" className="cell-break cell-owner">
-                      {r.ownerId ? (
-                        <Link to={`/users/${encodeURIComponent(r.ownerId)}`}>{r.ownerEmail ?? r.ownerId}</Link>
-                      ) : (
-                        <span className="muted">—</span>
-                      )}
-                    </td>
-                    <td data-label="Waiting" className="nowrap">
-                      {r.safety?.waitingSince ? (
-                        <span title={new Date(r.safety.waitingSince).toLocaleString()}>{elapsed(r.safety.waitingSince)}</span>
-                      ) : (
-                        <span className="muted">—</span>
-                      )}
-                    </td>
-                    <td data-label="Decision">
-                      <div className="cell-actions">
-                        <button type="button" className="btn btn-sm" onClick={() => setDeciding({ route: r, decision: 'allow' })}>
-                          Allow
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-danger-outline"
-                          onClick={() => setDeciding({ route: r, decision: 'keep' })}
-                        >
-                          Keep blocked
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <LedgerSection id="waiting-title" title="Waiting for decision">
+          <ul className="ledger-rows">
+            {routes.map((r) => (
+              <Entry key={r.id} route={r} onDecide={(decision) => setDeciding({ route: r, decision })} />
+            ))}
+          </ul>
+        </LedgerSection>
       )}
       <Pager label="Review" {...pager} />
 
