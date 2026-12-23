@@ -1,8 +1,7 @@
 name: Rust
 
-# Skip when only files that cannot affect the Rust build or tests change.
-# Safe as a workflow-level filter only while no status check is required
-# for merging (no branch protection); with one, skip the job instead.
+# Runs only on pushes to main (merges), not on pull requests. Skipped when only
+# files that cannot affect the Rust build or tests change.
 on:
   push:
     branches: [ "main" ]
@@ -16,24 +15,6 @@ on:
       - ".github/workflows/docker-publish.yml"
       - ".github/images.json"
       - ".github/scripts/**"
-  pull_request:
-    branches: [ "main" ]
-    # Same list as above (kept in sync by hand).
-    paths-ignore:
-      - "ui/**"
-      - "infra/**"
-      - "docs/**"
-      - "openspec/**"
-      - "**/*.md"
-      - "LICENSE"
-      - ".github/workflows/docker-publish.yml"
-      - ".github/images.json"
-      - ".github/scripts/**"
-
-# A new push to a pull request cancels its older run; pushes to main finish.
-concurrency:
-  group: rust-${{ github.event.pull_request.number || github.sha }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   CARGO_TERM_COLOR: always
