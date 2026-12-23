@@ -1,0 +1,1493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Overview — Shortas Admin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      /* Surfaces (light theme only) */
+      --bg-primary: #f5f7fa;
+      --bg-secondary: #ffffff;
+      --bg-tertiary: #f1f4f8;
+      --bg-elevated: #ffffff;
+      --bg-overlay: rgba(15, 23, 42, 0.45);
+
+      /* Ink & text */
+      --rule-ink: #0f172a;
+      --text-primary: #0f172a;
+      --text-secondary: #334155;
+      --text-tertiary: #475569;
+      --text-muted: #56657b;
+      --text-inverse: #ffffff;
+
+      /* Borders */
+      --border-primary: #e2e8f0;
+      --border-secondary: #cbd5e1;
+
+      /* Semantic inks (>= 4.5:1 on white) */
+      --ink-accent: #1d4ed8;
+      --ink-success: #166534;
+      --ink-warning: #92400e;
+      --ink-error: #b91c1c;
+
+      /* Fills & bars */
+      --fill-primary: #2563eb;
+      --fill-primary-hover: #1d4ed8;
+      --fill-error: #b91c1c;
+      --fill-error-hover: #991b1b;
+      --bar-fill: #2563eb;
+      --bar-fill-ok: #15803d;
+      --bar-fill-bad: #dc2626;
+      --bar-fill-warn: #b45309;
+      --bar-track: #e2e8f0;
+      --brand-amber: #f59e0b;
+
+      /* Shadows (only for floating surfaces like the mobile drawer) */
+      --shadow-lg: 0 10px 24px -4px rgba(15, 23, 42, 0.08), 0 4px 8px -4px rgba(15, 23, 42, 0.04);
+
+      /* Layout */
+      --sidebar-width: 232px;
+      --topbar-height: 56px;
+      --admin-bar-height: 4px;
+      --control-height: 34px;
+
+      /* Vertical spacing scale: 2, 4, 8, 12, 16, 24, 32, 48px */
+      --space-2xs: 2px;
+      --space-xs: 4px;
+      --space-sm: 8px;
+      --space-ms: 12px;
+      --space-md: 16px;
+      --space-lg: 24px;
+      --space-xl: 32px;
+      --space-2xl: 48px;
+
+      /* Minimum row heights */
+      --row-bar: 32px;
+      --row-compact: 36px;
+      --row-head: 44px;
+      --row-detail: 52px;
+
+      /* Corners */
+      --radius-xs: 3px;
+      --radius-md: 4px;
+
+      /* Type */
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+      --transition-fast: 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    @media (pointer: coarse) {
+      :root {
+        --control-height: 40px;
+      }
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      height: 100%;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100%;
+      padding-top: var(--admin-bar-height);
+      display: flex;
+      flex-direction: column;
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      color: var(--text-primary);
+      background: var(--bg-secondary);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      text-rendering: optimizeLegibility;
+      font-feature-settings: "kern" 1, "liga" 1, "calt" 1;
+    }
+
+    body.nav-drawer-open {
+      overflow: hidden;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--bar-fill);
+      outline-offset: 2px;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .address {
+      font-family: var(--font-mono);
+      font-size: 0.92em;
+      overflow-wrap: normal;
+      word-break: normal;
+    }
+
+    /* ===== TOP 4PX ADMIN INK BAR ===== */
+    .admin-ink-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: var(--admin-bar-height);
+      background: var(--rule-ink);
+      z-index: 1060;
+    }
+
+    /* ===== APP FRAME & SHELL ===== */
+    .app-frame {
+      display: flex;
+      flex: 1 0 auto;
+      min-width: 0;
+      background: var(--bg-secondary);
+    }
+
+    .app-sidebar {
+      width: var(--sidebar-width);
+      flex-shrink: 0;
+      background: var(--bg-primary);
+      border-right: 1px solid var(--border-primary);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .sidebar-inner {
+      position: sticky;
+      top: var(--admin-bar-height);
+      flex: 1;
+      max-height: calc(100vh - var(--admin-bar-height));
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .sidebar-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: var(--topbar-height);
+      padding: 0 16px;
+      flex-shrink: 0;
+      border-bottom: 1px solid var(--border-primary);
+    }
+
+    .brand-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      text-decoration: none;
+      color: var(--text-primary);
+      border-radius: var(--radius-xs);
+    }
+
+    .brand-link:hover {
+      text-decoration: none;
+      color: var(--text-primary);
+    }
+
+    .brand-mark {
+      width: 26px;
+      height: 26px;
+      flex-shrink: 0;
+      display: block;
+    }
+
+    .brand-wordmark {
+      font-size: 1.0625rem;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      line-height: 1;
+      color: var(--text-primary);
+    }
+
+    .brand-dot {
+      color: var(--brand-amber);
+    }
+
+    .admin-label {
+      display: inline-flex;
+      align-items: center;
+      padding: 1px 6px;
+      border: 1px solid var(--rule-ink);
+      border-radius: var(--radius-xs);
+      font-size: 0.6875rem;
+      font-weight: 600;
+      line-height: 1.35;
+      color: var(--rule-ink);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .sidebar-close,
+    .topbar-menu-btn {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      width: 40px;
+      height: 40px;
+      flex-shrink: 0;
+      border: 0;
+      border-radius: var(--radius-md);
+      background: transparent;
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: background var(--transition-fast), color var(--transition-fast);
+    }
+
+    .sidebar-close:hover,
+    .topbar-menu-btn:hover {
+      background: var(--bg-tertiary);
+      color: var(--text-primary);
+    }
+
+    .sidebar-nav {
+      flex: 1;
+      padding: var(--space-ms) 0;
+      overflow-y: auto;
+      overflow-x: hidden;
+    }
+
+    .sidebar-nav ul {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2xs);
+    }
+
+    .sidebar-nav-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      min-height: var(--row-compact);
+      padding: var(--space-sm) 16px var(--space-sm) 13px;
+      border: 0;
+      border-left: 3px solid transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-size: 0.875rem;
+      font-weight: 500;
+      line-height: 1.25;
+      white-space: nowrap;
+      transition: background var(--transition-fast), color var(--transition-fast);
+    }
+
+    .sidebar-nav-item svg {
+      flex-shrink: 0;
+      color: var(--text-tertiary);
+      transition: color var(--transition-fast);
+    }
+
+    .sidebar-nav-item:hover {
+      background: var(--bg-tertiary);
+      color: var(--text-primary);
+    }
+
+    .sidebar-nav-item:hover svg {
+      color: var(--text-primary);
+    }
+
+    .sidebar-nav-item.active {
+      background: var(--bg-secondary);
+      border-left-color: var(--bar-fill);
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .sidebar-nav-item.active svg {
+      color: var(--ink-accent);
+    }
+
+    .sidebar-nav-item:focus-visible {
+      outline-offset: -2px;
+    }
+
+    .sidebar-footer {
+      flex-shrink: 0;
+      padding: var(--space-ms) 16px;
+      border-top: 1px solid var(--border-primary);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+    }
+
+    .sidebar-user {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2xs);
+      min-width: 0;
+    }
+
+    .sidebar-user-name {
+      font-size: 0.8125rem;
+      font-weight: 600;
+      line-height: 1.3;
+      color: var(--text-primary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .sidebar-user-email {
+      font-size: 0.75rem;
+      line-height: 1.35;
+      color: var(--text-tertiary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .sidebar-signout {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      min-height: var(--control-height);
+      padding: 0 8px;
+      margin-left: -8px;
+      border: 0;
+      border-radius: var(--radius-xs);
+      background: transparent;
+      color: var(--text-tertiary);
+      font-family: inherit;
+      font-size: 0.8125rem;
+      font-weight: 500;
+      text-align: left;
+      cursor: pointer;
+      transition: background var(--transition-fast), color var(--transition-fast);
+    }
+
+    .sidebar-signout:hover {
+      background: #e2e8f0;
+      color: var(--text-primary);
+    }
+
+    .app-sidebar-backdrop {
+      display: none;
+    }
+
+    /* ===== MOBILE TOPBAR (< 768px only) ===== */
+    .mobile-topbar {
+      display: none;
+      align-items: center;
+      gap: 8px;
+      height: var(--topbar-height);
+      padding: 0 12px;
+      background: var(--bg-secondary);
+      border-bottom: 1px solid var(--border-primary);
+      position: sticky;
+      top: var(--admin-bar-height);
+      z-index: 1020;
+      flex-shrink: 0;
+    }
+
+    /* ===== MAIN CONTENT ===== */
+    .app-main {
+      flex: 1;
+      min-width: 0;
+      background: var(--bg-secondary);
+    }
+
+    .container {
+      max-width: 1400px;
+      margin: 0;
+      padding: var(--space-lg) 24px var(--space-xl);
+    }
+
+    /* ===== PAGE HEADER ===== */
+    .page-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: var(--space-ms) 24px;
+      margin-bottom: var(--space-md);
+    }
+
+    .page-title-section {
+      flex: 1;
+      min-width: 220px;
+    }
+
+    .page-title {
+      margin: 0 0 var(--space-xs) 0;
+      font-size: 1.5rem;
+      font-weight: 700;
+      line-height: 1.25;
+      letter-spacing: -0.025em;
+      color: var(--text-primary);
+    }
+
+    .page-subtitle {
+      margin: 0;
+      font-size: 0.875rem;
+      color: var(--text-muted);
+    }
+
+    .page-actions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: var(--space-sm) 12px;
+    }
+
+    .as-of {
+      font-size: 0.8125rem;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ===== BUTTONS ===== */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: var(--control-height);
+      padding: 0 12px;
+      border: 1px solid transparent;
+      border-radius: var(--radius-xs);
+      font-family: inherit;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      line-height: 1.2;
+      text-decoration: none;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+    }
+
+    .btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--fill-primary);
+      border-color: var(--fill-primary);
+      color: var(--text-inverse);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--fill-primary-hover);
+      border-color: var(--fill-primary-hover);
+      color: var(--text-inverse);
+    }
+
+    .btn-outline {
+      background: var(--bg-secondary);
+      border-color: var(--border-secondary);
+      color: var(--text-primary);
+    }
+
+    .btn-outline:hover:not(:disabled) {
+      background: var(--bg-tertiary);
+    }
+
+    .content-refreshing {
+      opacity: 0.6;
+      transition: opacity var(--transition-fast);
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .icon-spin {
+      animation: spin 0.75s linear infinite;
+    }
+
+    /* ===== REVIEW QUEUE LEADING STATEMENT ROW ===== */
+    .review-section {
+      border-top: 2px solid var(--rule-ink);
+      margin: 0 0 var(--space-xl);
+    }
+
+    .review-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: var(--space-sm) 16px;
+    }
+
+    .review-row-action {
+      min-height: var(--row-detail);
+      padding: var(--space-ms) 16px;
+      background: var(--bg-primary);
+      border-left: 3px solid var(--brand-amber);
+    }
+
+    .review-row-calm {
+      min-height: var(--row-compact);
+      padding: var(--space-sm) 0;
+    }
+
+    .review-row-main {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .review-icon {
+      flex-shrink: 0;
+      color: #b45309;
+    }
+
+    .review-icon-calm {
+      flex-shrink: 0;
+      color: var(--ink-success);
+    }
+
+    .review-statement {
+      margin: 0;
+      font-size: 0.9375rem;
+      font-weight: 600;
+      line-height: 1.35;
+      color: var(--text-primary);
+    }
+
+    .review-count {
+      font-weight: 700;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .review-calm-text {
+      margin: 0;
+      font-size: 0.875rem;
+      font-weight: 500;
+      line-height: 1.35;
+      color: var(--text-muted);
+    }
+
+    /* ===== FIGURES ROW ===== */
+    .figures {
+      border-top: 2px solid var(--rule-ink);
+      margin: 0 0 var(--space-xl);
+    }
+
+    .figures-row {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      overflow: hidden;
+    }
+
+    .figure {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: var(--space-xs);
+      min-width: 0;
+      margin: -1px 0 0 -1px;
+      padding: var(--space-ms) 14px;
+      border: 0;
+      border-top: 1px solid var(--border-primary);
+      border-left: 1px solid var(--border-primary);
+      background: transparent;
+      text-align: left;
+      text-decoration: none;
+      color: var(--text-primary);
+      transition: background var(--transition-fast);
+    }
+
+    .figure:first-child {
+      padding-left: 0;
+    }
+
+    .figure:hover {
+      background: var(--bg-tertiary);
+      text-decoration: none;
+    }
+
+    .figure:focus-visible {
+      outline: 2px solid var(--bar-fill);
+      outline-offset: -3px;
+    }
+
+    .figure-label {
+      display: block;
+      width: 100%;
+      min-height: 18px;
+      font-size: 0.75rem;
+      font-weight: 500;
+      line-height: 1.3;
+      color: var(--text-muted);
+      transition: color var(--transition-fast);
+    }
+
+    .figure:hover .figure-label {
+      color: var(--ink-accent);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    .figure-value {
+      display: block;
+      font-size: 1.5rem;
+      font-weight: 700;
+      line-height: 1.2;
+      letter-spacing: -0.025em;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-primary);
+      overflow-wrap: anywhere;
+    }
+
+    /* ===== LEDGER PAIR & BAR LISTS ===== */
+    .ledger-pair {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+      gap: var(--space-xl) 32px;
+      align-items: start;
+    }
+
+    .ledger-section {
+      min-width: 0;
+      margin: 0;
+      border-top: 2px solid var(--rule-ink);
+    }
+
+    .ledger-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: var(--space-xs) 16px;
+      min-height: var(--row-head);
+      padding: var(--space-sm) 0;
+      border-bottom: 1px solid var(--border-primary);
+    }
+
+    .ledger-title {
+      margin: 0;
+      font-size: 0.9375rem;
+      font-weight: 700;
+      line-height: 1.35;
+      letter-spacing: -0.015em;
+      color: var(--text-primary);
+    }
+
+    .ledger-summary {
+      margin: 0;
+      font-size: 0.8125rem;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Bar lists: even vertical spacing, NO lines between rows */
+    .bar-list {
+      list-style: none;
+      margin: 0;
+      padding: var(--space-ms) 0 0;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-ms);
+    }
+
+    .bar-row {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: var(--space-xs);
+      min-height: var(--row-compact);
+      min-width: 0;
+    }
+
+    .bar-row-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .bar-row-label {
+      display: inline-flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: var(--space-xs) 8px;
+      min-width: 0;
+    }
+
+    .bar-link {
+      font-size: 0.875rem;
+      font-weight: 500;
+      line-height: 1.35;
+      color: var(--text-primary);
+      text-decoration: none;
+      border-radius: 2px;
+    }
+
+    .bar-link:hover {
+      color: var(--ink-accent);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    .key-tag {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 400;
+      line-height: 1.35;
+      color: var(--text-tertiary);
+      background: var(--bg-primary);
+      border: 1px solid var(--border-primary);
+      border-radius: var(--radius-xs);
+      padding: 0 5px;
+      white-space: nowrap;
+    }
+
+    .bar-value {
+      flex-shrink: 0;
+      font-size: 0.875rem;
+      font-weight: 600;
+      line-height: 1.35;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+    }
+
+    .bar-track {
+      width: 100%;
+      height: 6px;
+      background: var(--bar-track);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 2px;
+      background: var(--bar-fill);
+    }
+
+    /* Any non-zero bar stays clearly visible */
+    .bar-fill[data-nonzero] {
+      min-width: 6px;
+    }
+
+    .bar-fill-ok {
+      background: var(--bar-fill-ok);
+    }
+
+    .bar-fill-bad {
+      background: var(--bar-fill-bad);
+    }
+
+    .bar-fill-warn {
+      background: var(--bar-fill-warn);
+    }
+
+    .section-note {
+      margin: var(--space-ms) 0 0;
+      font-size: 0.75rem;
+      line-height: 1.5;
+      color: var(--text-muted);
+    }
+
+    /* ===== MOCKUP STATE SWITCH (OUTSIDE PAGE FRAME) ===== */
+    .mockup-bar {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: var(--space-sm) 16px;
+      padding: var(--space-sm) 24px;
+      background: var(--bg-tertiary);
+      border-top: 1px solid var(--border-secondary);
+    }
+
+    .mockup-bar-label {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--text-tertiary);
+    }
+
+    .mockup-switch {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .mockup-btn {
+      min-height: var(--control-height);
+      padding: 0 10px;
+      border: 1px solid var(--border-secondary);
+      border-radius: var(--radius-xs);
+      background: var(--bg-secondary);
+      font-family: inherit;
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: var(--text-primary);
+      cursor: pointer;
+      transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+    }
+
+    .mockup-btn:hover {
+      background: var(--bg-primary);
+    }
+
+    .mockup-btn[aria-pressed="true"] {
+      border-color: var(--bar-fill);
+      box-shadow: inset 0 0 0 1px var(--bar-fill);
+      font-weight: 600;
+      color: var(--ink-accent);
+    }
+
+    /* ===== RESPONSIVE: COMPACT DESKTOP & BELOW 768PX ===== */
+    @media (max-width: 960px) and (min-width: 768px) {
+      .figure {
+        padding: var(--space-ms) 10px;
+      }
+
+      .figure:first-child {
+        padding-left: 0;
+      }
+
+      .figure-value {
+        font-size: 1.375rem;
+      }
+    }
+
+    @media (max-width: 767px) {
+      .app-frame {
+        flex-direction: column;
+      }
+
+      .mobile-topbar {
+        display: flex;
+      }
+
+      .topbar-menu-btn,
+      .sidebar-close {
+        display: inline-flex;
+      }
+
+      .app-sidebar {
+        position: fixed;
+        top: var(--admin-bar-height);
+        left: 0;
+        bottom: 0;
+        width: var(--sidebar-width);
+        max-width: 85vw;
+        z-index: 1050;
+        transform: translateX(-100%);
+        visibility: hidden;
+        transition: transform 0.2s ease, visibility 0s linear 0.2s;
+      }
+
+      .app-sidebar.is-open {
+        transform: translateX(0);
+        visibility: visible;
+        box-shadow: var(--shadow-lg);
+        transition: transform 0.2s ease, visibility 0s linear 0s;
+      }
+
+      .sidebar-inner {
+        position: static;
+        flex: 1;
+        height: 100%;
+        max-height: none;
+      }
+
+      .app-sidebar-backdrop {
+        display: block;
+        position: fixed;
+        top: var(--admin-bar-height);
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: var(--bg-overlay);
+        z-index: 1040;
+      }
+
+      .app-sidebar-backdrop[hidden] {
+        display: none;
+      }
+
+      .container {
+        padding: var(--space-md) 16px var(--space-lg);
+      }
+
+      .review-section,
+      .figures {
+        margin-bottom: var(--space-lg);
+      }
+
+      .ledger-pair {
+        gap: var(--space-lg) 32px;
+      }
+
+      .review-row-action {
+        padding: var(--space-ms) 12px;
+      }
+
+      .figures-row {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .figure {
+        padding: var(--space-ms) 10px;
+      }
+
+      .figure:nth-child(odd) {
+        padding-left: 0;
+      }
+
+      .figure:last-child:nth-child(odd) {
+        grid-column: 1 / -1;
+      }
+
+      .figure-value {
+        font-size: 1.375rem;
+      }
+
+      .mockup-bar {
+        padding: var(--space-sm) 16px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- 4px ink bar across the very top of the window marks the admin -->
+  <div class="admin-ink-bar" aria-hidden="true"></div>
+
+  <div class="app-frame">
+    <!-- Mobile top bar (< 768px) -->
+    <header class="mobile-topbar">
+      <button
+        type="button"
+        class="topbar-menu-btn"
+        id="menu-open-btn"
+        aria-label="Open navigation"
+        aria-expanded="false"
+        aria-controls="admin-sidebar"
+      >
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="4" y1="6" x2="20" y2="6"/>
+          <line x1="4" y1="12" x2="20" y2="12"/>
+          <line x1="4" y1="18" x2="20" y2="18"/>
+        </svg>
+      </button>
+      <a href="#" class="brand-link" aria-label="Shortas Admin">
+        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+          <rect width="32" height="32" rx="7" fill="#0f172a"/>
+          <path d="M18.5 13.2c-.8-1.2-2.1-1.8-3.6-1.8-2 0-3.5 1-3.5 2.6 0 3.6 7.3 2 7.3 5.9 0 1.7-1.6 2.8-3.8 2.8-1.7 0-3.1-.7-3.8-1.9" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="23" cy="21.5" r="2.6" fill="#f59e0b"/>
+        </svg>
+        <span class="brand-wordmark">shortas<span class="brand-dot">.</span></span>
+        <span class="admin-label">Admin</span>
+      </a>
+    </header>
+
+    <!-- Mobile drawer backdrop -->
+    <div class="app-sidebar-backdrop" id="sidebar-backdrop" hidden></div>
+
+    <!-- Sidebar (persistent on >= 768px, off-canvas drawer below 768px) -->
+    <aside class="app-sidebar" id="admin-sidebar" aria-label="Admin navigation">
+      <div class="sidebar-inner">
+        <div class="sidebar-header">
+          <a href="#" class="brand-link" aria-label="Shortas Admin">
+            <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+              <rect width="32" height="32" rx="7" fill="#0f172a"/>
+              <path d="M18.5 13.2c-.8-1.2-2.1-1.8-3.6-1.8-2 0-3.5 1-3.5 2.6 0 3.6 7.3 2 7.3 5.9 0 1.7-1.6 2.8-3.8 2.8-1.7 0-3.1-.7-3.8-1.9" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+              <circle cx="23" cy="21.5" r="2.6" fill="#f59e0b"/>
+            </svg>
+            <span class="brand-wordmark">shortas<span class="brand-dot">.</span></span>
+            <span class="admin-label">Admin</span>
+          </a>
+          <button
+            type="button"
+            class="sidebar-close"
+            id="menu-close-btn"
+            aria-label="Close navigation"
+          >
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18"/>
+              <line x1="6" y1="6" x2="18" y2="18"/>
+            </svg>
+          </button>
+        </div>
+
+        <nav class="sidebar-nav" aria-label="Admin">
+          <ul>
+            <li>
+              <a href="#" class="sidebar-nav-item active" aria-current="page">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="m12 14 4-4"/>
+                  <path d="M3.34 19a10 10 0 1 1 17.32 0"/>
+                </svg>
+                <span>Overview</span>
+              </a>
+            </li>
+            <li>
+              <a href="#" class="sidebar-nav-item">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>
+                  <path d="M12 8v4"/>
+                  <path d="M12 16h.01"/>
+                </svg>
+                <span>Review</span>
+              </a>
+            </li>
+            <li>
+              <a href="#" class="sidebar-nav-item">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+                  <circle cx="9" cy="7" r="4"/>
+                  <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
+                  <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                </svg>
+                <span>Users</span>
+              </a>
+            </li>
+            <li>
+              <a href="#" class="sidebar-nav-item">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/>
+                  <path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/>
+                  <path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>
+                </svg>
+                <span>Workspaces</span>
+              </a>
+            </li>
+            <li>
+              <a href="#" class="sidebar-nav-item">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10"/>
+                  <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/>
+                  <path d="M2 12h20"/>
+                </svg>
+                <span>Domains</span>
+              </a>
+            </li>
+            <li>
+              <a href="#" class="sidebar-nav-item">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect width="20" height="14" x="2" y="5" rx="2"/>
+                  <line x1="2" x2="22" y1="10" y2="10"/>
+                </svg>
+                <span>Plans</span>
+              </a>
+            </li>
+            <li>
+              <a href="#" class="sidebar-nav-item">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M9 17H7A5 5 0 0 1 7 7h2"/>
+                  <path d="M15 7h2a5 5 0 1 1 0 10h-2"/>
+                  <line x1="8" x2="16" y1="12" y2="12"/>
+                </svg>
+                <span>Routes</span>
+              </a>
+            </li>
+            <li>
+              <a href="#" class="sidebar-nav-item">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M15 12h-5"/>
+                  <path d="M15 8h-5"/>
+                  <path d="M19 17V5a2 2 0 0 0-2-2H4"/>
+                  <path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"/>
+                </svg>
+                <span>Audit</span>
+              </a>
+            </li>
+          </ul>
+        </nav>
+
+        <div class="sidebar-footer">
+          <div class="sidebar-user">
+            <span class="sidebar-user-name" title="Alice Example">Alice Example</span>
+            <span class="sidebar-user-email" title="alice@example.com">alice@example.com</span>
+          </div>
+          <button type="button" class="sidebar-signout">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+              <polyline points="16 17 21 12 16 7"/>
+              <line x1="21" x2="9" y1="12" y2="12"/>
+            </svg>
+            <span>Sign out</span>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Page content -->
+    <main class="app-main">
+      <div class="container">
+        <header class="page-header">
+          <div class="page-title-section">
+            <h1 class="page-title">Overview</h1>
+            <p class="page-subtitle">Service snapshot across users, workspaces, domains, and routes.</p>
+          </div>
+          <div class="page-actions">
+            <span class="as-of" id="as-of-time" aria-live="polite">As of 6:53:50 PM.</span>
+            <button type="button" class="btn btn-outline" id="refresh-btn">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="refresh-icon" aria-hidden="true">
+                <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/>
+                <path d="M21 3v5h-5"/>
+                <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/>
+                <path d="M8 16H3v5"/>
+              </svg>
+              <span>Refresh</span>
+            </button>
+          </div>
+        </header>
+
+        <div id="overview-content">
+          <!-- Review queue leads as its own ruled row -->
+          <section class="review-section" aria-labelledby="review-heading">
+            <h2 class="sr-only" id="review-heading">Review queue</h2>
+
+            <div class="review-row review-row-action" id="review-state-waiting">
+              <div class="review-row-main">
+                <svg class="review-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>
+                  <path d="M12 8v4"/>
+                  <path d="M12 16h.01"/>
+                </svg>
+                <p class="review-statement">
+                  <strong class="review-count">3</strong> routes waiting for review
+                </p>
+              </div>
+              <a href="#" class="btn btn-primary">Review</a>
+            </div>
+
+            <div class="review-row review-row-calm" id="review-state-clear" hidden>
+              <div class="review-row-main">
+                <svg class="review-icon-calm" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+                  <path d="m9 11 3 3L22 4"/>
+                </svg>
+                <p class="review-calm-text">Nothing needs review.</p>
+              </div>
+            </div>
+          </section>
+
+          <!-- Key figures in one ruled row -->
+          <section class="figures" aria-labelledby="figures-heading">
+            <h2 class="sr-only" id="figures-heading">Service figures</h2>
+            <div class="figures-row">
+              <a href="#" class="figure">
+                <span class="figure-label">Users</span>
+                <span class="figure-value">135</span>
+              </a>
+
+              <a href="#" class="figure">
+                <span class="figure-label">Blocked users</span>
+                <span class="figure-value">2</span>
+              </a>
+
+              <a href="#" class="figure">
+                <span class="figure-label">Workspaces</span>
+                <span class="figure-value">150</span>
+              </a>
+
+              <a href="#" class="figure">
+                <span class="figure-label">Domains</span>
+                <span class="figure-value">40</span>
+              </a>
+
+              <a href="#" class="figure">
+                <span class="figure-label">Routes</span>
+                <span class="figure-value">1,000</span>
+              </a>
+            </div>
+          </section>
+
+          <!-- Two bar lists side by side -->
+          <div class="ledger-pair">
+            <section class="ledger-section" aria-labelledby="by-plan">
+              <div class="ledger-head">
+                <h2 class="ledger-title" id="by-plan">Users by plan</h2>
+                <span class="ledger-summary">135 total</span>
+              </div>
+              <ul class="bar-list">
+                <li class="bar-row">
+                  <div class="bar-row-head">
+                    <span class="bar-row-label">
+                      <a href="#" class="bar-link">Free</a>
+                      <code class="key-tag">free</code>
+                    </span>
+                    <span class="bar-value">120</span>
+                  </div>
+                  <div class="bar-track" aria-hidden="true">
+                    <div class="bar-fill" data-nonzero style="width: 88.89%;"></div>
+                  </div>
+                </li>
+                <li class="bar-row">
+                  <div class="bar-row-head">
+                    <span class="bar-row-label">
+                      <a href="#" class="bar-link">Pro</a>
+                      <code class="key-tag">pro</code>
+                    </span>
+                    <span class="bar-value">15</span>
+                  </div>
+                  <div class="bar-track" aria-hidden="true">
+                    <div class="bar-fill" data-nonzero style="width: 11.11%;"></div>
+                  </div>
+                </li>
+              </ul>
+            </section>
+
+            <section class="ledger-section" aria-labelledby="by-status">
+              <div class="ledger-head">
+                <h2 class="ledger-title" id="by-status">Routes by status</h2>
+                <span class="ledger-summary">1,000 total</span>
+              </div>
+              <ul class="bar-list">
+                <li class="bar-row">
+                  <div class="bar-row-head">
+                    <span class="bar-row-label">
+                      <a href="#" class="bar-link">Active</a>
+                    </span>
+                    <span class="bar-value">964</span>
+                  </div>
+                  <div class="bar-track" aria-hidden="true">
+                    <div class="bar-fill bar-fill-ok" data-nonzero style="width: 96.4%;"></div>
+                  </div>
+                </li>
+                <li class="bar-row">
+                  <div class="bar-row-head">
+                    <span class="bar-row-label">
+                      <a href="#" class="bar-link">Blocked by safety check</a>
+                    </span>
+                    <span class="bar-value">4</span>
+                  </div>
+                  <div class="bar-track" aria-hidden="true">
+                    <div class="bar-fill bar-fill-bad" data-nonzero style="width: 0.4%;"></div>
+                  </div>
+                </li>
+                <li class="bar-row">
+                  <div class="bar-row-head">
+                    <span class="bar-row-label">
+                      <a href="#" class="bar-link">Blocked by administrator</a>
+                    </span>
+                    <span class="bar-value">2</span>
+                  </div>
+                  <div class="bar-track" aria-hidden="true">
+                    <div class="bar-fill bar-fill-bad" data-nonzero style="width: 0.2%;"></div>
+                  </div>
+                </li>
+                <li class="bar-row">
+                  <div class="bar-row-head">
+                    <span class="bar-row-label">
+                      <a href="#" class="bar-link">Suspended by plan</a>
+                    </span>
+                    <span class="bar-value">30</span>
+                  </div>
+                  <div class="bar-track" aria-hidden="true">
+                    <div class="bar-fill bar-fill-warn" data-nonzero style="width: 3%;"></div>
+                  </div>
+                </li>
+              </ul>
+              <p class="section-note">
+                A route with several blocks counts once: administrator first, then plan, then safety check.
+              </p>
+            </section>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Mockup state switch, outside the page frame -->
+  <aside class="mockup-bar" aria-label="Mockup state">
+    <span class="mockup-bar-label" id="mockup-state-label">Mockup state</span>
+    <div class="mockup-switch" role="group" aria-labelledby="mockup-state-label">
+      <button type="button" class="mockup-btn" data-state="waiting" aria-pressed="true">3 waiting for review</button>
+      <button type="button" class="mockup-btn" data-state="clear" aria-pressed="false">Nothing needs review</button>
+    </div>
+  </aside>
+
+  <script>
+    (function () {
+      /* ===== Responsive navigation drawer (< 768px) ===== */
+      var mobileQuery = window.matchMedia('(max-width: 767px)');
+      var sidebar = document.getElementById('admin-sidebar');
+      var backdrop = document.getElementById('sidebar-backdrop');
+      var openBtn = document.getElementById('menu-open-btn');
+      var closeBtn = document.getElementById('menu-close-btn');
+      var drawerOpen = false;
+
+      function getFocusable(root) {
+        return Array.prototype.slice.call(
+          root.querySelectorAll('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])')
+        );
+      }
+
+      function syncSidebarInert() {
+        if (mobileQuery.matches) {
+          if (drawerOpen) {
+            sidebar.removeAttribute('inert');
+            sidebar.removeAttribute('aria-hidden');
+          } else {
+            sidebar.setAttribute('inert', '');
+            sidebar.setAttribute('aria-hidden', 'true');
+          }
+        } else {
+          drawerOpen = false;
+          sidebar.classList.remove('is-open');
+          sidebar.removeAttribute('inert');
+          sidebar.removeAttribute('aria-hidden');
+          backdrop.hidden = true;
+          document.body.classList.remove('nav-drawer-open');
+          openBtn.setAttribute('aria-expanded', 'false');
+        }
+      }
+
+      function openDrawer() {
+        if (!mobileQuery.matches) return;
+        drawerOpen = true;
+        sidebar.classList.add('is-open');
+        backdrop.hidden = false;
+        document.body.classList.add('nav-drawer-open');
+        openBtn.setAttribute('aria-expanded', 'true');
+        syncSidebarInert();
+        closeBtn.focus();
+      }
+
+      function closeDrawer(returnFocus) {
+        if (!drawerOpen) return;
+        drawerOpen = false;
+        sidebar.classList.remove('is-open');
+        backdrop.hidden = true;
+        document.body.classList.remove('nav-drawer-open');
+        openBtn.setAttribute('aria-expanded', 'false');
+        syncSidebarInert();
+        if (returnFocus) {
+          openBtn.focus();
+        }
+      }
+
+      openBtn.addEventListener('click', openDrawer);
+      closeBtn.addEventListener('click', function () {
+        closeDrawer(true);
+      });
+      backdrop.addEventListener('click', function () {
+        closeDrawer(true);
+      });
+
+      document.addEventListener('keydown', function (event) {
+        if (!drawerOpen) return;
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          closeDrawer(true);
+          return;
+        }
+        if (event.key === 'Tab') {
+          var focusables = getFocusable(sidebar);
+          if (focusables.length === 0) return;
+          var first = focusables[0];
+          var last = focusables[focusables.length - 1];
+          if (event.shiftKey && document.activeElement === first) {
+            event.preventDefault();
+            last.focus();
+          } else if (!event.shiftKey && document.activeElement === last) {
+            event.preventDefault();
+            first.focus();
+          }
+        }
+      });
+
+      if (mobileQuery.addEventListener) {
+        mobileQuery.addEventListener('change', syncSidebarInert);
+      } else if (mobileQuery.addListener) {
+        mobileQuery.addListener(syncSidebarInert);
+      }
+      syncSidebarInert();
+
+      /* Close mobile drawer when selecting a nav item; prevent # jump */
+      var links = document.querySelectorAll('a[href="#"]');
+      Array.prototype.forEach.call(links, function (link) {
+        link.addEventListener('click', function (event) {
+          event.preventDefault();
+          if (drawerOpen && sidebar.contains(link)) {
+            closeDrawer(true);
+          }
+        });
+      });
+
+      /* ===== Mockup state switch ===== */
+      var waitingEl = document.getElementById('review-state-waiting');
+      var clearEl = document.getElementById('review-state-clear');
+      var stateButtons = document.querySelectorAll('.mockup-btn');
+
+      Array.prototype.forEach.call(stateButtons, function (btn) {
+        btn.addEventListener('click', function () {
+          var state = btn.getAttribute('data-state');
+          var isWaiting = state === 'waiting';
+          waitingEl.hidden = !isWaiting;
+          clearEl.hidden = isWaiting;
+          Array.prototype.forEach.call(stateButtons, function (other) {
+            other.setAttribute('aria-pressed', other === btn ? 'true' : 'false');
+          });
+        });
+      });
+
+      /* ===== Refresh button feedback ===== */
+      var refreshBtn = document.getElementById('refresh-btn');
+      var refreshIcon = document.getElementById('refresh-icon');
+      var overviewContent = document.getElementById('overview-content');
+      var asOfEl = document.getElementById('as-of-time');
+
+      refreshBtn.addEventListener('click', function () {
+        if (refreshBtn.disabled) return;
+        refreshBtn.disabled = true;
+        refreshIcon.classList.add('icon-spin');
+        overviewContent.classList.add('content-refreshing');
+
+        window.setTimeout(function () {
+          asOfEl.textContent = 'As of ' + new Date().toLocaleTimeString() + '.';
+          refreshBtn.disabled = false;
+          refreshIcon.classList.remove('icon-spin');
+          overviewContent.classList.remove('content-refreshing');
+        }, 320);
+      });
+    })();
+  </script>
+</body>
+</html>
