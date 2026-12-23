@@ -14,7 +14,7 @@ A system administrator SHALL be able to block any user except another system adm
 - **THEN** the user shows as blocked in the users list with that reason, the date and the administrator who blocked them
 
 #### Scenario: Block an administrator
-- **WHEN** an administrator tries to block a user who has the realm role `admin`
+- **WHEN** an administrator tries to block a user who is a system administrator (the Keycloak realm role `admin`, or membership of the Cognito group `admin`)
 - **THEN** the request is refused and nothing changes
 
 ### Requirement: A blocked user's routes stop redirecting
