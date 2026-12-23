@@ -50,8 +50,11 @@ The sections stay `<details>` elements, so they work without script. Their summa
 ### Pages outside the shell share one frame
 Setup, invitation, logged out, suspended and sign-in error use one small layout component with the logo, a rule and a column. Today each has its own CSS. The Keycloak theme for sign-in is separate and stays.
 
-### The Needs Attention strip moves up
-The chosen figure and its chart have to touch, or it is not clear that one controls the other. The strip therefore goes above the figures. It shows only when something needs attention, so on most days nothing sits there.
+### The top of the Dashboard and route analytics follows Lens
+The chosen figure and its chart have to touch, or it is not clear that one controls the other. So the five figures with daily values are one row of tabs on the chart, and the figures without them, with Needs Attention, go beside it. At 1300px and below that column does not fit and follows the chart. Route analytics has only Conversions besides the tabs, so it goes at the end of the row instead of in a column.
+
+### The heatmap is one Tab stop
+Its 168 hours are buttons in a grid. As separate Tab stops they would block the way to the rest of the page, so Tab reaches one and the arrow keys move between them.
 
 ## Risks / Trade-offs
 

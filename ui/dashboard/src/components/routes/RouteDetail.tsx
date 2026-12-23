@@ -258,16 +258,13 @@ const RouteDetail: React.FC<RouteDetailProps> = ({
         >
 
           <FiguresChart
-            lead={[
+            row={[
               {
                 metric: 'clicks',
                 label: 'Clicks',
                 value: (analytics.totalClicks ?? 0).toLocaleString(),
                 testId: 'route-total-clicks',
               },
-            ]}
-            leadExtra={<RouteConversionStat conversions={conversions} />}
-            row={[
               {
                 metric: 'sessions',
                 label: 'Sessions',
@@ -293,6 +290,7 @@ const RouteDetail: React.FC<RouteDetailProps> = ({
                 value: (analytics.botClicks ?? 0).toLocaleString(),
               },
             ]}
+            rowExtra={<RouteConversionStat conversions={conversions} />}
             daily={analytics.daily}
             scope="for this route"
             metric={metric}

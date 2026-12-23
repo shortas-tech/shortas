@@ -12,7 +12,7 @@ look and layout, not code to copy. All names and figures are invented.
 | `conversions.html` | `#conversions`, `#conversion-new`, `#conversion`, `#conversion-install`, `#conversion-events` | **Chosen** |
 | `account.html` | `#ai`, `#settings`, `#setup`, `#invite`, `#logged-out`, `#suspended`, `#sign-in-error` | **Chosen** |
 | `statement.html` | `#dashboard`, `#routes` | First round: the ledger look |
-| `lens.html` | `#dashboard`, `#routes` | First round: source of the switchable chart |
+| `lens.html` | `#dashboard`, `#routes` | First round: source of the switchable chart, and **chosen** for the top of the Dashboard: the row of tabs and the column beside the chart |
 | `links-first.html` | `#dashboard`, `#routes` | First round, not chosen |
 
 Each chosen file also holds the pages it started from, so only the pages

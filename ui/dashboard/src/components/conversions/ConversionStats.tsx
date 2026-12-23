@@ -24,13 +24,6 @@ export const WorkspaceConversionStats: React.FC<{
   const change = formatChange(data.current.conversions, data.previous.conversions || null, periodLabel);
   return (
     <>
-      <Figure
-        value={data.current.conversions.toLocaleString()}
-        label="Conversions"
-        testId="dashboard-conversions"
-      >
-        <Change {...change} />
-      </Figure>
       {Object.entries(data.current.revenue).map(([currency, value]) => (
         <Figure
           key={currency}
@@ -39,6 +32,13 @@ export const WorkspaceConversionStats: React.FC<{
           testId={`dashboard-revenue-${currency}`}
         />
       ))}
+      <Figure
+        value={data.current.conversions.toLocaleString()}
+        label="Conversions"
+        testId="dashboard-conversions"
+      >
+        <Change {...change} />
+      </Figure>
     </>
   );
 };

@@ -154,14 +154,15 @@ describe('Dashboard layout', () => {
     expect(within(strip).getByRole('link', { name: /go\.example\/sale/ })).toHaveAttribute('href', '/routes/r%201');
   });
 
-  it('puts what needs attention above the key figures', async () => {
+  it('puts what needs attention beside the chart, after the other figures', async () => {
     mockWorkspaceId = 'w1';
     mockDomains = [{ id: 'd1', name: 'links.example', verificationStatus: 'Pending' }];
     render(<MemoryRouter><Dashboard /></MemoryRouter>);
     const strip = await screen.findByRole('region', { name: 'Needs attention' });
     expect(within(strip).getByRole('link', { name: /Pending.*links\.example/ })).toHaveAttribute('href', '/domains');
-    const figures = screen.getByRole('region', { name: 'Key figures' });
-    expect(strip.compareDocumentPosition(figures) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const side = document.querySelector('.figures-side') as HTMLElement;
+    expect(side).toContainElement(strip);
+    expect(side.lastElementChild).toBe(strip);
   });
 
   it('offers the first conversion in one line, without a Conversions card', async () => {
@@ -173,19 +174,24 @@ describe('Dashboard layout', () => {
 });
 
 describe('Dashboard key figures', () => {
-  const leading = () => {
-    const row = document.querySelector('.figures-lead') as HTMLElement;
-    return Array.from(row.children).map((f) => f.querySelector('.figure-label')?.textContent);
-  };
+  const labels = (selector: string) =>
+    Array.from(document.querySelectorAll(`${selector} > .figure .figure-label`)).map((l) => l.textContent);
 
-  it('leads with clicks alone in a workspace without conversions', async () => {
+  it('has one row of tabs, with Clicks first and selected', async () => {
+    render(<MemoryRouter><Dashboard /></MemoryRouter>);
+    expect(await screen.findByRole('button', { name: /^Clicks/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(labels('.figures-row').map((l) => l?.replace(/ \(.*/, ''))).toEqual(['Clicks', 'Sessions', 'Visitors', 'Human', 'Bot']);
+    expect(document.querySelector('.figures-lead')).toBeNull();
+  });
+
+  it('leaves no gap beside the chart in a workspace without conversions', async () => {
     mockWorkspaceId = 'w1';
     render(<MemoryRouter><Dashboard /></MemoryRouter>);
     await screen.findByRole('link', { name: 'Create a conversion' });
-    expect(leading()).toEqual(['Clicks']);
+    expect(labels('.figures-side')).toEqual(['Sessions per click', 'Active Routes']);
   });
 
-  it('leads with clicks, conversions and revenue per currency, which cannot be selected', async () => {
+  it('puts revenue per currency and conversions beside the chart, which cannot be selected', async () => {
     mockWorkspaceId = 'w1';
     mockConversions = {
       current: { conversions: 3, revenue: { EUR: '30', USD: '12.5' } },
@@ -194,7 +200,7 @@ describe('Dashboard key figures', () => {
     };
     render(<MemoryRouter><Dashboard /></MemoryRouter>);
     expect(await screen.findByTestId('dashboard-revenue-USD')).toHaveTextContent('$12.50');
-    expect(leading()).toEqual(['Clicks', 'Conversions', 'Net revenue (EUR)', 'Net revenue (USD)']);
+    expect(labels('.figures-side')).toEqual(['Net revenue (EUR)', 'Net revenue (USD)', 'Conversions', 'Sessions per click', 'Active Routes']);
     expect(screen.queryByRole('button', { name: /revenue|Conversions/ })).toBeNull();
   });
 

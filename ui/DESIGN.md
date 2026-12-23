@@ -115,7 +115,8 @@ more compact: rules and rows on the page's own background instead of cards.
 Shared classes, all in `DesignSystem.css`:
 
 - `.figures`: key figures, a leading row and a compact one. A figure that
-  redraws the chart below it is a button with `aria-pressed`.
+  redraws the chart below it is a button with `aria-pressed`. On the Dashboard
+  and route analytics these are one row of tabs (`FiguresChart`).
 - `.ledger-table`: tables. With `.stacks`, each row becomes stacked lines on
   phones; give the table, rows and cells their `role`, because that layout
   removes them for screen readers.

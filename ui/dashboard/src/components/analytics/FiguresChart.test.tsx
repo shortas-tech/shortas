@@ -30,9 +30,9 @@ const Page = () => {
   const [mode, setMode] = useState<ChartMode>('area');
   return (
     <FiguresChart
-      lead={[{ metric: 'clicks', label: 'Clicks', value: '60' }]}
-      leadExtra={<Figure label="Net revenue (EUR)" value="€10.00" />}
+      rowExtra={<Figure label="Net revenue (EUR)" value="€10.00" />}
       row={[
+        { metric: 'clicks', label: 'Clicks', value: '60' },
         { metric: 'sessions', label: 'Sessions', value: '40' },
         { metric: 'visitors', label: 'Visitors', value: '25' },
         { metric: 'human', label: 'Human (87%)', value: '52' },

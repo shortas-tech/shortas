@@ -8,8 +8,10 @@ The dashboard gives everything the same weight. The Dashboard page opens with ni
 
 - Every dashboard page takes the ledger look: ruled sections and rows instead of cards, large key figures, fewer icons and colours. This covers the app shell, Dashboard, Routes with its analytics, comparison, forms and QR designer, Domains, Workspaces, Clickstream, Conversions, AI assistants, Settings, setup, invitations, and the logged-out, suspended and sign-in error pages.
 - On the Dashboard and route analytics, choosing Clicks, Sessions, Visitors, Human or Bot redraws the chart with that figure. Today the chart only shows clicks.
-- Clicks, Conversions and Net revenue lead the Dashboard's key figures. Green and red are kept for change and status, so net revenue uses the normal text colour.
-- The Needs Attention strip moves above the key figures, so it does not separate them from the chart.
+- On the Dashboard, Clicks joins Sessions, Visitors, Human and Bot in one row of tabs above the chart. Net revenue, Conversions, Sessions per click and Active Routes sit to the right of the chart. Green and red are kept for change and status, so net revenue uses the normal text colour.
+- Route analytics uses the same row of tabs, with the route's Conversions at its end.
+- Hours in the activity heatmap can be pointed at and selected to see their clicks.
+- Needs Attention moves beside the chart, under those figures, so it does not separate the tabs from the chart.
 - The route form shows the resulting short address, shows what cannot be changed as plain text, and shows each closed section's current value.
 - DNS instructions start open for domains that are not verified.
 - The Clickstream shows every field without a table that scrolls sideways or a scrolling box inside the page.
@@ -27,7 +29,7 @@ Out of scope: the API, new figures or features, the landing page, the admin pane
 ### Modified Capabilities
 - `dashboard-page-layout`: the narrow pages' width is described without cards and now covers the forms; the footer's links are defined, without GitHub.
 - `dashboard-mobile-layout`: every page, not only some, fits a 360px viewport, and tables stack there.
-- `click-analytics-views`: the switchable chart, the leading figures, the place of the Needs Attention strip, and the Clickstream's events.
+- `click-analytics-views`: the switchable chart, the figures around it, the place of Needs Attention, and the Clickstream's events.
 - `routes-page`: routes are ruled rows in the List layout, the analytics header spacing changes, and the route form and QR designer get requirements of their own.
 - `custom-domain-verification`: DNS instructions start open while a domain is not verified.
 - `conversion-analytics`: the leading key figures and trends that share one section.

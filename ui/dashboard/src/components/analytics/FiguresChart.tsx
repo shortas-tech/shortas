@@ -12,7 +12,6 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { Activity, Check } from 'lucide-react';
 import { DailyStatsDto } from '../../services/api';
 import './FiguresChart.css';
 
@@ -82,11 +81,13 @@ interface FigureProps {
   /** What the figure counts, as a tooltip. */
   title?: string;
   testId?: string;
+  /** Shares its line with another figure beside the chart. */
+  half?: boolean;
 }
 
 /** A key figure that only shows a value. */
-export const Figure: React.FC<FigureProps> = ({ label, value, children, title, testId }) => (
-  <div className="figure" title={title}>
+export const Figure: React.FC<FigureProps> = ({ label, value, children, title, testId, half }) => (
+  <div className={`figure${half ? ' half' : ''}`} title={title}>
     <span className="figure-label">{label}</span>
     <span className="figure-value" data-testid={testId}>{value}</span>
     {children}
@@ -98,12 +99,12 @@ export interface MetricFigure extends FigureProps {
 }
 
 interface FiguresChartProps {
-  /** The most important figures, drawn larger. */
-  lead: MetricFigure[];
-  /** Plain figures after the leading ones. */
-  leadExtra?: React.ReactNode;
+  /** The figures the chart can show, as a row of tabs on it. */
   row: MetricFigure[];
+  /** Plain figures at the end of the row. */
   rowExtra?: React.ReactNode;
+  /** What belongs beside the chart. */
+  side?: React.ReactNode;
   daily: DailyPoint[];
   /** What the chart covers, such as "for this route". */
   scope: string;
@@ -118,14 +119,14 @@ const margin = { top: 5, right: 20, bottom: 0, left: 0 };
 const axis = { stroke: 'var(--text-muted)', fontSize: 11, tickLine: false, axisLine: false } as const;
 
 /**
- * A page's key figures with the chart over time below them. Selecting a
- * figure that has daily values draws them in the chart.
+ * A page's key figures with the chart over time below them, and other figures
+ * beside it when given. Selecting a figure that has daily values draws them in
+ * the chart.
  */
 const FiguresChart: React.FC<FiguresChartProps> = ({
-  lead,
-  leadExtra,
   row,
   rowExtra,
+  side,
   daily,
   scope,
   metric,
@@ -138,15 +139,9 @@ const FiguresChart: React.FC<FiguresChartProps> = ({
   const total = values.reduce((sum, v) => sum + v, 0);
 
   const button = ({ metric: m, label, value, children, title: hint, testId }: MetricFigure) => {
-    const selected = m === metric;
     return (
-      <button key={m} type="button" className="figure" title={hint} aria-pressed={selected} onClick={() => onMetricChange(m)}>
-        <span className="figure-label">
-          {label}
-          <span className="figure-mark" aria-hidden="true">
-            {selected ? <Check size={12} strokeWidth={3} /> : <Activity size={12} />}
-          </span>
-        </span>
+      <button key={m} type="button" className="figure" title={hint} aria-pressed={m === metric} onClick={() => onMetricChange(m)}>
+        <span className="figure-label">{label}</span>
         <span className="figure-value" data-testid={testId}>{value}</span>
         {children}
       </button>
@@ -162,85 +157,84 @@ const FiguresChart: React.FC<FiguresChartProps> = ({
   const activeDot = { r: 5, fill: 'var(--bar-fill)', stroke: 'var(--bg-elevated)', strokeWidth: 2 };
 
   return (
-    <section className="figures-chart" aria-label="Key figures">
-      <div className="figures">
-        <div className="figures-lead">
-          {lead.map(button)}
-          {leadExtra}
-        </div>
-        <div className="figures-row">
-          {row.map(button)}
-          {rowExtra}
-        </div>
-      </div>
-      <div className="figures-chart-head">
-        <div className="ledger-head-text">
-          <h3 className="ledger-title">{title}</h3>
-          <p className="ledger-summary">Daily figures {scope}</p>
-        </div>
-        <div className="ledger-controls">
-          {total > 0 && (
-            <div className="chart-summary" role="group" aria-label="Chart summary">
-              <span>Peak <strong>{Math.max(...values).toLocaleString()}</strong></span>
-              <span>Avg <strong>{Math.round(total / values.length).toLocaleString()}/day</strong></span>
-            </div>
-          )}
-          <div className="range-group" role="group" aria-label="Chart type">
-            {MODES.map((m) => (
-              <button
-                key={m.value}
-                type="button"
-                className={`range-btn ${mode === m.value ? 'active' : ''}`}
-                aria-pressed={mode === m.value}
-                onClick={() => onModeChange(m.value)}
-              >
-                {m.label}
-              </button>
-            ))}
+    <section className={`figures-chart${side ? ' with-side' : ''}`} aria-label="Key figures">
+      <div className="figures-chart-main">
+        <div className="figures">
+          <div className="figures-row">
+            {row.map(button)}
+            {rowExtra}
           </div>
         </div>
+        <div className="figures-chart-head">
+          <div className="ledger-head-text">
+            <h3 className="ledger-title">{title}</h3>
+            <p className="ledger-summary">Daily figures {scope}</p>
+          </div>
+          <div className="ledger-controls">
+            {total > 0 && (
+              <div className="chart-summary" role="group" aria-label="Chart summary">
+                <span>Peak <strong>{Math.max(...values).toLocaleString()}</strong></span>
+                <span>Avg <strong>{Math.round(total / values.length).toLocaleString()}/day</strong></span>
+              </div>
+            )}
+            <div className="range-group" role="group" aria-label="Chart type">
+              {MODES.map((m) => (
+                <button
+                  key={m.value}
+                  type="button"
+                  className={`range-btn ${mode === m.value ? 'active' : ''}`}
+                  aria-pressed={mode === m.value}
+                  onClick={() => onModeChange(m.value)}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+        {note && <p className="figures-chart-note">{note}</p>}
+        <div className="figures-chart-body">
+          <ResponsiveContainer width="100%" height="100%">
+            {mode === 'bar' ? (
+              <BarChart data={daily} margin={margin}>
+                {common}
+                <Bar dataKey={metric} name={series} fill="var(--bar-fill)" radius={[2, 2, 0, 0]} maxBarSize={42} animationDuration={300} />
+              </BarChart>
+            ) : mode === 'line' ? (
+              <LineChart data={daily} margin={margin}>
+                {common}
+                <Line
+                  type="monotone"
+                  dataKey={metric}
+                  name={series}
+                  stroke="var(--bar-fill)"
+                  strokeWidth={2}
+                  dot={{ r: 3, fill: 'var(--bg-elevated)', stroke: 'var(--bar-fill)', strokeWidth: 2 }}
+                  activeDot={activeDot}
+                  animationDuration={300}
+                />
+              </LineChart>
+            ) : (
+              <AreaChart data={daily} margin={margin}>
+                {common}
+                <Area
+                  type="monotone"
+                  dataKey={metric}
+                  name={series}
+                  stroke="var(--bar-fill)"
+                  strokeWidth={2}
+                  fill="var(--bar-fill)"
+                  fillOpacity={0.1}
+                  dot={false}
+                  activeDot={activeDot}
+                  animationDuration={300}
+                />
+              </AreaChart>
+            )}
+          </ResponsiveContainer>
+        </div>
       </div>
-      {note && <p className="figures-chart-note">{note}</p>}
-      <div className="figures-chart-body">
-        <ResponsiveContainer width="100%" height="100%">
-          {mode === 'bar' ? (
-            <BarChart data={daily} margin={margin}>
-              {common}
-              <Bar dataKey={metric} name={series} fill="var(--bar-fill)" radius={[2, 2, 0, 0]} maxBarSize={42} animationDuration={300} />
-            </BarChart>
-          ) : mode === 'line' ? (
-            <LineChart data={daily} margin={margin}>
-              {common}
-              <Line
-                type="monotone"
-                dataKey={metric}
-                name={series}
-                stroke="var(--bar-fill)"
-                strokeWidth={2}
-                dot={{ r: 3, fill: 'var(--bg-elevated)', stroke: 'var(--bar-fill)', strokeWidth: 2 }}
-                activeDot={activeDot}
-                animationDuration={300}
-              />
-            </LineChart>
-          ) : (
-            <AreaChart data={daily} margin={margin}>
-              {common}
-              <Area
-                type="monotone"
-                dataKey={metric}
-                name={series}
-                stroke="var(--bar-fill)"
-                strokeWidth={2}
-                fill="var(--bar-fill)"
-                fillOpacity={0.1}
-                dot={false}
-                activeDot={activeDot}
-                animationDuration={300}
-              />
-            </AreaChart>
-          )}
-        </ResponsiveContainer>
-      </div>
+      {side && <div className="figures-side">{side}</div>}
     </section>
   );
 };

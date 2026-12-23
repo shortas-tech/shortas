@@ -17,7 +17,7 @@ Paths are in `ui/dashboard/src/components` unless they start with `ui/`. `mockup
 ## 3. Dashboard and the switchable chart
 
 - [x] 3.1 Build the shared figures-and-chart component, with Area, Bar and Line kept. Verify with tests that Clicks is selected first, that each choice changes the title, values, peak and average, that the selected button has `aria-pressed`, that Visitors shows its explanation, and that figures without daily values are not buttons.
-- [x] 3.2 Rebuild the top of `DashboardUnified` with the attention strip above the figures, and Clicks, Conversions and Net revenue leading. Verify with tests for the section order, a workspace without conversions, revenue in two currencies, a period change that keeps the selection, and a workspace whose analytics are paused.
+- [x] 3.2 Rebuild the top of `DashboardUnified` with the attention strip above the figures, and Clicks, Conversions and Net revenue leading (replaced by 10.1). Verify with tests for the section order, a workspace without conversions, revenue in two currencies, a period change that keeps the selection, and a workspace whose analytics are paused.
 - [x] 3.3 Rebuild Top Performing Routes, and the lists in `ClickInsights`, `ConversionsTile`, the heatmap and the map section. Move the page's `<style>` string into a CSS file. Verify their tests pass, that a lone section takes the whole row, that Clicks is visible in every route row at 360px, and that it looks right.
 
 ## 4. Routes
@@ -58,3 +58,9 @@ Paths are in `ui/dashboard/src/components` unless they start with `ui/`. `mockup
 - [x] 9.3 Run an accessibility check for WCAG A and AA on every page in both themes. Verify there are no violations.
 - [x] 9.4 Go through every page at 360px and 1440px with the keyboard only, with dialogs and menus. Verify each control works and shows its focus, and that closed menus and dialogs never get it.
 - [x] 9.5 Read the pages against every requirement in this change and in the unchanged dashboard specs. Verify that no field, action, state or message was lost.
+
+## 10. Dashboard layout from Lens
+
+- [x] 10.1 Put Clicks in one row of tabs with Sessions, Visitors, Human and Bot, and Net revenue, Conversions, Sessions per click, Active Routes and Needs Attention beside the chart. Verify with tests for the order of the tabs and of the figures beside the chart, with and without conversions, and at five widths in both themes that nothing is cut off.
+- [x] 10.2 Use the same row of tabs in route analytics, with Conversions at its end. Verify with tests, and that the chart is drawn at 360 to 1440px with and without the comparison rail.
+- [x] 10.3 Let hours in the activity heatmap be pointed at, focused and selected, with their clicks below the grid. Verify with a test for each and for the arrow keys, and in a browser on both pages.

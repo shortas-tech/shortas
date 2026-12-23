@@ -34,28 +34,71 @@
   text-align: left;
 }
 
-.ci-heatmap-cell {
-  height: 20px;
+.ci-heatmap-cell,
+.ci-heatmap-swatch {
+  position: relative;
+  padding: 0;
+  border: 0;
   border-radius: 2px;
   background: var(--bg-tertiary);
-  cursor: default;
 }
 
-.ci-heatmap-cell:hover {
+.ci-heatmap-cell {
+  height: 20px;
+  cursor: pointer;
+}
+
+/* The shade is a layer of its own, so it does not fade the outline. */
+.ci-heatmap-cell::before,
+.ci-heatmap-swatch::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--bar-fill);
+  opacity: var(--level, 0);
+}
+
+.ci-heatmap-cell:hover,
+.ci-heatmap-cell:focus-visible {
+  z-index: 1;
   outline: 2px solid var(--bar-fill);
+  outline-offset: 1px;
+  box-shadow: none;
+}
+
+/* Specific enough to beat Bootstrap, which hides the outline after a mouse click. */
+.ci-heatmap .ci-heatmap-cell[aria-selected="true"] {
+  z-index: 1;
+  outline: 2px solid var(--text-primary);
   outline-offset: 1px;
 }
 
-.ci-heatmap-cell:not([data-clicks='0']) {
-  background: var(--bar-fill);
+.ci-heatmap-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.375rem 1rem;
+  margin-top: 0.75rem;
+}
+
+.ci-heatmap-readout {
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.ci-heatmap-readout.on {
+  font-weight: 600;
+  color: var(--text-primary);
 }
 
 .ci-heatmap-legend {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  justify-content: flex-end;
   gap: 0.375rem;
-  margin-top: 0.75rem;
+  margin-left: auto;
   font-size: 0.6875rem;
   color: var(--text-muted);
 }
@@ -63,12 +106,6 @@
 .ci-heatmap-swatch {
   width: 12px;
   height: 12px;
-  border-radius: 3px;
-  background: var(--bg-tertiary);
-}
-
-.ci-heatmap-swatch.filled {
-  background: var(--bar-fill);
 }
 
 /* Bar list of sources. */

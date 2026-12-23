@@ -271,6 +271,40 @@ const Dashboard: React.FC = () => {
   const moreRoutes = blockedRouteCount - blockedRoutes.length;
   const moreDomains = unverifiedDomainCount - attentionDomains.length;
 
+  const attention = blockedRouteCount + unverifiedDomainCount > 0 && (
+    <section className="db-attention" aria-label="Needs attention">
+      <h3 className="db-attention-title">
+        <AlertTriangle size={14} aria-hidden="true" />
+        Needs Attention
+      </h3>
+      <ul>
+        {blockedRoutes.map((route) => (
+          <li key={route.id}>
+            <Link to={`/routes/${encodeURIComponent(route.id)}`}>
+              <span className="status-label bad"><Ban size={12} aria-hidden="true" />Blocked</span>
+              <span className="address" title={route.link}>{route.link}</span>
+              <ArrowUpRight size={14} aria-hidden="true" />
+            </Link>
+          </li>
+        ))}
+        {attentionDomains.map((domain) => (
+          <li key={domain.id}>
+            <Link to="/domains">
+              <span className={`status-label ${domain.verificationStatus === 'Failed' ? 'bad' : 'wait'}`}>
+                <ShieldAlert size={12} aria-hidden="true" />
+                {domain.verificationStatus}
+              </span>
+              <span className="address" title={domain.name}>{domain.name}</span>
+              <ArrowUpRight size={14} aria-hidden="true" />
+            </Link>
+          </li>
+        ))}
+        {moreRoutes > 0 && <li>+{moreRoutes} more blocked route(s)</li>}
+        {moreDomains > 0 && <li>+{moreDomains} more domain(s)</li>}
+      </ul>
+    </section>
+  );
+
   return (
     <div className="container">
       <PageTitle />
@@ -282,46 +316,9 @@ const Dashboard: React.FC = () => {
       </div>
 
       <div className={loading ? 'content-refreshing' : undefined} aria-busy={loading}>
-        {blockedRouteCount + unverifiedDomainCount > 0 && (
-          <section className="db-attention" aria-label="Needs attention">
-            <h3 className="db-attention-title">
-              <AlertTriangle size={14} aria-hidden="true" />
-              Needs Attention
-            </h3>
-            <ul>
-              {blockedRoutes.map((route) => (
-                <li key={route.id}>
-                  <Link to={`/routes/${encodeURIComponent(route.id)}`}>
-                    <span className="status-label bad"><Ban size={12} aria-hidden="true" />Blocked</span>
-                    <span className="address">{route.link}</span>
-                    <ArrowUpRight size={14} aria-hidden="true" />
-                  </Link>
-                </li>
-              ))}
-              {attentionDomains.map((domain) => (
-                <li key={domain.id}>
-                  <Link to="/domains">
-                    <span className={`status-label ${domain.verificationStatus === 'Failed' ? 'bad' : 'wait'}`}>
-                      <ShieldAlert size={12} aria-hidden="true" />
-                      {domain.verificationStatus}
-                    </span>
-                    <span className="address">{domain.name}</span>
-                    <ArrowUpRight size={14} aria-hidden="true" />
-                  </Link>
-                </li>
-              ))}
-              {moreRoutes > 0 && <li>+{moreRoutes} more blocked route(s)</li>}
-              {moreDomains > 0 && <li>+{moreDomains} more domain(s)</li>}
-            </ul>
-          </section>
-        )}
-
-        <ConversionsOffer conversions={conversions} canManage={canManageConversions} />
-
         <FiguresChart
-          lead={[{ metric: 'clicks', label: 'Clicks', value: total.toLocaleString(), children: change('totalClicks') }]}
-          leadExtra={currentWorkspaceId && <WorkspaceConversionStats conversions={conversions} periodLabel={periodLabel} />}
           row={[
+            { metric: 'clicks', label: 'Clicks', value: total.toLocaleString(), children: change('totalClicks') },
             {
               metric: 'sessions',
               label: 'Sessions',
@@ -351,14 +348,17 @@ const Dashboard: React.FC = () => {
               children: change('botClicks', true),
             },
           ]}
-          rowExtra={
+          side={
             <>
-              <Figure label="Sessions per click" value={`${percentOf(stats?.uniqueClicks ?? 0, 1)}%`}>
+              {currentWorkspaceId && <WorkspaceConversionStats conversions={conversions} periodLabel={periodLabel} />}
+              <ConversionsOffer conversions={conversions} canManage={canManageConversions} />
+              <Figure half label="Sessions per click" value={`${percentOf(stats?.uniqueClicks ?? 0, 1)}%`}>
                 <span className="figure-note">Share of clicks that start a session</span>
               </Figure>
-              <Figure label="Active Routes" value={stats?.activeRoutes ?? 0}>
+              <Figure half label="Active Routes" value={stats?.activeRoutes ?? 0}>
                 <span className="figure-note">{stats?.totalRoutes ?? 0} total routes</span>
               </Figure>
+              {attention}
             </>
           }
           daily={daily}

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Facebook,
   Ghost,
@@ -114,6 +114,91 @@ export function activityGrid(cells: ActivityCellDto[]): { grid: number[][]; max:
   return { grid, max };
 }
 
+/** The clicks of each hour of the week. Pointing at or selecting an hour shows its count below. */
+const HeatmapGrid: React.FC<{ grid: number[][]; max: number; tz: string }> = ({ grid, max, tz }) => {
+  const [pointed, setPointed] = useState<[number, number] | null>(null);
+  const [selected, setSelected] = useState<[number, number] | null>(null);
+  // The one cell Tab stops at; the arrow keys move it.
+  const [tabStop, setTabStop] = useState<[number, number]>([0, 0]);
+  const cells = useRef<Record<string, HTMLButtonElement | null>>({});
+
+  const describe = ([day, hour]: [number, number]) => {
+    const clicks = grid[day][hour];
+    return `${WEEKDAYS[day]} ${String(hour).padStart(2, '0')}:00 · ${clicks.toLocaleString()} click${clicks === 1 ? '' : 's'}`;
+  };
+  const is = (cell: [number, number] | null, day: number, hour: number) => cell?.[0] === day && cell[1] === hour;
+
+  const onKeyDown = (e: React.KeyboardEvent, day: number, hour: number) => {
+    const target: Record<string, [number, number]> = {
+      ArrowUp: [day - 1, hour],
+      ArrowDown: [day + 1, hour],
+      ArrowLeft: [day, hour - 1],
+      ArrowRight: [day, hour + 1],
+      Home: [day, 0],
+      End: [day, 23],
+    };
+    const next = target[e.key];
+    if (!next) return;
+    e.preventDefault();
+    cells.current[next.join()]?.focus();
+  };
+
+  const shown = pointed ?? selected;
+  return (
+    <>
+      <div className="ci-heatmap" role="grid" aria-label={`Clicks by weekday and hour, ${tz}`} onMouseLeave={() => setPointed(null)}>
+        <div className="ci-heatmap-row" role="row">
+          <span className="ci-heatmap-day" />
+          {grid[0].map((_, hour) => (
+            <span key={hour} className="ci-heatmap-hour" role="columnheader">
+              {hour % 3 === 0 ? hour : ''}
+            </span>
+          ))}
+        </div>
+        {grid.map((hours, day) => (
+          <div key={WEEKDAYS[day]} className="ci-heatmap-row" role="row">
+            <span className="ci-heatmap-day" role="rowheader">{WEEKDAYS[day]}</span>
+            {hours.map((clicks, hour) => (
+              <button
+                key={hour}
+                ref={(el) => { cells.current[`${day},${hour}`] = el; }}
+                type="button"
+                role="gridcell"
+                className="ci-heatmap-cell"
+                data-clicks={clicks}
+                aria-label={describe([day, hour])}
+                aria-selected={is(selected, day, hour)}
+                tabIndex={is(tabStop, day, hour) ? 0 : -1}
+                style={{ '--level': clicks > 0 ? 0.15 + 0.85 * (clicks / max) : 0 } as React.CSSProperties}
+                onMouseEnter={() => setPointed([day, hour])}
+                onFocus={() => {
+                  setTabStop([day, hour]);
+                  setPointed([day, hour]);
+                }}
+                onBlur={() => setPointed(null)}
+                onClick={() => setSelected(is(selected, day, hour) ? null : [day, hour])}
+                onKeyDown={(e) => onKeyDown(e, day, hour)}
+              />
+            ))}
+          </div>
+        ))}
+      </div>
+      <div className="ci-heatmap-foot">
+        <span className={`ci-heatmap-readout${shown ? ' on' : ''}`} data-testid="heatmap-readout">
+          {shown ? describe(shown) : 'Point at or select an hour to see its clicks'}
+        </span>
+        <span className="ci-heatmap-legend" aria-hidden="true">
+          <span>Less</span>
+          {[0, 0.25, 0.5, 0.75, 1].map((level) => (
+            <span key={level} className="ci-heatmap-swatch" style={{ '--level': level } as React.CSSProperties} />
+          ))}
+          <span>More</span>
+        </span>
+      </div>
+    </>
+  );
+};
+
 export const ActivityHeatmap: React.FC<{ scope: StatsScope; range: StatsRange; refreshKey?: number }> = ({
   scope,
   range,
@@ -139,42 +224,7 @@ export const ActivityHeatmap: React.FC<{ scope: StatsScope; range: StatsRange; r
     body = max === 0 ? (
       <Empty text="No clicks in this period" />
     ) : (
-      <>
-        <div className="ci-heatmap" role="table" aria-label={`Clicks by weekday and hour, ${data.tz}`}>
-          <div className="ci-heatmap-row" role="row">
-            <span className="ci-heatmap-day" />
-            {grid[0].map((_, hour) => (
-              <span key={hour} className="ci-heatmap-hour" role="columnheader">
-                {hour % 3 === 0 ? hour : ''}
-              </span>
-            ))}
-          </div>
-          {grid.map((hours, day) => (
-            <div key={WEEKDAYS[day]} className="ci-heatmap-row" role="row">
-              <span className="ci-heatmap-day" role="rowheader">{WEEKDAYS[day]}</span>
-              {hours.map((clicks, hour) => (
-                <span
-                  key={hour}
-                  role="cell"
-                  className="ci-heatmap-cell"
-                  data-clicks={clicks}
-                  title={`${WEEKDAYS[day]} ${String(hour).padStart(2, '0')}:00 · ${clicks.toLocaleString()} clicks`}
-                  style={clicks > 0 ? { opacity: 0.15 + 0.85 * (clicks / max) } : undefined}
-                />
-              ))}
-            </div>
-          ))}
-        </div>
-        <div className="ci-heatmap-legend" aria-hidden="true">
-          <span>Less</span>
-          <span className="ci-heatmap-swatch" />
-          <span className="ci-heatmap-swatch filled" style={{ opacity: 0.25 }} />
-          <span className="ci-heatmap-swatch filled" style={{ opacity: 0.5 }} />
-          <span className="ci-heatmap-swatch filled" style={{ opacity: 0.75 }} />
-          <span className="ci-heatmap-swatch filled" style={{ opacity: 1 }} />
-          <span>More</span>
-        </div>
-      </>
+      <HeatmapGrid grid={grid} max={max} tz={data.tz} />
     );
   }
   return (
