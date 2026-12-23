@@ -4,7 +4,7 @@
   max-width: 600px;
   min-height: 100vh;
   margin: 0 auto;
-  padding: 3rem 1.25rem;
+  padding: var(--space-2xl) 1.25rem;
   color: var(--text-primary);
 }
 
@@ -14,7 +14,7 @@ body:has(.frame) { background-color: var(--bg-secondary) !important; }
   display: flex;
   align-items: center;
   gap: 0.625rem;
-  padding-bottom: 0.875rem;
+  padding-bottom: var(--space-ms);
   border-bottom: 2px solid var(--rule-ink);
   font-size: 1.125rem;
   font-weight: 700;
@@ -23,10 +23,10 @@ body:has(.frame) { background-color: var(--bg-secondary) !important; }
 
 .frame-logo-dot { color: #f59e0b; }
 
-.frame-body { padding-top: 1.75rem; }
+.frame-body { padding-top: var(--space-lg); }
 
 .frame-body p {
-  margin: 0 0 1rem;
+  margin: 0 0 var(--space-md);
   font-size: 0.9375rem;
   color: var(--text-secondary);
 }
@@ -35,9 +35,9 @@ body:has(.frame) { background-color: var(--bg-secondary) !important; }
 .frame-body .field-hint { font-size: 0.875rem; color: var(--text-muted); }
 
 .frame-body h2,
-.frame-body h3 { margin: 1.5rem 0 0.5rem; }
+.frame-body h3 { margin: var(--space-lg) 0 var(--space-sm); }
 
-.frame-body li + li { margin-top: 0.375rem; }
+.frame-body li + li { margin-top: var(--space-xs); }
 
 .frame-body code { font-family: var(--font-family-mono); font-size: 0.875rem; color: var(--text-primary); }
 
@@ -45,25 +45,25 @@ body:has(.frame) { background-color: var(--bg-secondary) !important; }
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
-  margin: 1.5rem 0;
+  margin: var(--space-lg) 0;
 }
 
 /* Setup: where the user is, and moving between steps. */
 .frame-steps {
   display: flex;
   gap: 1.5rem;
-  margin: 1.25rem 0 0;
+  margin: var(--space-md) 0 0;
   padding: 0;
   list-style: none;
   font-size: 0.875rem;
   color: var(--text-muted);
 }
 
-.frame-body .frame-steps li { margin: 0; padding-bottom: 0.375rem; border-bottom: 3px solid transparent; }
+.frame-body .frame-steps li { margin: 0; padding-bottom: var(--space-sm); border-bottom: 3px solid transparent; }
 .frame-body .frame-steps [aria-current] { border-color: var(--bar-fill); font-weight: 600; color: var(--text-primary); }
 
 .frame-nav {
   justify-content: space-between;
-  padding-top: 1rem;
+  padding-top: var(--space-md);
   border-top: 1px solid var(--border-primary);
 }

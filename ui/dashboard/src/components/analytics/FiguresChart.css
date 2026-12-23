@@ -1,9 +1,8 @@
 /* Key figures as tabs on the chart they select. */
 .figures-chart {
-  margin-bottom: 1.75rem;
-  padding-top: 1rem;
+  margin-bottom: var(--space-xl);
+  padding-top: var(--space-md);
   border-top: 2px solid var(--rule-ink);
-  border-bottom: 1px solid var(--border-primary);
 }
 
 .figures-chart-main {
@@ -49,10 +48,12 @@
     grid-auto-flow: row;
   }
 
-  .figures-chart .figures-row .figure,
-  .figures-chart .figures-row button.figure[aria-pressed="true"] {
+  .figures-chart .figures { border-bottom: 1px solid var(--border-primary); }
+
+  .figures-chart .figures-row .figure {
     grid-column: auto;
-    border-bottom-color: var(--border-primary);
+    margin-top: -1px;
+    border-width: 1px 0 0 1px;
   }
   .figures-chart .figures-row .figure:first-child:nth-last-child(odd) { grid-column: 1 / -1; }
 }
@@ -63,7 +64,7 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 0.375rem 1rem;
-  padding: 0.75rem 0 0.25rem;
+  padding: var(--space-ms) 0 var(--space-xs);
 }
 
 .figures-chart-note {
@@ -75,7 +76,7 @@
 
 .figures-chart-body {
   height: 260px;
-  padding: 0.75rem 0;
+  padding: var(--space-sm) 0 0;
 }
 
 .chart-summary {
@@ -145,21 +146,22 @@
   }
 }
 
+/* As in .figures, each figure draws its top and left rule and the outer ones are
+   clipped, so lines run only between figures. */
 .figures-side {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-content: start;
   min-width: 0;
+  overflow: hidden;
   border-left: 1px solid var(--border-primary);
 }
 
 .figures-side > * { grid-column: 1 / -1; }
 
 .figures-side > .figure {
-  margin: 0;
-  padding-block: 0.75rem;
-  border: 0 solid var(--border-primary);
-  border-bottom-width: 1px;
+  margin: -1px 0 0;
+  border-left: 0;
 }
 
 .figures-side > .figure > .figure-value { font-size: 1.5rem; }
@@ -167,7 +169,8 @@
 .figures-side > .figure.half { grid-column: auto; }
 .figures-side > .figure.half > .figure-value { font-size: 1.125rem; }
 
-.figures-side > .db-conversions-offer { margin: 0.75rem 0 0.75rem 0.875rem; }
+.figures-side > .db-attention { margin-top: var(--space-sm); }
+.figures-side > .db-conversions-offer { margin: var(--space-sm) 0 0 0.875rem; }
 
 @media (max-width: 1300px) {
   .with-side { grid-template-columns: minmax(0, 1fr); }
@@ -175,6 +178,7 @@
 
   .figures-side {
     grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    margin-top: var(--space-sm);
     border-top: 1px solid var(--border-primary);
     border-left: 0;
   }
@@ -182,15 +186,18 @@
   .figures-side > .figure,
   .figures-side > .figure.half {
     grid-column: auto;
-    border-bottom: 0;
+    margin-left: -1px;
+    border-left: 1px solid var(--border-primary);
   }
 
-  .figures-side > .figure + .figure { border-left-width: 1px; }
+  .figures-side > .db-conversions-offer { margin-left: 0; }
 }
 
 @media (max-width: 767px) {
+  .figures-chart { margin-bottom: var(--space-lg); }
+
   .figures-side { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .figures-side > .figure { border-bottom: 1px solid var(--border-primary); }
+  .figures-side > .figure:nth-child(odd):not(:has(+ .figure)) { grid-column: 1 / -1; }
   .figures-side > .figure > .figure-value { font-size: 1.25rem; }
 
   .figures-chart-body { height: 210px; }

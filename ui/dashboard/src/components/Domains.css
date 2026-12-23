@@ -1,8 +1,9 @@
 /* Domains page: a domain's row and its DNS records. */
 .dom-item {
-  padding: 0.75rem 0;
-  border-bottom: 1px solid var(--border-primary);
+  padding: var(--space-ms) 0;
 }
+
+.dom-item + .dom-item { border-top: 1px solid var(--border-primary); }
 
 .dom-dns-toggle {
   display: inline-flex;
@@ -22,8 +23,8 @@
 .dom-dns-toggle:hover { color: var(--text-primary); text-decoration: underline; }
 
 .dom-dns {
-  margin-top: 0.5rem;
-  padding: 0.25rem 0.875rem 0.75rem;
+  margin-top: var(--space-sm);
+  padding: var(--space-ms) 0.875rem;
   border-left: 3px solid var(--border-secondary);
   background: var(--bg-primary);
 }
@@ -39,13 +40,13 @@
 
 .dom-dns .ledger-detail { display: block; }
 
-.dom-row { padding: 0; border: 0; }
+.ledger-row.dom-row { min-height: 0; padding: 0; }
 
 .dom-dns .field-hint { margin-top: 0.5rem; max-width: 90ch; }
 
 .dom-steps {
-  margin: 1.25rem 0 0;
-  padding: 1rem 0 0;
+  margin: var(--space-md) 0 0;
+  padding: var(--space-md) 0 0;
   border-top: 1px solid var(--border-primary);
 }
 
@@ -58,7 +59,7 @@
 
 .dom-steps code { font-weight: 600; color: var(--text-primary); }
 
-.dom-steps li + li { margin-top: 0.375rem; }
+.dom-steps li + li { margin-top: var(--space-xs); }
 
 @media (max-width: 767px) {
   .dom-dns .ledger-table td { text-align: left; }

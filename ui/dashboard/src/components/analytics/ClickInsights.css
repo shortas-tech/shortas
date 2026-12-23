@@ -108,11 +108,12 @@
   height: 12px;
 }
 
-/* Bar list of sources. */
+/* Bar list: the bars guide the eye, so no lines between rows. */
 .ci-bars {
   container-type: inline-size;
   display: flex;
   flex-direction: column;
+  padding-top: var(--space-xs);
 }
 
 .ci-bar-row {
@@ -120,9 +121,8 @@
   grid-template-columns: 18px minmax(6rem, 1.4fr) 2fr 4rem 2.75rem;
   gap: 0.625rem;
   align-items: center;
-  min-height: 34px;
-  padding: 0.25rem 0;
-  border-bottom: 1px solid var(--border-primary);
+  min-height: var(--row-bar);
+  padding: var(--space-xs) 0;
   font-size: 0.8125rem;
 }
 

@@ -3,7 +3,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem;
-  padding: 1rem 0 0.5rem;
+  padding: var(--space-md) 0 var(--space-sm);
 }
 
 .theme-option {
@@ -52,8 +52,8 @@ a.account-link:hover .ledger-name { text-decoration: underline; }
 .plan-table .num { vertical-align: top; }
 .plan-feature { font-weight: 600; }
 
-.plan-footnotes { padding-top: 0.75rem; }
-.plan-footnotes p { margin: 0 0 0.75rem; font-size: 0.875rem; color: var(--text-secondary); }
+.plan-footnotes { padding-top: var(--space-md); }
+.plan-footnotes p { margin: 0 0 var(--space-ms); font-size: 0.875rem; color: var(--text-secondary); }
 
 .plan-billing-actions {
   display: flex;

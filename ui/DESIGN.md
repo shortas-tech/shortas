@@ -112,6 +112,23 @@ more compact: rules and rows on the page's own background instead of cards.
 - Forms and pages of text are 820px wide (`.page-narrow`). Pages outside the app
   shell use the `PageFrame` component.
 
+Lines and vertical spacing, the same on every page:
+
+- One line per boundary. A 2px `--rule-ink` line opens a section, 1px
+  `--border-secondary` goes under column names and view tabs, and 1px
+  `--border-primary` goes between rows. A 3px coloured edge marks a panel.
+- Rows draw a line above themselves, only after another row, so no list, table
+  or section ends with one. Space closes a section.
+- A heading has no line when column names follow it. Bar lists have no lines:
+  the bars guide the eye.
+- Closed sections of a form have a thin line; an open one has the heavy line.
+- Vertical gaps use only `--space-2xs` to `--space-2xl` (2, 4, 8, 12, 16, 24, 32
+  and 48px). Sections are 32px apart, 24px on phones. The page header and the
+  toolbar are 16px from what follows.
+- Rows have a least height: `--row-bar` 32px for bars, `--row-compact` 36px for
+  one line of text, `--row-head` 44px for section headings and switches, and
+  `--row-detail` 52px for two lines or actions.
+
 Shared classes, all in `DesignSystem.css`:
 
 - `.figures`: key figures, a leading row and a compact one. A figure that
@@ -121,7 +138,7 @@ Shared classes, all in `DesignSystem.css`:
   phones; give the table, rows and cells their `role`, because that layout
   removes them for screen readers.
 - `.ledger-rows` and `.ledger-row`: lists whose rows hold a name, details and
-  actions.
+  actions. Add `.compact` when each row is one line.
 - `.status-label` with `good`, `wait`, `bad` or `info`: a status, always a word.
 - `.ledger-tabs`, `.option-btn` and `.range-group`: views, choices and periods.
 - `.field`, `.field-label`, `.field-hint` and `.field-error`: form fields.

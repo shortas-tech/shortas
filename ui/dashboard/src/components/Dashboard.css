@@ -1,6 +1,6 @@
 /* What needs attention, beside the chart. */
 .db-attention {
-  padding: 0.75rem 0.875rem;
+  padding: var(--space-ms) 0.875rem;
   border-left: 3px solid var(--warning-500);
   background: var(--color-warning-light);
   font-size: 0.8125rem;
@@ -10,7 +10,7 @@
   display: flex;
   align-items: center;
   gap: 0.375rem;
-  margin: 0 0 0.25rem;
+  margin: 0 0 var(--space-xs);
   font-size: 0.8125rem;
   font-weight: 700;
   color: var(--ink-warning);

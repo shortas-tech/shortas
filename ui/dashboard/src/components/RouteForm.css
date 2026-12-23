@@ -1,5 +1,5 @@
 /* Route form: one ruled column, with a save bar that stays in view. */
-.rf-form .page-title-section { margin-bottom: 1rem; }
+.rf-form .page-title-section { margin-bottom: var(--space-md); }
 
 .rf-save-error {
   display: flex;
@@ -14,7 +14,7 @@
   display: flex;
   flex-direction: column;
   gap: 1rem;
-  padding: 1rem 0 1.5rem;
+  padding: var(--space-md) 0 var(--space-lg);
 }
 
 .rf-input-with-action {
@@ -45,13 +45,15 @@
   color: var(--text-primary);
 }
 
-.rf-section { border-top: 2px solid var(--rule-ink); }
+/* A closed section is one light row; an open one starts like any section. */
+.rf-section { border-top: 1px solid var(--border-primary); }
+.rf-section[open] { border-top: 2px solid var(--rule-ink); }
 
 .rf-section summary {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  min-height: 48px;
+  min-height: var(--row-head);
   list-style: none;
   cursor: pointer;
 }
@@ -85,16 +87,13 @@
 
 .rf-section[open] .rf-chevron { transform: rotate(90deg); }
 
-.rf-switches .switch-row {
-  padding: 0.625rem 0;
-  border-top: 1px solid var(--border-primary);
-}
+.rf-switches > * + .switch-row { border-top: 1px solid var(--border-primary); }
 
 .rf-preview-fields {
   display: flex;
   flex-direction: column;
-  gap: 0.875rem;
-  margin-bottom: 1rem;
+  gap: var(--space-ms);
+  margin-bottom: var(--space-md);
   padding-left: 0.875rem;
   border-left: 2px solid var(--border-secondary);
 }

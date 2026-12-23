@@ -14,7 +14,7 @@
   align-items: flex-start;
   flex-wrap: wrap;
   gap: 0.5rem;
-  padding: 0.625rem;
+  padding: var(--space-sm) 0.625rem;
   background: var(--bg-primary);
 }
 
@@ -45,17 +45,18 @@
 }
 
 .ce-block-body {
-  padding: 0.625rem;
+  padding: var(--space-sm) 0.625rem;
   border-top: 1px solid var(--border-primary);
 }
 
 /* Rule row: type, operator, value. */
-.ce-rules { margin: 0.25rem 0 0.625rem; }
+.ce-rules { margin: var(--space-xs) 0 var(--space-ms); }
 
 .ce-rule-row-wrap {
-  padding: 0.5rem 0;
-  border-bottom: 1px solid var(--border-primary);
+  padding: var(--space-sm) 0;
 }
+
+.ce-rule-row-wrap + .ce-rule-row-wrap { border-top: 1px solid var(--border-primary); }
 
 .ce-rule-row {
   display: grid;
