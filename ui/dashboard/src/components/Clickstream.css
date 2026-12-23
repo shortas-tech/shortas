@@ -1,0 +1,93 @@
+/* Clickstream: one event per row, related values sharing a cell. */
+.cs-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.good .cs-live-dot { animation: cs-pulse 1.5s ease-in-out infinite; }
+
+@keyframes cs-pulse {
+  50% { opacity: 0.35; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .good .cs-live-dot { animation: none; }
+}
+
+.cs-search { min-width: min(280px, 100%); }
+
+.cs-clear-btn {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: var(--control-height);
+  height: 100%;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.search-box .cs-clear-btn svg { position: static; transform: none; vertical-align: middle; }
+
+.cs-table { table-layout: fixed; }
+.cs-table td { vertical-align: top; }
+.cs-table .cs-time { width: 92px; }
+.cs-table .cs-route { width: 36%; }
+.cs-table .cs-type { width: 92px; }
+
+.cs-time { color: var(--text-muted); }
+
+.cs-route .address,
+.cs-place .address { overflow-wrap: anywhere; color: var(--text-muted); }
+
+.cs-route > .address { word-break: break-all; }
+
+.cs-route-name { margin-right: 0.5rem; font-weight: 600; }
+
+.cs-line {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.cs-line svg { flex-shrink: 0; color: var(--text-muted); }
+
+.cs-sub { color: var(--text-muted); }
+.cs-line + .cs-sub:not(.cs-line) { padding-left: 1.25rem; }
+
+.cs-types { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+
+.cs-bot td { background: var(--color-warning-light); }
+
+/* Phones: name and time first, then the rest in two columns. */
+@media (max-width: 767px) {
+  .cs-table,
+  .cs-table tbody { display: block; }
+
+  .cs-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .cs-table tbody tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.25rem 0.75rem;
+    padding: 0.625rem 0;
+    border-bottom: 1px solid var(--border-primary);
+  }
+
+  .cs-table tbody td { padding: 0; border: 0; min-width: 0; }
+  .cs-table td.cs-route { grid-area: 1 / 1 / 2 / 3; width: auto; }
+  .cs-table td.cs-time { grid-area: 1 / 2; justify-self: end; width: auto; }
+  .cs-table td.cs-type { grid-area: 3 / 2; width: auto; }
+  .cs-route > :first-child { padding-right: 5rem; }
+  .cs-table tr.cs-bot { background: var(--color-warning-light); }
+  .cs-table .cs-bot td { background: none; }
+}

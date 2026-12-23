@@ -1,4 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import './AlertContext.css';
+import { useDialogFocus } from '../hooks/useDialogFocus';
 
 export interface ConfirmOptions {
   confirmLabel?: string;
@@ -108,6 +110,9 @@ export function AlertProvider({ children }: AlertProviderProps) {
     setState(null);
   }, [state?.type]);
 
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(dialogRef, !!state);
+
   const value: AlertContextValue = { showAlert, showConfirm, showToast };
 
   useEffect(() => {
@@ -118,6 +123,8 @@ export function AlertProvider({ children }: AlertProviderProps) {
         e.preventDefault();
         e.stopImmediatePropagation();
       } else if (e.key === 'Enter' && !e.shiftKey) {
+        // A focused button of the dialog (Cancel, for one) does its own thing.
+        if (e.target instanceof HTMLButtonElement && e.target.closest('.alert-msgbox')) return;
         handleConfirm();
         e.preventDefault();
         e.stopImmediatePropagation();
@@ -132,51 +139,6 @@ export function AlertProvider({ children }: AlertProviderProps) {
       {children}
       {state && (
         <>
-          <style>{`
-            .alert-msgbox-overlay {
-              position: fixed;
-              inset: 0;
-              background: var(--theme-bg-overlay, rgba(0,0,0,0.5));
-              backdrop-filter: blur(4px);
-              -webkit-backdrop-filter: blur(4px);
-              display: flex;
-              align-items: center;
-              justify-content: center;
-              z-index: 1050;
-              padding: 1rem;
-              animation: fadeIn 0.14s ease-out;
-            }
-            .alert-msgbox {
-              background: var(--theme-bg-elevated, #fff);
-              border: 1px solid var(--theme-border-primary, #e4e4e7);
-              border-radius: var(--radius-2xl, 16px);
-              box-shadow: var(--theme-shadow-2xl, 0 24px 48px rgba(0,0,0,0.18));
-              max-width: 400px;
-              width: 100%;
-              overflow: hidden;
-              animation: scaleIn 0.16s cubic-bezier(0.16, 1, 0.3, 1);
-            }
-            .alert-msgbox-header {
-              padding: 0.75rem 1rem;
-              border-bottom: 1px solid var(--theme-border-primary, #e4e4e7);
-              font-size: 0.9375rem;
-              font-weight: 600;
-              color: var(--theme-text-primary, #09090b);
-            }
-            .alert-msgbox-body {
-              padding: 0.75rem 1rem;
-              font-size: 0.875rem;
-              color: var(--theme-text-secondary, #3f3f46);
-              line-height: 1.45;
-            }
-            .alert-msgbox-footer {
-              padding: 0.5rem 1rem 0.75rem;
-              display: flex;
-              gap: 0.5rem;
-              justify-content: flex-end;
-            }
-            .alert-msgbox-footer .btn { font-size: 0.8125rem; padding: 0.375rem 0.75rem; }
-          `}</style>
           <div
             className="alert-msgbox-overlay"
             onClick={state.type === 'alert' ? handleClose : undefined}
@@ -184,7 +146,7 @@ export function AlertProvider({ children }: AlertProviderProps) {
             aria-modal="true"
             aria-labelledby="alert-dialog-title"
           >
-            <div className="alert-msgbox" onClick={(e) => e.stopPropagation()}>
+            <div ref={dialogRef} tabIndex={-1} className="alert-msgbox" onClick={(e) => e.stopPropagation()}>
               <div id="alert-dialog-title" className="alert-msgbox-header">
                 {state.title}
               </div>
@@ -212,83 +174,6 @@ export function AlertProvider({ children }: AlertProviderProps) {
       {/* Toast notifications */}
       {toasts.length > 0 && (
         <>
-          <style>{`
-            .toast-container {
-              position: fixed;
-              top: 1rem;
-              right: 1rem;
-              z-index: 1060;
-              display: flex;
-              flex-direction: column;
-              gap: 0.5rem;
-              pointer-events: none;
-            }
-            .toast {
-              display: flex;
-              align-items: center;
-              gap: 0.75rem;
-              padding: 0.75rem 1rem;
-              background: var(--theme-bg-elevated, #fff);
-              border: 1px solid var(--theme-border-primary, #e2e8f0);
-              border-left-width: 3px;
-              border-radius: var(--radius-lg, 8px);
-              box-shadow: var(--theme-shadow-lg, 0 10px 24px rgba(0, 0, 0, 0.12));
-              min-width: 280px;
-              max-width: 400px;
-              pointer-events: auto;
-              animation: toast-slide-in 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-            }
-            .toast-success { border-left-color: #16a34a; }
-            .toast-error { border-left-color: #dc2626; }
-            .toast-warning { border-left-color: #f59e0b; }
-            .toast-info { border-left-color: #3b82f6; }
-            @keyframes toast-slide-in {
-              from {
-                opacity: 0;
-                transform: translateX(1rem);
-              }
-              to {
-                opacity: 1;
-                transform: translateX(0);
-              }
-            }
-            .toast-icon {
-              width: 20px;
-              height: 20px;
-              flex-shrink: 0;
-              display: flex;
-              align-items: center;
-              justify-content: center;
-            }
-            .toast-success .toast-icon { color: #16a34a; }
-            .toast-error .toast-icon { color: #dc2626; }
-            .toast-warning .toast-icon { color: #ca8a04; }
-            .toast-info .toast-icon { color: #2563eb; }
-            .toast-message {
-              flex: 1;
-              font-size: 0.875rem;
-              color: var(--theme-text-primary, #09090b);
-              line-height: 1.4;
-            }
-            .toast-close {
-              width: 24px;
-              height: 24px;
-              display: flex;
-              align-items: center;
-              justify-content: center;
-              border: none;
-              background: transparent;
-              color: var(--theme-text-muted, #a1a1aa);
-              cursor: pointer;
-              border-radius: var(--radius-sm, 4px);
-              flex-shrink: 0;
-              transition: all 0.15s;
-            }
-            .toast-close:hover {
-              background: var(--theme-bg-tertiary, #f4f4f5);
-              color: var(--theme-text-primary, #09090b);
-            }
-          `}</style>
           <div className="toast-container">
             {toasts.map((toast) => (
               <div key={toast.id} className={`toast show toast-${toast.variant}`}>

@@ -1,69 +1,14 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Briefcase, CheckCircle, Mail } from 'lucide-react';
 import { apiService, InvitationPreviewDto } from '../services/api';
 import { login } from '../config/auth';
 import LoadingSpinner from './LoadingSpinner';
-import Logo from './Logo';
+import PageFrame from './PageFrame';
 import './DesignSystem.css';
 
 interface InviteAcceptProps {
   authenticated: boolean;
 }
-
-const pageStyles = `
-.invite-page {
-  min-height: 100vh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 1.5rem;
-  background: var(--bg-primary);
-}
-
-.invite-card {
-  max-width: 420px;
-  width: 100%;
-  background: var(--bg-secondary);
-  border: 1px solid var(--border-primary);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-md);
-  padding: 2rem;
-  text-align: center;
-}
-
-.invite-logo {
-  display: flex;
-  justify-content: center;
-  margin-bottom: 1.5rem;
-}
-
-.invite-icon {
-  width: 48px;
-  height: 48px;
-  margin: 0 auto 1rem;
-  border-radius: 50%;
-  background: var(--color-primary-light);
-  color: var(--color-primary);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.invite-title {
-  font-size: 1.125rem;
-  font-weight: 600;
-  margin-bottom: 0.5rem;
-  color: var(--text-primary);
-}
-
-.invite-desc {
-  font-size: 0.875rem;
-  color: var(--text-secondary);
-  line-height: 1.5;
-  margin-bottom: 1.5rem;
-}
-`;
 
 const InviteAccept: React.FC<InviteAcceptProps> = ({ authenticated }) => {
   const { token } = useParams<{ token: string }>();
@@ -128,53 +73,41 @@ const InviteAccept: React.FC<InviteAcceptProps> = ({ authenticated }) => {
 
   const roleLabel = (role?: string) => (role === 'Member' ? 'User' : role || 'User');
 
+  if (loading) {
+    return <PageFrame><LoadingSpinner message="Loading invitation..." /></PageFrame>;
+  }
+  if (error) {
+    return (
+      <PageFrame title={canRetry ? 'Couldn\'t load invitation' : 'Invitation unavailable'}>
+        <p>{error}</p>
+        {canRetry && (
+          <button type="button" className="btn btn-outline" onClick={loadPreview}>
+            Try again
+          </button>
+        )}
+      </PageFrame>
+    );
+  }
+  if (accepted) {
+    return <PageFrame title="You're in!"><p role="status">Taking you to your workspaces...</p></PageFrame>;
+  }
+  if (!preview) return <PageFrame>{null}</PageFrame>;
   return (
-    <div className="invite-page">
-      <style>{pageStyles}</style>
-      <div className="invite-card">
-        <div className="invite-logo"><Logo size={28} /></div>
-
-        {loading ? (
-          <LoadingSpinner message="Loading invitation..." />
-        ) : error ? (
-          <>
-            <div className="invite-icon"><Mail size={22} /></div>
-            <div className="invite-title">{canRetry ? 'Couldn\'t load invitation' : 'Invitation unavailable'}</div>
-            <div className="invite-desc">{error}</div>
-            {canRetry && (
-              <button className="btn btn-outline" onClick={loadPreview}>
-                Try again
-              </button>
-            )}
-          </>
-        ) : accepted ? (
-          <>
-            <div className="invite-icon"><CheckCircle size={22} /></div>
-            <div className="invite-title">You're in!</div>
-            <div className="invite-desc">Taking you to your workspaces...</div>
-          </>
-        ) : preview ? (
-          <>
-            <div className="invite-icon"><Briefcase size={22} /></div>
-            <div className="invite-title">Join "{preview.workspaceName}"</div>
-            <div className="invite-desc">
-              {preview.inviterName} invited <strong>{preview.invitedEmail}</strong> to join as{' '}
-              <strong>{roleLabel(preview.role)}</strong>.
-            </div>
-
-            {authenticated ? (
-              <button className="btn btn-primary" onClick={handleAccept} disabled={accepting}>
-                {accepting ? 'Accepting...' : 'Accept invitation'}
-              </button>
-            ) : (
-              <button className="btn btn-primary" onClick={handleLogin}>
-                Log in or sign up to accept
-              </button>
-            )}
-          </>
-        ) : null}
-      </div>
-    </div>
+    <PageFrame title={`Join "${preview.workspaceName}"`}>
+      <p>
+        {preview.inviterName} invited <strong>{preview.invitedEmail}</strong> to join as{' '}
+        <strong>{roleLabel(preview.role)}</strong>.
+      </p>
+      {authenticated ? (
+        <button type="button" className="btn btn-primary" onClick={handleAccept} disabled={accepting}>
+          {accepting ? 'Accepting...' : 'Accept invitation'}
+        </button>
+      ) : (
+        <button type="button" className="btn btn-primary" onClick={handleLogin}>
+          Log in or sign up to accept
+        </button>
+      )}
+    </PageFrame>
   );
 };
 

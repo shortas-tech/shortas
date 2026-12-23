@@ -26,11 +26,16 @@ import {
   TimeToConvertBucket,
 } from '../../services/api';
 import { getCountryDisplayName as countryName } from '../../utils/countries';
+import Change from '../analytics/Change';
+import { Figure } from '../analytics/FiguresChart';
 import Dropdown from '../Dropdown';
+import LedgerSection, { LoadError } from '../LedgerSection';
+import RangeGroup from '../RangeGroup';
 import LoadingSpinner from '../LoadingSpinner';
 import RefreshButton from '../RefreshButton';
 import WorldMap from '../WorldMap';
 import {
+  ChangeModifier,
   currencyFigures,
   formatChange,
   formatDuration,
@@ -63,26 +68,16 @@ interface Data {
 type Segment = Pick<ConversionStatsParams, 'routeId' | 'country' | 'device' | 'browser'>;
 type Options = Record<keyof Segment, string[]>;
 
-const SERIES = 'var(--primary-500)';
+const SERIES = 'var(--bar-fill)';
 const AXIS = { stroke: 'var(--text-muted)', fontSize: 11, tickLine: false, axisLine: false } as const;
 
 const Empty: React.FC<{ children?: React.ReactNode }> = ({ children }) => (
-  <div className="cva-empty">{children ?? 'No conversions in this period.'}</div>
+  <div className="ledger-empty">{children ?? 'No conversions in this period.'}</div>
 );
 
-const Card: React.FC<{ title: string; desc?: React.ReactNode; children: React.ReactNode; className?: string }> = ({
-  title,
-  desc,
-  children,
-  className,
-}) => (
-  <section className={`chart-card cva-card ${className ?? ''}`} aria-label={title}>
-    <div className="chart-header">
-      <h3 className="chart-title">{title}</h3>
-      {desc && <p className="chart-desc">{desc}</p>}
-    </div>
-    {children}
-  </section>
+/** A section of the page; the title also names it for screen readers. */
+const Section: React.FC<{ title: string; summary?: React.ReactNode; children: React.ReactNode }> = (props) => (
+  <LedgerSection {...props} label={props.title} />
 );
 
 const ChartTooltip = ({ active, payload, label, format }: any) => {
@@ -90,39 +85,29 @@ const ChartTooltip = ({ active, payload, label, format }: any) => {
   const rows = payload.filter((p: any) => p.value != null);
   if (!rows.length) return null;
   return (
-    <div className="db-tooltip">
-      <div className="db-tooltip-label">{label}</div>
-      <div className="db-tooltip-row">
-        <span className="db-tooltip-name">{rows[0].name}</span>
-        <span className="db-tooltip-value">{format(rows[0].value)}</span>
+    <div className="chart-tooltip">
+      <div className="chart-tooltip-label">{label}</div>
+      <div className="chart-tooltip-row">
+        <span className="chart-tooltip-name">{rows[0].name}</span>
+        <span className="chart-tooltip-value">{format(rows[0].value)}</span>
       </div>
-      {rows[0].payload?.incomplete && <div className="db-tooltip-label">Clicks can still convert</div>}
+      {rows[0].payload?.incomplete && <div className="chart-tooltip-label">Clicks can still convert</div>}
     </div>
   );
 };
 
 // ---------------------------------------------------------------------------
 
-const Tile: React.FC<{ label: string; value: string; change?: { text: string; mod: string }; note?: string }> = ({
+const Tile: React.FC<{ label: string; value: string; change?: { text: string; mod: ChangeModifier }; note?: string }> = ({
   label,
   value,
   change,
   note,
 }) => (
-  <div className="stats-card cva-tile">
-    <div className="stats-content">
-      <div className="stats-value">{value}</div>
-      <div className="stats-label">{label}</div>
-      {change && (
-        <div className={`stats-change ${change.mod}`}>
-          {change.mod === 'positive' && <ArrowUp size={12} aria-hidden />}
-          {change.mod === 'negative' && <ArrowDown size={12} aria-hidden />}
-          {change.text}
-        </div>
-      )}
-      {note && <div className="cva-tile-note">{note}</div>}
-    </div>
-  </div>
+  <Figure label={label} value={value}>
+    {change && <Change {...change} />}
+    {note && <span className="figure-note">{note}</span>}
+  </Figure>
 );
 
 const KeyFigures: React.FC<{ summary: ConversionSummary; currency: string; days: number }> = ({ summary, currency, days }) => {
@@ -134,22 +119,35 @@ const KeyFigures: React.FC<{ summary: ConversionSummary; currency: string; days:
     c == null ? undefined : formatChange(c, hadPrevious ? p ?? 0 : null, `${days}d`);
   const num = (v: string | null | undefined) => (v == null ? null : Number(v));
   return (
-    <div className="stats-grid cva-tiles">
-      <Tile label="Conversions" value={current.conversions.toLocaleString()} change={change(current.conversions, previous.conversions)} />
-      <Tile
-        label="Conversion rate"
-        value={formatRate(current.rate)}
-        change={change(current.rate, previous.rate)}
-        note={current.rate == null ? 'No trackable clicks in this period' : `${current.convertingClicks.toLocaleString()} of ${current.clicks.toLocaleString()} clicks`}
-      />
-      <Tile label={`Net revenue (${currency})`} value={formatMoney(cur?.netRevenue ?? '0', currency)} change={change(num(cur?.netRevenue ?? '0'), num(prev?.netRevenue ?? '0'))} />
-      <Tile label="Average value" value={formatMoney(cur?.averageValue, currency)} change={change(num(cur?.averageValue), num(prev?.averageValue))} />
-      <Tile label="Revenue per click" value={formatMoney(cur?.revenuePerClick, currency)} change={change(num(cur?.revenuePerClick), num(prev?.revenuePerClick))} />
+    <div className="figures">
+      <div className="figures-lead">
+        <Tile label="Conversions" value={current.conversions.toLocaleString()} change={change(current.conversions, previous.conversions)} />
+        <Tile label={`Net revenue (${currency})`} value={formatMoney(cur?.netRevenue ?? '0', currency)} change={change(num(cur?.netRevenue ?? '0'), num(prev?.netRevenue ?? '0'))} />
+      </div>
+      <div className="figures-row">
+        <Tile
+          label="Conversion rate"
+          value={formatRate(current.rate)}
+          change={change(current.rate, previous.rate)}
+          note={current.rate == null ? 'No trackable clicks in this period' : `${current.convertingClicks.toLocaleString()} of ${current.clicks.toLocaleString()} clicks`}
+        />
+        <Tile label="Average value" value={formatMoney(cur?.averageValue, currency)} change={change(num(cur?.averageValue), num(prev?.averageValue))} />
+        <Tile label="Revenue per click" value={formatMoney(cur?.revenuePerClick, currency)} change={change(num(cur?.revenuePerClick), num(prev?.revenuePerClick))} />
+      </div>
     </div>
   );
 };
 
 // ---------------------------------------------------------------------------
+
+/** One trend with its own scale. */
+const Plot: React.FC<{ title: string; summary: React.ReactNode; children: React.ReactNode }> = ({ title, summary, children }) => (
+  <section className="cva-plot" aria-label={title}>
+    <h4 className="field-label">{title}</h4>
+    <p className="field-hint">{summary}</p>
+    {children}
+  </section>
+);
 
 const Trends: React.FC<{ series: ConversionTimeseries; currency: string }> = ({ series, currency }) => {
   const data = useMemo(() => {
@@ -174,17 +172,21 @@ const Trends: React.FC<{ series: ConversionTimeseries; currency: string }> = ({ 
     const i = props.index ?? 0;
     const has = (j: number) => data[j] != null && data[j][key] != null;
     if (!has(i) || has(i - 1) || has(i + 1) || props.cx == null || props.cy == null) return <g key={`${String(key)}-${i}`} />;
-    return <circle key={`${String(key)}-${i}`} cx={props.cx} cy={props.cy} r={4} fill={SERIES} stroke="var(--bg-primary)" strokeWidth={2} />;
+    return <circle key={`${String(key)}-${i}`} cx={props.cx} cy={props.cy} r={4} fill={SERIES} stroke="var(--bg-secondary)" strokeWidth={2} />;
   };
   const xAxis = <XAxis dataKey="label" {...AXIS} interval="preserveStartEnd" minTickGap={16} />;
   const grid = <CartesianGrid strokeDasharray="3 3" stroke="var(--border-secondary)" vertical={false} />;
 
   return (
+    <LedgerSection
+      title="Trends"
+      summary={`${data[0]?.label ?? ''} – ${data[data.length - 1]?.label ?? ''}`}
+    >
     <div className="cva-trends">
-      <Card title="Conversions" desc="Final-step events, by the day they happened">
+      <Plot title="Conversions" summary="Final-step events, by the day they happened">
         <div className="cva-chart">
           <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={data} syncId="cva-trends">
+            <LineChart data={data} margin={{ top: 5, right: 18 }} syncId="cva-trends">
               {grid}
               {xAxis}
               <YAxis {...AXIS} width={40} allowDecimals={false} />
@@ -193,10 +195,10 @@ const Trends: React.FC<{ series: ConversionTimeseries; currency: string }> = ({ 
             </LineChart>
           </ResponsiveContainer>
         </div>
-      </Card>
-      <Card
+      </Plot>
+      <Plot
         title="Conversion rate"
-        desc={
+        summary={
           anyIncomplete
             ? `By the day of the click. Dotted from ${shortDate(series.incompleteFrom)}: those clicks can still convert.`
             : 'By the day of the click'
@@ -204,7 +206,7 @@ const Trends: React.FC<{ series: ConversionTimeseries; currency: string }> = ({ 
       >
         <div className="cva-chart">
           <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={data} syncId="cva-trends">
+            <LineChart data={data} margin={{ top: 5, right: 18 }} syncId="cva-trends">
               {grid}
               {xAxis}
               <YAxis {...AXIS} width={40} tickFormatter={(v) => `${v}%`} />
@@ -214,11 +216,11 @@ const Trends: React.FC<{ series: ConversionTimeseries; currency: string }> = ({ 
             </LineChart>
           </ResponsiveContainer>
         </div>
-      </Card>
-      <Card title={`Net revenue (${currency})`} desc="By the day of the conversion; refunds count on that day">
+      </Plot>
+      <Plot title={`Net revenue (${currency})`} summary="By the day of the conversion; refunds count on that day">
         <div className="cva-chart">
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={data} syncId="cva-trends">
+            <AreaChart data={data} margin={{ top: 5, right: 18 }} syncId="cva-trends">
               {grid}
               {xAxis}
               <YAxis {...AXIS} width={56} />
@@ -227,8 +229,9 @@ const Trends: React.FC<{ series: ConversionTimeseries; currency: string }> = ({ 
             </AreaChart>
           </ResponsiveContainer>
         </div>
-      </Card>
+      </Plot>
     </div>
+    </LedgerSection>
   );
 };
 
@@ -304,7 +307,7 @@ export const RankedBars: React.FC<{ rows: BreakdownRow[]; label?: (key: string) 
   );
 };
 
-const SOURCE_COLORS: Record<string, string> = { browser: 'var(--primary-500)', server: 'var(--cva-series-2)' };
+const SOURCE_COLORS: Record<string, string> = { browser: 'var(--bar-fill)', server: 'var(--cva-series-2)' };
 
 export const Sources: React.FC<{ rows: BreakdownRow[] }> = ({ rows }) => {
   const total = rows.reduce((n, r) => n + r.conversions, 0);
@@ -352,44 +355,61 @@ export const RoutesTable: React.FC<{ rows: BreakdownRow[]; currency: string; rou
     return sortRows(named, sort.key, currency, sort.desc);
   }, [rows, sort, currency, routeName]);
   if (!rows.some((r) => r.conversions > 0 || (r.clicks ?? 0) > 0)) return <Empty />;
+  const heading = (c: typeof COLUMNS[number]) => (c.key === 'revenue' ? `Revenue (${currency})` : c.label);
   const max = Math.max(1, ...rows.map((r) => r.conversions));
   return (
-    <div className="cva-table-wrap">
-      <table className="cva-table">
+    <>
+      <div className="cva-sort">
+        <span className="field-label">Sort by</span>
+        <Dropdown
+          label="Sort by"
+          value={sort.key}
+          onChange={(key) => setSort({ key: key as SortKey, desc: key !== 'key' })}
+          options={COLUMNS.map((c) => ({ value: c.key, label: heading(c) }))}
+        />
+      </div>
+      <table className="ledger-table cva-table" role="table">
         <thead>
-          <tr>
-            {COLUMNS.map((c) => (
-              <th
-                key={c.key}
-                aria-sort={sort.key === c.key ? (sort.desc ? 'descending' : 'ascending') : 'none'}
-                className={c.key === 'key' ? '' : 'num'}
-              >
-                <button
-                  type="button"
-                  onClick={() => setSort((s) => ({ key: c.key, desc: s.key === c.key ? !s.desc : c.key !== 'key' }))}
+          <tr role="row">
+            {COLUMNS.map((c) => {
+              const active = sort.key === c.key;
+              const Arrow = active && !sort.desc ? ArrowUp : ArrowDown;
+              return (
+                <th
+                  key={c.key}
+                  role="columnheader"
+                  aria-sort={active ? (sort.desc ? 'descending' : 'ascending') : 'none'}
+                  className={c.key === 'key' ? '' : 'num'}
                 >
-                  {c.key === 'revenue' ? `Revenue (${currency})` : c.label}
-                </button>
-              </th>
-            ))}
+                  <button
+                    type="button"
+                    className={`sort-btn${active ? ' active' : ''}`}
+                    onClick={() => setSort((s) => ({ key: c.key, desc: s.key === c.key ? !s.desc : c.key !== 'key' }))}
+                  >
+                    {heading(c)}
+                    <Arrow size={12} aria-hidden />
+                  </button>
+                </th>
+              );
+            })}
           </tr>
         </thead>
         <tbody>
           {sorted.map((r) => (
-            <tr key={r.key}>
-              <td className="cva-route-name">{r.key}</td>
-              <td className="num">{(r.clicks ?? 0).toLocaleString()}</td>
-              <td className="num">
-                <span className="cva-inline-bar" style={{ width: `${(r.conversions / max) * 100}%` }} aria-hidden />
+            <tr key={r.key} role="row">
+              <td role="cell" className="cva-route-name">{r.key}</td>
+              <td role="cell" className="num cva-more" data-label="clicks">{(r.clicks ?? 0).toLocaleString()}</td>
+              <td role="cell" className="num cva-main">
+                <span className="cva-inline-bar" style={{ width: `${(r.conversions / max) * 3}rem` }} aria-hidden />
                 {r.conversions.toLocaleString()}
               </td>
-              <td className="num">{formatRate(r.rate)}</td>
-              <td className="num">{r.revenue[currency] != null ? formatMoney(r.revenue[currency], currency) : '–'}</td>
+              <td role="cell" className="num cva-more" data-label="rate">{formatRate(r.rate)}</td>
+              <td role="cell" className="num cva-more">{r.revenue[currency] != null ? formatMoney(r.revenue[currency], currency) : '–'}</td>
             </tr>
           ))}
         </tbody>
       </table>
-    </div>
+    </>
   );
 };
 
@@ -403,7 +423,7 @@ const TimeToConvert: React.FC<{ buckets: TimeToConvertBucket[] }> = ({ buckets }
           <XAxis dataKey="bucket" {...AXIS} />
           <YAxis {...AXIS} width={40} allowDecimals={false} />
           <Tooltip content={<ChartTooltip format={(v: number) => `${v.toLocaleString()} clicks`} />} cursor={{ fill: 'var(--bg-tertiary)' }} />
-          <Bar dataKey="clicks" name="Converting clicks" fill={SERIES} radius={[4, 4, 0, 0]} isAnimationActive={false}>
+          <Bar dataKey="clicks" name="Converting clicks" fill={SERIES} radius={[1, 1, 0, 0]} isAnimationActive={false}>
             <LabelList dataKey="clicks" position="top" fill="var(--text-secondary)" fontSize={11} />
           </Bar>
         </BarChart>
@@ -569,13 +589,11 @@ const ConversionAnalytics: React.FC<{ conversion: ConversionDto }> = ({ conversi
 
   if (draft) {
     return (
-      <div className="cv-card">
-        <Empty>Analytics start once the conversion is activated.</Empty>
-      </div>
+      <Empty>Analytics start once the conversion is activated.</Empty>
     );
   }
   if (!data) {
-    return error ? <div className="alert alert-error">{error}</div> : <LoadingSpinner message="Loading analytics..." />;
+    return error ? <LoadError title="Error Loading Analytics" message={error} onRetry={() => setReload((n) => n + 1)} /> : <LoadingSpinner message="Loading analytics..." />;
   }
 
   const { summary } = data;
@@ -589,25 +607,19 @@ const ConversionAnalytics: React.FC<{ conversion: ConversionDto }> = ({ conversi
   return (
     <div className="cva">
       <div className="toolbar cva-toolbar">
-        <div className="range-group" role="group" aria-label="Period">
-          {PERIODS.map((p) => (
-            <button key={p.days} className={`range-btn ${days === p.days ? 'active' : ''}`} aria-pressed={days === p.days} onClick={() => setDays(p.days)}>
-              {p.label}
-            </button>
-          ))}
-        </div>
+        <RangeGroup options={PERIODS.map((p) => ({ value: p.days, label: p.label }))} value={days} onChange={setDays} />
         <RefreshButton onClick={() => setReload((n) => n + 1)} loading={loading} label="Refresh analytics" />
         {currencies.length > 1 && (
           <label className="cva-field">
             <span>Currency</span>
-            <Dropdown compact value={currency} onChange={setCurrency} options={currencies.map((c) => ({ value: c, label: c }))} />
+            <Dropdown value={currency} onChange={setCurrency} options={currencies.map((c) => ({ value: c, label: c }))} />
           </label>
         )}
         <div className="cva-filters-anchor" ref={filtersRef}>
           <button
             ref={filtersToggleRef}
             type="button"
-            className="btn btn-sm btn-secondary cva-filters-toggle"
+            className="btn btn-outline"
             aria-expanded={filtersOpen}
             aria-controls="cva-filters"
             onClick={() => setFiltersOpen((o) => !o)}
@@ -626,7 +638,6 @@ const ConversionAnalytics: React.FC<{ conversion: ConversionDto }> = ({ conversi
                 <label key={f.key} className="cva-field">
                   <span>{f.label}</span>
                   <Dropdown
-                    compact
                     block
                     align="right"
                     searchable
@@ -641,13 +652,13 @@ const ConversionAnalytics: React.FC<{ conversion: ConversionDto }> = ({ conversi
               );
             })}
             {segmented && (
-              <button type="button" className="btn btn-sm btn-secondary cva-filters-clear" onClick={() => setSegment({})}>Clear</button>
+              <button type="button" className="btn btn-outline cva-filters-clear" onClick={() => setSegment({})}>Clear</button>
             )}
           </div>
         </div>
       </div>
 
-      <div className={`cva-body${loading ? ' content-refreshing' : ''}`} aria-busy={loading}>
+      <div className={loading ? 'content-refreshing' : undefined} aria-busy={loading}>
       {error && <div className="alert alert-error">{error}</div>}
       {conversion.routeIds && conversion.routeIds.length > 0 && (
         <p className="cva-note">Figures cover this conversion's current routes for the whole period.</p>
@@ -663,26 +674,26 @@ const ConversionAnalytics: React.FC<{ conversion: ConversionDto }> = ({ conversi
 
       <Trends series={data.timeseries} currency={currency} />
 
-      <Card title="Funnel" desc="Clicks of the period reaching each step; the time is from the stage before">
+      <Section title="Funnel" summary="Clicks of the period reaching each step; the time is from the stage before">
         <Funnel funnel={data.funnel} stepNames={stepNames} />
-      </Card>
+      </Section>
 
-      <div className="cva-grid">
-        <Card title="Time to convert" desc="From click to conversion, per converting click">
+      <div className="ledger-pair">
+        <Section title="Time to convert" summary="From click to conversion, per converting click">
           <TimeToConvert buckets={data.timeToConvert} />
-        </Card>
-        <Card title="Source" desc="Where conversions were reported from">
+        </Section>
+        <Section title="Source" summary="Where conversions were reported from">
           <Sources rows={data.sources} />
-        </Card>
+        </Section>
       </div>
 
-      <Card title="Routes" desc="By the day of the click">
+      <Section title="Routes" summary="By the day of the click">
         <RoutesTable rows={data.routes} currency={currency} routeName={routeName} />
-      </Card>
+      </Section>
 
       <div className="cva-grid">
-        <Card title="Countries" desc="Conversions by the click's country">
-          {totalCountry ? (
+        <Section title="Countries" summary="Conversions by the click's country">
+          {totalCountry > 0 && (
             <WorldMap
               valueLabel="Conversions"
               height={260}
@@ -692,15 +703,15 @@ const ConversionAnalytics: React.FC<{ conversion: ConversionDto }> = ({ conversi
                 percentage: (r.conversions / totalCountry) * 100,
               }))}
             />
-          ) : <Empty />}
+          )}
           <RankedBars rows={data.countries} label={countryLabel} limit={5} />
-        </Card>
-        <Card title="Devices">
+        </Section>
+        <Section title="Devices">
           <RankedBars rows={data.devices} />
-        </Card>
-        <Card title="Browsers">
+        </Section>
+        <Section title="Browsers">
           <RankedBars rows={data.browsers} />
-        </Card>
+        </Section>
       </div>
       </div>
     </div>

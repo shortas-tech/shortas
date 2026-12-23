@@ -1,18 +1,20 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { apiService, ConversionDto, ConversionLogItem } from '../../services/api';
+import LedgerSection, { LoadError } from '../LedgerSection';
 import LoadingSpinner from '../LoadingSpinner';
 import RefreshButton from '../RefreshButton';
 
 const PAGE = 50;
 
 const STATUS: Record<string, string> = {
-  attributed: 'badge-success',
-  refunded: 'badge-primary',
-  pending: 'badge-warning',
-  unattributed: 'badge-secondary',
-  rejected: 'badge-error',
-  invalid: 'badge-error',
+  attributed: ' good',
+  refunded: ' info',
+  pending: ' wait',
+  rejected: ' bad',
+  invalid: ' bad',
 };
+
+const capital = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
 
 const REASONS: Record<string, string> = {
   no_click_id: 'No click ID',
@@ -84,64 +86,61 @@ const EventLog: React.FC<{ conversion: ConversionDto }> = ({ conversion }) => {
   const stepName = (key: string) =>
     [...conversion.steps, ...conversion.archivedSteps].find((s) => s.key === key)?.name ?? key;
 
+  if (!items) {
+    return error
+      ? <LoadError title="Error Loading Events" message="Failed to load events." onRetry={() => load(0)} />
+      : <LoadingSpinner message="Loading events..." />;
+  }
+
   return (
-    <div>
-      <div className="toolbar">
-        <div className="toolbar-section">
-          <RefreshButton onClick={() => load(0)} loading={busy} label="Refresh events" />
-        </div>
-      </div>
-      {error && <div className="alert alert-error">Failed to load events.</div>}
-      {!items && !error && <LoadingSpinner message="Loading events..." />}
-      {items?.length === 0 && (
-        <div className="empty-state">
-          <div className="empty-state-title">No events yet</div>
-          <div className="empty-state-description">Rejected events are kept for 30 days.</div>
-        </div>
-      )}
-      {!!items?.length && (
-        <div className={`table-container${busy ? ' content-refreshing' : ''}`} aria-busy={busy}>
-          <div className="table-wrapper">
-            <table className="unified-table">
-              <thead>
-                <tr>
-                  <th>Received</th>
-                  <th>Step</th>
-                  <th>Status</th>
-                  <th>Reason</th>
-                  <th>Value</th>
-                  <th>Source</th>
-                  <th>Reference</th>
-                </tr>
-              </thead>
-              <tbody>
-                {items.map((item) => (
-                  <tr key={item.id}>
-                    <td title={item.receivedAt}>{new Date(item.receivedAt).toLocaleString()}</td>
-                    <td>{item.kind === 'refund' ? 'Refund' : stepName(item.step)}</td>
-                    <td>
-                      <span className="cv-badges">
-                        <span className={`badge ${STATUS[item.status] ?? 'badge-secondary'}`}>{item.status}</span>
-                        {item.test && <span className="badge badge-primary">test</span>}
-                      </span>
-                    </td>
-                    <td>{reason(item)}</td>
-                    <td>{value(item)}</td>
-                    <td>{item.source}</td>
-                    <td>{item.externalId || item.clickId}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+    <LedgerSection
+      title="Events"
+      summary="Rejected events are kept for 30 days."
+      controls={<RefreshButton onClick={() => load(0)} loading={busy} label="Refresh events" />}
+      busy={busy}
+    >
+      {error && <div className="alert alert-error" role="alert">Failed to load events.</div>}
+      {items.length === 0 ? (
+        <div className="ledger-empty">No events yet</div>
+      ) : (
+        <table className="ledger-table cv-log" role="table">
+          <thead>
+            <tr role="row">
+              <th role="columnheader">Received</th>
+              <th role="columnheader">Step</th>
+              <th role="columnheader">Status</th>
+              <th role="columnheader">Reason</th>
+              <th role="columnheader" className="num">Value</th>
+              <th role="columnheader">Source</th>
+              <th role="columnheader">Reference</th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((item) => (
+              <tr key={item.id} role="row">
+                <td role="cell" className="cv-log-time" title={item.receivedAt}>{new Date(item.receivedAt).toLocaleString()}</td>
+                <td role="cell" className="cv-log-step">{item.kind === 'refund' ? 'Refund' : stepName(item.step)}</td>
+                <td role="cell" className="cv-log-status">
+                  <span className="cv-badges">
+                    <span className={`status-label${STATUS[item.status] ?? ''}`}>{capital(item.status)}</span>
+                    {item.test && <span className="status-label info">Test</span>}
+                  </span>
+                </td>
+                <td role="cell" className="cv-log-reason">{reason(item)}</td>
+                <td role="cell" className="num cv-log-value">{value(item)}</td>
+                <td role="cell" className="cv-log-source">{item.source}</td>
+                <td role="cell" className="cv-log-ref address">{item.externalId || item.clickId}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       )}
       {hasMore && (
-        <button className="btn btn-sm btn-secondary" style={{ marginTop: '0.75rem' }} disabled={busy} onClick={() => load(items?.length ?? 0)}>
+        <button type="button" className="btn btn-outline cv-more" disabled={busy} onClick={() => load(items.length)}>
           Load more
         </button>
       )}
-    </div>
+    </LedgerSection>
   );
 };
 

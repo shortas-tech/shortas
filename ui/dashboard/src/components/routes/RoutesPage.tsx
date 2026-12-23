@@ -10,12 +10,13 @@ import LoadingSpinner from '../LoadingSpinner';
 import RouteForm from '../RouteForm';
 import QRCodeDesigner from '../QRCodeDesigner';
 import { LockMark, SuspendedWorkspaceHint, UpgradeHint } from '../plans/PlanHints';
+import { isMenuOpen } from '../../utils/openMenu';
 import '../DesignSystem.css';
 import './RoutesPage.css';
 import RouteDetail from './RouteDetail';
 import RoutesList, { RoutesLayout } from './RoutesList';
 import RoutesRail from './RoutesRail';
-import { RouteActionGroup } from './RouteActionsMenu';
+import { MenuGroup } from '../ActionsMenu';
 import { useRoutesPage } from './useRoutesPage';
 import {
   ClicksPeriod,
@@ -296,8 +297,8 @@ const RoutesPage: React.FC = () => {
     if (view !== 'qr' && !isEditing) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        // An open navigation drawer takes priority over leaving the view.
-        if (document.body.classList.contains('nav-drawer-open')) return;
+        // An open navigation drawer or menu takes priority over leaving the view.
+        if (document.body.classList.contains('nav-drawer-open') || isMenuOpen()) return;
         navigate(parentPath);
         e.preventDefault();
         e.stopImmediatePropagation();
@@ -387,8 +388,8 @@ const RoutesPage: React.FC = () => {
     }
   };
 
-  const actionsFor = (route: RouteDto): RouteActionGroup[] => {
-    const groups: RouteActionGroup[] = [
+  const actionsFor = (route: RouteDto): MenuGroup[] => {
+    const groups: MenuGroup[] = [
       {
         actions: [
           { key: 'copy', label: 'Copy URL', icon: <Copy size={14} />, onSelect: () => handleCopyRouteUrl(route) },
@@ -501,51 +502,33 @@ const RoutesPage: React.FC = () => {
           </div>
           {readOnly && <div className="rp-detail-notice"><SuspendedWorkspaceHint /></div>}
           {routeId && !activeRoute ? (
-            <div className="welcome-content">
-              <LoadingSpinner />
-            </div>
+            <LoadingSpinner />
           ) : qrDesignerRoute ? (() => {
             const domain = qrDesignerRoute.domain?.name ?? '';
             const link = (qrDesignerRoute.link ?? '').replace(/^\//, '');
             const qrUrl = domain ? `http://${domain}/${link}` : '';
             return (
-              <div className="route-qr-content" style={{ padding: '1.5rem' }}>
-                <div className="route-qr-header" style={{ marginBottom: '1rem' }}>
-                  <h2 style={{ margin: '0 0 0.25rem 0', fontSize: '1.25rem' }}>QR Code</h2>
-                  {qrUrl && <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--text-muted)' }}>{qrUrl}</p>}
+              <div className="rp-form wide">
+                <div className="page-title-section">
+                  <h1 className="page-title">QR Code</h1>
+                  {qrUrl && <p className="page-subtitle address">{qrUrl}</p>}
                 </div>
                 {qrUrl ? (
                   <QRCodeDesigner
                     url={qrUrl}
                     routeId={qrDesignerRoute.id}
                     ownerId={qrDesignerRoute.properties?.ownerId}
+                    onCancel={() => navigate(parentPath)}
                   />
                 ) : (
-                  <div className="db-empty" style={{ padding: '3rem 2rem' }}>
-                    <p>This route has no domain. Assign a domain to generate a QR code URL.</p>
-                  </div>
+                  <p className="ledger-section ledger-empty">
+                    This route has no domain. Assign a domain to generate a QR code URL.
+                  </p>
                 )}
-                <div style={{ marginTop: '1.5rem', display: 'flex', justifyContent: 'flex-end' }}>
-                  <button
-                    type="button"
-                    className="btn btn-outline"
-                    onClick={() => navigate(parentPath)}
-                  >
-                    Cancel
-                  </button>
-                </div>
               </div>
             );
           })() : isEditing ? (
-            <div className="route-qr-content" style={{ padding: '1.5rem' }}>
-              <div className="route-qr-header" style={{ marginBottom: '1rem' }}>
-                <h2 style={{ margin: '0 0 0.25rem 0', fontSize: '1.25rem' }}>
-                  {editingRoute ? 'Edit Route' : 'Create New Route'}
-                </h2>
-                <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--text-muted)' }}>
-                  {editingRoute ? 'Update destination and options' : 'Set up a new shortened link'}
-                </p>
-              </div>
+            <div className="rp-form">
               <RouteForm
                 route={editingRoute}
                 domains={domains}

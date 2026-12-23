@@ -51,7 +51,7 @@ export const LockMark: React.FC<{ entitlement: EntitlementKey }> = ({ entitlemen
 
 /** Marks something the owner's plan suspended. */
 export const SuspendedBadge: React.FC<{ title?: string }> = ({ title }) => (
-  <span className="badge badge-warning" title={title ?? 'Suspended because the plan allows fewer. Upgrade or swap to restore it.'}>
+  <span className="status-label wait" title={title ?? 'Suspended because the plan allows fewer. Upgrade or swap to restore it.'}>
     Suspended by plan
   </span>
 );
@@ -75,20 +75,17 @@ export const AnalyticsPausedPanel: React.FC<{ pause: AnalyticsPause }> = ({ paus
     ? `Analytics come back on ${formatResetDate(pause.resetsAt)}, or as soon as the plan allows more clicks.`
     : 'Analytics come back when the month resets, or as soon as the plan allows more clicks.';
   return (
-    <div className="card analytics-paused" role="note" data-entitlement="monthly_clicks" data-testid="analytics-paused">
-      <div className="card-body" style={{ padding: '2rem', textAlign: 'center' }}>
-        <Lock size={24} aria-hidden />
-        <h3 style={{ margin: '0.75rem 0 0.5rem' }}>Analytics are paused</h3>
-        <p className="text-muted" style={{ margin: '0 0 0.5rem' }}>{over}</p>
-        <p className="text-muted" style={{ margin: '0 0 1rem' }}>
-          Links keep working and every click is still recorded. {back}
-        </p>
-        {canUpgrade ? (
-          <Link className="btn btn-primary btn-sm" to={PLAN_PAGE}>Upgrade your plan</Link>
-        ) : (
-          <p className="text-muted" style={{ margin: 0 }}>{OWNER_UPGRADES}</p>
-        )}
-      </div>
+    <div className="ledger-section analytics-paused" role="note" data-entitlement="monthly_clicks" data-testid="analytics-paused">
+      <h3 className="ledger-title">
+        <Lock size={16} aria-hidden /> Analytics are paused
+      </h3>
+      <p>{over}</p>
+      <p>Links keep working and every click is still recorded. {back}</p>
+      {canUpgrade ? (
+        <Link className="btn btn-primary btn-sm" to={PLAN_PAGE}>Upgrade your plan</Link>
+      ) : (
+        <p>{OWNER_UPGRADES}</p>
+      )}
     </div>
   );
 };

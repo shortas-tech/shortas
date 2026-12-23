@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import RouteForm from './RouteForm';
 import { RouteDto } from '../services/api';
@@ -142,7 +142,7 @@ describe('link preview', () => {
     fireEvent.click(openGraph());
     update();
     expect(screen.getByText(/preview title is required/i)).toBeInTheDocument();
-    expect(title()).toHaveClass('rf-input-error');
+    expect(title()).toBeInvalid();
     expect(onSave).not.toHaveBeenCalled();
   });
 
@@ -202,5 +202,173 @@ describe('link preview', () => {
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     // An empty value clears it in the API; leaving it out would keep 'Old'.
     expect(onSave.mock.calls[0][0].properties.ogDescription).toBe('');
+  });
+});
+
+describe('creating a route', () => {
+  const two: any[] = [
+    { id: 'd1', name: 'go.example.com', verificationStatus: 'Verified' },
+    { id: 'd2', name: 'links.example.com', verificationStatus: 'Verified' },
+  ];
+  const address = () => screen.getByTestId('short-address');
+
+  it('shows the short address as the domain and link change', () => {
+    render(<RouteForm domains={two} onSave={jest.fn()} onCancel={jest.fn()} />);
+    expect(screen.getByRole('heading', { name: 'Create New Route' })).toBeInTheDocument();
+    expect(address()).toHaveTextContent('Select a domain first');
+    fireEvent.click(screen.getByRole('button', { name: /^Domain:/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'links.example.com' }));
+    fireEvent.change(screen.getByLabelText(/Short Link/), { target: { value: 'spring-sale' } });
+    expect(address()).toHaveTextContent('links.example.com/spring-sale');
+  });
+
+  it('moves to the first field that needs a correction', () => {
+    render(<RouteForm domains={domains} onSave={jest.fn()} onCancel={jest.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Create Route' }));
+    expect(screen.getByLabelText(/Short Link/)).toHaveFocus();
+    expect(screen.getByLabelText(/Short Link/)).toHaveAccessibleDescription('Short link is required');
+  });
+});
+
+describe('editing a route', () => {
+  it('shows what is fixed as text', () => {
+    render(
+      <RouteForm
+        route={route({ workspaceId: 'w1' })}
+        domains={domains}
+        workspaces={[{ id: 'w1', name: 'Northwind' }]}
+        showWorkspace
+        onSave={jest.fn()}
+        onCancel={jest.fn()}
+      />
+    );
+    for (const value of ['Northwind', 'go.example.com', 'promo']) {
+      expect(screen.getByText(value).tagName).toBe('DD');
+    }
+    expect(screen.getAllByText(/cannot be changed/)).toHaveLength(1);
+    expect(screen.getByLabelText(/Destination URL/)).toBeEnabled();
+    expect(screen.queryByLabelText(/Short Link/)).toBeNull();
+  });
+});
+
+describe('form sections', () => {
+  const section = (title: string) => screen.getByText(title).closest('details') as HTMLDetailsElement;
+  // jsdom opens and closes <details> without telling React.
+  const setOpen = (title: string, open: boolean) => {
+    section(title).open = open;
+    fireEvent(section(title), new Event('toggle'));
+  };
+  const heading = (title: string) => section(title).querySelector('summary');
+
+  it('show their value in the heading', () => {
+    const conditions = [
+      { dest: 'https://a.example', condition: { country: { eq: 'DE' } } },
+      { dest: 'https://b.example', condition: { os: { eq: 'iOS' } } },
+    ];
+    render(
+      <RouteForm
+        route={{ ...route({ workspaceId: 'w1', tags: ['sale'], allowDebug: true }), code: 301, conditions } as RouteDto}
+        domains={domains}
+        onSave={jest.fn()}
+        onCancel={jest.fn()}
+      />
+    );
+    setOpen('Conditional Routes', false);
+    expect(section('Conditional Routes')).not.toHaveAttribute('open');
+    expect(heading('Conditional Routes')).toHaveTextContent('2 conditions');
+    expect(heading('Redirect Options')).toHaveTextContent('301');
+    expect(heading('Tags & Options')).toHaveTextContent('sale · Debug');
+  });
+
+  it('say that nothing is set', () => {
+    open({ workspaceId: 'w1' });
+    expect(heading('Redirect Options')).toHaveTextContent('302');
+    expect(heading('Conditional Routes')).toHaveTextContent('None');
+    expect(heading('Tags & Options')).toHaveTextContent('Default');
+  });
+
+  it('open for an error inside them', () => {
+    const onSave = open({ workspaceId: 'w1', opengraph: true });
+    setOpen('Tags & Options', false);
+    fireEvent.click(screen.getByRole('button', { name: 'Update Route' }));
+    expect(section('Tags & Options')).toHaveAttribute('open');
+    expect(screen.getByLabelText(/Preview title/)).toHaveFocus();
+    expect(section('Conditional Routes')).not.toHaveAttribute('open');
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it('open for a condition without a destination', () => {
+    const onSave = open({ workspaceId: 'w1' });
+    fireEvent.click(screen.getByRole('button', { name: 'Add condition' }));
+    setOpen('Conditional Routes', false);
+    fireEvent.click(screen.getByRole('button', { name: 'Update Route' }));
+    expect(section('Conditional Routes')).toHaveAttribute('open');
+    expect(screen.getByLabelText('Destination URL of condition 1')).toHaveFocus();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+});
+
+describe('order of conditions', () => {
+  it('can be changed with buttons', async () => {
+    const onSave = open({ workspaceId: 'w1' });
+    ['https://a.example', 'https://b.example'].forEach((dest, i) => {
+      fireEvent.click(screen.getByRole('button', { name: 'Add condition' }));
+      fireEvent.change(screen.getByLabelText(`Destination URL of condition ${i + 1}`), { target: { value: dest } });
+    });
+    expect(screen.getByRole('button', { name: 'Move condition 1 up' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Move condition 2 down' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Move condition 2 up' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Update Route' }));
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(onSave.mock.calls[0][0].conditions.map((c: any) => c.dest)).toEqual(['https://b.example', 'https://a.example']);
+  });
+});
+
+describe('Escape', () => {
+  it('leaves the form, but not while a menu is open over it', () => {
+    const onCancel = jest.fn();
+    render(
+      <>
+        <button aria-haspopup="menu" aria-expanded="true">Account</button>
+        <RouteForm route={route({ workspaceId: 'w1' })} domains={domains} onSave={jest.fn()} onCancel={onCancel} />
+      </>
+    );
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onCancel).not.toHaveBeenCalled();
+    screen.getByRole('button', { name: 'Account' }).setAttribute('aria-expanded', 'false');
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onCancel).toHaveBeenCalled();
+  });
+});
+
+describe('two conditions', () => {
+  const at = (n: number) => within(screen.getByRole('group', { name: `Condition ${n}` }));
+
+  it('can be added to a route and saved', async () => {
+    const onSave = open({ workspaceId: 'w1' });
+    ['https://example.com/a', 'https://example.com/b'].forEach((dest, i) => {
+      fireEvent.click(screen.getByRole('button', { name: 'Add condition' }));
+      fireEvent.change(at(i + 1).getByLabelText(`Destination URL of condition ${i + 1}`), { target: { value: dest } });
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Update Route' }));
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(onSave.mock.calls[0][0].conditions.map((c: any) => c.dest)).toEqual(['https://example.com/a', 'https://example.com/b']);
+  });
+
+  it('of an existing route can be edited and reordered', async () => {
+    const onSave = jest.fn().mockResolvedValue(undefined);
+    const conditions = [
+      { condition: { country: { eq: 'DE' } }, dest: 'https://example.com/de' },
+      { condition: { os: { eq: 'iOS' } }, dest: 'https://example.com/ios' },
+    ];
+    render(<RouteForm route={{ ...route({ workspaceId: 'w1' }), conditions } as any} domains={domains} onSave={onSave} onCancel={jest.fn()} />);
+    fireEvent.change(at(2).getByLabelText('Destination URL of condition 2'), { target: { value: 'https://example.com/iphone' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Move condition 2 up' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Update Route' }));
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(onSave.mock.calls[0][0].conditions).toEqual([
+      { condition: { os: { eq: 'iOS' } }, dest: 'https://example.com/iphone' },
+      conditions[0],
+    ]);
   });
 });

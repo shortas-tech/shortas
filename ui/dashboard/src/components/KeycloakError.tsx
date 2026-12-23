@@ -1,6 +1,6 @@
 import React from 'react';
-import { AlertTriangle, Server, Settings, Database, RefreshCw } from 'lucide-react';
-import './KeycloakError.css';
+import { Database, RefreshCw } from 'lucide-react';
+import PageFrame from './PageFrame';
 import { getKeycloakRealm } from '../config/runtimeEnv';
 
 interface KeycloakErrorProps {
@@ -22,15 +22,6 @@ const KeycloakError: React.FC<KeycloakErrorProps> = ({ error, onRetry, onEnableM
   };
 
   const errorType = getErrorType(error);
-
-  const getIcon = () => {
-    switch (errorType) {
-      case 'server': return <Server className="error-type-icon" />;
-      case 'realm': return <Database className="error-type-icon" />;
-      case 'client': return <Settings className="error-type-icon" />;
-      default: return <AlertTriangle className="error-type-icon" />;
-    }
-  };
 
   const getTitle = () => {
     switch (errorType) {
@@ -72,53 +63,34 @@ const KeycloakError: React.FC<KeycloakErrorProps> = ({ error, onRetry, onEnableM
   };
 
   return (
-    <div className="auth-page">
-      <div className="auth-card" style={{ maxWidth: '600px' }}>
-        <div className="auth-card-body">
-          <div className="error-header">
-            {getIcon()}
-            <h2>{getTitle()}</h2>
-          </div>
+    <PageFrame title={getTitle()}>
+      <div className="alert alert-error" role="alert">{error}</div>
 
-          <div className="error-message">
-            <p>{error}</p>
-          </div>
+      <h2 className="ledger-title">Solutions:</h2>
+      <ul>
+        {getSolutions().map((solution, index) => (
+          <li key={index}>{solution}</li>
+        ))}
+      </ul>
 
-          <div className="error-solutions">
-            <h3>Solutions:</h3>
-            <ul>
-              {getSolutions().map((solution, index) => (
-                <li key={index}>{solution}</li>
-              ))}
-            </ul>
-          </div>
-
-          <div className="error-actions">
-            <button className="btn btn-primary" onClick={onRetry}>
-              <RefreshCw size={16} />
-              Retry Connection
-            </button>
-            <button className="btn btn-outline" onClick={onEnableMockData}>
-              <Database size={16} />
-              Use Mock Data Instead
-            </button>
-          </div>
-
-          <div className="error-help">
-            <div className="help-section">
-              <h4>Quick Test:</h4>
-              <code>./test-keycloak.sh</code>
-              <p>Run this script to test your Keycloak setup</p>
-            </div>
-            <div className="help-section">
-              <h4>Mock Data Mode:</h4>
-              <code>REACT_APP_USE_MOCK_DATA=true</code>
-              <p>Add this to .env.local to bypass Keycloak</p>
-            </div>
-          </div>
-        </div>
+      <div className="frame-actions">
+        <button type="button" className="btn btn-primary" onClick={onRetry}>
+          <RefreshCw size={16} aria-hidden="true" />
+          Retry Connection
+        </button>
+        <button type="button" className="btn btn-outline" onClick={onEnableMockData}>
+          <Database size={16} aria-hidden="true" />
+          Use Mock Data Instead
+        </button>
       </div>
-    </div>
+
+      <h2 className="ledger-title">Quick Test:</h2>
+      <code>./test-keycloak.sh</code>
+      <p className="field-hint">Run this script to test your Keycloak setup</p>
+      <h2 className="ledger-title">Mock Data Mode:</h2>
+      <code>REACT_APP_USE_MOCK_DATA=true</code>
+      <p className="field-hint">Add this to .env.local to bypass Keycloak</p>
+    </PageFrame>
   );
 };
 

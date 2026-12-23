@@ -1,388 +1,119 @@
-/* Route conditions builder – redesign */
-.ce-root {
-  --ce-block-bg: var(--theme-bg-elevated, #fff);
-  --ce-block-border: var(--theme-border-primary, #e4e4e7);
-  --ce-rule-bg: var(--theme-bg-secondary, #fafafa);
-  --ce-rule-border: var(--theme-border-secondary, #e4e4e7);
-  --ce-accent: var(--color-primary, #3b82f6);
-  --ce-accent-muted: var(--primary-100, #dbeafe);
-  --ce-text: var(--theme-text-primary, #09090b);
-  --ce-text-secondary: var(--theme-text-secondary, #3f3f46);
-  --ce-text-muted: var(--theme-text-muted, #71717a);
-  --ce-radius: 8px;
-  --ce-radius-sm: 6px;
-  --ce-space: 12px;
-  --ce-space-sm: 8px;
-}
-
-.ce-root {
-  color: var(--ce-text);
-}
-
-.ce-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--ce-space);
-  margin-bottom: var(--ce-space);
-  flex-wrap: wrap;
-}
-
-.ce-title {
-  font-size: 0.9375rem;
-  font-weight: 600;
-  color: var(--ce-text);
-  margin: 0;
-}
-
-.ce-subtitle {
-  font-size: 0.8125rem;
-  color: var(--ce-text-muted);
-  margin-top: 2px;
-}
-
-.ce-add-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  font-size: 0.8125rem;
-  font-weight: 500;
-  color: #fff;
-  background: var(--ce-accent);
-  border: none;
-  border-radius: var(--ce-radius-sm);
-  cursor: pointer;
-  transition: opacity 0.15s, transform 0.1s;
-}
-
-.ce-add-btn:hover {
-  opacity: 0.92;
-}
-
-.ce-add-btn:active {
-  transform: scale(0.98);
-}
-
-.ce-empty {
-  padding: var(--ce-space);
-  font-size: 0.8125rem;
-  color: var(--ce-text-muted);
-  background: var(--ce-rule-bg);
-  border: 1px dashed var(--ce-rule-border);
-  border-radius: var(--ce-radius);
-  text-align: center;
-}
-
-/* One condition block */
+/* A route's conditions: ruled blocks with a destination and its rules. */
 .ce-block {
-  background: var(--ce-block-bg);
-  border: 1px solid var(--ce-block-border);
-  border-radius: var(--ce-radius);
-  overflow: hidden;
-  margin-bottom: var(--ce-space);
-  box-shadow: var(--theme-shadow-sm, 0 1px 2px rgba(0,0,0,0.04));
-  transition: border-color 0.15s, box-shadow 0.15s;
+  margin-bottom: 0.75rem;
+  border: 1px solid var(--border-secondary);
+  border-left: 3px solid var(--bar-fill);
+  border-radius: var(--radius-xs);
 }
 
-.ce-block--drag-over {
-  border-color: var(--ce-accent);
-  box-shadow: 0 0 0 2px var(--ce-accent-muted);
-}
-
-.ce-block--error {
-  border-color: var(--color-error, #ef4444);
-}
+.ce-block--drag-over { background: var(--color-primary-alpha); }
+.ce-block--error { border-color: var(--ink-error); }
 
 .ce-block-head {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--ce-space);
-  padding: var(--ce-space-sm) var(--ce-space);
-  background: var(--ce-rule-bg);
-  border-bottom: 1px solid var(--ce-block-border);
+  align-items: flex-start;
   flex-wrap: wrap;
-}
-
-.ce-block-drag-handle {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  color: var(--ce-text-muted);
-  cursor: grab;
-  border-radius: var(--ce-radius-sm);
-  transition: background 0.15s, color 0.15s;
-}
-
-.ce-block-drag-handle:hover {
-  color: var(--ce-text-secondary);
-  background: var(--ce-rule-bg);
-}
-
-.ce-block-drag-handle:active {
-  cursor: grabbing;
-}
-
-.ce-block-head-left {
-  display: flex;
-  align-items: center;
-  gap: var(--ce-space);
-  min-width: 0;
-  flex: 1;
+  gap: 0.5rem;
+  padding: 0.625rem;
+  background: var(--bg-primary);
 }
 
 .ce-block-num {
-  flex-shrink: 0;
-  width: 32px;
-  height: 32px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  min-width: 1rem;
+  line-height: var(--control-height);
   font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--ce-text-inverse, #fff);
-  background: var(--ce-accent);
-  border-radius: 50%;
+  font-weight: 700;
+  text-align: center;
+  color: var(--text-primary);
 }
 
-.ce-block-dest-wrap {
-  min-width: 0;
-  flex: 1;
-}
-
-.ce-block-dest {
-  width: 100%;
-  padding: 10px 14px;
-  font-size: 0.9375rem;
-  color: var(--ce-text);
-  background: var(--theme-bg-primary, #fff);
-  border: 1px solid var(--ce-rule-border);
-  border-radius: var(--ce-radius-sm);
-}
-
-.ce-block-dest::placeholder {
-  color: var(--ce-text-muted);
-}
-
-.ce-block-dest:focus {
-  outline: none;
-  border-color: var(--ce-accent);
-  box-shadow: 0 0 0 2px var(--ce-accent-muted);
-}
-
-/* Validation (appears once a field has been touched and is invalid —
-   see computeConditionErrors in ConditionsEditor.tsx). Always paired with
-   another class on the same element, so plain specificity beats the base
-   .ce-block-dest/.ce-rule-value/.ce-rule-row rules without !important. */
-.ce-input-error {
-  border-color: var(--color-error, #ef4444);
-}
-
-.ce-rule-row--error {
-  border-color: var(--color-error, #ef4444);
-}
-
-.ce-error-text {
-  display: block;
-  font-size: 0.75rem;
-  color: var(--color-error, #ef4444);
-  margin-top: 4px;
-  padding-left: 2px;
-}
+.ce-block-dest { flex: 1; }
 
 .ce-block-actions {
   display: flex;
   align-items: center;
-  gap: 4px;
+  margin-left: auto;
 }
 
-.ce-block-btn {
-  width: 32px;
-  height: 32px;
-  display: inline-flex;
+.ce-drag {
+  display: flex;
   align-items: center;
-  justify-content: center;
-  padding: 0;
-  background: transparent;
-  border: none;
-  border-radius: var(--ce-radius-sm);
-  color: var(--ce-text-secondary);
-  cursor: pointer;
-  transition: background 0.15s, color 0.15s;
-}
-
-.ce-block-btn:hover {
-  background: var(--ce-rule-bg);
-  color: var(--ce-text);
-}
-
-.ce-block-btn--danger:hover {
-  background: rgba(220, 38, 38, 0.1);
-  color: #dc2626;
+  height: var(--control-height);
+  padding: 0 0.375rem;
+  color: var(--text-muted);
+  cursor: grab;
 }
 
 .ce-block-body {
-  padding: var(--ce-space);
+  padding: 0.625rem;
+  border-top: 1px solid var(--border-primary);
 }
 
-.ce-when-label {
-  font-size: 0.75rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-  color: var(--ce-text-muted);
-  margin-bottom: var(--ce-space-sm);
-}
+/* Rule row: type, operator, value. */
+.ce-rules { margin: 0.25rem 0 0.625rem; }
 
-/* Rule row: [Type] [Operator] [Value] */
-.ce-rules {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ce-space-sm);
+.ce-rule-row-wrap {
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--border-primary);
 }
 
 .ce-rule-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: 130px 130px minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--ce-space-sm);
-  padding: var(--ce-space-sm) var(--ce-space);
-  background: var(--ce-rule-bg);
-  border: 1px solid var(--ce-rule-border);
-  border-radius: var(--ce-radius-sm);
-  flex-wrap: wrap;
+  gap: 0.5rem;
 }
 
 .ce-rule-type {
-  flex-shrink: 0;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
-  color: var(--ce-text-secondary);
-  min-width: 100px;
+  color: var(--text-primary);
 }
 
-.ce-rule-op {
-  flex-shrink: 0;
-  padding: 4px 8px;
-  font-size: 0.75rem;
-  color: var(--ce-text);
-  background: var(--theme-bg-primary, #fff);
-  border: 1px solid var(--ce-rule-border);
-  border-radius: 4px;
-  min-width: 100px;
-}
+.ce-rule-row .app-select-trigger { width: 100%; }
 
-.ce-rule-value {
-  flex: 1;
-  min-width: 120px;
-  padding: 4px 8px;
-  font-size: 0.8125rem;
-  color: var(--ce-text);
-  background: var(--theme-bg-primary, #fff);
-  border: 1px solid var(--ce-rule-border);
-  border-radius: 4px;
-}
-
-.ce-rule-value:focus {
-  outline: none;
-  border-color: var(--ce-accent);
-}
-
-.ce-rule-remove {
-  flex-shrink: 0;
-  width: 28px;
-  height: 28px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  background: transparent;
-  border: none;
-  border-radius: 4px;
-  color: var(--ce-text-muted);
-  cursor: pointer;
-}
-
-.ce-rule-remove:hover {
-  background: rgba(220, 38, 38, 0.1);
-  color: #dc2626;
-}
-
-/* Add rule dropdown */
-.ce-add-rule-wrap {
-  margin-top: var(--ce-space-sm);
-}
-
-.ce-add-rule {
-  width: 100%;
-  max-width: 240px;
-  padding: 6px 10px;
-  font-size: 0.8125rem;
-  color: var(--ce-text-muted);
-  background: var(--theme-bg-primary, #fff);
-  border: 1px dashed var(--ce-rule-border);
-  border-radius: var(--ce-radius-sm);
-  cursor: pointer;
-}
-
-.ce-add-rule:hover {
-  border-color: var(--ce-accent);
-  color: var(--ce-text);
-}
-
-.ce-add-rule option {
-  color: var(--ce-text);
-}
-
-/* Tags (for "in list" values) */
 .ce-tags {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
   align-items: center;
-  flex: 1;
+  flex-wrap: wrap;
+  gap: 0.375rem;
   min-width: 0;
 }
+
+.ce-tags .form-control[type="date"] { width: 150px; }
 
 .ce-tag {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 2px 6px;
-  font-size: 0.75rem;
-  background: var(--ce-accent-muted);
-  color: var(--ce-accent);
-  border-radius: 4px;
+  gap: 0.25rem;
+  padding-left: 0.5rem;
+  border: 1px solid var(--border-secondary);
+  border-radius: var(--radius-xs);
+  font-size: 0.8125rem;
+  color: var(--text-primary);
 }
 
 .ce-tag-remove {
+  min-width: 26px;
+  min-height: 26px;
   padding: 0;
+  border: 0;
   background: none;
-  border: none;
-  color: inherit;
-  cursor: pointer;
-  opacity: 0.8;
   line-height: 1;
+  color: var(--text-muted);
+  cursor: pointer;
 }
 
-.ce-tag-remove:hover {
-  opacity: 1;
-}
+.ce-tag-remove:hover { color: var(--ink-error); }
 
-/* Collapsed hint */
-.ce-collapsed-hint {
-  font-size: 0.8125rem;
-  color: var(--ce-text-muted);
-  font-style: italic;
-  margin-top: var(--ce-space-sm);
-}
+@media (max-width: 767px) {
+  .ce-block-dest { flex-basis: calc(100% - 2rem); }
 
-/* Empty rules hint */
-.ce-no-rules {
-  font-size: 0.8125rem;
-  color: var(--ce-text-muted);
-  padding: var(--ce-space-sm) 0;
+  /* The type and its remove button, then operator and value. */
+  .ce-rule-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ce-rule-row > .ce-rule-remove {
+    grid-area: 1 / 2;
+    justify-self: end;
+  }
+  .ce-rule-row > .ce-tags { grid-column: 1 / -1; }
 }

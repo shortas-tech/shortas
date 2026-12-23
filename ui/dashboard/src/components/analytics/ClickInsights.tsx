@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import {
-  CalendarClock,
   Facebook,
   Ghost,
   Globe,
@@ -10,12 +9,10 @@ import {
   LucideIcon,
   MessageCircle,
   MessagesSquare,
-  Monitor,
   Music2,
   Navigation,
   Pin,
   Share2,
-  Split,
   Twitter,
 } from 'lucide-react';
 import {
@@ -30,6 +27,7 @@ import {
 } from '../../services/api';
 import { formatRate, periodDates, shortDate } from '../conversions/analyticsFormat';
 import { browserIcon, UserAgentIcon } from '../UserAgentIcons';
+import LedgerSection from '../LedgerSection';
 import './ClickInsights.css';
 
 /** The periods the Dashboard and route analytics offer. */
@@ -83,36 +81,7 @@ function useLoad<T>(load: () => Promise<T>, deps: React.DependencyList) {
   return state;
 }
 
-const Card: React.FC<{
-  icon: LucideIcon;
-  title: string;
-  desc: string;
-  label: string;
-  busy?: boolean;
-  children: React.ReactNode;
-}> = ({ icon: Icon, title, desc, label, busy, children }) => (
-  <section className="chart-card" aria-label={label}>
-    <div className="chart-header">
-      <h3 className="chart-title">
-        <Icon size={16} />
-        {title}
-      </h3>
-      <p className="chart-desc">{desc}</p>
-    </div>
-    <div className={`chart-body${busy ? ' content-refreshing' : ''}`} aria-busy={busy}>
-      {children}
-    </div>
-  </section>
-);
-
-const Empty: React.FC<{ icon: LucideIcon; text: string }> = ({ icon: Icon, text }) => (
-  <div className="empty-state">
-    <div className="empty-state-icon">
-      <Icon />
-    </div>
-    <p>{text}</p>
-  </div>
-);
+const Empty: React.FC<{ text: string }> = ({ text }) => <p className="ledger-empty">{text}</p>;
 
 const Unavailable: React.FC<{ what: string }> = ({ what }) => (
   <div className="ci-unavailable" role="status">{what} could not be loaded.</div>
@@ -168,7 +137,7 @@ export const ActivityHeatmap: React.FC<{ scope: StatsScope; range: StatsRange; r
   else {
     const { grid, max } = activityGrid(data.cells);
     body = max === 0 ? (
-      <Empty icon={CalendarClock} text="No clicks in this period" />
+      <Empty text="No clicks in this period" />
     ) : (
       <>
         <div className="ci-heatmap" role="table" aria-label={`Clicks by weekday and hour, ${data.tz}`}>
@@ -209,15 +178,14 @@ export const ActivityHeatmap: React.FC<{ scope: StatsScope; range: StatsRange; r
     );
   }
   return (
-    <Card
-      icon={CalendarClock}
+    <LedgerSection
       title="Activity"
-      desc={`Clicks by weekday and hour${data ? `, ${data.tz} time` : ''}`}
+      summary={`Clicks by weekday and hour${data ? `, ${data.tz} time` : ''}`}
       label="Activity"
       busy={loading && !!data}
     >
       {body}
-    </Card>
+    </LedgerSection>
   );
 };
 
@@ -342,10 +310,9 @@ export const TrafficSources: React.FC<{ scope: StatsScope; range: StatsRange; re
   const rows = data ? sourceRows(data, expanded ? SOURCES_EXPANDED : SOURCES_COLLAPSED) : [];
   const notRecorded = data?.not_recorded ?? 0;
   return (
-    <Card
-      icon={Share2}
+    <LedgerSection
       title="Traffic Sources"
-      desc="Where clicks came from"
+      summary="Where clicks came from"
       label="Traffic sources"
       busy={loading && !!data}
     >
@@ -354,12 +321,12 @@ export const TrafficSources: React.FC<{ scope: StatsScope; range: StatsRange; re
       ) : !data ? (
         <div className="ci-loading">Loading…</div>
       ) : rows.length === 0 && notRecorded === 0 ? (
-        <Empty icon={Share2} text="No clicks in this period" />
+        <Empty text="No clicks in this period" />
       ) : (
         <>
           {rows.length > 0 && <BarList rows={rows} label="Traffic sources" />}
           {expandable && (
-            <button type="button" className="ci-more" aria-expanded={expanded} onClick={() => setExpanded((e) => !e)}>
+            <button type="button" className="ci-more link-btn" aria-expanded={expanded} onClick={() => setExpanded((e) => !e)}>
               {expanded ? 'Show fewer' : 'Show all'}
             </button>
           )}
@@ -371,7 +338,7 @@ export const TrafficSources: React.FC<{ scope: StatsScope; range: StatsRange; re
           )}
         </>
       )}
-    </Card>
+    </LedgerSection>
   );
 };
 
@@ -379,25 +346,24 @@ export const TrafficSources: React.FC<{ scope: StatsScope; range: StatsRange; re
 // Devices and browsers
 // ---------------------------------------------------------------------------
 
-/** A breakdown the page has already loaded, as a card with a bar list, largest first. */
+/** A breakdown the page has already loaded, as a section with a bar list, largest first. */
 const BreakdownBars: React.FC<{
-  icon: LucideIcon;
   title: string;
-  desc: string;
+  summary: string;
   rows: BarRow[] | null;
   busy?: boolean;
-}> = ({ icon, title, desc, rows, busy }) => {
+}> = ({ title, summary, rows, busy }) => {
   const sorted = rows ? [...rows].filter((r) => r.clicks > 0).sort((a, b) => b.clicks - a.clicks) : null;
   return (
-    <Card icon={icon} title={title} desc={desc} label={title} busy={busy}>
+    <LedgerSection title={title} summary={summary} label={title} busy={busy}>
       {!sorted ? (
         <div className="ci-loading">Loading…</div>
       ) : sorted.length === 0 ? (
-        <Empty icon={icon} text="No clicks in this period" />
+        <Empty text="No clicks in this period" />
       ) : (
         <BarList rows={sorted} label={title} />
       )}
-    </Card>
+    </LedgerSection>
   );
 };
 
@@ -408,9 +374,8 @@ export const DeviceBars: React.FC<{
   busy?: boolean;
 }> = ({ devices, desc = 'By device type', busy }) => (
   <BreakdownBars
-    icon={Monitor}
     title="Devices"
-    desc={desc}
+    summary={desc}
     busy={busy}
     rows={devices?.map((d) => ({ key: d.label, label: d.label, icon: d.icon, clicks: d.clicks })) ?? null}
   />
@@ -422,9 +387,8 @@ export const BrowserBars: React.FC<{ browsers: { browser: string; clicks: number
   busy,
 }) => (
   <BreakdownBars
-    icon={Globe}
     title="Browsers"
-    desc="By browser"
+    summary="By browser"
     busy={busy}
     rows={browsers?.map((b) => ({ key: b.browser, label: b.browser, icon: browserIcon(b.browser), clicks: b.clicks })) ?? null}
   />
@@ -450,10 +414,9 @@ export const TopDestinations: React.FC<{
   );
   if (onlyIfSeveral && (failed || !data || data.length < 2)) return null;
   return (
-    <Card
-      icon={Navigation}
+    <LedgerSection
       title="Top Destinations"
-      desc="Where clicks were sent"
+      summary="Where clicks were sent"
       label="Top destinations"
       busy={loading && !!data}
     >
@@ -462,28 +425,28 @@ export const TopDestinations: React.FC<{
       ) : !data ? (
         <div className="ci-loading">Loading…</div>
       ) : data.length === 0 ? (
-        <Empty icon={Navigation} text="No clicks in this period" />
+        <Empty text="No clicks in this period" />
       ) : (
-        <table className="ci-table">
+        <table className="ledger-table">
           <thead>
             <tr>
               <th>Destination</th>
-              <th className="ci-num">Clicks</th>
-              <th className="ci-num">Sessions</th>
+              <th className="num">Clicks</th>
+              <th className="num">Sessions</th>
             </tr>
           </thead>
           <tbody>
             {data.map((d) => (
               <tr key={d.dest}>
                 <td className="ci-dest" title={d.dest}>{d.dest || 'Unknown'}</td>
-                <td className="ci-num">{d.total_clicks.toLocaleString()}</td>
-                <td className="ci-num">{d.unique_visitors.toLocaleString()}</td>
+                <td className="num">{d.total_clicks.toLocaleString()}</td>
+                <td className="num">{d.unique_visitors.toLocaleString()}</td>
               </tr>
             ))}
           </tbody>
         </table>
       )}
-    </Card>
+    </LedgerSection>
   );
 };
 
@@ -559,10 +522,9 @@ export const RouteVariants: React.FC<{
   const since = data?.recorded_since && data.not_recorded > 0 ? data.recorded_since : null;
 
   return (
-    <Card
-      icon={Split}
+    <LedgerSection
       title="Variants"
-      desc="Clicks per branch of this route's conditional routing"
+      summary="Clicks per branch of this route's conditional routing"
       label="Variants"
       busy={clicks.loading && !!data}
     >
@@ -583,26 +545,26 @@ export const RouteVariants: React.FC<{
             </label>
           )}
           {rows.length === 0 ? (
-            <Empty icon={Split} text="No clicks on its branches in this period" />
+            <Empty text="No clicks on its branches in this period" />
           ) : (
-            <table className="ci-table" aria-label="Variants">
+            <table className="ledger-table" aria-label="Variants">
               <thead>
                 <tr>
                   <th>Branch</th>
-                  <th className="ci-num">Clicks</th>
-                  <th className="ci-num">Share</th>
-                  {selected && <th className="ci-num">Conversions</th>}
-                  {selected && <th className="ci-num">Rate</th>}
+                  <th className="num">Clicks</th>
+                  <th className="num">Share</th>
+                  {selected && <th className="num">Conversions</th>}
+                  {selected && <th className="num">Rate</th>}
                 </tr>
               </thead>
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.variant} className={r.removed ? 'ci-removed' : undefined}>
                     <td className="ci-dest" title={r.label}>{r.label}</td>
-                    <td className="ci-num">{r.total_clicks.toLocaleString()}</td>
-                    <td className="ci-num">{Math.round(r.share * 100)}%</td>
-                    {selected && <td className="ci-num">{(r.conversion?.conversions ?? 0).toLocaleString()}</td>}
-                    {selected && <td className="ci-num">{formatRate(r.conversion?.rate ?? null)}</td>}
+                    <td className="num">{r.total_clicks.toLocaleString()}</td>
+                    <td className="num">{Math.round(r.share * 100)}%</td>
+                    {selected && <td className="num">{(r.conversion?.conversions ?? 0).toLocaleString()}</td>}
+                    {selected && <td className="num">{formatRate(r.conversion?.rate ?? null)}</td>}
                   </tr>
                 ))}
               </tbody>
@@ -617,6 +579,6 @@ export const RouteVariants: React.FC<{
           )}
         </>
       )}
-    </Card>
+    </LedgerSection>
   );
 };

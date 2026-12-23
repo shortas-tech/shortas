@@ -1,11 +1,12 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { BarChart3, ChevronLeft, ChevronRight, Columns, LayoutGrid, LayoutList, RefreshCw, Search, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Columns, LayoutGrid, LayoutList, RefreshCw, Search, X } from 'lucide-react';
 import { RouteDto, RouteSort } from '../../services/api';
 import Dropdown from '../Dropdown';
+import RangeGroup from '../RangeGroup';
 import RefreshButton from '../RefreshButton';
 import { SuspendedBadge } from '../plans/PlanHints';
-import RouteActionsMenu, { RouteActionGroup } from './RouteActionsMenu';
+import ActionsMenu, { MenuGroup } from '../ActionsMenu';
 import RouteIcon from './RouteIcon';
 import { RouteClicks } from './useRoutesPage';
 import {
@@ -33,7 +34,7 @@ export const SORT_OPTIONS: { value: RouteSort; label: string }[] = [
   { value: 'link_asc', label: 'Link A–Z' },
 ];
 
-/** One card per row, or cards in as many columns as fit. */
+/** A ruled row per route, or ruled cells in as many columns as fit. */
 export type RoutesLayout = 'list' | 'grid';
 
 const LAYOUT_OPTIONS: { value: RoutesLayout; label: string; icon: React.ReactNode }[] = [
@@ -64,7 +65,7 @@ interface RoutesListProps {
   iconRefreshKey: number;
   routeHref: (route: RouteDto) => string;
   onOpen: (route: RouteDto) => void;
-  actionsFor: (route: RouteDto) => RouteActionGroup[];
+  actionsFor: (route: RouteDto) => MenuGroup[];
   /** The New route button, or what stands in its place. */
   createControl: React.ReactNode;
   /** Plan hints shown under the toolbar. */
@@ -191,16 +192,11 @@ const SelectionBar: React.FC<{ count: number; onClear: () => void; onCompare: ()
 );
 
 const EmptyRoutes: React.FC<{ query: RoutesQuery }> = ({ query }) => (
-  <div className="rs-empty-list">
-    <div className="rs-empty-list-icon">
-      <BarChart3 />
-    </div>
-    <h3 className="rs-empty-list-title">No routes found</h3>
-    <p className="rs-empty-list-desc">
-      {query.search || query.status !== 'all'
-        ? 'Try adjusting your search or filters.'
-        : 'Create your first route to get started.'}
-    </p>
+  <div className="ledger-empty">
+    <h3 className="ledger-title">No routes found</h3>
+    {query.search || query.status !== 'all'
+      ? 'Try adjusting your search or filters.'
+      : 'Create your first route to get started.'}
   </div>
 );
 
@@ -256,19 +252,7 @@ const RoutesList: React.FC<RoutesListProps> = ({
             options={SORT_OPTIONS}
           />
           {clicksShown && (
-            <div className="range-group" role="group" aria-label="Clicks period">
-              {PERIOD_OPTIONS.map((o) => (
-                <button
-                  key={o.value}
-                  type="button"
-                  className={`range-btn ${period === o.value ? 'active' : ''}`}
-                  aria-pressed={period === o.value}
-                  onClick={() => onPeriodChange(o.value)}
-                >
-                  {o.label}
-                </button>
-              ))}
-            </div>
+            <RangeGroup options={PERIOD_OPTIONS} value={period} onChange={onPeriodChange} label="Clicks period" />
           )}
           <RefreshButton onClick={onRetry} loading={loading} label="Refresh routes" />
         </div>
@@ -307,12 +291,12 @@ const RoutesList: React.FC<RoutesListProps> = ({
           <button className="btn btn-primary btn-sm" onClick={onRetry}>Retry</button>
         </div>
       ) : (
-        <div className={`rp-cards-view${loading ? ' content-refreshing' : ''}`} aria-busy={loading}>
-          <div className="rp-cards-header">
-            <h3 className="chart-title">
+        <section className={`ledger-section rp-cards-view${loading ? ' content-refreshing' : ''}`} aria-busy={loading}>
+          <div className="ledger-head">
+            <h2 className="ledger-title">
               All routes
               <span className="badge badge-secondary" data-testid="routes-count">{totalCount.toLocaleString()}</span>
-            </h3>
+            </h2>
             {selectedIds.size > 0 ? (
               <SelectionBar count={selectedIds.size} onClear={onClearSelection} onCompare={onCompare} />
             ) : (
@@ -325,7 +309,7 @@ const RoutesList: React.FC<RoutesListProps> = ({
               return (
               <li
                 key={route.id || route.link}
-                className={`card rp-route-card${selected ? ' selected' : ''}`}
+                className={`rp-route-card${selected ? ' selected' : ''}`}
                 onClick={() => onOpen(route)}
               >
                 {/* The label widens the tap zone around the box; clicks in it
@@ -345,7 +329,7 @@ const RoutesList: React.FC<RoutesListProps> = ({
                   <div className="rp-route-card-name">
                     <Link
                       to={routeHref(route)}
-                      className="rp-link rp-route-card-link"
+                      className="rp-link"
                       title={route.link}
                       onClick={(e) => e.stopPropagation()}
                     >
@@ -375,17 +359,15 @@ const RoutesList: React.FC<RoutesListProps> = ({
                   </div>
                 )}
                 <div className="rp-route-card-actions">
-                  <RouteActionsMenu routeLabel={route.link} groups={actionsFor(route)} />
+                  <ActionsMenu name={route.link} groups={actionsFor(route)} />
                 </div>
               </li>
               );
             })}
           </ul>
           {!loading && routes.length === 0 && <EmptyRoutes query={query} />}
-          <div className="card rp-cards-footer">
-            <Pagination page={query.page} totalCount={totalCount} onPage={(page) => onQueryChange({ page })} />
-          </div>
-        </div>
+          <Pagination page={query.page} totalCount={totalCount} onPage={(page) => onQueryChange({ page })} />
+        </section>
       )}
     </div>
   );

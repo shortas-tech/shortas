@@ -5,10 +5,10 @@ import { join } from 'path';
 // leaving half of themselves, or all of themselves, empty.
 const css = readFileSync(join(__dirname, 'DesignSystem.css'), 'utf8').replace(/\s+/g, ' ');
 
-it('lets a lone card of a two-card row take the whole row', () => {
-  expect(css).toContain('.section-row.two-cols > :only-child { grid-column: 1 / -1; }');
+it('lets a lone section of a pair take the whole row', () => {
+  expect(css).toContain('.ledger-pair > :only-child { grid-column: 1 / -1; }');
 });
 
-it('lets a row without cards take no space', () => {
-  expect(css).toContain('.section-row:empty { display: none; }');
+it('lets an empty pair take no space', () => {
+  expect(css).toContain('.ledger-pair:empty { display: none; }');
 });

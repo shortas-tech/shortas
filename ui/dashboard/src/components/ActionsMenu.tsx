@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import { createPortal } from 'react-dom';
 import { MoreHorizontal } from 'lucide-react';
 
-export interface RouteAction {
+export interface MenuAction {
   key: string;
   label: string;
   icon?: React.ReactNode;
@@ -10,25 +10,25 @@ export interface RouteAction {
   onSelect: () => void;
 }
 
-export interface RouteActionGroup {
+export interface MenuGroup {
   /** Shown above the group's actions, e.g. "Swap with". */
   heading?: string;
-  actions: RouteAction[];
+  actions: MenuAction[];
 }
 
-interface RouteActionsMenuProps {
-  /** Names the route in the button's accessible label. */
-  routeLabel: string;
-  groups: RouteActionGroup[];
+interface ActionsMenuProps {
+  /** Names the row in the button's accessible label. */
+  name: string;
+  groups: MenuGroup[];
 }
 
 const GAP = 4;
 
 /**
- * A "..." button that opens a route's actions. The button is always visible;
+ * A "..." button that opens a row's actions. The button is always visible;
  * clicks inside never reach the row underneath.
  */
-const RouteActionsMenu: React.FC<RouteActionsMenuProps> = ({ routeLabel, groups }) => {
+const ActionsMenu: React.FC<ActionsMenuProps> = ({ name, groups }) => {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ top?: number; bottom?: number; right: number } | null>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -39,9 +39,9 @@ const RouteActionsMenu: React.FC<RouteActionsMenuProps> = ({ routeLabel, groups 
     if (refocus) buttonRef.current?.focus();
   }, []);
 
-  useLayoutEffect(() => {
-    if (!open || !buttonRef.current) return;
-    const rect = buttonRef.current.getBoundingClientRect();
+  const place = useCallback(() => {
+    const rect = buttonRef.current?.getBoundingClientRect();
+    if (!rect) return;
     const right = Math.max(GAP, window.innerWidth - rect.right);
     // Open upward near the bottom of the viewport.
     if (rect.bottom + 260 > window.innerHeight && rect.top > 260) {
@@ -49,12 +49,18 @@ const RouteActionsMenu: React.FC<RouteActionsMenuProps> = ({ routeLabel, groups 
     } else {
       setPos({ top: rect.bottom + GAP, right });
     }
-  }, [open]);
+  }, []);
 
-  // Focus the first action once the menu is shown.
+  useLayoutEffect(() => {
+    if (open) place();
+    else setPos(null);
+  }, [open, place]);
+
+  // Focus the first action once the menu is shown, not each time it moves.
+  const shown = open && pos !== null;
   useEffect(() => {
-    if (open && pos) menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
-  }, [open, pos]);
+    if (shown) menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus({ preventScroll: true });
+  }, [shown]);
 
   useEffect(() => {
     if (!open) return;
@@ -64,7 +70,8 @@ const RouteActionsMenu: React.FC<RouteActionsMenuProps> = ({ routeLabel, groups 
     };
     const onScroll = (e: Event) => {
       if (menuRef.current && e.target instanceof Node && menuRef.current.contains(e.target)) return;
-      close(false);
+      // Follow the button: tabbing to it can still be scrolling the page.
+      place();
     };
     const onResize = () => close(false);
     document.addEventListener('mousedown', onMouseDown);
@@ -75,7 +82,7 @@ const RouteActionsMenu: React.FC<RouteActionsMenuProps> = ({ routeLabel, groups 
       window.removeEventListener('scroll', onScroll, true);
       window.removeEventListener('resize', onResize);
     };
-  }, [open, close]);
+  }, [open, close, place]);
 
   const onMenuKeyDown = (e: React.KeyboardEvent) => {
     const items = Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []);
@@ -106,14 +113,14 @@ const RouteActionsMenu: React.FC<RouteActionsMenuProps> = ({ routeLabel, groups 
     <div
       ref={menuRef}
       role="menu"
-      aria-label={`Actions for ${routeLabel}`}
-      className="app-select-menu rp-actions-menu"
+      aria-label={`Actions for ${name}`}
+      className="action-menu"
       style={{ position: 'fixed', top: pos.top, bottom: pos.bottom, right: pos.right }}
       onKeyDown={onMenuKeyDown}
       onClick={(e) => e.stopPropagation()}
     >
       {groups.filter((g) => g.actions.length > 0).map((group, gi) => (
-        <div key={gi} role="group" aria-label={group.heading} className="rp-actions-group">
+        <div key={gi} role="group" aria-label={group.heading} className="action-menu-group">
           {group.heading && <div className="app-select-group-header">{group.heading}</div>}
           {group.actions.map((action) => (
             <button
@@ -121,7 +128,7 @@ const RouteActionsMenu: React.FC<RouteActionsMenuProps> = ({ routeLabel, groups 
               type="button"
               role="menuitem"
               tabIndex={-1}
-              className={`app-select-item rp-actions-item${action.danger ? ' danger' : ''}`}
+              className={`action-menu-item${action.danger ? ' danger' : ''}`}
               onClick={() => {
                 close(false);
                 action.onSelect();
@@ -142,8 +149,8 @@ const RouteActionsMenu: React.FC<RouteActionsMenuProps> = ({ routeLabel, groups 
       <button
         ref={buttonRef}
         type="button"
-        className="rp-actions-btn"
-        aria-label={`Actions for ${routeLabel}`}
+        className="row-btn"
+        aria-label={`Actions for ${name}`}
         aria-haspopup="menu"
         aria-expanded={open}
         title="Actions"
@@ -165,4 +172,4 @@ const RouteActionsMenu: React.FC<RouteActionsMenuProps> = ({ routeLabel, groups 
   );
 };
 
-export default RouteActionsMenu;
+export default ActionsMenu;

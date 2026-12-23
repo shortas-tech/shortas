@@ -1,5 +1,5 @@
 import React, { useState, forwardRef, useImperativeHandle, useMemo } from 'react';
-import { Plus, Trash2, ChevronDown, ChevronUp, GripVertical } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, GripVertical, Plus, Trash2 } from 'lucide-react';
 import {
   Expression,
   StringCondition,
@@ -10,7 +10,6 @@ import {
 import Dropdown from './Dropdown';
 import { destinationError } from '../utils/destination';
 import './DesignSystem.css';
-import './PolicyEditor.css';
 import './ConditionsEditor.css';
 
 export interface ConditionsEditorHandle {
@@ -211,18 +210,11 @@ export const ConditionsEditor = forwardRef<ConditionsEditorHandle, ConditionsEdi
     };
 
     return (
-      <div className="ce-root conditions-editor">
-        <div className="ce-header">
-          <button type="button" className="ce-add-btn" onClick={addCondition}>
-            <Plus size={16} />
-            Add condition
-          </button>
-        </div>
-
+      <div className="ce-root">
         {conditions.length === 0 && (
-          <div className="ce-empty">
+          <p className="field-hint">
             No conditional routes. The main destination will always be used. Add a condition to redirect based on device, country, time, etc.
-          </div>
+          </p>
         )}
 
         {conditions.map((cond, index) => {
@@ -233,6 +225,8 @@ export const ConditionsEditor = forwardRef<ConditionsEditorHandle, ConditionsEdi
           return (
             <div
               key={index}
+              role="group"
+              aria-label={`Condition ${index + 1}`}
               className={`ce-block ${dragOverIndex === index ? 'ce-block--drag-over' : ''} ${blockHasErrors ? 'ce-block--error' : ''}`}
               onDragOver={(e) => handleDragOver(e, index)}
               onDragLeave={handleDragLeave}
@@ -240,52 +234,72 @@ export const ConditionsEditor = forwardRef<ConditionsEditorHandle, ConditionsEdi
               onDragEnd={handleDragEnd}
             >
               <div className="ce-block-head">
-                <div className="ce-block-head-left">
-                  <span className="ce-block-num">{index + 1}</span>
-                  <div className="ce-block-dest-wrap">
-                    <input
-                      type="text"
-                      className={`ce-block-dest ${destError ? 'ce-input-error' : ''}`}
-                      placeholder="Destination URL"
-                      value={cond.dest}
-                      onChange={e => updateCondition(index, { ...cond, dest: e.target.value })}
-                      onBlur={() => touch(destKey)}
-                    />
-                    {destError && <span className="ce-error-text">{destError}</span>}
-                  </div>
-                </div>
-                <div
-                  className="ce-block-drag-handle"
-                  draggable
-                  onDragStart={(e) => handleDragStart(e, index)}
-                  title="Drag to reorder"
-                  aria-label="Drag to reorder"
-                >
-                  <GripVertical size={18} />
+                <span className="ce-block-num" aria-hidden="true">{index + 1}</span>
+                <div className="field ce-block-dest">
+                  <input
+                    type="text"
+                    inputMode="url"
+                    className={`form-control${destError ? ' invalid' : ''}`}
+                    placeholder="Destination URL"
+                    aria-label={`Destination URL of condition ${index + 1}`}
+                    aria-invalid={!!destError || undefined}
+                    value={cond.dest}
+                    onChange={e => updateCondition(index, { ...cond, dest: e.target.value })}
+                    onBlur={() => touch(destKey)}
+                  />
+                  {destError && <span className="field-error">{destError}</span>}
                 </div>
                 <div className="ce-block-actions">
+                  <span
+                    className="ce-drag"
+                    draggable
+                    onDragStart={(e) => handleDragStart(e, index)}
+                    title="Drag to reorder"
+                    aria-hidden="true"
+                  >
+                    <GripVertical size={16} />
+                  </span>
                   <button
                     type="button"
-                    className="ce-block-btn"
-                    onClick={() => toggleExpanded(index)}
-                    aria-label={expandedConditions.has(index) ? 'Collapse' : 'Expand'}
+                    className="row-btn"
+                    onClick={() => moveCondition(index, index - 1)}
+                    disabled={index === 0}
+                    aria-label={`Move condition ${index + 1} up`}
                   >
-                    {expandedConditions.has(index) ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+                    <ArrowUp size={16} aria-hidden="true" />
                   </button>
                   <button
                     type="button"
-                    className="ce-block-btn ce-block-btn--danger"
+                    className="row-btn"
+                    onClick={() => moveCondition(index, index + 1)}
+                    disabled={index === conditions.length - 1}
+                    aria-label={`Move condition ${index + 1} down`}
+                  >
+                    <ArrowDown size={16} aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    className="row-btn"
+                    onClick={() => toggleExpanded(index)}
+                    aria-expanded={expandedConditions.has(index)}
+                    aria-label={expandedConditions.has(index) ? 'Collapse' : 'Expand'}
+                  >
+                    {expandedConditions.has(index) ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                  </button>
+                  <button
+                    type="button"
+                    className="row-btn"
                     onClick={() => removeCondition(index)}
                     aria-label="Remove condition"
                   >
-                    <Trash2 size={16} />
+                    <Trash2 size={16} aria-hidden="true" />
                   </button>
                 </div>
               </div>
 
               {expandedConditions.has(index) && (
                 <div className="ce-block-body">
-                  <div className="ce-when-label">When (all must match)</div>
+                  <div className="field-label">When (all must match)</div>
                   <ConditionRulesEditor
                     condition={cond.condition}
                     onChange={c => updateCondition(index, { ...cond, condition: c })}
@@ -298,15 +312,18 @@ export const ConditionsEditor = forwardRef<ConditionsEditorHandle, ConditionsEdi
               )}
 
               {!expandedConditions.has(index) && Object.keys(cond.condition).length > 0 && (
-                <div className="ce-block-body">
-                  <p className="ce-collapsed-hint">
-                    {Object.keys(cond.condition).length} rule(s) · Expand to edit
-                  </p>
-                </div>
+                <p className="ce-block-body field-hint">
+                  {Object.keys(cond.condition).length} rule(s) · Expand to edit
+                </p>
               )}
             </div>
           );
         })}
+
+        <button type="button" className="btn btn-outline" onClick={addCondition}>
+          <Plus size={16} aria-hidden="true" />
+          Add condition
+        </button>
       </div>
     );
   }
@@ -408,11 +425,11 @@ const ConditionRulesEditor: React.FC<ConditionRulesEditorProps> = ({ condition, 
 
     return (
       <div key={String(field)} className="ce-rule-row-wrap">
-        <div className={`ce-rule-row ${error ? 'ce-rule-row--error' : ''}`}>
+        <div className="ce-rule-row">
           <span className="ce-rule-type">{label}</span>
           <Dropdown
-            compact
-            style={{ flexShrink: 0, minWidth: 100 }}
+            className="ce-rule-op"
+            label="Operator"
             value={op}
             onChange={v => {
               const k = v as keyof StringCondition;
@@ -427,8 +444,7 @@ const ConditionRulesEditor: React.FC<ConditionRulesEditorProps> = ({ condition, 
           {op === 'eq' && (
             hasOptions ? (
               <Dropdown
-                compact
-                style={{ flexShrink: 0, minWidth: 120 }}
+                label={label}
                 value={cond.eq ?? ''}
                 onChange={v => { updateStringCondition(field, 'eq', v); onTouch(errorKey); }}
                 placeholder="Select…"
@@ -437,7 +453,8 @@ const ConditionRulesEditor: React.FC<ConditionRulesEditorProps> = ({ condition, 
             ) : (
               <input
                 type="text"
-                className={`ce-rule-value ${error ? 'ce-input-error' : ''}`}
+                className={`form-control ce-rule-value${error ? ' invalid' : ''}`}
+                aria-label={`${label} value`}
                 value={cond.eq}
                 onChange={e => updateStringCondition(field, 'eq', e.target.value)}
                 onBlur={() => onTouch(errorKey)}
@@ -450,13 +467,12 @@ const ConditionRulesEditor: React.FC<ConditionRulesEditorProps> = ({ condition, 
               {(cond.in || []).map((val, idx) => (
                 <span key={idx} className="ce-tag">
                   {val}
-                  <button type="button" className="ce-tag-remove" onClick={() => { updateStringCondition(field, 'in', (cond.in || []).filter((_, i) => i !== idx)); onTouch(errorKey); }} aria-label="Remove">×</button>
+                  <button type="button" className="ce-tag-remove" onClick={() => { updateStringCondition(field, 'in', (cond.in || []).filter((_, i) => i !== idx)); onTouch(errorKey); }} aria-label="Remove value">×</button>
                 </span>
               ))}
               {hasOptions ? (
                 <Dropdown
-                  compact
-                  style={{ maxWidth: 140 }}
+                  label={`Add to ${label}`}
                   value=""
                   onChange={v => { if (v) updateStringCondition(field, 'in', [...(cond.in || []), v]); onTouch(errorKey); }}
                   placeholder="+ Add"
@@ -465,8 +481,8 @@ const ConditionRulesEditor: React.FC<ConditionRulesEditorProps> = ({ condition, 
               ) : (
                 <input
                   type="text"
-                  className={`ce-rule-value ${error ? 'ce-input-error' : ''}`}
-                  style={{ minWidth: 100 }}
+                  className={`form-control ce-rule-value${error ? ' invalid' : ''}`}
+                aria-label={`${label} value`}
                   placeholder="a, b, c"
                   value={(cond.in || []).join(', ')}
                   onChange={e => updateStringCondition(field, 'in', e.target.value.split(',').map(s => s.trim()).filter(Boolean))}
@@ -478,18 +494,19 @@ const ConditionRulesEditor: React.FC<ConditionRulesEditorProps> = ({ condition, 
           {(op === 'starts' || op === 'ends') && (
             <input
               type="text"
-              className={`ce-rule-value ${error ? 'ce-input-error' : ''}`}
+              className={`form-control ce-rule-value${error ? ' invalid' : ''}`}
+                aria-label={`${label} value`}
               value={op === 'starts' ? cond.starts : cond.ends}
               onChange={e => op === 'starts' ? updateStringCondition(field, 'starts', e.target.value) : updateStringCondition(field, 'ends', e.target.value)}
               onBlur={() => onTouch(errorKey)}
               placeholder={op === 'starts' ? 'Prefix…' : 'Suffix…'}
             />
           )}
-          <button type="button" className="ce-rule-remove" onClick={() => removeConditionType(field)} aria-label="Remove rule">
+          <button type="button" className="row-btn ce-rule-remove" onClick={() => removeConditionType(field)} aria-label="Remove rule">
             <Trash2 size={14} />
           </button>
         </div>
-        {error && <span className="ce-error-text">{error}</span>}
+        {error && <span className="field-error">{error}</span>}
       </div>
     );
   };
@@ -506,11 +523,11 @@ const ConditionRulesEditor: React.FC<ConditionRulesEditorProps> = ({ condition, 
 
     return (
       <div key={field} className="ce-rule-row-wrap">
-        <div className={`ce-rule-row ${error ? 'ce-rule-row--error' : ''}`}>
+        <div className="ce-rule-row">
           <span className="ce-rule-type">{label}</span>
           <Dropdown
-            compact
-            style={{ flexShrink: 0, minWidth: 100 }}
+            className="ce-rule-op"
+            label="Operator"
             value={op}
             onChange={v => {
               const k = v as keyof NumericCondition;
@@ -525,8 +542,7 @@ const ConditionRulesEditor: React.FC<ConditionRulesEditorProps> = ({ condition, 
           {op === 'eq' && (
             isMonth ? (
               <Dropdown
-                compact
-                style={{ flexShrink: 0, minWidth: 120 }}
+                label={label}
                 value={String(cond.eq)}
                 onChange={v => { updateNumericCondition(field, 'eq', parseInt(v)); onTouch(errorKey); }}
                 placeholder="Month…"
@@ -534,8 +550,7 @@ const ConditionRulesEditor: React.FC<ConditionRulesEditorProps> = ({ condition, 
               />
             ) : isDayOfWeek ? (
               <Dropdown
-                compact
-                style={{ flexShrink: 0, minWidth: 120 }}
+                label={label}
                 value={String(cond.eq)}
                 onChange={v => { updateNumericCondition(field, 'eq', parseInt(v)); onTouch(errorKey); }}
                 placeholder="Day…"
@@ -544,7 +559,8 @@ const ConditionRulesEditor: React.FC<ConditionRulesEditorProps> = ({ condition, 
             ) : (
               <input
                 type="number"
-                className={`ce-rule-value ${error ? 'ce-input-error' : ''}`}
+                className={`form-control ce-rule-value${error ? ' invalid' : ''}`}
+                aria-label={`${label} value`}
                 value={cond.eq}
                 onChange={e => updateNumericCondition(field, 'eq', parseInt(e.target.value) || 0)}
                 onBlur={() => onTouch(errorKey)}
@@ -557,7 +573,8 @@ const ConditionRulesEditor: React.FC<ConditionRulesEditorProps> = ({ condition, 
           {(op === 'gt' || op === 'lt') && (
             <input
               type="number"
-              className={`ce-rule-value ${error ? 'ce-input-error' : ''}`}
+              className={`form-control ce-rule-value${error ? ' invalid' : ''}`}
+                aria-label={`${label} value`}
               value={op === 'gt' ? cond.gt : cond.lt}
               onChange={e => updateNumericCondition(field, op, parseInt(e.target.value) || 0)}
               onBlur={() => onTouch(errorKey)}
@@ -568,18 +585,19 @@ const ConditionRulesEditor: React.FC<ConditionRulesEditorProps> = ({ condition, 
           {op === 'in' && (
             <input
               type="text"
-              className={`ce-rule-value ${error ? 'ce-input-error' : ''}`}
+              className={`form-control ce-rule-value${error ? ' invalid' : ''}`}
+                aria-label={`${label} value`}
               value={(cond.in || []).join(', ')}
               onChange={e => updateNumericCondition(field, 'in', e.target.value.split(',').map(s => parseInt(s.trim())).filter(n => !isNaN(n)))}
               onBlur={() => onTouch(errorKey)}
               placeholder="e.g. 1, 2, 3"
             />
           )}
-          <button type="button" className="ce-rule-remove" onClick={() => removeConditionType(field)} aria-label="Remove rule">
+          <button type="button" className="row-btn ce-rule-remove" onClick={() => removeConditionType(field)} aria-label="Remove rule">
             <Trash2 size={14} />
           </button>
         </div>
-        {error && <span className="ce-error-text">{error}</span>}
+        {error && <span className="field-error">{error}</span>}
       </div>
     );
   };
@@ -593,11 +611,11 @@ const ConditionRulesEditor: React.FC<ConditionRulesEditorProps> = ({ condition, 
 
     return (
       <div key="date" className="ce-rule-row-wrap">
-        <div className={`ce-rule-row ${error ? 'ce-rule-row--error' : ''}`}>
+        <div className="ce-rule-row">
           <span className="ce-rule-type">Date</span>
           <Dropdown
-            compact
-            style={{ flexShrink: 0, minWidth: 100 }}
+            className="ce-rule-op"
+            label="Operator"
             value={op}
             onChange={v => {
               const k = v as 'eq' | 'gt' | 'lt' | 'in';
@@ -612,7 +630,8 @@ const ConditionRulesEditor: React.FC<ConditionRulesEditorProps> = ({ condition, 
           {(op === 'eq' || op === 'gt' || op === 'lt') && (
             <input
               type="date"
-              className={`ce-rule-value ${error ? 'ce-input-error' : ''}`}
+              className={`form-control ce-rule-value${error ? ' invalid' : ''}`}
+                aria-label="Date value"
               value={op === 'eq' ? cond.eq : op === 'gt' ? cond.gt : cond.lt}
               onChange={e => updateDateCondition(op, e.target.value)}
               onBlur={() => onTouch(errorKey)}
@@ -623,23 +642,23 @@ const ConditionRulesEditor: React.FC<ConditionRulesEditorProps> = ({ condition, 
               {(cond.in || []).map((d, idx) => (
                 <span key={idx} className="ce-tag">
                   {d}
-                  <button type="button" className="ce-tag-remove" onClick={() => { updateDateCondition('in', (cond.in || []).filter((_, i) => i !== idx)); onTouch(errorKey); }} aria-label="Remove">×</button>
+                  <button type="button" className="ce-tag-remove" onClick={() => { updateDateCondition('in', (cond.in || []).filter((_, i) => i !== idx)); onTouch(errorKey); }} aria-label="Remove value">×</button>
                 </span>
               ))}
               <input
                 type="date"
-                className="ce-rule-value"
-                style={{ maxWidth: 140 }}
+                className="form-control ce-rule-value"
+                aria-label="Add a date"
                 onChange={e => { if (e.target.value) updateDateCondition('in', [...(cond.in || []), e.target.value]); onTouch(errorKey); }}
                 onBlur={() => onTouch(errorKey)}
               />
             </div>
           )}
-          <button type="button" className="ce-rule-remove" onClick={() => removeConditionType('date')} aria-label="Remove rule">
+          <button type="button" className="row-btn ce-rule-remove" onClick={() => removeConditionType('date')} aria-label="Remove rule">
             <Trash2 size={14} />
           </button>
         </div>
-        {error && <span className="ce-error-text">{error}</span>}
+        {error && <span className="field-error">{error}</span>}
       </div>
     );
   };
@@ -671,10 +690,10 @@ const ConditionRulesEditor: React.FC<ConditionRulesEditorProps> = ({ condition, 
         {condition.rnd && renderNumericRule('rnd', CONDITION_TYPE_LABELS.rnd)}
         {condition.date && renderDateRule()}
       </div>
-      {Object.keys(condition).length === 0 && <p className="ce-no-rules">No rules. Add one below.</p>}
+      {Object.keys(condition).length === 0 && <p className="field-hint">No rules. Add one below.</p>}
       <div className="ce-add-rule-wrap">
         <Dropdown
-          compact
+          label="Rule"
           value=""
           onChange={v => v && addConditionType(v)}
           placeholder="+ Add rule"

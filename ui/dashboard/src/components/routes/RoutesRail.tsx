@@ -16,7 +16,7 @@ interface RoutesRailProps {
 }
 
 /** The narrow list of the compared routes beside their detail views: the
- * list's cards without the destination or clicks. Below 900px it is a strip
+ * list's rows without the destination or clicks. Below 900px it is a strip
  * above the detail. */
 const RoutesRail: React.FC<RoutesRailProps> = ({
   routes,
@@ -27,7 +27,7 @@ const RoutesRail: React.FC<RoutesRailProps> = ({
   iconRefreshKey,
 }) => (
   <aside
-    className={`rp-rail compare${inert ? ' inert' : ''}`}
+    className={`rp-rail${inert ? ' inert' : ''}`}
     aria-label="Compared routes"
     aria-disabled={inert || undefined}
     data-testid="routes-rail"
@@ -39,14 +39,14 @@ const RoutesRail: React.FC<RoutesRailProps> = ({
       </button>
       <span className="rp-rail-title">Comparing {routes.length}</span>
     </div>
-    <nav className="rp-rail-list">
+    <nav className="rp-rail-list" aria-label="Compared routes">
       {routes.map((route) => {
         const current = route.id === currentId;
         return (
           <Link
             key={route.id || route.link}
             to={routeHref(route)}
-            className={`card rp-rail-item${current ? ' current' : ''}`}
+            className={`rp-rail-item${current ? ' current' : ''}`}
             aria-current={current ? 'page' : undefined}
             title={route.domain?.name ? `${route.domain.name}/${route.link}` : route.link}
             tabIndex={inert ? -1 : undefined}
@@ -54,7 +54,7 @@ const RoutesRail: React.FC<RoutesRailProps> = ({
               if (inert) e.preventDefault();
             }}
           >
-            <RouteIcon route={route} iconRefreshKey={iconRefreshKey} small />
+            <RouteIcon route={route} iconRefreshKey={iconRefreshKey} />
             <span className="rp-rail-item-details">
               <span className="rp-rail-item-name">
                 <span className="rp-rail-link">{route.link}</span>

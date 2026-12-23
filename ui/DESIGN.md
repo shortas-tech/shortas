@@ -95,6 +95,55 @@ The look is a ledger: rules and rows instead of cards.
   descriptions open and close there instead of stacking everything.
 - Wrap example addresses in `Address`, so they never break inside a word.
 
+## Dashboard rules
+
+`openspec/specs/dashboard-page-style/spec.md` holds the requirements for every
+page; each page also has its own spec. The look is the landing page's ledger,
+more compact: rules and rows on the page's own background instead of cards.
+
+- A page opens with `.page-header`, `.page-title` and `.page-subtitle`. Its
+  sections use the `LedgerSection` component: a 2px `--rule-ink` rule, a heading
+  with a short summary, and controls on the right. 1px `--border-primary` rules
+  divide what is inside.
+- The page is `--bg-secondary` and tinted panels are `--bg-primary`. Only what
+  floats over the page, such as dialogs and menus, uses `--bg-elevated` and a
+  shadow.
+- Corners are nearly square: `--radius-xs` on buttons, fields and labels.
+- Forms and pages of text are 820px wide (`.page-narrow`). Pages outside the app
+  shell use the `PageFrame` component.
+
+Shared classes, all in `DesignSystem.css`:
+
+- `.figures`: key figures, a leading row and a compact one. A figure that
+  redraws the chart below it is a button with `aria-pressed`.
+- `.ledger-table`: tables. With `.stacks`, each row becomes stacked lines on
+  phones; give the table, rows and cells their `role`, because that layout
+  removes them for screen readers.
+- `.ledger-rows` and `.ledger-row`: lists whose rows hold a name, details and
+  actions.
+- `.status-label` with `good`, `wait`, `bad` or `info`: a status, always a word.
+- `.ledger-tabs`, `.option-btn` and `.range-group`: views, choices and periods.
+- `.field`, `.field-label`, `.field-hint` and `.field-error`: form fields.
+  `.form-actions` keeps Save and Cancel in view.
+- `.address`: short links, hosts and keys, the only text in a mono font.
+
+Dialogs use the `Dialog` component and row menus use `ActionsMenu`. Both handle
+the keyboard and return the focus. Delete and Archive go last in the menu, never
+beside the row's main action.
+
+Colour:
+
+- Coloured text uses `--ink-accent`, `--ink-success`, `--ink-warning` and
+  `--ink-error`. They reach 4.5:1 in both themes, which the `--color-*` values
+  do not.
+- White text sits on `--fill-primary` or `--fill-error`. Bars and charts use
+  `--bar-fill` on `--bar-track`.
+- Green and red mean a change against an earlier period, a status, an error or a
+  destructive action, always with a word or sign. Revenue is not green.
+
+Phones start at 767px. Controls take their height from `--control-height`, which
+is larger on touch screens. Check both themes.
+
 ## Rules for every surface
 
 - React and plain CSS. No Tailwind, UI kits, icon fonts or new dependencies.

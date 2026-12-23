@@ -1,201 +1,155 @@
-.cv-name {
-  font-weight: 600;
-  color: var(--color-primary);
-  text-decoration: none;
-}
+/* ---- List --------------------------------------------------------------- */
 
-.cv-name:hover,
-.cv-name:focus-visible {
-  color: var(--color-primary-hover);
-  text-decoration: underline;
-}
+.cv-list .ledger-row-actions { justify-content: flex-end; }
+.cv-list .ledger-name { display: block; color: var(--ink-accent); }
+.cv-list-name { max-width: 240px; }
 
-.cv-actions {
-  display: flex;
-  gap: 0.5rem;
+.cv-badges {
+  display: inline-flex;
   flex-wrap: wrap;
-  justify-content: flex-end;
+  gap: 0.375rem;
 }
 
-.cv-actions .btn {
-  gap: 0.35rem;
-}
+.cv-title { margin: 0; overflow-wrap: anywhere; }
 
-/* On a phone each conversion is a card: name and status on top, its
-   buttons below. Steps, routes and window are on the conversion itself. */
-@media (max-width: 640px) {
-  .cv-list thead,
-  .cv-list .cv-col-extra {
-    display: none;
-  }
+/* ---- Editor and install ------------------------------------------------- */
 
-  .cv-list,
-  .cv-list tbody {
-    display: block;
-  }
-
-  .cv-list tbody tr {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-    padding: 0.75rem;
-  }
-
-  .cv-list tbody td {
-    display: block;
-    padding: 0;
-    border: 0;
-  }
-
-  .cv-list .cv-actions-cell {
-    flex-basis: 100%;
-  }
-
-  .cv-list .cv-actions {
-    justify-content: flex-start;
-  }
-
-  /* The global phone rule makes every button full width. */
-  .cv-list .cv-actions .btn {
-    width: auto;
-  }
-}
-
-.cv-form {
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
-  max-width: 860px;
-}
-
-.cv-card {
-  background: var(--bg-elevated);
-  border: 1px solid var(--border-primary);
-  border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-sm);
-  padding: 1.25rem;
-  transition: box-shadow var(--transition-normal), border-color var(--transition-normal);
-}
-
-.cv-card:hover {
-  box-shadow: var(--shadow-md);
-  border-color: var(--border-secondary);
-}
-
-.cv-card h2 {
-  font-size: 1rem;
-  font-weight: 600;
-  margin: 0 0 0.75rem;
-}
+.cv-form { max-width: 820px; }
+.cv-form .form-control { max-width: 100%; }
 
 .cv-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
   gap: 1rem;
+  padding-top: 1rem;
 }
 
 .cv-step {
   display: grid;
-  grid-template-columns: 1.5rem minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.7fr) auto;
+  grid-template-columns: 1.25rem minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.7fr) auto;
   gap: 0.5rem;
   align-items: start;
-  padding: 0.5rem 0;
+  padding: 0.625rem 0;
   border-bottom: 1px solid var(--border-primary);
 }
 
 .cv-step-number {
-  padding-top: 0.5rem;
-  color: var(--text-muted);
+  line-height: var(--control-height);
+  font-weight: 700;
 }
 
 .cv-step-buttons {
   display: flex;
-  gap: 0.25rem;
+  align-items: center;
+  height: var(--control-height);
 }
 
-.cv-help {
-  display: block;
-  font-size: 0.75rem;
-  color: var(--text-muted);
-  margin-top: 0.25rem;
-}
-
-.cv-error {
-  display: block;
-  font-size: 0.75rem;
-  color: var(--color-error);
-  margin-top: 0.25rem;
-}
+.cv-form .field-hint { display: block; margin-top: 0.375rem; }
+.cv-more { margin-top: 0.75rem; }
+.cv-form .choice-row { min-height: var(--control-height); margin: 0; }
 
 .cv-routes {
   max-height: 240px;
-  overflow-y: auto;
-  border: 1px solid var(--border-primary);
-  border-radius: var(--radius-md);
-  padding: 0.5rem 0.75rem;
   margin: 0.5rem 0;
+  padding: 0.25rem 0.75rem;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--border-secondary);
+  border-radius: var(--radius-xs);
 }
 
-.cv-tabs {
+.cv-test {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
-  margin-bottom: 1rem;
+  padding-top: 0.75rem;
 }
 
 .cv-snippet {
-  position: relative;
-  margin-bottom: 1rem;
+  margin: 0.75rem 0;
+  border: 1px solid var(--border-secondary);
+  border-radius: var(--radius-xs);
+  background: var(--bg-primary);
 }
+
+.cv-snippet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.25rem 0.25rem 0.25rem 0.75rem;
+  border-bottom: 1px solid var(--border-primary);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.cv-snippet-head span::first-letter { text-transform: uppercase; }
 
 .cv-snippet pre {
-  background: var(--bg-primary);
-  border: 1px solid var(--border-primary);
-  border-radius: var(--radius-lg);
-  padding: 0.875rem 4.75rem 0.875rem 1rem;
   margin: 0;
-  font-size: 0.8125rem;
+  padding: 0.75rem;
+  overflow-x: auto;
   font-family: var(--font-family-mono);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  transition: border-color var(--transition-fast);
+  font-size: 0.8125rem;
+  color: var(--text-primary);
 }
 
-.cv-snippet:hover pre {
-  border-color: var(--border-secondary);
-}
+/* ---- Event log ---------------------------------------------------------- */
 
-.cv-snippet button {
-  position: absolute;
-  top: 0.5rem;
-  right: 0.5rem;
-}
+.cv-log-step { font-weight: 600; }
+.cv-log-ref { overflow-wrap: anywhere; }
 
-.cv-badges {
-  display: inline-flex;
-  gap: 0.375rem;
-  flex-wrap: wrap;
-}
+@media (max-width: 767px) {
+  .cv-list, .cv-list tbody, .cv-log, .cv-log tbody { display: block; }
 
-@media (max-width: 768px) {
-  /* Buttons are full width here, so it goes below the code. */
-  .cv-snippet pre {
-    padding-right: 0.75rem;
+  .cv-list thead, .cv-log thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 
-  .cv-snippet button {
-    position: static;
-    margin-top: 0.5rem;
+  .cv-list td, .cv-log td { padding: 0; border: 0; }
+
+  /* Name and status, what it covers, then its buttons. */
+  .cv-list tbody tr {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.75rem;
+    padding: 0.75rem 0;
+    border-bottom: 1px solid var(--border-primary);
   }
 
-  .cv-step {
-    grid-template-columns: 1.5rem minmax(0, 1fr);
+  .cv-list-name { flex: 1 1 55%; min-width: 0; max-width: none; }
+  .cv-list-steps { flex-basis: 100%; }
+  .cv-list-steps, .cv-list-extra { color: var(--text-muted); }
+  .cv-list-extra::before { content: attr(data-label) ": "; }
+  .cv-list-actions { flex-basis: 100%; }
+  .cv-list .ledger-row-actions { justify-content: flex-start; }
+
+  .cv-log tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.25rem 0.75rem;
+    padding: 0.625rem 0;
+    border-bottom: 1px solid var(--border-primary);
   }
 
-  .cv-step > :not(.cv-step-number) {
-    grid-column: 2;
-  }
+  .cv-log-step { grid-area: 1 / 1; }
+  .cv-log-value { grid-area: 1 / 2; font-weight: 600; }
+  .cv-log-status { grid-area: 2 / 1; }
+  .cv-log-source { grid-area: 2 / 2; text-align: right; }
+  .cv-log-reason { grid-area: 3 / 1 / 4 / 3; }
+  .cv-log-reason:empty { display: none; }
+  .cv-log-time { grid-area: 4 / 1; }
+  .cv-log-ref { grid-area: 4 / 2; }
+  .cv-log-time, .cv-log-ref, .cv-log-source { color: var(--text-muted); }
+  .cv-log-ref { text-align: right; }
+
+  .cv-step { grid-template-columns: 1.25rem minmax(0, 1fr); }
+  .cv-step > :not(.cv-step-number) { grid-column: 2; }
 }
 
 /* ---- Conversion analytics ---------------------------------------------- */
@@ -204,29 +158,15 @@
   /* Second categorical series: validated with the primary blue in both
      themes. Below 3:1 on white, so it always has a text label beside it. */
   --cva-series-2: #f47230;
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
   min-width: 0;
 }
 
-[data-theme="dark"] .cva {
-  --cva-series-2: #e76624;
-}
-
-/* The figures under the toolbar; dimmed with .content-refreshing on reload. */
-.cva-body {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  min-width: 0;
-}
+[data-theme="dark"] .cva { --cva-series-2: #e76624; }
 
 .cva-toolbar {
   position: relative;
-  display: flex;
-  flex-wrap: wrap;
   align-items: flex-end;
+  justify-content: flex-start;
   gap: 0.75rem;
 }
 
@@ -234,9 +174,9 @@
   display: flex;
   flex-direction: column;
   gap: 0.2rem;
+  min-width: 0;
   font-size: 0.75rem;
   color: var(--text-muted);
-  min-width: 0;
 }
 
 /* The Filters button sits at the right end; its panel drops down under it,
@@ -257,8 +197,8 @@
   gap: 0.75rem;
   padding: 1rem;
   background: var(--bg-elevated);
-  border: 1px solid var(--border-primary);
-  border-radius: var(--radius-xl);
+  border: 1px solid var(--border-secondary);
+  border-radius: var(--radius-sm);
   box-shadow: var(--shadow-xl);
   animation: slideDownFade 0.14s cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -271,13 +211,7 @@
   align-self: flex-end;
 }
 
-.cva-filters-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-}
-
-@media (max-width: 640px) {
+@media (max-width: 767px) {
   /* Anchor the panel to the toolbar instead, spanning its width. */
   .cva-filters-anchor {
     position: static;
@@ -298,78 +232,67 @@
 }
 
 .cva-note {
-  margin: 0;
+  margin: 0 0 1rem;
   font-size: 0.8125rem;
   color: var(--text-muted);
 }
 
 .cva-muted {
-  color: var(--text-muted);
   font-weight: 400;
+  color: var(--text-muted);
 }
 
-.cva-tiles {
-  grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
+/* Three plots over the same dates, side by side or stacked. */
+.cva-trends {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  gap: 1rem 1.5rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--border-primary);
 }
 
-.cva-card {
+.cva-plot {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
 }
 
-.cva-trends,
+.cva-plot .cva-chart { margin-top: auto; padding-top: 0.5rem; }
+
 .cva-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
-  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  gap: 0 2rem;
 }
 
 .cva-chart {
-  height: 220px;
+  height: 200px;
   min-width: 0;
-}
-
-.cva-empty {
-  padding: 1.5rem 0;
-  text-align: center;
-  color: var(--text-muted);
-  font-size: 0.875rem;
 }
 
 /* Funnel and ranked bars: name, bar, value, then detail. */
 .cva-funnel,
 .cva-ranked {
-  list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
+  list-style: none;
 }
 
 .cva-funnel-row,
 .cva-ranked-row {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(6rem, 10rem) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(6rem, 9rem) minmax(0, 1fr) auto;
   grid-template-areas: "name track value" ". meta meta";
-  column-gap: 0.75rem;
   align-items: center;
-  font-size: 0.875rem;
+  column-gap: 0.75rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--border-primary);
+  font-size: 0.8125rem;
   color: var(--text-primary);
-  padding: 0.4rem 0.5rem;
-  margin: 0 -0.5rem;
-  border-radius: var(--radius-lg);
-  transition: background var(--transition-fast);
 }
 
-.cva-funnel-row:hover,
-.cva-ranked-row:hover {
-  background: var(--bg-tertiary);
-}
-
-.cva-ranked-row {
-  grid-template-areas: "name track value";
-}
+.cva-ranked-row { grid-template-areas: "name track value"; }
 
 .cva-funnel-name,
 .cva-ranked-name {
@@ -380,39 +303,30 @@
 
 .cva-funnel-track {
   grid-area: track;
-  height: 10px;
-  background: var(--bg-tertiary);
-  border-radius: 999px;
-  overflow: hidden;
-  transition: background var(--transition-fast);
-}
-
-.cva-funnel-row:hover .cva-funnel-track,
-.cva-ranked-row:hover .cva-funnel-track {
-  background: var(--border-primary);
+  height: 6px;
+  background: var(--bar-track);
 }
 
 .cva-funnel-bar {
   display: block;
   height: 100%;
   min-width: 2px;
-  background: linear-gradient(90deg, var(--primary-500), var(--primary-400));
-  border-radius: 999px;
-  transition: width 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+  background: var(--bar-fill);
 }
 
 .cva-funnel-value {
   grid-area: value;
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
+  min-width: 5.5rem;
   text-align: right;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 .cva-funnel-meta {
   grid-area: meta;
   font-size: 0.75rem;
-  color: var(--text-secondary);
+  color: var(--text-muted);
 }
 
 .cva-funnel-tip {
@@ -425,36 +339,15 @@
   padding: 0.35rem 0.6rem;
   background: var(--bg-elevated);
   border: 1px solid var(--border-primary);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-xs);
   box-shadow: var(--shadow-lg);
   font-size: 0.75rem;
   color: var(--text-primary);
-  white-space: nowrap;
 }
 
 .cva-funnel-row:hover .cva-funnel-tip,
 .cva-funnel-row:focus .cva-funnel-tip {
   display: block;
-}
-
-.cva-funnel-row:focus {
-  outline: 2px solid var(--color-primary-light);
-  outline-offset: 2px;
-  border-radius: 4px;
-}
-
-/* Phones: labels go above their bars. */
-@media (max-width: 480px) {
-  .cva-funnel-row,
-  .cva-ranked-row {
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas: "name value" "track track" "meta meta";
-    row-gap: 0.25rem;
-  }
-
-  .cva-ranked-row {
-    grid-template-areas: "name value" "track track";
-  }
 }
 
 .cva-stack {
@@ -465,15 +358,15 @@
 }
 
 .cva-stack span:first-child {
-  border-radius: 4px 0 0 4px;
+  border-radius: 1px 0 0 1px;
 }
 
 .cva-stack span:last-child {
-  border-radius: 0 4px 4px 0;
+  border-radius: 0 1px 1px 0;
 }
 
 .cva-stack span:only-child {
-  border-radius: 4px;
+  border-radius: 1px;
 }
 
 .cva-legend {
@@ -495,82 +388,59 @@
   margin-right: 0.4rem;
 }
 
-.cva-table-wrap {
-  overflow-x: auto;
-}
+/* ---- Routes table ------------------------------------------------------- */
 
-.cva-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.875rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.cva-table tbody tr {
-  transition: background var(--transition-fast);
-}
-
-.cva-table tbody tr:hover td {
-  background: var(--bg-tertiary);
-}
-
-.cva-table th,
-.cva-table td {
-  padding: 0.625rem 0.5rem;
-  border-bottom: 1px solid var(--border-primary);
-  text-align: left;
-}
-
-.cva-table .num {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.cva-table th button {
-  background: none;
-  border: 0;
-  padding: 0;
-  font: inherit;
-  font-weight: 600;
-  color: var(--text-secondary);
-  cursor: pointer;
-}
-
-.cva-table th[aria-sort="ascending"] button::after { content: " ▲"; }
-.cva-table th[aria-sort="descending"] button::after { content: " ▼"; }
-
-.cva-route-name {
-  overflow-wrap: anywhere;
-}
-
-.cva-table td.num {
-  position: relative;
-}
+.cva-route-name { overflow-wrap: anywhere; font-weight: 600; }
 
 .cva-inline-bar {
   display: inline-block;
-  vertical-align: middle;
   height: 6px;
-  max-width: 3rem;
-  margin-right: 0.4rem;
-  background: var(--primary-500);
-  border-radius: 0 4px 4px 0;
+  margin-right: 0.5rem;
+  vertical-align: middle;
+  background: var(--bar-fill);
 }
 
-/* Phones: the clicks column gives way to keep the table on screen. */
-@media (max-width: 480px) {
-  .cva-table th:nth-child(2),
-  .cva-table td:nth-child(2) {
-    display: none;
+.cva-sort { display: none; }
+
+@media (max-width: 767px) {
+  .cva-chart { height: 130px; }
+
+  .cva-funnel-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "name value" "track track" "meta meta";
+    row-gap: 0.25rem;
   }
 
-  .cva-inline-bar {
-    display: none;
+  .cva-ranked-row { grid-template-columns: 7rem minmax(0, 1fr) auto; }
+
+  .cva-sort {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--border-primary);
   }
+
+  .cva-table, .cva-table tbody { display: block; }
+  .cva-table thead { display: none; }
+
+  .cva-table tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.125rem 0.875rem;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--border-primary);
+  }
+
+  .cva-table td { padding: 0; border: 0; }
+  .cva-route-name { flex: 0 0 calc(100% - 4.875rem); }
+  .cva-main { order: 1; flex: 0 0 4rem; font-weight: 600; }
+  .cva-more { order: 2; color: var(--text-muted); }
+  .cva-more[data-label]::after { content: " " attr(data-label); }
+  .cva-inline-bar { display: none; }
 }
 
-/* ---- Dashboard tile ------------------------------------------------------ */
+/* ---- Dashboard ----------------------------------------------------------- */
 
 /* One line in place of the card when the workspace has no conversions. */
 .db-conversions-offer {
@@ -578,98 +448,25 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
-  margin: 0 0 var(--space-lg);
-  padding: 0.65rem 1rem;
-  background: var(--bg-elevated);
-  border: 1px solid var(--border-primary);
-  border-left: 3px solid var(--color-primary);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
-  font-size: 0.84rem;
+  margin: 0 0 1rem;
+  padding: 0.5rem 0.75rem;
+  border-left: 3px solid var(--bar-fill);
+  background: var(--color-primary-alpha);
+  font-size: 0.8125rem;
   color: var(--text-secondary);
-}
-
-.db-conversions-offer svg {
-  color: var(--color-primary);
-  flex-shrink: 0;
 }
 
 .db-conversions-offer a {
   font-weight: 600;
-  color: var(--color-primary);
-  text-decoration: none;
-}
-
-.db-conversions-offer a:hover {
-  text-decoration: underline;
-}
-
-.db-conversions-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.db-conversions-list li {
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 0.5rem 0;
-  border-top: 1px solid var(--border-primary);
-  font-size: 0.875rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.db-conversions-list a {
-  color: var(--text-primary);
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-
-.cva-tile-note {
-  margin-top: var(--space-xs);
-  font-size: var(--font-size-xs);
-  color: var(--text-tertiary);
-}
-
-/* Phones: tighter cells and wrapping headers keep the routes table inside its card. */
-@media (max-width: 480px) {
-  .cva-table {
-    font-size: 0.8125rem;
-  }
-
-  .cva-table th,
-  .cva-table td {
-    padding: 0.5rem 0.25rem;
-  }
-
-  .cva-table th button {
-    white-space: normal;
-    text-align: inherit;
-  }
+  color: var(--ink-accent);
 }
 
 /* ---- Route analytics: conversions per route ------------------------------ */
 
-.rc-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.rc-list li {
-  display: flex;
+.rc-row {
   flex-wrap: wrap;
-  align-items: baseline;
   justify-content: space-between;
   gap: 0.25rem 1rem;
-  padding: 0.625rem 0;
-  border-bottom: 1px solid var(--border-secondary);
-  min-width: 0;
-}
-
-.rc-list li:last-child {
-  border-bottom: none;
 }
 
 .rc-figures {

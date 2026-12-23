@@ -1,81 +1,29 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Edit,
-  BarChart3,
-  TrendingUp,
-  Layers,
-  RefreshCw,
-  MousePointer,
-  Users,
-  Activity,
-  Bot,
-  Globe,
-  Copy,
-  Check,
-  ExternalLink,
-  QrCode,
-} from 'lucide-react';
-import {
-  XAxis,
-  YAxis,
-  Tooltip,
-  ResponsiveContainer,
-  AreaChart,
-  Area,
-  BarChart,
-  Bar,
-  LineChart,
-  Line,
-  CartesianGrid
-} from 'recharts';
+import { Edit, Copy, Check, ExternalLink, QrCode } from 'lucide-react';
 import { apiService, RouteDto, WorkspaceDto } from '../../services/api';
 import { clicksByBrowser, clicksByCountry } from '../../utils/clickStats';
-import { getCountryTopologyKey } from '../../utils/countries';
+import { LoadError } from '../LedgerSection';
 import LoadingSpinner from '../LoadingSpinner';
 import { blockNote, displayDest, shortUrl } from './routeHelpers';
+import RangeGroup from '../RangeGroup';
 import RefreshButton from '../RefreshButton';
-import WorldMap from '../WorldMap';
 import RouteConversions from '../conversions/RouteConversions';
 import { RouteConversionStat } from '../conversions/ConversionStats';
 import { useRouteConversions } from '../conversions/useConversions';
 import { deviceTypeIcon } from '../UserAgentIcons';
 import { classifyDeviceType } from '../../utils/deviceType';
 import { ActivityHeatmap, BrowserBars, DeviceBars, RouteVariants, TopDestinations, TrafficSources } from '../analytics/ClickInsights';
+import { GeographicDistribution, TopCountries } from '../analytics/Countries';
+import FiguresChart, { ChartMode, dailyPoints, Metric } from '../analytics/FiguresChart';
 import { AnalyticsPausedPanel } from '../plans/PlanHints';
 import { AnalyticsPause } from '../../hooks/useAnalyticsPaused';
 
-
-
-const formatAxisNumber = (value: number): string => {
-  if (value >= 1000000) return `${(value / 1000000).toFixed(1)}M`;
-  if (value >= 1000) return `${(value / 1000).toFixed(0)}k`;
-  return value.toString();
-};
-
-const CustomTooltip = ({ active, payload, label }: any) => {
-  if (!active || !payload?.length) return null;
-  return (
-    <div className="rs-tooltip">
-      {label != null && label !== '' && (
-        <div className="rs-tooltip-label">{label}</div>
-      )}
-      {payload.map((entry: any, i: number) => {
-        const percent = entry.payload?.percent;
-        return (
-          <div key={i} className="rs-tooltip-row">
-            <span className="rs-tooltip-dot" style={{ backgroundColor: entry.color || entry.fill }} />
-            <span className="rs-tooltip-name">{entry.name}</span>
-            <span className="rs-tooltip-value">
-              {typeof entry.value === 'number' ? entry.value.toLocaleString() : entry.value}
-              {percent != null && ` (${(percent * 100).toFixed(1)}%)`}
-            </span>
-          </div>
-        );
-      })}
-    </div>
-  );
-};
-
+const RANGES = [
+  { value: '24h', label: '24H' },
+  { value: '7d', label: '7D' },
+  { value: '30d', label: '30D' },
+  { value: '90d', label: '90D' },
+];
 
 interface RouteDetailProps {
   route: RouteDto;
@@ -98,7 +46,7 @@ const CopyButton: React.FC<{ text: string; label: string }> = ({ text, label }) 
   return (
     <button
       type="button"
-      className={`rd-icon-btn${copied ? ' copied' : ''}`}
+      className={`row-btn${copied ? ' copied' : ''}`}
       aria-label={copied ? 'Copied' : label}
       title={copied ? 'Copied' : label}
       onClick={async () => {
@@ -131,7 +79,9 @@ const RouteDetail: React.FC<RouteDetailProps> = ({
   // Bumped on every load so the widgets that fetch their own figures reload too.
   const [refreshKey, setRefreshKey] = useState(0);
   const [timeRange, setTimeRange] = useState('7d');
-  const [chartMode, setChartMode] = useState<'area' | 'bar' | 'line'>('area');
+  const [chartMode, setChartMode] = useState<ChartMode>('area');
+  // Kept when the period changes and when moving between compared routes.
+  const [metric, setMetric] = useState<Metric>('clicks');
   const [highlightedCountry, setHighlightedCountry] = useState<string | null>(null);
   // Only the latest request may update the view: switching routes quickly
   // must not let a slower answer for an earlier route overwrite it.
@@ -179,21 +129,14 @@ const RouteDetail: React.FC<RouteDetailProps> = ({
         visitors: totals.visitors,
         humanClicks: totals.humanClicks,
         botClicks: totals.botClicks,
-        topCountries: clicksByCountry(geographicStats, 10).map(({ name, clicks }) => ({
-          name,
-          clicks,
-          percentage: totals.totalClicks > 0 ? Math.round((clicks / totals.totalClicks) * 100) : 0,
-        })),
+        topCountries: clicksByCountry(geographicStats, 10),
         topBrowsers: clicksByBrowser(browserStats, 8).map(({ name, clicks }) => ({ browser: name, clicks })),
         topDevices: deviceStats.slice(0, 8).map(stat => ({
           label: `${stat.device_family} (${stat.os_family})`,
           clicks: stat.total_clicks,
           icon: deviceTypeIcon(classifyDeviceType({ os: stat.os_family, device: stat.device_family })),
         })),
-        dailyClicks: dailyStats.map(stat => ({
-          date: new Date(stat.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-          clicks: stat.total_clicks,
-        })),
+        daily: dailyPoints(dailyStats),
       };
 
       if (request === requestRef.current) {
@@ -224,43 +167,26 @@ const RouteDetail: React.FC<RouteDetailProps> = ({
   const insightScope = useMemo(() => ({ routeId }), [routeId]);
   const conversions = useRouteConversions(currentWorkspaceId, routeId, timeRange);
 
-  const chartStats = useMemo(() => {
-    const points: { clicks: number }[] = analytics?.dailyClicks || [];
-    if (!points.length) return null;
-    const values = points.map((p) => p.clicks);
-    const total = values.reduce((sum, v) => sum + v, 0);
-    const peak = Math.max(...values);
-    const avg = Math.round(total / values.length);
-    return { total, peak, avg };
-  }, [analytics?.dailyClicks]);
-
-  const humanRate = analytics && analytics.totalClicks > 0
-    ? `${((analytics.humanClicks / analytics.totalClicks) * 100).toFixed(0)}%`
-    : null;
-  const botRate = analytics && analytics.totalClicks > 0
-    ? `${((analytics.botClicks / analytics.totalClicks) * 100).toFixed(0)}%`
-    : null;
+  const percentOf = (clicks: number) =>
+    analytics?.totalClicks > 0 ? ` (${((clicks / analytics.totalClicks) * 100).toFixed(0)}%)` : '';
 
   return (
-    <div className="analytics-content">
-      <div className="analytics-header rd-header">
-        <div className="route-info rd-info">
-          <div className="rd-line">
-            <h2 className="rd-link" title={selectedRoute.link}>{selectedRoute.link}</h2>
-          </div>
+    <>
+      <div className="rd-header">
+          <h1 className="page-title rd-link" title={selectedRoute.link}>{selectedRoute.link}</h1>
           {blockNote(selectedRoute) && (
-            <div className="rd-line rp-block-note" role="status" data-testid="route-block-note">
+            <div className="rp-block-note" role="status" data-testid="route-block-note">
               {blockNote(selectedRoute)}
             </div>
           )}
           {selectedRoute.domain?.name && (
-            <div className="rd-line rd-short-line">
+            <div className="rd-line">
               <span className="rd-short" title={shortUrl(selectedRoute)} data-testid="route-short-url">
                 {displayDest(shortUrl(selectedRoute))}
               </span>
               <CopyButton text={shortUrl(selectedRoute)} label="Copy short URL" />
               <a
-                className="rd-icon-btn"
+                className="row-btn"
                 href={shortUrl(selectedRoute)}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -271,16 +197,16 @@ const RouteDetail: React.FC<RouteDetailProps> = ({
               </a>
             </div>
           )}
-          <div className="rd-line rd-dest-line">
+          <div className="rd-line">
             <span className="rd-arrow" aria-hidden="true">&rarr;</span>
-            <span className="route-destination rd-dest" title={selectedRoute.dest} data-testid="route-destination">
+            <span className="rd-dest" title={selectedRoute.dest} data-testid="route-destination">
               {selectedRoute.dest}
             </span>
             {selectedRoute.dest && (
               <>
                 <CopyButton text={selectedRoute.dest} label="Copy destination" />
                 <a
-                  className="rd-icon-btn"
+                  className="row-btn"
                   href={selectedRoute.dest}
                   target="_blank"
                   rel="noopener noreferrer"
@@ -292,7 +218,7 @@ const RouteDetail: React.FC<RouteDetailProps> = ({
               </>
             )}
           </div>
-          <div className="route-actions-header">
+          <div className="rd-actions">
             {!readOnly && (
               <button
                 className="btn btn-outline btn-sm"
@@ -311,383 +237,112 @@ const RouteDetail: React.FC<RouteDetailProps> = ({
               QR Code
             </button>
 
-            <div className="range-group">
-              {[
-                { value: '24h', label: '24H' },
-                { value: '7d', label: '7D' },
-                { value: '30d', label: '30D' },
-                { value: '90d', label: '90D' },
-              ].map((option) => (
-                <button
-                  key={option.value}
-                  className={`range-btn ${timeRange === option.value ? 'active' : ''}`}
-                  onClick={() => setTimeRange(option.value)}
-                >
-                  {option.label}
-                </button>
-              ))}
-            </div>
-
+            <RangeGroup options={RANGES} value={timeRange} onChange={setTimeRange} />
             <RefreshButton
               onClick={() => fetchAnalytics(selectedRoute)}
               loading={analyticsLoading}
               label="Refresh analytics"
             />
           </div>
-        </div>
       </div>
 
-      {/* Analytics Body */}
       {analyticsPaused ? (
-        <div className="route-analytics-body">
-          <AnalyticsPausedPanel pause={analyticsPaused} />
-        </div>
+        <AnalyticsPausedPanel pause={analyticsPaused} />
       ) : analyticsLoading && !analytics ? (
         <LoadingSpinner message="Loading analytics..." />
       ) : analytics ? (
         <div
-          className={`route-analytics-body${analyticsLoading ? ' content-refreshing' : ''}`}
+          className={analyticsLoading ? 'content-refreshing' : undefined}
           aria-busy={analyticsLoading}
           data-testid="route-analytics-body"
         >
 
-          {/* Stats Cards - same style as dashboard */}
-          <div className="stats-grid">
-            <div className="stats-card">
-              <div className="stats-icon primary">
-                <MousePointer size={22} />
-              </div>
-              <div className="stats-content">
-                <div className="stats-value" data-testid="route-total-clicks">
-                  {typeof analytics.totalClicks === 'number' ? analytics.totalClicks.toLocaleString() : analytics.totalClicks || '0'}
-                </div>
-                <div className="stats-label">Clicks</div>
-              </div>
-            </div>
-            <div className="stats-card" title="A visitor's first click on this route within 30 minutes">
-              <div className="stats-icon success">
-                <Layers size={22} />
-              </div>
-              <div className="stats-content">
-                <div className="stats-value" data-testid="route-sessions">{analytics.sessions.toLocaleString()}</div>
-                <div className="stats-label">Sessions</div>
-              </div>
-            </div>
-            <div className="stats-card" title="Distinct visitors (IP addresses), each counted once over the period">
-              <div className="stats-icon info">
-                <Users size={22} />
-              </div>
-              <div className="stats-content">
-                <div className="stats-value" data-testid="route-visitors">{analytics.visitors.toLocaleString()}</div>
-                <div className="stats-label">Visitors</div>
-              </div>
-            </div>
-            <div className="stats-card">
-              <div className="stats-icon info">
-                <Activity size={22} />
-              </div>
-              <div className="stats-content">
-                <div className="stats-value">
-                  {typeof analytics.humanClicks === 'number' ? analytics.humanClicks.toLocaleString() : analytics.humanClicks || '0'}
-                </div>
-                <div className="stats-label">{humanRate ? `Human (${humanRate})` : 'Human'}</div>
-              </div>
-            </div>
-            <div className="stats-card">
-              <div className="stats-icon error">
-                <Bot size={22} />
-              </div>
-              <div className="stats-content">
-                <div className="stats-value">
-                  {typeof analytics.botClicks === 'number' ? analytics.botClicks.toLocaleString() : analytics.botClicks || '0'}
-                </div>
-                <div className="stats-label">{botRate ? `Bot (${botRate})` : 'Bot'}</div>
-              </div>
-            </div>
-            <RouteConversionStat conversions={conversions} />
-          </div>
+          <FiguresChart
+            lead={[
+              {
+                metric: 'clicks',
+                label: 'Clicks',
+                value: (analytics.totalClicks ?? 0).toLocaleString(),
+                testId: 'route-total-clicks',
+              },
+            ]}
+            leadExtra={<RouteConversionStat conversions={conversions} />}
+            row={[
+              {
+                metric: 'sessions',
+                label: 'Sessions',
+                value: analytics.sessions.toLocaleString(),
+                title: "A visitor's first click on this route within 30 minutes",
+                testId: 'route-sessions',
+              },
+              {
+                metric: 'visitors',
+                label: 'Visitors',
+                value: analytics.visitors.toLocaleString(),
+                title: 'Distinct visitors (IP addresses), each counted once over the period',
+                testId: 'route-visitors',
+              },
+              {
+                metric: 'human',
+                label: `Human${percentOf(analytics.humanClicks)}`,
+                value: (analytics.humanClicks ?? 0).toLocaleString(),
+              },
+              {
+                metric: 'bot',
+                label: `Bot${percentOf(analytics.botClicks)}`,
+                value: (analytics.botClicks ?? 0).toLocaleString(),
+              },
+            ]}
+            daily={analytics.daily}
+            scope="for this route"
+            metric={metric}
+            onMetricChange={setMetric}
+            mode={chartMode}
+            onModeChange={setChartMode}
+          />
 
-          {/* Daily Clicks - Full Width Interactive Chart */}
-          <div className="section">
-            <div className="chart-card">
-              <div className="chart-header chart-header-split">
-                <div>
-                  <h3 className="chart-title">
-                    <BarChart3 size={16} />
-                    Clicks Over Time
-                  </h3>
-                  <p className="chart-desc">Daily click trends for this route</p>
-                </div>
-                <div className="rs-chart-controls">
-                  {chartStats && chartStats.total > 0 && (
-                    <div className="rs-chart-summary" aria-label="Chart summary">
-                      <span className="rs-metric-chip">Peak <strong>{chartStats.peak.toLocaleString()}</strong></span>
-                      <span className="rs-metric-chip">Avg <strong>{chartStats.avg.toLocaleString()}/day</strong></span>
-                    </div>
-                  )}
-                  <div className="rs-mode-toggle" role="group" aria-label="Chart type">
-                    <button
-                      type="button"
-                      className={`rs-mode-btn ${chartMode === 'area' ? 'active' : ''}`}
-                      onClick={() => setChartMode('area')}
-                      aria-pressed={chartMode === 'area'}
-                    >
-                      <Activity size={13} />
-                      Area
-                    </button>
-                    <button
-                      type="button"
-                      className={`rs-mode-btn ${chartMode === 'bar' ? 'active' : ''}`}
-                      onClick={() => setChartMode('bar')}
-                      aria-pressed={chartMode === 'bar'}
-                    >
-                      <BarChart3 size={13} />
-                      Bar
-                    </button>
-                    <button
-                      type="button"
-                      className={`rs-mode-btn ${chartMode === 'line' ? 'active' : ''}`}
-                      onClick={() => setChartMode('line')}
-                      aria-pressed={chartMode === 'line'}
-                    >
-                      <TrendingUp size={13} />
-                      Line
-                    </button>
-                  </div>
-                </div>
-              </div>
-              <div className="chart-body" style={{ height: '280px' }}>
-                <ResponsiveContainer width="100%" height="100%">
-                  {chartMode === 'bar' ? (
-                    <BarChart data={analytics.dailyClicks}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="var(--border-primary)" vertical={false} />
-                      <XAxis
-                        dataKey="date"
-                        stroke="var(--text-muted)"
-                        fontSize={11}
-                        tickLine={false}
-                        axisLine={false}
-                        interval="preserveStartEnd"
-                        minTickGap={16}
-                      />
-                      <YAxis
-                        stroke="var(--text-muted)"
-                        fontSize={11}
-                        tickLine={false}
-                        axisLine={false}
-                        width={45}
-                        tickFormatter={formatAxisNumber}
-                      />
-                      <Tooltip content={<CustomTooltip />} cursor={{ fill: 'var(--color-primary-alpha)' }} />
-                      <Bar
-                        dataKey="clicks"
-                        name="Clicks"
-                        fill="var(--primary-500)"
-                        radius={[6, 6, 0, 0]}
-                        maxBarSize={42}
-                      />
-                    </BarChart>
-                  ) : chartMode === 'line' ? (
-                    <LineChart data={analytics.dailyClicks}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="var(--border-primary)" vertical={false} />
-                      <XAxis
-                        dataKey="date"
-                        stroke="var(--text-muted)"
-                        fontSize={11}
-                        tickLine={false}
-                        axisLine={false}
-                        interval="preserveStartEnd"
-                        minTickGap={16}
-                      />
-                      <YAxis
-                        stroke="var(--text-muted)"
-                        fontSize={11}
-                        tickLine={false}
-                        axisLine={false}
-                        width={45}
-                        tickFormatter={formatAxisNumber}
-                      />
-                      <Tooltip content={<CustomTooltip />} />
-                      <Line
-                        type="monotone"
-                        dataKey="clicks"
-                        name="Clicks"
-                        stroke="var(--primary-500)"
-                        strokeWidth={2.5}
-                        dot={{ r: 3, fill: 'var(--bg-elevated)', stroke: 'var(--primary-500)', strokeWidth: 2 }}
-                        activeDot={{ r: 5, fill: 'var(--primary-500)', stroke: 'var(--bg-elevated)', strokeWidth: 2 }}
-                      />
-                    </LineChart>
-                  ) : (
-                    <AreaChart data={analytics.dailyClicks}>
-                      <defs>
-                        <linearGradient id="routeClicksGradient" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" stopColor="#3b82f6" stopOpacity={0.22} />
-                          <stop offset="100%" stopColor="#3b82f6" stopOpacity={0} />
-                        </linearGradient>
-                      </defs>
-                      <CartesianGrid strokeDasharray="3 3" stroke="var(--border-primary)" vertical={false} />
-                      <XAxis
-                        dataKey="date"
-                        stroke="var(--text-muted)"
-                        fontSize={11}
-                        tickLine={false}
-                        axisLine={false}
-                        interval="preserveStartEnd"
-                        minTickGap={16}
-                      />
-                      <YAxis
-                        stroke="var(--text-muted)"
-                        fontSize={11}
-                        tickLine={false}
-                        axisLine={false}
-                        width={45}
-                        tickFormatter={formatAxisNumber}
-                      />
-                      <Tooltip content={<CustomTooltip />} />
-                      <Area
-                        type="monotone"
-                        dataKey="clicks"
-                        name="Clicks"
-                        stroke="var(--primary-500)"
-                        fill="url(#routeClicksGradient)"
-                        strokeWidth={2.25}
-                        dot={false}
-                        activeDot={{ r: 5, fill: 'var(--primary-500)', stroke: 'var(--bg-elevated)', strokeWidth: 2 }}
-                      />
-                    </AreaChart>
-                  )}
-                </ResponsiveContainer>
-              </div>
-            </div>
-          </div>
+          <RouteVariants route={selectedRoute} workspaceId={currentWorkspaceId} range={timeRange} refreshKey={refreshKey} />
 
-          <div className="section">
-            <RouteVariants route={selectedRoute} workspaceId={currentWorkspaceId} range={timeRange} refreshKey={refreshKey} />
-          </div>
-
-          {/* Sources and countries */}
-          <div className="section-row two-cols">
+          <div className="ledger-pair">
             <TrafficSources scope={insightScope} range={timeRange} refreshKey={refreshKey} />
-            <div className="chart-card">
-              <div className="chart-header">
-                <h3 className="chart-title">
-                  <Globe size={16} />
-                  Top Countries
-                </h3>
-                <p className="chart-desc">By click volume</p>
-              </div>
-              <div className="chart-body">
-                {analytics.topCountries.length > 0 ? (
-                  <div className="rs-country-list" role="list" aria-label="Top countries">
-                    {analytics.topCountries.map((country: any, index: number) => {
-                      const countryKey = getCountryTopologyKey(country.name);
-                      const isHighlighted = !!highlightedCountry && highlightedCountry === countryKey;
-                      return (
-                        <div
-                          key={country.name}
-                          className={`rs-country-row ${isHighlighted ? 'highlighted' : ''}`}
-                          role="listitem"
-                          onMouseEnter={() => setHighlightedCountry(countryKey)}
-                          onMouseLeave={() => setHighlightedCountry(null)}
-                        >
-                          <span className={`rs-country-rank ${index < 3 ? `top-${index + 1}` : ''}`}>
-                            {index + 1}
-                          </span>
-                          <span className="rs-country-name">{country.name}</span>
-                          <div className="rs-country-bar-wrap">
-                            <div className="rs-country-bar">
-                              <div
-                                className="rs-country-bar-fill"
-                                style={{ width: `${country.percentage || 0}%` }}
-                              />
-                            </div>
-                          </div>
-                          <span className="rs-country-value">{(country.clicks || 0).toLocaleString()}</span>
-                          <span className="rs-country-pct">{country.percentage || 0}%</span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <div className="empty-state">
-                    <div className="empty-state-icon">
-                      <Globe />
-                    </div>
-                    <p>No geographic data</p>
-                  </div>
-                )}
-              </div>
-            </div>
+            <TopCountries
+              countries={analytics.topCountries}
+              totalClicks={analytics.totalClicks}
+              highlighted={highlightedCountry}
+              onHighlight={setHighlightedCountry}
+            />
           </div>
 
-          {/* Destinations and conversions; either takes the row alone, or neither shows */}
-          <div className="section-row two-cols">
+          {/* Either takes the row alone, or neither shows */}
+          <div className="ledger-pair">
             <TopDestinations scope={insightScope} range={timeRange} refreshKey={refreshKey} onlyIfSeveral />
             <RouteConversions conversions={conversions} range={timeRange} />
           </div>
 
-          {/* Devices and browsers */}
-          <div className="section-row two-cols">
+          <div className="ledger-pair">
             <DeviceBars desc="By device and system" devices={analytics.topDevices} />
             <BrowserBars browsers={analytics.topBrowsers} />
           </div>
 
-          {timeRange !== '24h' && (
-            <div className="section">
-              <ActivityHeatmap scope={insightScope} range={timeRange} refreshKey={refreshKey} />
-            </div>
-          )}
+          {timeRange !== '24h' && <ActivityHeatmap scope={insightScope} range={timeRange} refreshKey={refreshKey} />}
 
-          {/* Geographic Distribution */}
-          <div className="section">
-            <div className="chart-card">
-              <div className="chart-header chart-header-split">
-                <div>
-                  <h3 className="chart-title">
-                    <Globe size={16} />
-                    Geographic Distribution
-                  </h3>
-                  <p className="chart-desc">Hover a country or list row to inspect click volume</p>
-                </div>
-                <div className="rs-map-legend" aria-hidden="true">
-                  <span>Low</span>
-                  <span className="rs-map-legend-swatch" style={{ background: '#93c5fd' }} />
-                  <span className="rs-map-legend-swatch" style={{ background: '#60a5fa' }} />
-                  <span className="rs-map-legend-swatch" style={{ background: '#3b82f6' }} />
-                  <span className="rs-map-legend-swatch" style={{ background: '#2563eb' }} />
-                  <span className="rs-map-legend-swatch" style={{ background: '#1e3a8a' }} />
-                  <span>High</span>
-                </div>
-              </div>
-              <div className="chart-body">
-                <WorldMap
-                  data={analytics.topCountries}
-                  height={300}
-                  highlightedCountry={highlightedCountry}
-                  onCountryHover={setHighlightedCountry}
-                />
-              </div>
-            </div>
-          </div>
+          <GeographicDistribution
+            countries={analytics.topCountries}
+            totalClicks={analytics.totalClicks}
+            highlighted={highlightedCountry}
+            onHighlight={setHighlightedCountry}
+          />
         </div>
       ) : analyticsFailed ? (
-        <div className="route-analytics-body">
-          <div className="card" role="alert" style={{ padding: '2rem', textAlign: 'center', borderColor: 'var(--color-error)' }}>
-            <h3 className="status-error" style={{ margin: '0 0 0.5rem 0' }}>Analytics could not be loaded</h3>
-            <p style={{ color: 'var(--text-secondary)', margin: '0 0 1rem 0' }}>
-              Something went wrong while loading this route's analytics.
-            </p>
-            <button className="btn btn-primary" onClick={() => fetchAnalytics(selectedRoute)}>
-              <RefreshCw size={16} />
-              Retry
-            </button>
-          </div>
-        </div>
+          <LoadError
+            title="Analytics could not be loaded"
+            message="Something went wrong while loading this route's analytics."
+            onRetry={() => fetchAnalytics(selectedRoute)}
+          />
       ) : (
         <LoadingSpinner message="Loading analytics..." />
       )}
-    </div>
+    </>
   );
 };
 

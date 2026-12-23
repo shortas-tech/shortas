@@ -303,10 +303,10 @@ describe('LayoutUnified', () => {
       fireEvent.click(screen.getByTitle('Keyboard shortcuts (?)'));
       const dialog = screen.getByRole('dialog', { name: /keyboard shortcuts/i });
 
-      fireEvent.click(screen.getByText('Keyboard shortcuts', { selector: 'div' }));
+      fireEvent.click(screen.getByRole('heading', { name: 'Keyboard shortcuts' }));
       expect(screen.getByRole('dialog', { name: /keyboard shortcuts/i })).toBeInTheDocument();
 
-      fireEvent.click(dialog);
+      fireEvent.click(dialog.parentElement as HTMLElement);
       expect(screen.queryByRole('dialog', { name: /keyboard shortcuts/i })).not.toBeInTheDocument();
     });
   });

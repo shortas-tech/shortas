@@ -15,10 +15,15 @@ const Snippet: React.FC<{ label: string; code: string }> = ({ label, code }) => 
 
   return (
     <div className="cv-snippet">
-      <pre aria-label={label}>{code}</pre>
-      <button type="button" className="btn btn-xs btn-secondary" onClick={copy} aria-label={`Copy ${label}`}>
-        {copied ? 'Copied' : 'Copy'}
-      </button>
+      <div className="cv-snippet-head">
+        <span>{label}</span>
+        <button type="button" className="btn btn-xs btn-outline" onClick={copy} aria-label={`Copy ${label}`}>
+          {copied ? 'Copied' : 'Copy'}
+        </button>
+      </div>
+      {/* Focusable, so that the keyboard can scroll it. */}
+      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
+      <pre role="region" aria-label={label} tabIndex={0}>{code}</pre>
     </div>
   );
 };

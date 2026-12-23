@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { apiService, ConversionDomainDto, ConversionDto } from '../../services/api';
+import { LoadError } from '../LedgerSection';
 import LoadingSpinner from '../LoadingSpinner';
 import { ACTIVATING_POLL_MS } from './ConversionList';
 import ConversionAnalytics from './ConversionAnalytics';
@@ -57,7 +58,13 @@ const ConversionDetail: React.FC<ConversionPageProps> = ({ workspaceId, canManag
   const setTab = (t: Tab) => navigate(`/conversions/${id}/${t}`);
 
   if (!conversion) {
-    return error ? <div className="container"><div className="alert alert-error">{error}</div></div> : <div className="container"><LoadingSpinner message="Loading conversion..." /></div>;
+    return (
+      <div className="container">
+        {error
+          ? <LoadError title="Error Loading Conversion" message={error} onRetry={load} />
+          : <LoadingSpinner message="Loading conversion..." />}
+      </div>
+    );
   }
 
   const domain = domains.find((d) => d.id === conversion.domainId)?.name;
@@ -67,16 +74,16 @@ const ConversionDetail: React.FC<ConversionPageProps> = ({ workspaceId, canManag
     <div className="container">
       <div className="page-header">
         <div className="page-title-section">
-          <h1 className="page-title">{conversion.name}</h1>
-          <p className="page-subtitle">
-            <StatusBadge status={conversion.status} />{' '}
-            {conversion.suspendedByPlan && <><SuspendedBadge />{' '}</>}
-            {activating && 'Covered routes are being updated.'}
-          </p>
+          <div className="ledger-row-head">
+            <h1 className="page-title cv-title">{conversion.name}</h1>
+            <StatusBadge status={conversion.status} />
+            {conversion.suspendedByPlan && <SuspendedBadge />}
+          </div>
+          {activating && <p className="page-subtitle">Covered routes are being updated.</p>}
         </div>
         {canManage && conversion.status !== 'Archived' && (
           <div className="page-actions">
-            <Link className="btn btn-sm btn-secondary" to={`/conversions/${conversion.id}/edit`}>Edit</Link>
+            <Link className="btn btn-sm btn-outline" to={`/conversions/${conversion.id}/edit`}>Edit</Link>
             <LifecycleActions conversion={conversion} onChange={setConversion} canActivate={entitled} />
           </div>
         )}
@@ -85,9 +92,9 @@ const ConversionDetail: React.FC<ConversionPageProps> = ({ workspaceId, canManag
       {!entitled && <UpgradeHint entitlement="conversions" message="Conversion tracking is not included in this workspace Owner's plan, so this conversion is paused." />}
       {suspended && <SuspendedWorkspaceHint />}
 
-      <div className="cv-tabs" role="tablist">
+      <div className="ledger-tabs" role="tablist" aria-label="Conversion views">
         {(['analytics', 'install', 'events'] as const).map((t) => (
-          <button key={t} role="tab" aria-selected={shown === t} className={`btn btn-sm ${shown === t ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setTab(t)}>
+          <button key={t} type="button" role="tab" aria-selected={shown === t} className={`ledger-tab${shown === t ? ' active' : ''}`} onClick={() => setTab(t)}>
             {TAB_LABELS[t]}
           </button>
         ))}

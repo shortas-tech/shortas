@@ -16,6 +16,8 @@ interface DropdownProps {
   onChange: (value: string) => void;
   icon?: React.ReactNode;
   placeholder?: string;
+  /** The field's name for screen readers, said before the current choice. */
+  label?: string;
   disabled?: boolean;
   error?: boolean;
   /** Smaller footprint for dense contexts (e.g. the conditional-routing rule builder). */
@@ -64,6 +66,7 @@ const Dropdown: React.FC<DropdownProps> = ({
   onChange,
   icon,
   placeholder = 'Select…',
+  label,
   disabled,
   error,
   compact,
@@ -112,6 +115,39 @@ const Dropdown: React.FC<DropdownProps> = ({
   const choose = (v: string) => {
     onChange(v);
     setOpen(false);
+    triggerRef.current?.focus();
+  };
+
+  // The menu is a portal at the end of the page, so Tab would not reach it:
+  // focus moves into it on opening, and the arrow keys move between options.
+  const positioned = menuPos !== null;
+  useEffect(() => {
+    if (!open || !positioned || searchable) return;
+    const items = menuRef.current;
+    const target = items?.querySelector<HTMLElement>('.app-select-item-active') ?? items?.querySelector<HTMLElement>('.app-select-item');
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView?.({ block: 'nearest' });
+  }, [open, positioned, searchable]);
+
+  const moveFocus = (e: React.KeyboardEvent) => {
+    if (e.key === 'Tab') {
+      setOpen(false);
+      triggerRef.current?.focus();
+      return;
+    }
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+    const fromSearch = e.target instanceof HTMLInputElement;
+    if (fromSearch && (e.key === 'Home' || e.key === 'End')) return;
+    const items = Array.from(menuRef.current?.querySelectorAll<HTMLElement>('.app-select-item') ?? []);
+    if (!items.length) return;
+    e.preventDefault();
+    const at = items.indexOf(document.activeElement as HTMLElement);
+    const next =
+      e.key === 'Home' ? 0
+      : e.key === 'End' ? items.length - 1
+      : e.key === 'ArrowDown' ? Math.min(at + 1, items.length - 1)
+      : Math.max(at - 1, 0);
+    items[next].focus();
   };
 
   const updatePosition = useCallback(() => {
@@ -173,7 +209,9 @@ const Dropdown: React.FC<DropdownProps> = ({
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
+      if (e.key !== 'Escape') return;
+      setOpen(false);
+      triggerRef.current?.focus();
     };
     // Close on scroll/resize rather than trying to track a moving trigger —
     // simpler and matches how most floating menus behave. Scrolling the
@@ -203,6 +241,7 @@ const Dropdown: React.FC<DropdownProps> = ({
     <div
       ref={menuRef}
       className="app-select-menu"
+      onKeyDown={moveFocus}
       style={{
         position: 'fixed',
         top: menuPos.top,
@@ -242,6 +281,7 @@ const Dropdown: React.FC<DropdownProps> = ({
               <button
                 type="button"
                 className={`app-select-item ${opt.value === value ? 'app-select-item-active' : ''}`}
+                aria-current={opt.value === value || undefined}
                 onClick={() => choose(opt.value)}
               >
                 <span>{opt.label}</span>
@@ -267,6 +307,8 @@ const Dropdown: React.FC<DropdownProps> = ({
         className={`btn btn-outline ${sizeClass} app-select-trigger ${error ? 'app-select-error' : ''}`}
         onClick={() => !disabled && setOpen((o) => !o)}
         disabled={disabled}
+        aria-expanded={open}
+        aria-label={label ? `${label}: ${current?.label ?? placeholder}` : undefined}
       >
         {icon}
         <span className={`app-select-trigger-label ${!current ? 'app-select-placeholder' : ''}`}>

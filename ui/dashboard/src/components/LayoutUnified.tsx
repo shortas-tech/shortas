@@ -23,6 +23,7 @@ import { useTheme } from '../contexts/ThemeContext';
 import { useWorkspace } from '../contexts/WorkspaceContext';
 import DevelopmentBanner from './DevelopmentBanner';
 import Dropdown from './Dropdown';
+import Dialog from './Dialog';
 import Footer from './Footer';
 import Logo from './Logo';
 import NotificationBell from './NotificationBell';
@@ -47,6 +48,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
   // sidebar is hidden and a menu button is shown in the topbar).
   const [isNavOpen, setIsNavOpen] = useState(false);
   const userMenuRef = useRef<HTMLDivElement>(null);
+  const userButtonRef = useRef<HTMLButtonElement>(null);
   const sharedRoleLabel = (role?: string) => (role === 'Member' ? 'User' : role);
   const myWorkspaces = workspaces.filter((ws) => ws.userRole !== 'Admin' && ws.userRole !== 'Member');
   const sharedWorkspaces = workspaces.filter((ws) => ws.userRole === 'Admin' || ws.userRole === 'Member');
@@ -128,6 +130,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
           e.preventDefault();
         } else if (isUserMenuOpen) {
           setIsUserMenuOpen(false);
+          userButtonRef.current?.focus();
         }
         return;
       }
@@ -186,7 +189,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
             </button>
           </div>
 
-          <nav className="sidebar-nav">
+          <nav className="sidebar-nav" aria-label="Main">
             {navigation.map((item) => {
               const Icon = item.icon;
               return (
@@ -195,6 +198,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
                   to={item.href}
                   title={item.shortcut ? `${item.name} (${item.shortcut})` : item.name}
                   className={`sidebar-nav-item ${isActive(item.href) ? 'active' : ''}`}
+                  aria-current={isActive(item.href) ? 'page' : undefined}
                 >
                   <Icon size={18} />
                   <span className="sidebar-nav-label">{item.name}</span>
@@ -208,6 +212,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
             <Link
               to="/settings"
               className={`sidebar-nav-item ${isActive('/settings') ? 'active' : ''}`}
+              aria-current={isActive('/settings') ? 'page' : undefined}
             >
               <Settings size={18} />
               <span className="sidebar-nav-label">Settings</span>
@@ -216,7 +221,6 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
               className="sidebar-nav-item sidebar-shortcuts-item"
               onClick={() => setShowShortcutHelp(true)}
               title="Keyboard shortcuts (?)"
-              style={{ border: 'none', background: 'none', cursor: 'pointer', textAlign: 'left' }}
             >
               <Keyboard size={18} />
               <span className="sidebar-nav-label">Shortcuts</span>
@@ -225,7 +229,6 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
               className="sidebar-nav-item"
               onClick={toggleTheme}
               title={`Switch to ${theme === 'light' ? 'dark' : 'light'} theme`}
-              style={{ border: 'none', background: 'none', cursor: 'pointer', textAlign: 'left' }}
             >
               {theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
               <span className="sidebar-nav-label">
@@ -269,18 +272,18 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
                 />
               </div>
             </div>
-            <div className="topbar-right" style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+            <div className="topbar-right">
               <NotificationBell />
 
               {/* User Dropdown */}
               <div ref={userMenuRef} style={{ position: 'relative' }}>
                 <button
+                  ref={userButtonRef}
                   className="btn btn-outline btn-sm topbar-user-btn"
                   onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
                   aria-label={`Account menu: ${userDisplay}`}
                   aria-haspopup="menu"
                   aria-expanded={isUserMenuOpen}
-                  style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', borderRadius: 'var(--radius-lg)' }}
                 >
                   <span className="topbar-user-avatar" aria-hidden="true">
                     {userInfo?.email || userInfo?.username ? userInitial : <User size={13} />}
@@ -347,50 +350,34 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
 
       {/* Keyboard shortcuts help */}
       {showShortcutHelp && (
-        <div
-          className="modal-overlay"
-          style={{ zIndex: 1060 }}
-          onClick={() => setShowShortcutHelp(false)}
-          role="dialog"
-          aria-label="Keyboard shortcuts"
+        <Dialog
+          title="Keyboard shortcuts"
+          width={380}
+          onClose={() => setShowShortcutHelp(false)}
+          footer={
+            <button type="button" className="btn btn-outline" onClick={() => setShowShortcutHelp(false)}>Close</button>
+          }
         >
-          <div
-            className="modal"
-            style={{ maxWidth: 380 }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="modal-header" style={{ padding: '0.875rem 1.25rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.9375rem', fontWeight: 600, color: 'var(--text-primary)' }}>
-                <Keyboard size={18} />
-                Keyboard shortcuts
-              </div>
-            </div>
-            <div className="modal-body" style={{ padding: '1rem 1.25rem', fontSize: '0.8125rem' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <table className="shortcut-table">
                 <tbody>
-                  <tr><td style={{ padding: '0.35rem 0.5rem 0.35rem 0' }}><kbd className="shortcut-kbd">Alt</kbd> + <kbd className="shortcut-kbd">1</kbd></td><td style={{ padding: '0.35rem 0' }}>Dashboard</td></tr>
-                  <tr><td style={{ padding: '0.35rem 0.5rem 0.35rem 0' }}><kbd className="shortcut-kbd">Alt</kbd> + <kbd className="shortcut-kbd">2</kbd></td><td style={{ padding: '0.35rem 0' }}>Routes</td></tr>
-                  <tr><td style={{ padding: '0.35rem 0.5rem 0.35rem 0' }}><kbd className="shortcut-kbd">Alt</kbd> + <kbd className="shortcut-kbd">3</kbd></td><td style={{ padding: '0.35rem 0' }}>Domains</td></tr>
-                  <tr><td style={{ padding: '0.35rem 0.5rem 0.35rem 0' }}><kbd className="shortcut-kbd">Alt</kbd> + <kbd className="shortcut-kbd">4</kbd></td><td style={{ padding: '0.35rem 0' }}>Workspaces</td></tr>
-                  <tr><td style={{ padding: '0.35rem 0.5rem 0.35rem 0' }}><kbd className="shortcut-kbd">Alt</kbd> + <kbd className="shortcut-kbd">5</kbd></td><td style={{ padding: '0.35rem 0' }}>Clickstream</td></tr>
-                  <tr><td style={{ padding: '0.35rem 0.5rem 0.35rem 0' }}><kbd className="shortcut-kbd">Alt</kbd> + <kbd className="shortcut-kbd">6</kbd></td><td style={{ padding: '0.35rem 0' }}>Settings</td></tr>
-                  <tr><td style={{ padding: '0.35rem 0.5rem 0.35rem 0' }}><kbd className="shortcut-kbd">Alt</kbd> + <kbd className="shortcut-kbd">7</kbd></td><td style={{ padding: '0.35rem 0' }}>Conversions</td></tr>
-                  <tr><td style={{ padding: '0.35rem 0.5rem 0.35rem 0' }}><kbd className="shortcut-kbd">Alt</kbd> + <kbd className="shortcut-kbd">8</kbd></td><td style={{ padding: '0.35rem 0' }}>AI assistants</td></tr>
-                  <tr><td colSpan={2} style={{ padding: '0.5rem 0 0.25rem 0', borderTop: '1px solid var(--border-primary)' }}></td></tr>
-                  <tr><td style={{ padding: '0.35rem 0.5rem 0.35rem 0' }}><kbd className="shortcut-kbd">Alt</kbd> + <kbd className="shortcut-kbd">R</kbd></td><td style={{ padding: '0.35rem 0' }}>Refresh (Dashboard)</td></tr>
-                  <tr><td style={{ padding: '0.35rem 0.5rem 0.35rem 0' }}><kbd className="shortcut-kbd">Ctrl</kbd> / <kbd className="shortcut-kbd">Alt</kbd> + <kbd className="shortcut-kbd">N</kbd></td><td style={{ padding: '0.35rem 0' }}>New route (Routes)</td></tr>
-                  <tr><td colSpan={2} style={{ padding: '0.5rem 0 0.25rem 0', borderTop: '1px solid var(--border-primary)' }}></td></tr>
-                  <tr><td style={{ padding: '0.35rem 0.5rem 0.35rem 0' }}><kbd className="shortcut-kbd">?</kbd></td><td style={{ padding: '0.35rem 0' }}>This help</td></tr>
-                  <tr><td style={{ padding: '0.35rem 0.5rem 0.35rem 0' }}><kbd className="shortcut-kbd">Enter</kbd></td><td style={{ padding: '0.35rem 0' }}>Confirm dialog</td></tr>
-                  <tr><td style={{ padding: '0.35rem 0.5rem 0.35rem 0' }}><kbd className="shortcut-kbd">Esc</kbd></td><td style={{ padding: '0.35rem 0' }}>Close modal / cancel</td></tr>
+                  <tr><td><kbd className="shortcut-kbd">Alt</kbd> + <kbd className="shortcut-kbd">1</kbd></td><td>Dashboard</td></tr>
+                  <tr><td><kbd className="shortcut-kbd">Alt</kbd> + <kbd className="shortcut-kbd">2</kbd></td><td>Routes</td></tr>
+                  <tr><td><kbd className="shortcut-kbd">Alt</kbd> + <kbd className="shortcut-kbd">3</kbd></td><td>Domains</td></tr>
+                  <tr><td><kbd className="shortcut-kbd">Alt</kbd> + <kbd className="shortcut-kbd">4</kbd></td><td>Workspaces</td></tr>
+                  <tr><td><kbd className="shortcut-kbd">Alt</kbd> + <kbd className="shortcut-kbd">5</kbd></td><td>Clickstream</td></tr>
+                  <tr><td><kbd className="shortcut-kbd">Alt</kbd> + <kbd className="shortcut-kbd">6</kbd></td><td>Settings</td></tr>
+                  <tr><td><kbd className="shortcut-kbd">Alt</kbd> + <kbd className="shortcut-kbd">7</kbd></td><td>Conversions</td></tr>
+                  <tr><td><kbd className="shortcut-kbd">Alt</kbd> + <kbd className="shortcut-kbd">8</kbd></td><td>AI assistants</td></tr>
+                  <tr><td colSpan={2} className="shortcut-rule" /></tr>
+                  <tr><td><kbd className="shortcut-kbd">Alt</kbd> + <kbd className="shortcut-kbd">R</kbd></td><td>Refresh (Dashboard)</td></tr>
+                  <tr><td><kbd className="shortcut-kbd">Ctrl</kbd> / <kbd className="shortcut-kbd">Alt</kbd> + <kbd className="shortcut-kbd">N</kbd></td><td>New route (Routes)</td></tr>
+                  <tr><td colSpan={2} className="shortcut-rule" /></tr>
+                  <tr><td><kbd className="shortcut-kbd">?</kbd></td><td>This help</td></tr>
+                  <tr><td><kbd className="shortcut-kbd">Enter</kbd></td><td>Confirm dialog</td></tr>
+                  <tr><td><kbd className="shortcut-kbd">Esc</kbd></td><td>Close modal / cancel</td></tr>
                 </tbody>
               </table>
-            </div>
-            <div style={{ padding: '0.5rem 1rem 0.75rem', borderTop: '1px solid var(--theme-border-primary)', display: 'flex', justifyContent: 'flex-end' }}>
-              <button type="button" className="btn btn-outline" onClick={() => setShowShortcutHelp(false)}>Close</button>
-            </div>
-          </div>
-        </div>
+        </Dialog>
       )}
     </>
   );

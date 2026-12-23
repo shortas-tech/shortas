@@ -64,6 +64,13 @@ describe('PlanBilling', () => {
     await waitFor(() => expect(assign).toHaveBeenCalledWith('https://polar.test/portal'));
   });
 
+  it('treats a trial as a subscription, with its renewal date and no second upgrade', () => {
+    render(<PlanBilling billing={billing(sub({ status: 'trialing' }))} planKey="pro" />);
+    expect(screen.getByTestId('plan-renewal')).toHaveTextContent('Pro renews on January 31, 2027.');
+    expect(screen.queryByRole('button', { name: /upgrade/i })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Manage billing' })).toBeInTheDocument();
+  });
+
   it('shows the end date after cancelling', () => {
     render(<PlanBilling billing={billing(sub({ cancelAtPeriodEnd: true }))} planKey="pro" />);
     expect(screen.getByTestId('plan-renewal')).toHaveTextContent('Pro ends on January 31, 2027. You keep it until then.');

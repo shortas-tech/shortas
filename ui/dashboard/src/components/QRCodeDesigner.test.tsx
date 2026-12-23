@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import QRCodeDesigner from './QRCodeDesigner';
 import { apiService } from '../services/api';
 import QRCodeStyling from 'qr-code-styling';
@@ -87,6 +87,34 @@ describe('QRCodeDesigner', () => {
 
     const colorTextInputs = screen.getAllByDisplayValue('#3b82f6');
     expect(colorTextInputs.length).toBeGreaterThan(0);
+  });
+
+  it('names the preset colors and marks the chosen one', () => {
+    render(<QRCodeDesigner />);
+    const names = within(screen.getByRole('group', { name: 'Preset colors' })).getAllByRole('button').map((b) => b.getAttribute('aria-label'));
+    expect(names).toEqual(['Black', 'Navy', 'Blue', 'Green', 'Purple', 'Red', 'Orange', 'Yellow']);
+    fireEvent.click(screen.getByRole('button', { name: 'Blue' }));
+    expect(screen.getByRole('button', { name: 'Blue' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Black' })).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('downloads an SVG built from the settings alone', () => {
+    render(<QRCodeDesigner url="https://go.example/x" />);
+    fireEvent.click(screen.getByRole('button', { name: /Download SVG/ }));
+    expect(mockQrInstance.download).toHaveBeenCalledWith({ name: 'qrcode', extension: 'svg' });
+    expect(QRCodeStyling).toHaveBeenCalledWith({
+      width: 280,
+      height: 280,
+      type: 'svg',
+      data: 'https://go.example/x',
+      dotsOptions: { color: '#000000', type: 'rounded' },
+      backgroundOptions: { color: '#ffffff' },
+      cornersSquareOptions: { type: 'square', color: '#000000' },
+      cornersDotOptions: { type: 'square', color: '#000000' },
+      qrOptions: { errorCorrectionLevel: 'M' },
+      image: undefined,
+      imageOptions: { hideBackgroundDots: false, imageSize: 0, margin: 0 },
+    });
   });
 
   it('updates the size label when the slider changes', () => {

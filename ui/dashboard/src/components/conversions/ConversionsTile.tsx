@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Target } from 'lucide-react';
 import { WorkspaceConversionSummary } from '../../services/api';
+import LedgerSection from '../LedgerSection';
 import { formatRate } from './analyticsFormat';
 import { Loaded } from './useConversions';
 import './Conversions.css';
@@ -19,28 +19,25 @@ const ConversionsTile: React.FC<{ conversions: Loaded<WorkspaceConversionSummary
     .sort((a, b) => b.summary.current.conversions - a.summary.current.conversions)
     .slice(0, 5);
   return (
-    <section className="chart-card" aria-label="Conversions">
-      <div className="chart-header">
-        <h3 className="chart-title">
-          <Target size={16} />
-          Conversions
-        </h3>
-        <p className="chart-desc">
-          Top conversions in this workspace. <Link to="/conversions">All conversions</Link>
-        </p>
-      </div>
-      <ul className={`db-conversions-list${refreshing ? ' content-refreshing' : ''}`} aria-busy={refreshing}>
+    <LedgerSection
+      title="Conversions"
+      summary="Top conversions in this workspace"
+      label="Conversions"
+      controls={<Link to="/conversions">All conversions</Link>}
+      busy={refreshing}
+    >
+      <ul className="ledger-rows">
         {top.map(({ conversion, summary }) => (
-          <li key={conversion.id}>
-            <Link to={`/conversions/${conversion.id}`}>{conversion.name}</Link>
-            <span>
+          <li key={conversion.id} className="ledger-row">
+            <Link className="ledger-row-main ledger-name" to={`/conversions/${conversion.id}`}>{conversion.name}</Link>
+            <span className="tabular">
               {summary.current.conversions.toLocaleString()}
               <span className="cva-muted"> · {formatRate(summary.current.rate)}</span>
             </span>
           </li>
         ))}
       </ul>
-    </section>
+    </LedgerSection>
   );
 };
 

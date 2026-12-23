@@ -52,16 +52,16 @@ const RoutePicker: React.FC<Props> = ({ workspaceId, selected, onChange }) => {
         onChange={(e) => setSearch(e.target.value)}
       />
       <div className="cv-routes">
-        {error && <span className="cv-error">Failed to load routes.</span>}
+        {error && <span className="field-error">Failed to load routes.</span>}
         {routes.map((r) => (
           <label key={r.id} className="choice-row">
             <input type="checkbox" className="check" checked={selected.includes(r.id!)} onChange={() => toggle(r.id!)} />
-            {r.domain?.name ? `${r.domain.name}/${r.link}` : r.link}
+            <span className="address">{r.domain?.name ? `${r.domain.name}/${r.link}` : r.link}</span>
           </label>
         ))}
-        {!error && routes.length === 0 && <span className="cv-help">No routes found.</span>}
+        {!error && routes.length === 0 && <span className="field-hint">No routes found.</span>}
       </div>
-      <span className="cv-help">
+      <span className="field-hint">
         {selected.length} selected.
         {total > routes.length && ` Showing ${routes.length} of ${total}; search to find others.`}
       </span>
