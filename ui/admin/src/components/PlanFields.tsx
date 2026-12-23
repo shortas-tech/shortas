@@ -27,34 +27,34 @@ const PlanFields: React.FC<Props> = ({ draft, onChange, isNew }) => {
   return (
     <>
       <div className="form-grid">
-        <div className="form-field">
-          <label htmlFor="plan-name">Name</label>
+        <div className="field">
+          <label className="field-label" htmlFor="plan-name">Name</label>
           <input id="plan-name" value={draft.name} onChange={(e) => set({ name: e.target.value })} />
         </div>
-        <div className="form-field">
+        <div className="field">
           {isNew ? (
             <>
-              <label htmlFor="plan-key">Key</label>
+              <label className="field-label" htmlFor="plan-key">Key</label>
               <input
                 id="plan-key"
-                className="mono"
+                className="address"
                 value={draft.key}
                 aria-describedby="plan-key-hint"
                 onChange={(e) => set({ key: e.target.value })}
               />
-              <span id="plan-key-hint" className="muted small">
+              <span id="plan-key-hint" className="field-hint">
                 a-z, 0-9, - and _. It cannot be changed later.
               </span>
             </>
           ) : (
             <>
-              <span className="form-label">Key</span>
-              <span className="mono form-static">{draft.key}</span>
+              <span className="field-label">Key</span>
+              <span className="address field-static">{draft.key}</span>
             </>
           )}
         </div>
-        <div className="form-field form-field-wide">
-          <label htmlFor="plan-amount">Price</label>
+        <div className="field wide">
+          <label className="field-label" htmlFor="plan-amount">Price</label>
           <div className="price-fields">
             <input
               id="plan-amount"
@@ -79,26 +79,26 @@ const PlanFields: React.FC<Props> = ({ draft, onChange, isNew }) => {
               <option value="year">per year</option>
             </select>
           </div>
-          <span id="plan-price-hint" className="muted small">
+          <span id="plan-price-hint" className="field-hint">
             Shown in the customer dashboard. It changes neither what is charged, which is set in the payment provider,
             nor the landing page.
           </span>
         </div>
       </div>
 
-      <fieldset className="entitlement-fields">
-        <legend className="panel-section-title">Features and limits</legend>
+      <fieldset className="value-fields">
+        <legend>Features and limits</legend>
         {ENTITLEMENT_KEYS.map((key) => {
           const limit = draft.limits[key] ?? { count: '', unlimited: false };
           const setLimit = (changes: Partial<typeof limit>) =>
             set({ limits: { ...draft.limits, [key]: { ...limit, ...changes } } });
           return (
-            <div key={key} className="entitlement-field">
-              <div className="cell-stack">
-                <span className="mono cell-primary">{key}</span>
-                <span className="muted small">{HINTS[key]}</span>
+            <div key={key} className="ledger-row">
+              <div className="stack">
+                <span className="address strong">{key}</span>
+                <span className="ledger-detail">{HINTS[key]}</span>
               </div>
-              <div className="entitlement-controls">
+              <div className="value-controls">
                 {ENTITLEMENT_KINDS[key] === 'flag' ? (
                   <label className="check">
                     <input

@@ -1,8 +1,9 @@
 import React from 'react';
-import { AlertCircle, Clock } from 'lucide-react';
 import { api, AuditEntry, Plan } from '../api';
 import { describeChange } from '../auditChange';
+import LedgerSection from './LedgerSection';
 import Pager from './Pager';
+import { LoadState } from './States';
 import { usePages } from './usePages';
 
 export const ACTION_LABELS: Record<string, string> = {
@@ -53,48 +54,27 @@ const AuditHistory: React.FC<Props> = ({ targetType, targetId, refreshKey, plans
   const onlyPage = !pager.first && !pager.previous && !pager.next;
 
   return (
-    <section className="panel" aria-labelledby="history-title">
-      <div className="panel-header">
-        <div className="panel-header-title">
-          <Clock size={16} className="panel-header-icon" aria-hidden="true" />
-          <h2 id="history-title">History</h2>
-        </div>
-        {items && items.length > 0 && onlyPage && <span className="badge badge-neutral">{items.length}</span>}
-      </div>
-
-      <div className="panel-body">
-        {loading && !items && (
-          <div className="loading-state" style={{ padding: '0.5rem 0' }}>
-            <span className="spinner" aria-hidden="true" />
-            <span>Loading…</span>
-          </div>
-        )}
-        {error && (
-          <div className="alert alert-error" role="alert">
-            <AlertCircle size={16} aria-hidden="true" />
-            <span>{error}</span>
-          </div>
-        )}
-        {items && items.length === 0 && <p className="muted small">No administrator has changed this yet.</p>}
-        {items && items.length > 0 && (
-          <ul className="history">
-            {items.map((e) => (
-              <li key={e.id}>
-                <div className="history-head">
-                  <span className="history-summary">
-                    <strong>{ACTION_LABELS[e.action] ?? e.action}</strong> by {e.actorEmail ?? e.actorId}
-                  </span>
-                  <span className="history-time">{formatTime(e.at)}</span>
-                </div>
-                {e.reason && <div className="history-reason">Reason: {e.reason}</div>}
+    <LedgerSection id="history-title" title="History" summary={items && items.length > 0 && onlyPage ? items.length : undefined}>
+      <LoadState error={error} loading={loading && !items} />
+      {items && items.length === 0 && <p className="ledger-empty">No administrator has changed this yet.</p>}
+      {items && items.length > 0 && (
+        <ul className="ledger-rows">
+          {items.map((e) => (
+            <li key={e.id} className="history-row">
+              <span>
+                <strong>{ACTION_LABELS[e.action] ?? e.action}</strong> by {e.actorEmail ?? e.actorId}
+              </span>
+              <div>
+                {e.reason && <p>Reason: {e.reason}</p>}
                 <ChangeLines entry={e} plans={plans} />
-              </li>
-            ))}
-          </ul>
-        )}
-        <Pager label="History" {...pager} />
-      </div>
-    </section>
+              </div>
+              <span className="history-time">{formatTime(e.at)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Pager label="History" {...pager} />
+    </LedgerSection>
   );
 };
 

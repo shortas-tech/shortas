@@ -1,22 +1,28 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { AlertCircle, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { AdminPlan, api, formatPrice } from '../api';
+import LedgerTable, { Cell, Column, Row } from '../components/LedgerTable';
+import PageHeader from '../components/PageHeader';
 import Pager from '../components/Pager';
+import { LoadState } from '../components/States';
+import StatusLabel from '../components/StatusLabel';
 import { useLoad } from '../components/useLoad';
 import { useRows } from '../components/usePages';
 
 /** "default" and "paid", where they apply. */
 export const PlanBadges: React.FC<{ plan: AdminPlan }> = ({ plan }) => (
   <>
-    {plan.isDefault && <span className="badge badge-ok">default</span>}
+    {plan.isDefault && <StatusLabel tone="good">default</StatusLabel>}
     {plan.linkedToPayment && (
-      <span className="badge" title="Linked to a payment product">
+      <StatusLabel tone="info" title="Linked to a payment product">
         paid
-      </span>
+      </StatusLabel>
     )}
   </>
 );
+
+const COLUMNS: Column[] = [{ name: 'Plan' }, { name: 'Key' }, { name: 'Users', num: true }, { name: 'Price' }];
 
 /** Every plan and how many users are on it. */
 const Plans: React.FC = () => {
@@ -25,62 +31,35 @@ const Plans: React.FC = () => {
 
   return (
     <>
-      <div className="page-header">
-        <div className="page-header-main">
-          <h1>Plans</h1>
-          <p className="page-subtitle">What each plan allows, and how many users are on it.</p>
-        </div>
+      <PageHeader title="Plans" subtitle="What each plan allows, and how many users are on it.">
         <Link to="/plans/new" className="btn btn-primary">
-          <Plus size={15} aria-hidden="true" /> New plan
+          <Plus size={14} aria-hidden="true" /> New plan
         </Link>
-      </div>
+      </PageHeader>
 
-      {error && (
-        <div className="alert alert-error" role="alert">
-          <AlertCircle size={16} aria-hidden="true" />
-          <span>{error}</span>
-        </div>
-      )}
-      {loading && !data && (
-        <div className="loading-state">
-          <span className="spinner" aria-hidden="true" />
-          <span>Loading…</span>
-        </div>
-      )}
+      <LoadState error={error} loading={loading && !data} />
       {data && (
-        <div className="table-card">
-          <div className="table-scroll">
-            <table className="table-cards">
-              <thead>
-                <tr>
-                  <th>Plan</th>
-                  <th>Key</th>
-                  <th>Price</th>
-                  <th className="num">Users</th>
-                </tr>
-              </thead>
-              <tbody>
-                {plans.rows.map((p) => (
-                  <tr key={p.id}>
-                    <td>
-                      <div className="cell-row">
-                        <Link className="cell-primary" to={`/plans/${p.id}`}>
-                          {p.name}
-                        </Link>
-                        <PlanBadges plan={p} />
-                      </div>
-                    </td>
-                    <td data-label="Key"><span className="mono">{p.key}</span></td>
-                    <td data-label="Price">{formatPrice(p.price)}</td>
-                    <td data-label="Users" className="num">
-                      <Link to={`/users?plan=${p.id}`}>{p.users.toLocaleString()}</Link>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <LedgerTable opens columns={COLUMNS}>
+          {plans.rows.map((p) => (
+            <Row key={p.id}>
+              <Cell>
+                <span className="row">
+                  <Link className="ledger-name" to={`/plans/${p.id}`}>
+                    {p.name}
+                  </Link>
+                  <PlanBadges plan={p} />
+                </span>
+              </Cell>
+              <Cell label="Key">
+                <span className="address">{p.key}</span>
+              </Cell>
+              <Cell label="Users" num>
+                <Link to={`/users?plan=${p.id}`}>{p.users.toLocaleString()}</Link>
+              </Cell>
+              <Cell label="Price" wide>{formatPrice(p.price)}</Cell>
+            </Row>
+          ))}
+        </LedgerTable>
       )}
       <Pager label="Plans" {...plans.pager} />
     </>

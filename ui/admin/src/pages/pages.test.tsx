@@ -45,20 +45,43 @@ const many = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
 const rowOf = (text: string) => screen.getByText(text).closest('tr') as HTMLElement;
 
 describe('Overview', () => {
+  const barOf = (name: string) => screen.getByText(name).closest('li') as HTMLElement;
+
   it('shows users per plan and routes by status', async () => {
     renderAt('/');
     expect(await screen.findByText('135')).toBeInTheDocument();
-    expect(within(rowOf('Free')).getByText('120')).toBeInTheDocument();
-    expect(within(rowOf('Pro')).getByText('15')).toBeInTheDocument();
-    expect(within(rowOf('Active')).getByText('964')).toBeInTheDocument();
-    expect(within(rowOf('Blocked by safety check')).getByText('4')).toBeInTheDocument();
-    expect(within(rowOf('Blocked by administrator')).getByText('2')).toBeInTheDocument();
-    expect(within(rowOf('Suspended by plan')).getByText('30')).toBeInTheDocument();
+    expect(within(barOf('Free')).getByText('120')).toBeInTheDocument();
+    expect(within(barOf('Pro')).getByText('15')).toBeInTheDocument();
+    expect(within(barOf('Active')).getByText('964')).toBeInTheDocument();
+    expect(within(barOf('Blocked by safety check')).getByText('4')).toBeInTheDocument();
+    expect(within(barOf('Blocked by administrator')).getByText('2')).toBeInTheDocument();
+    expect(within(barOf('Suspended by plan')).getByText('30')).toBeInTheDocument();
     expect(screen.getByText('Blocked by administrator').closest('a')).toHaveAttribute('href', '/routes?status=admin');
     expect(screen.getByText('Free').closest('a')).toHaveAttribute('href', '/users?plan=p-free');
-    const waiting = screen.getByText('Waiting for review').closest('a') as HTMLElement;
-    expect(waiting).toHaveAttribute('href', '/review');
-    expect(within(waiting).getByText('3')).toBeInTheDocument();
+  });
+
+  it('leads with the routes that wait for review', async () => {
+    renderAt('/');
+    const waiting = (await screen.findByText('3 routes waiting for review')).parentElement as HTMLElement;
+    expect(within(waiting).getByRole('link', { name: 'Review' })).toHaveAttribute('href', '/review');
+    expect(waiting.compareDocumentPosition(screen.getByText('Blocked users'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(waiting.previousElementSibling!.tagName).toBe('HEADER');
+  });
+
+  it.each([
+    [1, '1 route waiting for review'],
+    [0, 'Nothing needs review.'],
+  ])('says how many wait when that is %s', async (waitingForReview, text) => {
+    mocked.overview.mockResolvedValue({ ...overview(), waitingForReview });
+    renderAt('/');
+    expect(await screen.findByText(text)).toBeInTheDocument();
+  });
+
+  it('leaves the review row out when the API sends no count', async () => {
+    mocked.overview.mockResolvedValue({ ...overview(), waitingForReview: undefined });
+    renderAt('/');
+    expect(await screen.findByText('Blocked users')).toBeInTheDocument();
+    expect(screen.queryByText(/review\b/)).not.toBeInTheDocument();
   });
 
   it('pages the plans when there are many', async () => {
@@ -99,7 +122,7 @@ describe('Users', () => {
 
   it('grants a feature', async () => {
     renderAt('/users/u1');
-    await screen.findByText('Entitlements');
+    await screen.findByText('Plan and entitlements');
     fireEvent.change(screen.getByLabelText('Grant key'), { target: { value: 'mcp' } });
     fireEvent.change(screen.getByLabelText('Grant value'), { target: { value: 'true' } });
     fireEvent.click(screen.getByRole('button', { name: 'Grant' }));
@@ -112,7 +135,7 @@ describe('Users', () => {
 
   it('grants an unlimited limit', async () => {
     renderAt('/users/u1');
-    await screen.findByText('Entitlements');
+    await screen.findByText('Plan and entitlements');
     fireEvent.change(screen.getByLabelText('Grant key'), { target: { value: 'routes' } });
     fireEvent.change(screen.getByLabelText('Grant value'), { target: { value: 'unlimited' } });
     fireEvent.click(screen.getByRole('button', { name: 'Grant' }));
@@ -122,7 +145,7 @@ describe('Users', () => {
 
   it('refuses an invalid grant without calling the API', async () => {
     renderAt('/users/u1');
-    await screen.findByText('Entitlements');
+    await screen.findByText('Plan and entitlements');
     fireEvent.change(screen.getByLabelText('Grant key'), { target: { value: 'routes' } });
     fireEvent.change(screen.getByLabelText('Grant value'), { target: { value: '-5' } });
     fireEvent.click(screen.getByRole('button', { name: 'Grant' }));
@@ -143,9 +166,9 @@ describe('Users', () => {
       clickUsage: { used: 7200, resetsAt: '2027-01-01T00:00:00Z' },
     });
     renderAt('/users/u1');
-    await screen.findByText('Entitlements');
+    await screen.findByText('Plan and entitlements');
     const used = (key: string) =>
-      screen.getByText(key, { selector: '.mono' }).closest('tr')!.querySelector('[data-label="Used"]');
+      screen.getByText(key, { selector: '.address' }).closest('tr')!.querySelector('[data-label="Used"]');
     expect(used('routes')).toHaveTextContent('60 of 5010 suspended');
     expect(used('custom_domains')!.textContent).toBe('3');
     expect(used('monthly_clicks')!.textContent).toBe('7,200 of 10,000');
@@ -160,8 +183,8 @@ describe('Users', () => {
       clickUsage: { used: null, resetsAt: '2027-01-01T00:00:00Z' },
     });
     renderAt('/users/u1');
-    await screen.findByText('Entitlements');
-    const row = (key: string) => screen.getByText(key, { selector: '.mono' }).closest('tr') as HTMLElement;
+    await screen.findByText('Plan and entitlements');
+    const row = (key: string) => screen.getByText(key, { selector: '.address' }).closest('tr') as HTMLElement;
     expect(within(row('monthly_clicks')).getByText('unknown')).toBeInTheDocument();
     expect(within(row('routes')).getByText('40 of 50')).toBeInTheDocument();
   });
@@ -179,7 +202,7 @@ describe('Users', () => {
   });
 
   const pickPro = async () => {
-    await screen.findByText('Entitlements');
+    await screen.findByText('Plan and entitlements');
     await waitFor(() => expect(screen.getByRole('option', { name: 'Pro' })).toBeInTheDocument());
     fireEvent.change(screen.getByRole('combobox', { name: 'Plan' }), { target: { value: 'p-pro' } });
     return screen.getByRole('dialog');
@@ -319,6 +342,40 @@ describe('Users', () => {
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('Audit log unavailable');
   });
 
+  it('starts with the plan and offers the block after the workspaces', async () => {
+    renderAt('/users/u1');
+    await screen.findByText('Plan and entitlements');
+    const main = within(screen.getByRole('main'));
+    expect(main.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+      'Plan and entitlements',
+      'Owned workspaces',
+      'Access',
+      'History',
+    ]);
+    const access = screen.getByText('Access').closest('section') as HTMLElement;
+    expect(within(access).getByRole('button', { name: 'Block user' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Unblock user' })).not.toBeInTheDocument();
+  });
+
+  it('shows a block directly below the header, and only there', async () => {
+    mocked.user.mockResolvedValue(
+      userDetail({ blockedAt: '2026-12-17T00:00:00Z', blockedReason: 'Spam campaign', blockedByEmail: 'alice@shortas.com' })
+    );
+    renderAt('/users/u1');
+    const notice = (await screen.findByText(/Spam campaign/)).closest('.notice') as HTMLElement;
+    expect(notice.previousElementSibling!.tagName).toBe('HEADER');
+    expect(notice).toHaveTextContent('alice@shortas.com');
+    expect(within(notice).getByRole('button', { name: 'Unblock user' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /block user/i })).toHaveLength(1);
+    expect(screen.getByText('Access').closest('section')).toHaveTextContent('Blocked. See the top of the page.');
+  });
+
+  it('says that billing manages the plan', async () => {
+    mocked.userPlan.mockResolvedValue({ ...userPlan(), managedByBilling: true, billingNote: 'Managed by billing.' });
+    renderAt('/users/u1');
+    expect(await screen.findByText('Managed by billing.')).toBeInTheDocument();
+  });
+
   it('offers no block for administrators or yourself', async () => {
     mocked.user.mockResolvedValue(userDetail({ id: 'admin-2', isAdmin: true }));
     const { unmount } = renderAt('/users/admin-2');
@@ -336,7 +393,31 @@ describe('Users', () => {
     expect(await screen.findByText('Blocked user')).toBeInTheDocument();
     expect(mocked.audit).toHaveBeenCalledWith({ targetType: 'user', targetId: 'u1', limit: 20, cursor: '' });
     expect(screen.queryByRole('navigation', { name: 'History pages' })).not.toBeInTheDocument();
-    expect(screen.getByText('History').closest('.panel-header')).toHaveTextContent('History1');
+    expect(screen.getByText('History').closest('.ledger-head')).toHaveTextContent('History1');
+  });
+
+  it('lists changes with a reason, with values, with both and with neither', async () => {
+    const at = { targetType: 'user' as const, targetId: 'u1' };
+    const plan = { action: 'user.plan.set' as const, before: { planId: 'p-free' }, after: { planId: 'p-pro' } };
+    const bare = { action: 'user.unblock' as const, before: {}, after: {} };
+    mocked.audit.mockResolvedValue(
+      page([
+        entry({ id: '1', ...at, ...bare, reason: 'appeal' }),
+        entry({ id: '2', ...at, ...plan, reason: null }),
+        entry({ id: '3', ...at, ...plan, reason: 'sales' }),
+        entry({ id: '4', ...at, ...bare, reason: null }),
+      ])
+    );
+    renderAt('/users/u1');
+    const section = (await screen.findByText('Reason: appeal')).closest('section') as HTMLElement;
+    const rows = within(section).getAllByRole('listitem').filter((li) => li.className === 'history-row');
+    expect(rows).toHaveLength(4);
+    expect(rows[0]).not.toHaveTextContent('Free to Pro');
+    await waitFor(() => expect(rows[1]).toHaveTextContent('Free to Pro'));
+    expect(rows[1]).not.toHaveTextContent('Reason');
+    expect(rows[2]).toHaveTextContent('Reason: sales');
+    expect(rows[2]).toHaveTextContent('Free to Pro');
+    expect(rows[3]).not.toHaveTextContent('Reason');
   });
 
   it('pages a long history, without a count', async () => {
@@ -347,7 +428,7 @@ describe('Users', () => {
     );
     renderAt('/users/u1');
     expect(await screen.findByText('Reason: newer')).toBeInTheDocument();
-    const header = screen.getByText('History').closest('.panel-header');
+    const header = screen.getByText('History').closest('.ledger-head');
     expect(header).toHaveTextContent(/^History$/);
     const pager = screen.getByRole('navigation', { name: 'History pages' });
     fireEvent.click(within(pager).getByRole('button', { name: 'Next' }));
@@ -552,7 +633,7 @@ describe('Routes', () => {
   it('allows a safety block of which nothing is known, which can come back', async () => {
     const dialog = await openUnblock({ status: 'safety', safetyBlocked: true, threat: 'MALWARE' }, 'Allow route');
     expect(screen.queryByRole('button', { name: 'Unblock route' })).not.toBeInTheDocument();
-    expect(screen.getByText('Blocked by safety check: MALWARE')).toBeInTheDocument();
+    expect(screen.getByText('Blocked by safety check: malware')).toBeInTheDocument();
     expect(dialog).toHaveTextContent(
       'Lifts the safety block. The route redirects again within a minute. What was flagged is not known, so nothing is approved: the next check may block the route again.'
     );
@@ -600,7 +681,7 @@ describe('Safety decisions on the route page', () => {
     const dialog = screen.getByRole('dialog');
     expect(dialog).toHaveTextContent('are approved for this route although they are flagged');
     expect(within(dialog).getByText(MALWARE.url)).toBeInTheDocument();
-    expect(within(dialog).getByText('MALWARE')).toBeInTheDocument();
+    expect(within(dialog).getByText('malware')).toBeInTheDocument();
     reasoned('false positive');
     confirm('Allow route');
     await waitFor(() => expect(mocked.unblockRoute).toHaveBeenCalledWith(route().id, 'false positive', [MALWARE]));
@@ -650,14 +731,40 @@ describe('Review', () => {
     const both = [MALWARE, { url: MALWARE.url, threat: 'UNWANTED_SOFTWARE' }];
     mocked.reviews.mockResolvedValue(page([flaggedRoute({ planSuspended: true, status: 'plan' }, { waitingSince, findings: both })]));
     renderAt('/review');
-    const row = within((await screen.findByText('https://go.acme.com/spring')).closest('tr') as HTMLElement);
+    const row = within((await screen.findByText('https://go.acme.com/spring')).closest('li') as HTMLElement);
     expect(row.getAllByText(MALWARE.url)).toHaveLength(1);
-    expect(row.getByText('MALWARE')).toBeInTheDocument();
-    expect(row.getByText('UNWANTED_SOFTWARE')).toBeInTheDocument();
+    expect(row.getByText('malware')).toBeInTheDocument();
+    expect(row.getByText('unwanted software')).toBeInTheDocument();
     expect(row.getByText('3 hours')).toBeInTheDocument();
     expect(row.getByText('Also suspended by plan')).toBeInTheDocument();
     expect(row.getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual([`/routes/${route().id}`, '/users/u1']);
     expect(screen.getByRole('link', { name: 'Review' })).toHaveAttribute('href', '/review');
+  });
+
+  it('lists several flagged addresses, each with its own threat', async () => {
+    const second = { url: 'https://other.example/b', threat: 'SOCIAL_ENGINEERING' };
+    mocked.reviews.mockResolvedValue(page([flaggedRoute({}, { findings: [MALWARE, second] })]));
+    renderAt('/review');
+    expect(await screen.findByText('Flagged addresses')).toBeInTheDocument();
+    expect(screen.getByText(MALWARE.url).closest('li')).toHaveTextContent(/malware$/);
+    expect(screen.getByText(second.url).closest('li')).toHaveTextContent(/phishing$/);
+  });
+
+  it('says when a later page has become empty', async () => {
+    mocked.reviews.mockResolvedValue(page([]));
+    renderAt('/review?cursor=c1');
+    expect(await screen.findByText('Nothing is left on this page.')).toBeInTheDocument();
+    expect(screen.queryByText('Nothing needs review.')).not.toBeInTheDocument();
+  });
+
+  it('gives the focus back when a decision is cancelled', async () => {
+    renderAt('/review');
+    const allow = await screen.findByRole('button', { name: 'Allow' });
+    allow.focus();
+    fireEvent.click(allow);
+    fireEvent.keyDown(screen.getByLabelText('Reason'), { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(allow).toHaveFocus();
   });
 
   it('says when nothing needs review', async () => {
@@ -694,6 +801,7 @@ describe('Review', () => {
     expect(await screen.findByText('Nothing needs review.')).toBeInTheDocument();
     expect(mocked.keepBlocked).toHaveBeenCalledWith(route().id, 'phishing kit', [MALWARE]);
     expect(screen.getByRole('status')).toHaveTextContent('Kept https://go.acme.com/spring blocked');
+    expect(screen.getByRole('status')).toHaveFocus();
   });
 
   it('shows the current addresses when a decision is out of date', async () => {
@@ -709,6 +817,7 @@ describe('Review', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Nothing was changed on https://go.acme.com/spring. The flagged addresses have changed.'
     );
+    expect(screen.getByRole('alert')).toHaveFocus();
   });
 
   it('keeps the dialog open when the request fails', async () => {

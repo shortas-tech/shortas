@@ -26,8 +26,10 @@ signature dot, so use it sparingly.
 | Shared classes | `src/App.css` | `src/components/DesignSystem.css` | `src/index.css` |
 
 Token names differ between the three, and the same name can hold a different
-value (`--radius-sm` is 10px on landing, 4px in the dashboard, 6px in admin).
-Use the names of the surface you are working on, and never copy across.
+value (`--radius-sm` is 10px on landing and 4px in the dashboard). Use the names of the
+surface you are working on, and never copy across. The exception is admin, whose
+tokens and ledger classes repeat the dashboard's names and light values: change
+both together.
 
 ## Shared colours
 
@@ -49,7 +51,8 @@ Never use colour as the only signal.
 
 - Inter for text on every surface.
 - Plus Jakarta Sans for headings, on landing only.
-- JetBrains Mono for links and code on landing.
+- JetBrains Mono for links and code on landing, and for addresses and keys in the
+  dashboard and admin.
 - Tabular figures for metrics (`font-variant-numeric: tabular-nums`).
 
 ## Logo
@@ -161,6 +164,33 @@ Colour:
 
 Phones start at 767px. Controls take their height from `--control-height`, which
 is larger on touch screens. Check both themes.
+
+## Admin rules
+
+`openspec/specs/admin-page-style/spec.md` holds the requirements for every page,
+`admin-panel` what the pages do. The look is the dashboard's ledger, denser and
+light only. "Dashboard rules" on lines, spacing and colour apply here too, with
+these differences:
+
+- A 4px `--rule-ink` bar runs across the top of the window and the logo carries an
+  "Admin" label, so nobody takes the panel for the customer dashboard. Keep both.
+- The page is `--bg-secondary`; the sidebar and tinted panels are `--bg-primary`.
+  Only dialogs have a shadow.
+- Pages open with `PageHeader`; sections use `LedgerSection`. Lists use
+  `LedgerTable` with `Row` and `Cell`, which state their roles.
+- A table fits its page without scrolling sideways. Below 768px its rows become
+  stacked lines, each value with the `label` of its `Cell`. From 768 to 1199px a
+  wide list gives `pairs`, which puts two related values in one column.
+- Short links, hosts and keys go in `Address`, which wraps only between their
+  parts. Flagged addresses are never links. Emails are plain text.
+- Status is a `StatusLabel`: a word with a tone. Threat types go through
+  `threatName`, which has the dashboard's words. The API still gets its codes.
+- Messages use `Notice`. A block is shown once, in a red-edged notice at the top
+  of the page, together with the button that lifts it.
+- A destructive action is offered as `.btn-danger-outline`, away from the page's
+  main content, and confirmed with a filled `.btn-danger` in a dialog that says
+  what will happen. Decisions in the review queue are never red.
+- Phones start at 767px: one top bar, and the navigation is a drawer.
 
 ## Rules for every surface
 

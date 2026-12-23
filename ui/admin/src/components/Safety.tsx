@@ -1,6 +1,9 @@
 import React from 'react';
 import { AdminRoute, api, errorMessage, Finding, RouteSafety, shortUrl } from '../api';
+import { threatName } from '../threats';
+import Address from './Address';
 import ReasonDialog from './ReasonDialog';
+import StatusLabel from './StatusLabel';
 
 const time = (at: string) => new Date(at).toLocaleString();
 
@@ -12,59 +15,62 @@ export const flagged = (r: Pick<AdminRoute, 'safety'>): Finding[] =>
  * Flagged addresses with their threat types. Plain text, never links, so that
  * nobody opens one by accident.
  */
-export const Findings: React.FC<{ findings: Finding[] }> = ({ findings }) => {
+const Findings: React.FC<{ findings: Finding[]; past?: boolean }> = ({ findings, past }) => {
   const urls = Array.from(new Set(findings.map((f) => f.url)));
   return (
     <ul className="findings">
       {urls.map((url) => (
         <li key={url}>
-          <span className="mono">{url}</span>
-          <span className="badge-list">
-            {findings
-              .filter((f) => f.url === url)
-              .map((f) => (
-                <span key={f.threat} className="badge badge-danger">
-                  {f.threat}
-                </span>
-              ))}
-          </span>
+          <Address className={past ? 'muted' : undefined}>{url}</Address>
+          {findings
+            .filter((f) => f.url === url)
+            .map((f) => (
+              <StatusLabel key={f.threat} tone={past ? undefined : 'bad'}>
+                {threatName(f.threat)}
+              </StatusLabel>
+            ))}
         </li>
       ))}
     </ul>
   );
 };
 
-/** What is flagged, or was, and when it was checked. */
+/** What is flagged, or was. */
 export const Evidence: React.FC<{ safety?: RouteSafety | null }> = ({ safety }) => {
   const findings = safety?.findings ?? [];
+  const cleared = safety?.clearedAt;
   return (
-    <div className="evidence">
-      {safety?.clearedAt && (
-        <span>
-          <span className="badge badge-ok">No longer flagged</span>{' '}
-          <span className="muted small">
-            since {time(safety.clearedAt)}
+    <div className={cleared ? 'evidence cleared' : 'evidence'}>
+      {cleared && (
+        <p className="evidence-head">
+          <StatusLabel tone="good">No longer flagged</StatusLabel>{' '}
+          <span>
+            since {time(cleared)}
             {findings.length > 0 && '. Flagged before:'}
           </span>
-        </span>
+        </p>
       )}
-      {findings.length > 0 && <Findings findings={findings} />}
-      {findings.length === 0 && !safety?.clearedAt && (
-        <span className="muted">Not known: blocked before flagged addresses were recorded.</span>
+      {!cleared && findings.length > 0 && (
+        <p className="evidence-head">
+          {new Set(findings.map((f) => f.url)).size === 1 ? 'Flagged address' : 'Flagged addresses'}
+        </p>
       )}
-      {(safety?.flaggedSince || safety?.lastCheckedAt) && (
-        <span className="muted small">
-          {[
-            safety.flaggedSince && !safety.clearedAt && `Flagged since ${time(safety.flaggedSince)}`,
-            safety.lastCheckedAt && `Last checked ${time(safety.lastCheckedAt)}`,
-          ]
-            .filter(Boolean)
-            .join('. ')}
-        </span>
+      {findings.length > 0 && <Findings findings={findings} past={!!cleared} />}
+      {findings.length === 0 && !cleared && (
+        <p className="muted">Not known: blocked before flagged addresses were recorded.</p>
       )}
     </div>
   );
 };
+
+/** Since when it is flagged and when it was last checked; null when neither is known. */
+export const checkTimes = (safety?: RouteSafety | null): string | null =>
+  [
+    safety?.flaggedSince && !safety.clearedAt && `Flagged since ${time(safety.flaggedSince)}`,
+    safety?.lastCheckedAt && `Last checked ${time(safety.lastCheckedAt)}`,
+  ]
+    .filter(Boolean)
+    .join('. ') || null;
 
 /** What lifting the route's blocks does, and what still stops it after. */
 export function unblockConsequence(r: AdminRoute): string {
@@ -121,7 +127,6 @@ export const DecisionDialog: React.FC<DialogProps> = ({ route, decision, onDone,
             }.`
       }
       action={allow ? 'Allow route' : 'Keep blocked'}
-      danger={!allow}
       onConfirm={async (reason) => {
         try {
           if (allow) await api.unblockRoute(route.id, reason, findings);
@@ -135,7 +140,11 @@ export const DecisionDialog: React.FC<DialogProps> = ({ route, decision, onDone,
       }}
       onClose={onClose}
     >
-      {findings.length > 0 && <Findings findings={findings} />}
+      {findings.length > 0 && (
+        <div className="evidence">
+          <Findings findings={findings} />
+        </div>
+      )}
     </ReasonDialog>
   );
 };

@@ -2,7 +2,7 @@ import { describeChange } from './auditChange';
 import { ACTION_LABELS } from './components/AuditHistory';
 import { entry, PLANS } from './testUtils';
 
-jest.mock('./config/keycloak', () => ({ currentUser: () => ({}), signOut: jest.fn(), token: async () => 'token' }));
+jest.mock('./config/auth', () => ({ currentUser: () => ({}), signOut: jest.fn(), token: async () => 'token' }));
 
 const plan = { key: 'pro', name: 'Pro', isDefault: false, entitlements: { routes: 50, mcp: false } };
 const route = { adminBlocked: false, adminBlockReason: null, status: 'Active', statusReason: null };
@@ -21,10 +21,10 @@ const CASES: [string, unknown, unknown, string[]][] = [
     ['Block lifted, its reason was: spam']],
   ['route.block', route, { ...route, adminBlocked: true, adminBlockReason: 'abuse' }, ['Block added']],
   ['route.unblock', { adminBlocked: true, adminBlockReason: 'abuse', status: 'Blocked', statusReason: 'MALWARE' }, route,
-    ['Block lifted, its reason was: abuse', 'Safety block lifted: MALWARE']],
+    ['Block lifted, its reason was: abuse', 'Safety block lifted: malware']],
   ['route.keep_blocked', { ...route, status: 'Blocked', decision: null },
     { ...route, status: 'Blocked', decision: 'kept', decidedFindings: [{ url: 'https://a', threat: 'MALWARE' }] },
-    ['Safety block kept: https://a (MALWARE)']],
+    ['Safety block kept: https://a (malware)']],
   ['domain.verify', { state: 'pending', kept: 1 }, { state: 'verified', kept: 1 }, ['state: pending to verified']],
 ];
 
@@ -59,13 +59,13 @@ it('names what an approval covers, and when one ends', () => {
   const allowed = { ...route, flagged: covered, decision: 'allowed', decidedFindings: covered };
   expect(describeChange(entry({ action: 'route.unblock', before: blocked, after: allowed }))).toEqual([
     'Safety block lifted: Safe Browsing: MALWARE',
-    'Approved although flagged: https://a (MALWARE)',
-    'Approved although flagged: https://b (UNWANTED_SOFTWARE)',
+    'Approved although flagged: https://a (malware)',
+    'Approved although flagged: https://b (unwanted software)',
   ]);
   const stopped = { ...route, adminBlocked: true, adminBlockReason: 'abuse', decision: null, decidedFindings: [] };
   expect(describeChange(entry({ action: 'route.block', before: { ...allowed, decidedFindings: covered.slice(0, 1) }, after: stopped }))).toEqual([
     'Block added',
-    'Approval ended: https://a (MALWARE)',
+    'Approval ended: https://a (malware)',
   ]);
   expect(describeChange(entry({ action: 'route.keep_blocked', before: blocked, after: { ...blocked, decision: 'kept' } }))).toEqual([
     'Safety block kept, with no address flagged',

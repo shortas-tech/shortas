@@ -1,16 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
-  AlertCircle,
-  ArrowLeft,
-  CheckCircle2,
-  CreditCard,
-  Layers,
-  Shield,
-  ShieldAlert,
-  ShieldCheck,
-} from 'lucide-react';
-import {
   api,
   count,
   EntitlementKey,
@@ -25,8 +15,13 @@ import {
 import { ValueChange, valueChanges } from '../entitlements';
 import { useLoad } from '../components/useLoad';
 import { useRows } from '../components/usePages';
+import LedgerSection from '../components/LedgerSection';
+import LedgerTable, { Cell, Column, None, Row } from '../components/LedgerTable';
+import Notice from '../components/Notice';
+import PageHeader from '../components/PageHeader';
 import Pager from '../components/Pager';
-import { initials } from '../components/Layout';
+import { LoadState } from '../components/States';
+import StatusLabel from '../components/StatusLabel';
 import ChangeTable from '../components/ChangeTable';
 import ConfirmDialog from '../components/ConfirmDialog';
 import ReasonDialog from '../components/ReasonDialog';
@@ -42,7 +37,7 @@ type Dialog =
 /** The effective values a plan or grant change alters, before and after. */
 const Changes: React.FC<{ changes: ValueChange[] }> = ({ changes }) =>
   changes.length === 0 ? (
-    <p className="muted small">None of the user's effective values change.</p>
+    <p className="muted">None of the user's effective values change.</p>
   ) : (
     <ChangeTable
       heading="Effective value"
@@ -62,17 +57,19 @@ const Used: React.FC<{ plan: UserPlan; name: EntitlementKey }> = ({ plan, name }
   if (!usage) return <span className="muted">—</span>;
   const limit = plan.entitlements.values[name];
   return (
-    <span className="cell-row">
+    <span className="row">
       <span>
         {usage.used.toLocaleString()}
         {typeof limit === 'number' && ` of ${limit.toLocaleString()}`}
       </span>
-      {usage.suspended > 0 && <span className="badge badge-warn">{usage.suspended.toLocaleString()} suspended</span>}
+      {usage.suspended > 0 && <StatusLabel tone="wait">{usage.suspended.toLocaleString()} suspended</StatusLabel>}
     </span>
   );
 };
 
-/** One user: their block, plan, grants, workspaces and history. */
+const ENTITLEMENT_COLUMNS: Column[] = ['Feature or limit', 'Plan', 'Grant', 'Effective', 'Used', ''].map((name) => ({ name }));
+
+/** One user: their plan, grants, workspaces, block and history. */
 const UserDetail: React.FC = () => {
   const { userId = '' } = useParams();
   const [round, setRound] = useState(0);
@@ -90,22 +87,7 @@ const UserDetail: React.FC = () => {
     setRound((r) => r + 1);
   };
 
-  if (user.error) {
-    return (
-      <div className="alert alert-error" role="alert">
-        <AlertCircle size={16} aria-hidden="true" />
-        <span>{user.error}</span>
-      </div>
-    );
-  }
-  if (!user.data) {
-    return (
-      <div className="loading-state">
-        <span className="spinner" aria-hidden="true" />
-        <span>Loading…</span>
-      </div>
-    );
-  }
+  if (user.error || !user.data) return <LoadState error={user.error} loading />;
 
   const u = user.data;
   const isSelf = currentUser().id === u.id;
@@ -126,268 +108,180 @@ const UserDetail: React.FC = () => {
 
   return (
     <>
-      <div>
-        <Link to="/users" className="back-link">
-          <ArrowLeft size={14} aria-hidden="true" /> Users
-        </Link>
-        <div className="detail-hero">
-          <div className="detail-identity">
-            <span className="avatar avatar-light" aria-hidden="true">
-              {initials(u.name, u.email)}
-            </span>
-            <div className="page-header-main">
-              <div className="detail-title-row">
-                <h1>{u.email}</h1>
-                {u.isAdmin && <span className="badge">admin</span>}
-                {u.blockedAt ? (
-                  <span className="badge badge-danger">
-                    <span className="badge-dot" aria-hidden="true" />
-                    Blocked
-                  </span>
-                ) : (
-                  <span className="badge badge-ok">
-                    <span className="badge-dot" aria-hidden="true" />
-                    Active
-                  </span>
-                )}
-              </div>
-              {u.name && <p className="page-subtitle">{u.name}</p>}
-              <div className="meta-strip">
-                <span>Signed up {new Date(u.createdAt).toLocaleDateString()}</span>
-                <span className="meta-dot">·</span>
-                <span>{count(u.ownedWorkspaces, 'owned workspace')}</span>
-                <span className="meta-dot">·</span>
-                <Link to={`/routes?owner=${encodeURIComponent(u.id)}`}>{count(u.routes, 'route')}</Link>
-                <span className="meta-dot">·</span>
-                <Link to={`/domains?owner=${encodeURIComponent(u.id)}`}>Domains</Link>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
+      <PageHeader
+        title={u.email}
+        subtitle={u.name}
+        back={{ to: '/users', label: 'Users' }}
+        labels={
+          <>
+            {u.blockedAt ? <StatusLabel tone="bad">Blocked</StatusLabel> : <StatusLabel tone="good">Active</StatusLabel>}
+            {u.isAdmin && <StatusLabel tone="info">admin</StatusLabel>}
+          </>
+        }
+        facts={[
+          `Signed up ${new Date(u.createdAt).toLocaleDateString()}`,
+          count(u.ownedWorkspaces, 'owned workspace'),
+          <Link to={`/routes?owner=${encodeURIComponent(u.id)}`}>{count(u.routes, 'route')}</Link>,
+          <Link to={`/domains?owner=${encodeURIComponent(u.id)}`}>Domains</Link>,
+        ]}
+      />
 
       {message.error && (
-        <div className="alert alert-error" role="alert">
-          <AlertCircle size={16} aria-hidden="true" />
-          <span>{message.error}</span>
-        </div>
+        <Notice tone="bad" role="alert">
+          {message.error}
+        </Notice>
       )}
       {message.ok && (
-        <div className="alert alert-ok" role="status">
-          <CheckCircle2 size={16} aria-hidden="true" />
-          <span>{message.ok}</span>
-        </div>
+        <Notice key={round} tone="good" role="status" takeFocus={!dialog}>
+          {message.ok}
+        </Notice>
+      )}
+      {u.blockedAt && (
+        <Notice
+          tone="bad"
+          action={
+            <button type="button" className="btn" onClick={() => setDialog({ kind: 'unblock' })}>
+              Unblock user
+            </button>
+          }
+        >
+          <strong>
+            Blocked {new Date(u.blockedAt).toLocaleString()} by {u.blockedByEmail ?? u.blockedBy}: {u.blockedReason}
+          </strong>
+          <p className="small">
+            Their routes are served as blocked and the API refuses their requests. They can still sign in.
+          </p>
+        </Notice>
       )}
 
-      <section className="panel" aria-labelledby="block-title">
-        <div className="panel-header">
-          <div className="panel-header-title">
-            <Shield size={16} className="panel-header-icon" aria-hidden="true" />
-            <h2 id="block-title">Access</h2>
-          </div>
-        </div>
-        <div className="panel-body">
-          {u.blockedAt ? (
+      <LedgerSection
+        id="plan-title"
+        title="Plan and entitlements"
+        summary={plan.data?.billingNote}
+        controls={
+          plan.data && (
             <>
-              <div className="alert alert-error">
-                <ShieldAlert size={17} aria-hidden="true" />
-                <div className="alert-content">
-                  <strong>
-                    Blocked {new Date(u.blockedAt).toLocaleString()} by {u.blockedByEmail ?? u.blockedBy}:{' '}
-                    {u.blockedReason}
-                  </strong>
-                  <span className="small">
-                    Their routes are served as blocked and the API refuses their requests. They can still sign in.
-                  </span>
-                </div>
-              </div>
-              <div className="actions">
-                <button type="button" className="btn" onClick={() => setDialog({ kind: 'unblock' })}>
-                  <ShieldCheck size={15} aria-hidden="true" /> Unblock user
-                </button>
-              </div>
+              <label className="field-label" htmlFor="plan-select">
+                Plan
+              </label>
+              <select
+                id="plan-select"
+                value={plan.data.plan.id}
+                onChange={(e) => {
+                  const picked = plans.data?.find((p) => p.id === e.target.value);
+                  if (picked) setDialog({ kind: 'plan', plan: picked });
+                }}
+              >
+                {plans.data?.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                )) ?? <option value={plan.data.plan.id}>{plan.data.plan.name}</option>}
+              </select>
             </>
-          ) : (
-            <div className="access-row">
-              <div>
-                <p className="cell-primary">Not blocked.</p>
-                {!canBlock && (
-                  <p className="muted small">
-                    {isSelf ? 'You cannot block yourself.' : 'System administrators cannot be blocked.'}
-                  </p>
-                )}
-              </div>
-              {canBlock && (
-                <button type="button" className="btn btn-danger" onClick={() => setDialog({ kind: 'block' })}>
-                  <ShieldAlert size={15} aria-hidden="true" /> Block user
-                </button>
-              )}
-            </div>
-          )}
-        </div>
-      </section>
-
-      <section className="panel" aria-labelledby="plan-title">
-        <div className="panel-header">
-          <div className="panel-header-title">
-            <CreditCard size={16} className="panel-header-icon" aria-hidden="true" />
-            <h2 id="plan-title">Plan</h2>
-          </div>
-          {plan.data && <span className="badge badge-neutral">{plan.data.plan.key}</span>}
-        </div>
-        <div className="panel-body">
-          {plan.error && (
-            <div className="alert alert-error" role="alert">
-              <AlertCircle size={16} aria-hidden="true" />
-              <span>{plan.error}</span>
-            </div>
-          )}
-          {plan.data && (
-            <>
-              <div className="plan-bar">
-                <label htmlFor="plan-select">Plan</label>
-                <select
-                  id="plan-select"
-                  value={plan.data.plan.id}
-                  onChange={(e) => {
-                    const picked = plans.data?.find((p) => p.id === e.target.value);
-                    if (picked) setDialog({ kind: 'plan', plan: picked });
-                  }}
-                >
-                  {plans.data?.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  )) ?? <option value={plan.data.plan.id}>{plan.data.plan.name}</option>}
-                </select>
-                {plan.data.billingNote && <span className="muted small">{plan.data.billingNote}</span>}
-              </div>
-
-              <h3 className="panel-section-title">Entitlements</h3>
-              <div className="panel-table-wrap">
-                <table className="table-cards">
-                  <thead>
-                    <tr>
-                      <th>Feature or limit</th>
-                      <th>Plan</th>
-                      <th>Grant</th>
-                      <th>Effective</th>
-                      <th>Used</th>
-                      <th />
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {ENTITLEMENT_KEYS.map((key) => {
-                      const grant = plan.data!.grants.find((g) => g.key === key);
-                      return (
-                        <tr key={key}>
-                          <td>
-                            <div className="cell-row">
-                              <span className="mono cell-primary">{key}</span>
-                              <span className="badge badge-neutral">{ENTITLEMENT_KINDS[key]}</span>
-                            </div>
-                          </td>
-                          <td data-label="Plan" className="muted">{formatValue(plan.data!.plan.entitlements[key])}</td>
-                          <td data-label="Grant">
-                            {grant ? (
-                              <span className="badge">{formatValue(grant.value)}</span>
-                            ) : (
-                              <span className="muted">—</span>
-                            )}
-                          </td>
-                          <td data-label="Effective" className="value-pill">{formatValue(plan.data!.entitlements.values[key])}</td>
-                          <td data-label="Used"><Used plan={plan.data!} name={key} /></td>
-                          <td className="num">
-                            {grant && (
-                              <button
-                                type="button"
-                                className="btn btn-link btn-link-danger"
-                                onClick={() => setDialog({ kind: 'ungrant', key })}
-                              >
-                                Remove grant
-                              </button>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-
-              <form className="grant-form" onSubmit={addGrant} aria-label="Grant">
-                <select
-                  aria-label="Grant key"
-                  value={grantKey}
-                  onChange={(e) => setGrantKey(e.target.value as EntitlementKey)}
-                >
-                  {ENTITLEMENT_KEYS.map((k) => (
-                    <option key={k} value={k}>
-                      {k}
-                    </option>
-                  ))}
-                </select>
-                <input
-                  aria-label="Grant value"
-                  placeholder={ENTITLEMENT_KINDS[grantKey] === 'flag' ? 'true or false' : 'a number, or unlimited'}
-                  value={grantValue}
-                  onChange={(e) => setGrantValue(e.target.value)}
-                />
-                <button type="submit" className="btn btn-primary">
-                  Grant
-                </button>
-              </form>
-            </>
-          )}
-        </div>
-      </section>
-
-      <section className="panel" aria-labelledby="ws-title">
-        <div className="panel-header">
-          <div className="panel-header-title">
-            <Layers size={16} className="panel-header-icon" aria-hidden="true" />
-            <h2 id="ws-title">Owned workspaces</h2>
-          </div>
-          <span className="badge badge-neutral">{u.workspaces.length}</span>
-        </div>
-        {u.workspaces.length === 0 ? (
-          <div className="panel-body">
-            <p className="muted small">None.</p>
-          </div>
-        ) : (
-          <>
-            <div className="table-scroll">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Workspace</th>
-                    <th>Type</th>
-                    <th className="num">Members</th>
-                    <th className="num">Routes</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {workspaces.rows.map((w) => (
-                    <tr key={w.id}>
-                      <td>
-                        <Link className="cell-primary" to={`/workspaces/${w.id}`}>
-                          {w.name}
-                        </Link>
-                      </td>
-                      <td>
-                        <span className="badge badge-neutral">{w.type}</span>
-                      </td>
-                      <td className="num">{w.members.toLocaleString()}</td>
-                      <td className="num">{w.routes.toLocaleString()}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <Pager label="Owned workspaces" {...workspaces.pager} />
-          </>
+          )
+        }
+      >
+        {!plan.data && <LoadState error={plan.error} loading={plan.loading} />}
+        {plan.data && (
+          <LedgerTable columns={ENTITLEMENT_COLUMNS}>
+            {ENTITLEMENT_KEYS.map((key) => {
+              const grant = plan.data!.grants.find((g) => g.key === key);
+              return (
+                <Row key={key}>
+                  <Cell className="nowrap">
+                    <span className="row">
+                      <span className="address">{key}</span>
+                      <span className="tag">{ENTITLEMENT_KINDS[key]}</span>
+                    </span>
+                  </Cell>
+                  <Cell label="Plan" className="muted">{formatValue(plan.data!.plan.entitlements[key])}</Cell>
+                  <Cell label="Grant">{grant ? formatValue(grant.value) : <None />}</Cell>
+                  <Cell label="Effective">
+                    <strong>{formatValue(plan.data!.entitlements.values[key])}</strong>
+                  </Cell>
+                  <Cell label="Used">
+                    <Used plan={plan.data!} name={key} />
+                  </Cell>
+                  <Cell num wide>
+                    {grant && (
+                      <button type="button" className="link-btn danger" onClick={() => setDialog({ kind: 'ungrant', key })}>
+                        Remove grant
+                      </button>
+                    )}
+                  </Cell>
+                </Row>
+              );
+            })}
+          </LedgerTable>
         )}
-      </section>
+        {plan.data && (
+          <form className="grant-form" onSubmit={addGrant} aria-label="Grant">
+            <select
+              aria-label="Grant key"
+              value={grantKey}
+              onChange={(e) => setGrantKey(e.target.value as EntitlementKey)}
+            >
+              {ENTITLEMENT_KEYS.map((k) => (
+                <option key={k} value={k}>
+                  {k}
+                </option>
+              ))}
+            </select>
+            <input
+              aria-label="Grant value"
+              placeholder={ENTITLEMENT_KINDS[grantKey] === 'flag' ? 'true or false' : 'a number, or unlimited'}
+              value={grantValue}
+              onChange={(e) => setGrantValue(e.target.value)}
+            />
+            <button type="submit" className="btn">
+              Grant
+            </button>
+          </form>
+        )}
+      </LedgerSection>
+
+      <LedgerSection id="ws-title" title="Owned workspaces" summary={u.workspaces.length}>
+        {u.workspaces.length === 0 ? (
+          <p className="ledger-empty">None.</p>
+        ) : (
+          <LedgerTable
+            columns={[{ name: 'Workspace' }, { name: 'Type' }, { name: 'Members', num: true }, { name: 'Routes', num: true }]}
+          >
+            {workspaces.rows.map((w) => (
+              <Row key={w.id}>
+                <Cell>
+                  <Link className="ledger-name" to={`/workspaces/${w.id}`}>
+                    {w.name}
+                  </Link>
+                </Cell>
+                <Cell label="Type">{w.type}</Cell>
+                <Cell label="Members" num>{w.members.toLocaleString()}</Cell>
+                <Cell label="Routes" num>{w.routes.toLocaleString()}</Cell>
+              </Row>
+            ))}
+          </LedgerTable>
+        )}
+        <Pager label="Owned workspaces" {...workspaces.pager} />
+      </LedgerSection>
+
+      <LedgerSection id="block-title" title="Access">
+        <div className="ledger-row">
+          <div className="ledger-row-main">
+            <p>{u.blockedAt ? 'Blocked. See the top of the page.' : 'Not blocked.'}</p>
+            {!u.blockedAt && !canBlock && (
+              <p className="ledger-detail">
+                {isSelf ? 'You cannot block yourself.' : 'System administrators cannot be blocked.'}
+              </p>
+            )}
+          </div>
+          {!u.blockedAt && canBlock && (
+            <button type="button" className="btn btn-danger-outline" onClick={() => setDialog({ kind: 'block' })}>
+              Block user
+            </button>
+          )}
+        </div>
+      </LedgerSection>
 
       <AuditHistory targetType="user" targetId={u.id} refreshKey={round} plans={plans.data} />
 
@@ -432,13 +326,10 @@ const UserDetail: React.FC = () => {
         >
           <Changes changes={valueChanges(plan.data, { plan: dialog.plan })} />
           {plan.data.managedByBilling && (
-            <div className="alert alert-warn">
-              <AlertCircle size={16} aria-hidden="true" />
-              <span>
-                {plan.data.billingNote ??
-                  'Plan is managed by billing: the next subscription event replaces a plan set here.'}
-              </span>
-            </div>
+            <Notice tone="wait">
+              {plan.data.billingNote ??
+                'Plan is managed by billing: the next subscription event replaces a plan set here.'}
+            </Notice>
           )}
         </ConfirmDialog>
       )}

@@ -21,15 +21,15 @@ const Pager: React.FC<PagerProps & { label: string }> = ({ label, range, loading
       </span>
       <div className="pager-buttons">
         {first ? (
-          <button type="button" className="btn btn-sm" onClick={first} disabled={loading}>
+          <button type="button" className="btn" onClick={first} disabled={loading}>
             <ChevronsLeft size={14} aria-hidden="true" /> First page
           </button>
         ) : (
-          <button type="button" className="btn btn-sm" onClick={previous} disabled={loading || !previous}>
+          <button type="button" className="btn" onClick={previous} disabled={loading || !previous}>
             <ChevronLeft size={14} aria-hidden="true" /> Previous
           </button>
         )}
-        <button type="button" className="btn btn-sm" onClick={next} disabled={loading || !next}>
+        <button type="button" className="btn" onClick={next} disabled={loading || !next}>
           Next <ChevronRight size={14} aria-hidden="true" />
         </button>
       </div>

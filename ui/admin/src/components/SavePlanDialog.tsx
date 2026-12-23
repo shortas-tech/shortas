@@ -1,9 +1,10 @@
 import React from 'react';
-import { AlertCircle } from 'lucide-react';
 import { AdminPlan, api, count, formatPrice, formatValue, PlanImpact, PlanInput } from '../api';
 import { planChanges } from '../entitlements';
 import ChangeTable, { Change } from './ChangeTable';
 import ConfirmDialog from './ConfirmDialog';
+import Notice from './Notice';
+import { Loading } from './States';
 import { useLoad } from './useLoad';
 
 type Edit = Omit<PlanInput, 'isDefault'>;
@@ -58,24 +59,21 @@ const Impact: React.FC<{ impact: PlanImpact }> = ({ impact }) => {
   const lines = effects(impact);
   const harms = impact.routesStopping > 0 || listed(impact.suspends) !== '' || FEATURES.some((f) => impact.losing[f]);
   return (
-    <div className={harms ? 'alert alert-warn' : 'alert alert-ok'} role="status">
-      <AlertCircle size={16} aria-hidden="true" />
-      <div className="alert-content">
-        <strong>
-          {impact.affectedUsers === 0
-            ? `None of the ${count(impact.users, 'user')} on this plan is affected.`
-            : `${impact.affectedUsers.toLocaleString()} of ${count(impact.users, 'user')} affected.`}
-        </strong>
-        {lines.length > 0 && (
-          <ul className="impact">
-            {lines.map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
-        )}
-        <span className="small">As of now. Applied in the background after saving.</span>
-      </div>
-    </div>
+    <Notice tone={harms ? 'wait' : 'good'} role="status">
+      <strong>
+        {impact.affectedUsers === 0
+          ? `None of the ${count(impact.users, 'user')} on this plan is affected.`
+          : `${impact.affectedUsers.toLocaleString()} of ${count(impact.users, 'user')} affected.`}
+      </strong>
+      {lines.length > 0 && (
+        <ul>
+          {lines.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+      )}
+      <p className="small">As of now. Applied in the background after saving.</p>
+    </Notice>
   );
 };
 
@@ -113,22 +111,19 @@ const SavePlanDialog: React.FC<Props> = ({ plan, edit, onConfirm, onClose }) => 
       onClose={onClose}
     >
       <ChangeTable heading="Change" changes={editChanges(plan, edit)} />
-      {needed && preview.loading && (
-        <div className="loading-state" style={{ padding: '0.25rem 0' }}>
-          <span className="spinner" aria-hidden="true" />
-          <span>Working out who is affected…</span>
-        </div>
-      )}
+      {needed && preview.loading && <Loading text="Working out who is affected…" />}
       {needed && preview.error && !preview.loading && (
-        <div className="alert alert-error" role="alert">
-          <AlertCircle size={16} aria-hidden="true" />
-          <div className="alert-content">
-            <span>Who is affected could not be worked out, so the plan cannot be saved: {preview.error}</span>
-            <button type="button" className="btn btn-sm" onClick={preview.reload}>
+        <Notice
+          tone="bad"
+          role="alert"
+          action={
+            <button type="button" className="btn" onClick={preview.reload}>
               Try again
             </button>
-          </div>
-        </div>
+          }
+        >
+          Who is affected could not be worked out, so the plan cannot be saved: {preview.error}
+        </Notice>
       )}
       {preview.data && !preview.loading && <Impact impact={preview.data} />}
       {fewerClicks && (

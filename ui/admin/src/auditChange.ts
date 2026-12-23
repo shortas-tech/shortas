@@ -1,4 +1,5 @@
 import { AuditEntry, ENTITLEMENT_KINDS, EntitlementKey, EntitlementValue, formatPrice, formatValue, Plan, PlanPrice } from './api';
+import { threatName } from './threats';
 
 type Fields = Record<string, unknown>;
 
@@ -66,7 +67,7 @@ function blockChange(blocked: 'blocked' | 'adminBlocked', reason: string, before
 function routeBlock(before: Fields, after: Fields): string[] {
   const lines = blockChange('adminBlocked', 'adminBlockReason', before, after);
   if (before.status === 'Blocked' && after.status === 'Active') {
-    lines.push(before.statusReason ? `Safety block lifted: ${text(before.statusReason)}` : 'Safety block lifted');
+    lines.push(before.statusReason ? `Safety block lifted: ${threatName(text(before.statusReason))}` : 'Safety block lifted');
   }
   if (after.decision === 'allowed') lines.push(...findings(after.decidedFindings).map((f) => `Approved although flagged: ${f}`));
   if (before.decision === 'allowed' && !after.decision) {
@@ -77,7 +78,7 @@ function routeBlock(before: Fields, after: Fields): string[] {
 
 /** "address (threat)" for each finding. */
 const findings = (value: unknown): string[] =>
-  (Array.isArray(value) ? value : []).map(fields).map((f) => `${text(f.url)} (${text(f.threat)})`);
+  (Array.isArray(value) ? value : []).map(fields).map((f) => `${text(f.url)} (${threatName(text(f.threat))})`);
 
 function keptBlock(after: Fields): string[] {
   const covered = findings(after.decidedFindings);

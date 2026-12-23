@@ -1,10 +1,14 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { AlertCircle, ScrollText, X } from 'lucide-react';
 import { api, AuditEntry, Plan } from '../api';
 import { describeChange } from '../auditChange';
 import { ACTION_LABELS, ChangeLines, formatTime } from '../components/AuditHistory';
+import { AddressLink } from '../components/Address';
+import LedgerTable, { Cell, Column, None, Row } from '../components/LedgerTable';
+import { FilterNote, Toolbar } from '../components/ListParts';
+import PageHeader from '../components/PageHeader';
 import Pager from '../components/Pager';
+import { LoadState, NoMatch } from '../components/States';
 import { useLoad } from '../components/useLoad';
 import { useFilters, useUrlPages } from '../components/usePages';
 
@@ -18,7 +22,10 @@ const target = (e: AuditEntry, plans: Plan[] | null) => {
     );
   }
   if (e.targetType === 'user') return <Link to={`/users/${encodeURIComponent(e.targetId)}`}>{e.targetLabel}</Link>;
-  if (e.targetType === 'route') return <Link to={`/routes/${e.targetId}`}>{e.targetLabel}</Link>;
+  if (e.targetType === 'route')
+    return (
+      <AddressLink to={`/routes/${e.targetId}`}>{e.targetLabel}</AddressLink>
+    );
   // A deleted plan keeps its name.
   if (plans?.some((p) => p.id === e.targetId)) return <Link to={`/plans/${e.targetId}`}>{e.targetLabel}</Link>;
   return <span>{e.targetLabel}</span>;
@@ -34,6 +41,15 @@ const nextDay = (day: string) => {
   d.setDate(d.getDate() + 1);
   return d.toISOString();
 };
+
+const COLUMNS: Column[] = [
+  { name: 'When', area: 'when', width: '16%' },
+  { name: 'Administrator', area: 'actor', width: '16%' },
+  { name: 'Action', area: 'action', width: '12%' },
+  { name: 'Target', area: 'target', width: '21%' },
+  { name: 'Reason', area: 'reason', width: '17%' },
+  { name: 'Change', area: 'change', width: '18%' },
+];
 
 /** Every administrator change, newest first. */
 const Audit: React.FC = () => {
@@ -57,119 +73,67 @@ const Audit: React.FC = () => {
 
   return (
     <>
-      <div className="page-header">
-        <div className="page-header-main">
-          <h1>Audit log</h1>
-          <p className="page-subtitle">Immutable history of administrator changes across plans, users, and routes.</p>
-        </div>
-      </div>
+      <PageHeader title="Audit log" subtitle="Immutable history of administrator changes across plans, users, and routes." />
 
-      <div className="filters-card">
-        <div className="filters">
-          <select aria-label="Action" value={action} onChange={(e) => setFilters({ action: e.target.value })}>
-            <option value="">Any action</option>
-            {Object.entries(ACTION_LABELS).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-          <select aria-label="Target" value={targetType} onChange={(e) => setFilters({ targetType: e.target.value })}>
-            <option value="">Any target</option>
-            <option value="plan">Plans</option>
-            <option value="user">Users</option>
-            <option value="route">Routes</option>
-          </select>
-          <label className="date-field">
-            From <input type="date" value={from} onChange={(e) => setFilters({ from: e.target.value })} />
-          </label>
-          <label className="date-field">
-            To <input type="date" value={to} onChange={(e) => setFilters({ to: e.target.value })} />
-          </label>
-          {hasFilters && (
-            <button type="button" className="btn btn-sm" onClick={clearFilters}>
-              <X size={14} aria-hidden="true" /> Clear
-            </button>
-          )}
-        </div>
-      </div>
+      <Toolbar onClear={hasFilters ? clearFilters : undefined}>
+        <select aria-label="Action" value={action} onChange={(e) => setFilters({ action: e.target.value })}>
+          <option value="">Any action</option>
+          {Object.entries(ACTION_LABELS).map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+        <select aria-label="Target" value={targetType} onChange={(e) => setFilters({ targetType: e.target.value })}>
+          <option value="">Any target</option>
+          <option value="plan">Plans</option>
+          <option value="user">Users</option>
+          <option value="route">Routes</option>
+        </select>
+        <label className="date-field">
+          <span>From</span> <input type="date" value={from} onChange={(e) => setFilters({ from: e.target.value })} />
+        </label>
+        <label className="date-field">
+          <span>To</span> <input type="date" value={to} onChange={(e) => setFilters({ to: e.target.value })} />
+        </label>
+      </Toolbar>
 
       {actor && (
-        <div className="filter-banner" role="status">
-          <span>Changes by {entries?.[0]?.actorEmail ?? actor}</span>
-          <span className="meta-dot">·</span>
-          <button type="button" className="btn btn-link" onClick={() => setFilters({ actor: '' })}>
-            Show every administrator
-          </button>
-        </div>
+        <FilterNote role="status" action="Show every administrator" onRemove={() => setFilters({ actor: '' })}>
+          Changes by {entries?.[0]?.actorEmail ?? actor}
+        </FilterNote>
       )}
 
-      {error && (
-        <div className="alert alert-error" role="alert">
-          <AlertCircle size={16} aria-hidden="true" />
-          <span>{error}</span>
-        </div>
-      )}
-      {loading && !entries && (
-        <div className="loading-state">
-          <span className="spinner" aria-hidden="true" />
-          <span>Loading…</span>
-        </div>
-      )}
-      {entries && entries.length === 0 && (
-        <div className="table-card">
-          <div className="empty-state">
-            <div className="empty-state-icon" aria-hidden="true">
-              <ScrollText size={18} />
-            </div>
-            <p>No changes match.</p>
-          </div>
-        </div>
-      )}
+      <LoadState error={error} loading={loading && !entries} />
+      {entries && entries.length === 0 && <NoMatch text="No changes match." />}
       {entries && entries.length > 0 && (
-        <div className="table-card">
-          <div className="table-scroll">
-            <table className="table-cards">
-              <thead>
-                <tr>
-                  <th>When</th>
-                  <th>Administrator</th>
-                  <th>Action</th>
-                  <th>Target</th>
-                  <th>Reason</th>
-                  <th>Change</th>
-                </tr>
-              </thead>
-              <tbody>
-                {entries.map((e) => (
-                  <tr key={e.id}>
-                    <td data-label="When" className="nowrap muted small">{formatTime(e.at)}</td>
-                    <td data-label="Administrator" className="cell-break">
-                      <button
-                        type="button"
-                        className="btn btn-link"
-                        title="Show only this administrator's changes"
-                        onClick={() => setFilters({ actor: e.actorId })}
-                      >
-                        {e.actorEmail ?? e.actorId}
-                      </button>
-                    </td>
-                    <td data-label="Action" className="nowrap cell-primary">{ACTION_LABELS[e.action] ?? e.action}</td>
-                    <td data-label="Target" className="cell-break">{target(e, plans.data)}</td>
-                    <td data-label="Reason" className="cell-break">{e.reason ?? <span className="muted">—</span>}</td>
-                    <td data-label="Change" className="cell-break">
-                      {describeChange(e).length > 0 ? (
-                        <ChangeLines entry={e} plans={plans.data} />
-                      ) : (
-                        <span className="muted">—</span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <LedgerTable
+          opens
+          columns={COLUMNS}
+          pairs={['minmax(0, 1.1fr) minmax(0, 1.4fr) minmax(0, 1.4fr)', 'when action reason', 'actor target change']}
+        >
+          {entries.map((e) => (
+            <Row key={e.id}>
+              <Cell area="when" label="When" className="muted">{formatTime(e.at)}</Cell>
+              <Cell area="actor" label="Administrator" wide>
+                <button
+                  type="button"
+                  className="link-btn"
+                  title="Show only this administrator's changes"
+                  onClick={() => setFilters({ actor: e.actorId })}
+                >
+                  {e.actorEmail ?? e.actorId}
+                </button>
+              </Cell>
+              <Cell area="action" label="Action" wide className="strong">{ACTION_LABELS[e.action] ?? e.action}</Cell>
+              <Cell area="target" label="Target" wide>{target(e, plans.data)}</Cell>
+              <Cell area="reason" label="Reason" wide>{e.reason ?? <None />}</Cell>
+              <Cell area="change" label="Change" wide>
+                {describeChange(e).length > 0 ? <ChangeLines entry={e} plans={plans.data} /> : <None />}
+              </Cell>
+            </Row>
+          ))}
+        </LedgerTable>
       )}
       <Pager label="Audit log" {...pager} />
     </>
