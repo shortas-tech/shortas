@@ -1,6 +1,7 @@
 /* What needs attention, beside the chart. */
 .db-attention {
-  padding: var(--space-ms) 0.875rem;
+  /* The text lines up with the figures above: the edge is part of the inset. */
+  padding: var(--space-ms) 0.75rem var(--space-ms) calc(0.75rem - 3px);
   border-left: 3px solid var(--warning-500);
   background: var(--color-warning-light);
   font-size: 0.8125rem;
@@ -46,10 +47,10 @@
   font-size: 0.75rem;
 }
 .db-attention svg { flex-shrink: 0; }
-.db-attention .status-label { flex-shrink: 0; }
+.db-attention .status-label { flex-shrink: 0; min-width: 5rem; }
 .db-attention a > svg:last-child { margin-left: auto; }
 
 /* On its own line under the figures once they are not beside the chart. */
 @media (max-width: 1300px) {
-  .figures-side > .db-attention { grid-column: 1 / -1; }
+  .figures-side > .db-attention { flex: 1 0 100%; grid-column: 1 / -1; }
 }

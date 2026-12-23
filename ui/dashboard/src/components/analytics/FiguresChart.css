@@ -31,8 +31,8 @@
 }
 
 .figures-chart .figures-row .figure-value { font-size: 1.375rem; }
-.figures-chart .figures-row .change { align-items: flex-start; }
-.figures-chart .figures-row .change svg { flex-shrink: 0; margin-top: 0.2rem; }
+.figures-chart .change { align-items: flex-start; }
+.figures-chart .change svg { flex-shrink: 0; margin-top: 0.2rem; }
 
 /* The chosen tab opens onto the chart. */
 .figures-chart button.figure[aria-pressed="true"] {
@@ -136,7 +136,9 @@
   grid-template-columns: minmax(0, 1fr) 316px;
 }
 
-.with-side .figures-chart-main { padding-right: 1.25rem; }
+/* The gap is inside, so the line under the tabs reaches the one beside them. */
+.with-side .figures-chart-head,
+.with-side .figures-chart-body { padding-right: 1.25rem; }
 
 @media (min-width: 1301px) {
   .with-side .figures-chart-body {
@@ -154,51 +156,81 @@
   align-content: start;
   min-width: 0;
   overflow: hidden;
-  border-left: 1px solid var(--border-primary);
 }
 
 .figures-side > * { grid-column: 1 / -1; }
 
 .figures-side > .figure {
   margin: -1px 0 0;
+  padding-inline: 0.75rem;
   border-left: 0;
 }
 
-.figures-side > .figure > .figure-value { font-size: 1.5rem; }
+.figures-side > .figure > .figure-value { font-size: 1.375rem; }
 
 .figures-side > .figure.half { grid-column: auto; }
+.figures-side > .half + .half { border-left: 1px solid var(--border-primary); }
 .figures-side > .figure.half > .figure-value { font-size: 1.125rem; }
 
 .figures-side > .db-attention { margin-top: var(--space-sm); }
-.figures-side > .db-conversions-offer { margin: var(--space-sm) 0 0 0.875rem; }
+.figures-side > .db-conversions-offer { margin: var(--space-sm) 0 0 0.75rem; }
+
+@media (min-width: 1301px) {
+  /* A shadow, so that the edge of Needs Attention can cover it. */
+  .figures-side {
+    padding-left: 1px;
+    box-shadow: inset 1px 0 0 var(--border-primary);
+  }
+
+  .figures-side > .db-attention {
+    margin-left: -1px;
+    padding-left: calc(0.75rem - 2px);
+  }
+
+  /* As tall as the tabs, with or without their change, so the lines below meet. */
+  .figures-side > .figure:first-child { padding-bottom: calc(var(--space-ms) + 1px); }
+  .with-side:has(.figures-row .change) .figures-side > .figure:first-child {
+    min-height: calc(2 * var(--space-ms) + 1.375rem * 1.3 + 38px);
+  }
+
+  /* Under all four figures, Needs Attention ends where the chart does. */
+  .figures-side:has(> .db-attention:nth-child(5)) {
+    grid-template-rows: repeat(3, min-content) 1fr;
+    align-content: stretch;
+  }
+}
 
 @media (max-width: 1300px) {
   .with-side { grid-template-columns: minmax(0, 1fr); }
-  .with-side .figures-chart-main { padding-right: 0; }
+  .with-side .figures-chart-head,
+  .with-side .figures-chart-body { padding-right: 0; }
 
   .figures-side {
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    display: flex;
+    flex-wrap: wrap;
     margin-top: var(--space-sm);
     border-top: 1px solid var(--border-primary);
-    border-left: 0;
   }
 
   .figures-side > .figure,
   .figures-side > .figure.half {
+    flex: 1 1 150px;
     grid-column: auto;
     margin-left: -1px;
     border-left: 1px solid var(--border-primary);
   }
 
-  .figures-side > .db-conversions-offer { margin-left: 0; }
+  .figures-side > .figure.half > .figure-value { font-size: 1.375rem; }
+  .figures-side > .db-conversions-offer { flex: 1 1 240px; margin-left: 0; }
 }
 
 @media (max-width: 767px) {
   .figures-chart { margin-bottom: var(--space-lg); }
 
-  .figures-side { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .figures-side { display: grid; }
   .figures-side > .figure:nth-child(odd):not(:has(+ .figure)) { grid-column: 1 / -1; }
-  .figures-side > .figure > .figure-value { font-size: 1.25rem; }
+  .figures-side > .figure > .figure-value,
+  .figures-side > .figure.half > .figure-value { font-size: 1.25rem; }
 
   .figures-chart-body { height: 210px; }
 }

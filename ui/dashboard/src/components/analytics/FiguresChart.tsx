@@ -150,7 +150,7 @@ const FiguresChart: React.FC<FiguresChartProps> = ({
 
   const common = [
     <CartesianGrid key="grid" stroke="var(--border-primary)" vertical={false} />,
-    <XAxis key="x" dataKey="date" {...axis} interval="preserveStartEnd" minTickGap={16} />,
+    <XAxis height={20} key="x" dataKey="date" {...axis} interval="preserveStartEnd" minTickGap={16} />,
     <YAxis key="y" {...axis} width={45} allowDecimals={false} tickFormatter={formatAxisNumber} />,
     <Tooltip key="tooltip" content={<ChartTooltip />} cursor={mode === 'bar' ? { fill: 'var(--color-primary-alpha)' } : undefined} />,
   ];
