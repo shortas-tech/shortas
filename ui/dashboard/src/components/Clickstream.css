@@ -16,6 +16,14 @@
   .good .cs-live-dot { animation: none; }
 }
 
+/* The first figure starts at the page's left edge, like the rows below. */
+@media (min-width: 768px) {
+  /* The space above keeps the lines between figures off the heavy line. */
+  .cs-figures .figures-row { padding-top: var(--space-md); }
+  .cs-figures .figure { margin-top: 0; border-top: 0; padding-block: 0; }
+  .cs-figures .figure:first-child { border-left-color: transparent; padding-left: 0; }
+}
+
 .cs-search { min-width: min(280px, 100%); }
 
 .cs-clear-btn {
@@ -33,19 +41,18 @@
 .search-box .cs-clear-btn svg { position: static; transform: none; vertical-align: middle; }
 
 .cs-table { table-layout: fixed; }
-.cs-table td { vertical-align: top; }
-.cs-table .cs-time { width: 92px; }
-.cs-table .cs-route { width: 36%; }
-.cs-table .cs-type { width: 92px; }
+.cs-table td { padding-block: var(--space-ms); vertical-align: top; }
 
 .cs-time { color: var(--text-muted); }
 
 .cs-route .address,
 .cs-place .address { overflow-wrap: anywhere; color: var(--text-muted); }
 
-.cs-route > .address { word-break: break-all; }
+.cs-route > .address:not(.cs-address) { word-break: break-all; }
 
-.cs-route-name { margin-right: 0.5rem; font-weight: 600; }
+.cs-segment { display: inline-block; max-width: 100%; }
+.cs-path { font-weight: 600; color: var(--text-primary); }
+.cs-unknown { color: var(--text-muted); }
 
 .cs-line {
   display: flex;
@@ -61,6 +68,22 @@
 .cs-types { display: flex; flex-wrap: wrap; gap: 0.25rem; }
 
 .cs-bot td { background: var(--color-warning-light); }
+
+/* The tint reaches past the text, which stays in its column. */
+.cs-bot td:first-child { box-shadow: calc(-1 * var(--space-ms)) 0 0 var(--color-warning-light); }
+.cs-bot td:last-child { box-shadow: var(--space-ms) 0 0 var(--color-warning-light); }
+
+/* Only here: these widths would outrank the phone layout's. */
+@media (min-width: 768px) {
+  .cs-table .cs-time { width: 92px; }
+  .cs-table .cs-route { width: 30%; }
+  /* Holds "Returning" and "Bot" on one line. */
+  .cs-table .cs-type { width: 136px; }
+}
+
+@media (min-width: 1200px) {
+  .cs-table .cs-route { width: 34%; }
+}
 
 /* Phones: name and time first, then the rest in two columns. */
 @media (max-width: 767px) {
@@ -85,10 +108,17 @@
   .cs-table tbody tr + tr { border-top: 1px solid var(--border-primary); }
 
   .cs-table tbody td { height: auto; padding: 0; border: 0; min-width: 0; }
-  .cs-table td.cs-route { grid-area: 1 / 1 / 2 / 3; width: auto; }
-  .cs-table td.cs-time { grid-area: 1 / 2; justify-self: end; width: auto; }
-  .cs-table td.cs-type { grid-area: 3 / 2; width: auto; }
+  .cs-table td.cs-route { grid-area: 1 / 1 / 2 / 3; }
+  .cs-table td.cs-time { grid-area: 1 / 2; justify-self: end; }
+  .cs-table td.cs-type { grid-area: 3 / 2; }
   .cs-route > :first-child { padding-right: 5rem; }
-  .cs-table tr.cs-bot { background: var(--color-warning-light); }
-  .cs-table .cs-bot td { background: none; }
+  .cs-table tr.cs-bot {
+    background: var(--color-warning-light);
+    box-shadow:
+      calc(-1 * var(--space-ms)) 0 0 var(--color-warning-light),
+      var(--space-ms) 0 0 var(--color-warning-light);
+  }
+  .cs-table .cs-bot td { background: none; box-shadow: none; }
+
+  .cs-figures .figure:nth-child(odd) { padding-left: 0; }
 }

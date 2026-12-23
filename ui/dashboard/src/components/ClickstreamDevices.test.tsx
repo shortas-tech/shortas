@@ -35,6 +35,7 @@ const mockEvents = [
   mockClick('pixel', 'Android', '14', 'Chrome Mobile', 'Pixel 8'),
   mockClick('insta', 'iOS', '17.1', 'Instagram', 'iPhone'),
   mockClick('google', 'Linux', '', 'Googlebot', 'Spider', true),
+  { ...mockClick('gone', 'Windows', '11', 'Edge', 'Other'), routeName: null, routeDomainName: null, dest: 'https://gone.example' },
 ];
 
 jest.mock('../services/api', () => ({
@@ -50,12 +51,19 @@ jest.mock('../contexts/WorkspaceContext', () => ({
   useWorkspace: () => ({ workspaces: [], currentWorkspaceId: 'ws1', entitlements: null, plan: null }),
 }));
 
-const rowOf = (routeName: string) => screen.getByText(routeName).closest('tr') as HTMLElement;
+// An address is split into parts that wrap, so it is found by its whole text.
+const findRow = (route: string) =>
+  Array.from(document.querySelectorAll('.cs-address')).find((el) => el.textContent === `sho.rt/${route}`)?.closest('tr') ?? null;
+const rowOf = (route: string) => {
+  const row = findRow(route);
+  if (!row) throw new Error(`No row for sho.rt/${route}`);
+  return row;
+};
 const iconNames = (el: HTMLElement) => Array.from(el.querySelectorAll('svg')).map((s) => s.getAttribute('data-icon'));
 
 const renderPage = async () => {
   render(<MemoryRouter><Clickstream /></MemoryRouter>);
-  await screen.findByText('route-iphone');
+  await screen.findByText('route-iphone', { selector: '.cs-path' });
 };
 
 describe('Clickstream device column', () => {
@@ -102,19 +110,19 @@ describe('Clickstream device filter', () => {
   it('lists only mobile clicks for Mobile', async () => {
     await renderPage();
     choose('Mobile');
-    expect(screen.getByText('route-iphone')).toBeInTheDocument();
-    expect(screen.getByText('route-pixel')).toBeInTheDocument();
-    expect(screen.getByText('route-insta')).toBeInTheDocument();
-    expect(screen.queryByText('route-windows')).toBeNull();
-    expect(screen.queryByText('route-google')).toBeNull();
+    expect(findRow('route-iphone')).not.toBeNull();
+    expect(findRow('route-pixel')).not.toBeNull();
+    expect(findRow('route-insta')).not.toBeNull();
+    expect(findRow('route-windows')).toBeNull();
+    expect(findRow('route-google')).toBeNull();
   });
 
   it('lists only bot clicks for Bot', async () => {
     await renderPage();
     choose('Bot');
-    expect(screen.getByText('route-google')).toBeInTheDocument();
-    expect(screen.queryByText('route-iphone')).toBeNull();
-    expect(screen.queryByText('route-windows')).toBeNull();
+    expect(findRow('route-google')).not.toBeNull();
+    expect(findRow('route-iphone')).toBeNull();
+    expect(findRow('route-windows')).toBeNull();
   });
 });
 
@@ -128,7 +136,7 @@ describe('Clickstream rows', () => {
   it('show every recorded field', async () => {
     await renderPage();
     const row = rowOf('route-pixel');
-    for (const text of ['sho.rt', /example\.com/, 'Berlin, DE', '127.0.0.1', 'Pixel 8', 'Chrome Mobile', 'Android 14', 'New']) {
+    for (const text of ['sho.rt/', 'route-pixel', /example\.com/, 'Berlin, DE', '127.0.0.1', 'Pixel 8', 'Chrome Mobile', 'Android 14', 'New']) {
       expect(within(row).getByText(text)).toBeInTheDocument();
     }
   });
@@ -138,5 +146,37 @@ describe('Clickstream rows', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
     expect(screen.getByText('Paused')).toBeInTheDocument();
     expect(screen.getByText('Updates paused')).toBeInTheDocument();
+  });
+});
+
+describe('Clickstream route address', () => {
+  const search = (value: string) =>
+    fireEvent.change(screen.getByRole('textbox', { name: /search routes/i }), { target: { value } });
+
+  it('joins the domain and the path', async () => {
+    await renderPage();
+    expect(rowOf('route-iphone').querySelector('.cs-address')).toHaveTextContent(/^sho\.rt\/route-iphone$/);
+  });
+
+  it('says when the route is unknown and keeps its destination', async () => {
+    await renderPage();
+    const row = screen.getByText('Unknown route').closest('tr') as HTMLElement;
+    expect(within(row).getByText(/gone\.example/)).toBeInTheDocument();
+  });
+
+  it.each(['sho.rt/route-ip', 'route-iphone', 'SHO.RT/Route-iPhone'])('is found by "%s"', async (value) => {
+    await renderPage();
+    search(value);
+    expect(findRow('route-iphone')).not.toBeNull();
+    expect(findRow('route-windows')).toBeNull();
+    expect(screen.queryByText('Unknown route')).toBeNull();
+  });
+
+  it('is found by its domain', async () => {
+    await renderPage();
+    search('sho.rt');
+    expect(findRow('route-iphone')).not.toBeNull();
+    expect(findRow('route-windows')).not.toBeNull();
+    expect(screen.queryByText('Unknown route')).toBeNull();
   });
 });
