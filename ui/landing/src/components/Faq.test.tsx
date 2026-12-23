@@ -36,9 +36,8 @@ describe('Faq', () => {
     expect(item).toHaveTextContent(/exception is ai assistants: each person who wants to connect one needs pro/i);
   });
 
-  it('covers payment and self-hosting', () => {
+  it('covers payment', () => {
     render(<Faq />);
     expect(answer(/how does payment work/i)).toHaveTextContent(/polar/i);
-    expect(answer(/host shortas myself/i)).toHaveTextContent(/open-source edition.*mit license.*does not include newer features/i);
   });
 });

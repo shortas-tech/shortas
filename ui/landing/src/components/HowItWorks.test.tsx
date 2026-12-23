@@ -17,14 +17,4 @@ describe('HowItWorks', () => {
     const { container } = render(<HowItWorks />);
     expect(container).toHaveTextContent(/with pro, follow them through to conversions/i);
   });
-
-  it('does not render a connector after the last step', () => {
-    const { container } = render(<HowItWorks />);
-    const steps = container.querySelectorAll('.step');
-    expect(steps).toHaveLength(3);
-
-    const connectors = container.querySelectorAll('.step-connector');
-    expect(connectors).toHaveLength(2);
-    expect(steps[2].querySelector('.step-connector')).toBeNull();
-  });
 });

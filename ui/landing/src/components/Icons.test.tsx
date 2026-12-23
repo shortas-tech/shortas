@@ -5,7 +5,7 @@ const iconNames = Object.keys(Icons) as Array<keyof typeof Icons>;
 
 describe('Icons', () => {
   it('exports at least the icons used elsewhere on the page', () => {
-    ['GithubIcon', 'MenuIcon', 'CloseIcon', 'ArrowRightIcon', 'LinkIcon'].forEach((name) => {
+    ['MenuIcon', 'CloseIcon', 'ArrowRightIcon', 'LinkIcon'].forEach((name) => {
       expect(iconNames).toContain(name);
     });
   });
@@ -18,7 +18,7 @@ describe('Icons', () => {
   });
 
   it('passes through and overrides width/height props', () => {
-    const { container } = render(<Icons.GithubIcon width={32} height={32} />);
+    const { container } = render(<Icons.LinkIcon width={32} height={32} />);
     const svg = container.querySelector('svg');
     expect(svg).toHaveAttribute('width', '32');
     expect(svg).toHaveAttribute('height', '32');

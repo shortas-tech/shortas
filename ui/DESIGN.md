@@ -40,8 +40,8 @@ Use the names of the surface you are working on, and never copy across.
 | Brand amber | `#f59e0b`; for amber text on white use `#b45309` |
 
 On landing, emerald `#059669` means revenue and indigo `#4f46e5` marks Pro.
-Emerald `#059669` is only 3.8:1 on white: use it for bars and large figures,
-and `#047857` for small text. Muted text drops below 4.5:1 on tinted
+Emerald `#059669` (`--color-emerald`) is only 3.8:1 on white: use it for bars,
+and `#047857` (`--color-emerald-text`) for text. Muted text drops below 4.5:1 on tinted
 backgrounds: use `#475569` there.
 Never use colour as the only signal.
 
@@ -64,9 +64,11 @@ wordmark "shortas" ending in an amber dot. Copy the geometry from
 `landing-pricing` and `brand-logo` in the same folder also apply. In short:
 
 - Order: hero, conversion tracking, agencies, features, AI assistants, how it
-  works, pricing, FAQ, open source, closing call to action, footer.
+  works, pricing, FAQ, closing call to action, footer.
 - The hero is about knowing which links bring in sales. It mentions neither
   the technology nor self-hosting.
+- Only the hosted service is offered: no open-source edition, no self-hosting
+  and no link to the source code.
 - The primary action is "Start free", visible on phones without opening the menu.
 - No invented customers, logos, testimonials, usage figures, uptime or
   compliance claims. Figures in illustrations carry a visible "Example" label.
@@ -74,7 +76,24 @@ wordmark "shortas" ending in an amber dot. Copy the geometry from
   marked as part of Pro.
 
 Layout: content is at most 1180px wide, sections have 104px vertical padding
-(72px on phones).
+(36px on phones).
+
+The look is a ledger: rules and rows instead of cards.
+
+- A 2px ink rule (`--color-rule`) opens a table, list or statement, and 1px
+  rules (`--color-border-strong`, `--color-border`) divide it. Only the pricing
+  options are cards.
+- Corners are nearly square: 3 to 4px on labels and option buttons,
+  `--radius-xs` on main buttons, `--radius-md` on the pricing cards.
+- A section opens with `SectionHead`: a small mono label and the heading on the
+  left, a one- or two-line summary on the right.
+- Shared classes for examples: `.option` for choices, `.view-switch` for what a
+  panel shows, `.example-label`, `.pro-label` and `.small-label`.
+- Sections alternate between white and `--color-bg-secondary`. AI assistants is
+  the only dark one (`--color-dark-*`).
+- Phones start at 767px. Keep the page under 10,000px tall at 360px wide: let
+  descriptions open and close there instead of stacking everything.
+- Wrap example addresses in `Address`, so they never break inside a word.
 
 ## Rules for every surface
 

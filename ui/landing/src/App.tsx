@@ -9,7 +9,6 @@ import AiAssistants from './components/AiAssistants';
 import HowItWorks from './components/HowItWorks';
 import Pricing from './components/Pricing';
 import Faq from './components/Faq';
-import OpenSource from './components/OpenSource';
 import ClosingCta from './components/ClosingCta';
 import Footer from './components/Footer';
 
@@ -25,7 +24,6 @@ function App() {
       <HowItWorks />
       <Pricing />
       <Faq />
-      <OpenSource />
       <ClosingCta />
       <Footer />
     </div>

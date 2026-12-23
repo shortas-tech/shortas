@@ -31,11 +31,6 @@ const QUESTIONS = [
     answer:
       'Pro is billed monthly through Polar, which takes the payment and handles VAT and other sales tax. You can change your card, get invoices and cancel from the dashboard.',
   },
-  {
-    question: 'Can I host Shortas myself?',
-    answer:
-      'Yes. The open-source edition is free to run on your own servers under the MIT license. It does not include newer features such as AI assistants.',
-  },
 ];
 
 const Faq: React.FC = () => {
@@ -44,10 +39,12 @@ const Faq: React.FC = () => {
       <div className="container">
         <div className="faq-layout">
           <div className="faq-intro">
-            <span className="section-eyebrow">FAQ</span>
+            <div className="section-eyebrow-row">
+              <span className="section-eyebrow">FAQ</span>
+            </div>
             <h2 className="section-title">Good to know before you start</h2>
-            <p className="faq-intro-text">
-              Clear answers about limits, team billing, cancellations and self-hosting — no surprises.
+            <p className="section-subtitle">
+              Clear answers about limits, team billing and cancellations.
             </p>
           </div>
 

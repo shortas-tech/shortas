@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import './AiAssistants.css';
-import { ArrowRightIcon, SparklesIcon } from './Icons';
+import { ArrowRightIcon } from './Icons';
 import { getDashboardUrl } from '../config/runtimeEnv';
 import { DOCS_URL, EXTERNAL } from '../config/links';
 
@@ -60,51 +60,46 @@ const AiAssistants: React.FC = () => {
   return (
     <section id="ai" className="ai section">
       <div className="container">
-        <div className="ai-showcase">
-          <div className="ai-content">
-            <div className="ai-text">
-              <span className="section-eyebrow ai-eyebrow">
-                <SparklesIcon width={14} height={14} aria-hidden="true" />
-                AI assistants
-              </span>
-              <h2 className="section-title">Manage your links by asking</h2>
-              <p className="section-subtitle">
-                Connect Claude, Cursor or VS Code to your Shortas account. Ask which links did best this month,
-                or have a hundred links created at once. The assistant can only do what you can do yourself.
-              </p>
+        <div className="ai-content">
+          <div>
+            <div className="section-eyebrow-row">
+              <span className="section-eyebrow">AI assistants</span>
+              <p className="pro-label">Included in the Pro plan</p>
+            </div>
+            <h2 className="section-title">Manage your links by asking</h2>
+            <p className="section-subtitle">
+              Connect Claude, Cursor or VS Code to your Shortas account. Ask which links did best this month,
+              or have a hundred links created at once. The assistant can only do what you can do yourself.
+            </p>
 
-              <div className="ai-actions">
-                <a href={`${dashboard}/ai`} className="btn btn-brand">
-                  Connect an assistant
-                  <ArrowRightIcon width={18} height={18} />
-                </a>
-                <a href={`${DOCS_URL}/api/mcp`} {...EXTERNAL} className="btn btn-secondary">
-                  Read the guide
-                </a>
-              </div>
-
-              <div className="ai-meta">
-                <p className="pro-label">Included in the Pro plan</p>
-                <div className="ai-clients-wrap">
-                  <span className="ai-clients-label">Works with</span>
-                  <ul className="ai-clients" aria-label="Works with">
-                    {CLIENTS.map((c) => (
-                      <li key={c} className="ai-client">
-                        {c}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
+            <div className="ai-actions">
+              <a href={`${dashboard}/ai`} className="btn btn-brand">
+                Connect an assistant
+                <ArrowRightIcon width={18} height={18} />
+              </a>
+              <a href={`${DOCS_URL}/api/mcp`} {...EXTERNAL} className="btn ai-guide">
+                Read the guide
+              </a>
             </div>
 
-            <div className="ai-visual">
-              <div className="ai-scenario-tabs" role="group" aria-label="Switch AI assistant example">
+            <div className="ai-clients-row">
+              <span className="small-label">Works with</span>
+              <ul className="ai-clients" aria-label="Works with">
+                {CLIENTS.map((c) => (
+                  <li key={c}>{c}</li>
+                ))}
+              </ul>
+            </div>
+          </div>
+
+          <figure className="ai-chat" aria-label="Example conversation with an AI assistant">
+            <figcaption className="ai-chat-head">
+              <div className="options" role="group" aria-label="Switch AI assistant example">
                 {SCENARIOS.map((scenario) => (
                   <button
                     key={scenario.id}
                     type="button"
-                    className={`ai-scenario-btn${scenario.id === activeScenario.id ? ' is-active' : ''}`}
+                    className={`option${scenario.id === activeScenario.id ? ' is-active' : ''}`}
                     aria-pressed={scenario.id === activeScenario.id}
                     onClick={() => setScenarioId(scenario.id)}
                   >
@@ -112,36 +107,32 @@ const AiAssistants: React.FC = () => {
                   </button>
                 ))}
               </div>
+              <span className="example-label">Example</span>
+            </figcaption>
 
-              <figure className="ai-chat" aria-label="Example conversation with an AI assistant">
-                <figcaption className="ai-chat-caption">
-                  <div className="ai-chat-chrome-dots" aria-hidden="true">
-                    <span />
-                    <span />
-                    <span />
-                  </div>
-                  <span className="ai-chat-mcp-tag">MCP · OAuth sign-in</span>
-                  <span className="example-label">Example</span>
-                </figcaption>
-
-                <div className="ai-chat-body">
-                  <div className="ai-chat-message ai-chat-user">
-                    {activeScenario.prompt}
-                  </div>
-                  <div className="ai-chat-tool">
-                    <span className="ai-chat-tool-dot" aria-hidden="true" />
-                    <span className="ai-chat-tool-name">{activeScenario.toolName}</span>
-                    <span className="ai-chat-tool-status">{activeScenario.toolMeta}</span>
-                  </div>
-                  <div className="ai-chat-message ai-chat-assistant">
-                    {activeScenario.replyPrefix}
-                    <code>{activeScenario.replyCode}</code>
-                    {activeScenario.replySuffix}
-                  </div>
-                </div>
-              </figure>
-            </div>
-          </div>
+            <dl className="ai-chat-body" aria-live="polite">
+              <div>
+                <dt className="small-label">Prompt</dt>
+                <dd className="ai-chat-prompt">{activeScenario.prompt}</dd>
+              </div>
+              <div>
+                <dt className="small-label">Action</dt>
+                <dd className="ai-chat-tool">
+                  <span className="ai-chat-tool-dot" aria-hidden="true" />
+                  <span>{activeScenario.toolName}</span>
+                  <span className="ai-chat-tool-status">{activeScenario.toolMeta}</span>
+                </dd>
+              </div>
+              <div>
+                <dt className="small-label">Result</dt>
+                <dd className="ai-chat-reply">
+                  {activeScenario.replyPrefix}
+                  <code>{activeScenario.replyCode}</code>
+                  {activeScenario.replySuffix}
+                </dd>
+              </div>
+            </dl>
+          </figure>
         </div>
       </div>
     </section>

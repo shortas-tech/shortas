@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import './Conversions.css';
-import { ArrowRightIcon, CheckIcon } from './Icons';
+import Address from './Address';
+import { ArrowRightIcon } from './Icons';
+import SectionHead from './SectionHead';
 import { DOCS_URL, EXTERNAL } from '../config/links';
 
 const POINTS = [
@@ -83,21 +85,19 @@ const Conversions: React.FC = () => {
     FUNNEL_SEGMENTS.find((s) => s.id === segmentId) || FUNNEL_SEGMENTS[0];
 
   return (
-    <section id="conversions" className="conversions section">
+    <section id="conversions" className="conversions section section-alt">
       <div className="container">
-        <span className="section-eyebrow">Conversion tracking</span>
-        <h2 className="section-title">Follow every link from click to sale</h2>
-        <p className="section-subtitle">
+        <SectionHead eyebrow="Conversion tracking" title="Follow every link from click to sale" pro>
           Clicks tell you what got attention. Conversion tracking tells you what made money.
-        </p>
+        </SectionHead>
 
         <div className="conversions-content">
           <div className="conversions-text">
-            <ul className="conversions-points">
-              {POINTS.map((point) => (
+            <ol className="conversions-points">
+              {POINTS.map((point, index) => (
                 <li key={point.title} className="conversions-point">
-                  <span className="conversions-point-icon" aria-hidden="true">
-                    <CheckIcon width={16} height={16} />
+                  <span className="conversions-point-number" aria-hidden="true">
+                    0{index + 1}
                   </span>
                   <div>
                     <h3>{point.title}</h3>
@@ -105,34 +105,39 @@ const Conversions: React.FC = () => {
                   </div>
                 </li>
               ))}
-            </ul>
+            </ol>
 
-            <div className="conversions-footer-box">
+            <div>
               <p className="conversions-setup">
                 To set it up, add a small script to your website or send events from your server.{' '}
-                <a href={`${DOCS_URL}/api/conversion-tracking`} {...EXTERNAL}>
+                <a href={`${DOCS_URL}/api/conversion-tracking`} {...EXTERNAL} className="text-link">
                   Read the setup guide
                 </a>
               </p>
-              <p className="pro-label">Included in the Pro plan</p>
+              <a href="#pricing" className="btn btn-secondary">
+                Compare plans
+                <ArrowRightIcon width={18} height={18} />
+              </a>
             </div>
           </div>
 
           <figure className="funnel" aria-label="Example funnel from click to purchase">
             <figcaption className="funnel-header">
-              <div className="funnel-title-group">
-                <span className="funnel-title">go.yourbrand.com/newsletter</span>
+              <div>
+                <span className="funnel-title">
+                  <Address>go.yourbrand.com/newsletter</Address>
+                </span>
                 <span className="funnel-delta tabular">{activeSegment.delta}</span>
               </div>
               <span className="example-label">Example</span>
             </figcaption>
 
-            <div className="funnel-tabs" role="group" aria-label="Filter example funnel by device">
+            <div className="view-switch" role="group" aria-label="Filter example funnel by device">
               {FUNNEL_SEGMENTS.map((segment) => (
                 <button
                   key={segment.id}
                   type="button"
-                  className={`funnel-tab${segment.id === activeSegment.id ? ' is-active' : ''}`}
+                  className={`view-option${segment.id === activeSegment.id ? ' is-active' : ''}`}
                   aria-pressed={segment.id === activeSegment.id}
                   onClick={() => setSegmentId(segment.id)}
                 >
@@ -146,7 +151,7 @@ const Conversions: React.FC = () => {
                 <li key={step.name} className="funnel-step-item">
                   <div className="funnel-step">
                     <span className="funnel-step-name">
-                      <span className="funnel-step-index">{index + 1}</span>
+                      <span className="funnel-step-index">0{index + 1}</span>
                       {step.name}
                       {step.timing && <span className="funnel-timing">{step.timing}</span>}
                     </span>
@@ -166,25 +171,18 @@ const Conversions: React.FC = () => {
             </ol>
 
             <dl className="funnel-totals tabular">
-              <div className="funnel-total-card funnel-total-revenue">
-                <dt>Net revenue</dt>
+              <div className="funnel-total-revenue">
+                <dt className="small-label">Net revenue</dt>
                 <dd>{activeSegment.netRevenue}</dd>
-                <span className="funnel-total-sub">{activeSegment.refunds}</span>
+                <dd className="funnel-total-sub">{activeSegment.refunds}</dd>
               </div>
-              <div className="funnel-total-card">
-                <dt>Average value</dt>
+              <div>
+                <dt className="small-label">Average value</dt>
                 <dd>{activeSegment.avgValue}</dd>
-                <span className="funnel-total-sub">Per completed order</span>
+                <dd className="funnel-total-sub">Per completed order</dd>
               </div>
             </dl>
           </figure>
-        </div>
-
-        <div className="conversions-cta">
-          <a href="#pricing" className="btn btn-secondary">
-            Compare plans
-            <ArrowRightIcon width={18} height={18} />
-          </a>
         </div>
       </div>
     </section>

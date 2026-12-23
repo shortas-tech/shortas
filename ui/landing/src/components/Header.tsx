@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import './Header.css';
-import { GithubIcon, MenuIcon, CloseIcon } from './Icons';
+import { MenuIcon, CloseIcon } from './Icons';
 import BrandMark from './BrandMark';
 import { getDashboardUrl } from '../config/runtimeEnv';
-import { DOCS_URL, EXTERNAL, REPO_URL } from '../config/links';
+import { DOCS_URL, EXTERNAL } from '../config/links';
 
 const SECTIONS = [
   { href: '#conversions', label: 'Conversions' },
@@ -31,7 +31,7 @@ const Header: React.FC = () => {
       <div className="container">
         <div className="nav-wrapper">
           <a href="#top" className="logo" aria-label="Shortas">
-            <BrandMark size={30} />
+            <BrandMark size={28} />
             <span className="logo-word" aria-hidden="true">
               shortas<span className="logo-dot">.</span>
             </span>
@@ -51,15 +51,9 @@ const Header: React.FC = () => {
             <a href={`${DOCS_URL}/`} {...EXTERNAL} className="nav-link">
               Docs
             </a>
-            <a href={REPO_URL} {...EXTERNAL} className="nav-link nav-link-mobile-only">
-              GitHub
-            </a>
           </nav>
 
           <div className="header-actions">
-            <a href={REPO_URL} {...EXTERNAL} className="icon-link" aria-label="View source on GitHub">
-              <GithubIcon width={19} height={19} />
-            </a>
             <a href={getDashboardUrl()} className="btn btn-primary header-cta">
               Start free
             </a>
@@ -70,7 +64,7 @@ const Header: React.FC = () => {
               aria-label="Toggle menu"
               aria-expanded={isMenuOpen}
             >
-              {isMenuOpen ? <CloseIcon width={22} height={22} /> : <MenuIcon width={22} height={22} />}
+              {isMenuOpen ? <CloseIcon width={20} height={20} /> : <MenuIcon width={20} height={20} />}
             </button>
           </div>
         </div>

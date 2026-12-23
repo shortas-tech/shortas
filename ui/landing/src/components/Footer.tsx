@@ -1,7 +1,7 @@
 import React from 'react';
 import './Footer.css';
 import { getSalesEmail } from '../config/runtimeEnv';
-import { DOCS_URL, EXTERNAL, REPO_URL } from '../config/links';
+import { DOCS_URL, EXTERNAL } from '../config/links';
 import BrandMark from './BrandMark';
 
 const Footer: React.FC = () => {
@@ -48,16 +48,6 @@ const Footer: React.FC = () => {
               <li><a href={`${DOCS_URL}/api/mcp`} {...EXTERNAL}>Connect an AI assistant</a></li>
               <li><a href={`${DOCS_URL}/api/`} {...EXTERNAL}>API reference</a></li>
               <li><a href={`${DOCS_URL}/architecture/`} {...EXTERNAL}>Architecture</a></li>
-            </ul>
-          </div>
-
-          <div className="footer-section">
-            <h4>Open source</h4>
-            <ul>
-              <li><a href={REPO_URL} {...EXTERNAL}>Source code</a></li>
-              <li><a href={`${DOCS_URL}/deployment/`} {...EXTERNAL}>Self-hosting</a></li>
-              <li><a href={`${REPO_URL}/issues`} {...EXTERNAL}>Report an issue</a></li>
-              <li><a href={`${REPO_URL}/blob/main/LICENSE`} {...EXTERNAL}>MIT license</a></li>
             </ul>
           </div>
         </div>

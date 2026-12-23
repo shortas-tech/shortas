@@ -54,4 +54,18 @@ describe('Hero', () => {
     fireEvent.click(report.getByRole('button', { name: /\/instagram/i }));
     expect(report.getByText('€0.09')).toBeInTheDocument();
   });
+
+  it.each(['Sort by revenue', 'Sort by clicks'])('compares clicks and revenue for every link with "%s"', (order) => {
+    render(<Hero />);
+    fireEvent.click(screen.getByRole('button', { name: order }));
+    const rows = screen.getAllByRole('listitem').filter((item) => item.classList.contains('ledger-row'));
+    expect(rows).toHaveLength(3);
+    rows.forEach((row) => {
+      expect(row.querySelector('.ledger-fill.is-clicks')).not.toBeNull();
+      expect(row.querySelector('.ledger-fill.is-revenue')).not.toBeNull();
+    });
+    const mostClicked = rows.find((row) => row.textContent?.includes('/instagram'));
+    expect(mostClicked).toHaveTextContent('4,910');
+    expect(mostClicked).toHaveTextContent('€441');
+  });
 });

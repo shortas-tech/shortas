@@ -1,5 +1,15 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import Features from './Features';
+import { mockNarrow } from '../testUtils';
+
+const NAMES = [
+  'Conditional routing',
+  'Custom domains with automatic certificates',
+  'QR code designer',
+  'Click analytics and live clickstream',
+  'Link checks',
+  'Social previews and redirect codes',
+];
 
 describe('Features', () => {
   it('is anchored at #features for the header nav link to target', () => {
@@ -7,9 +17,23 @@ describe('Features', () => {
     expect(screen.getByRole('region', { name: /everything inside your link dashboard/i })).toHaveAttribute('id', 'features');
   });
 
+  it('presents each feature once, with every description visible on wide screens', () => {
+    render(<Features />);
+    expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(
+      NAMES.map((name, index) => `0${index + 1}${name}`)
+    );
+    document.querySelectorAll('.feature-body').forEach((body) => expect(body).toBeVisible());
+    expect(screen.queryByRole('button', { name: 'Link checks' })).toBeNull();
+  });
+
+  it('says what link checks do without naming a provider or promising to beat the first click', () => {
+    const { container } = render(<Features />);
+    expect(container).toHaveTextContent(/a link is blocked when one is found/i);
+    expect(container).not.toHaveTextContent(/google|before visitors/i);
+  });
+
   it('simulates conditional routing rules interactively', () => {
     render(<Features />);
-    expect(screen.getByRole('tab', { name: /conditional routing/i })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByText('https://apps.apple.com/app/yourbrand')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Desktop · DE' }));
@@ -19,22 +43,8 @@ describe('Features', () => {
     expect(screen.getByText('https://yourbrand.com/pricing-b')).toBeInTheDocument();
   });
 
-  it('switches to Click analytics and toggles between insights and metrics', () => {
+  it('updates the QR code style and center logo', () => {
     render(<Features />);
-    fireEvent.click(screen.getByRole('tab', { name: /click analytics/i }));
-
-    expect(screen.getByText('Traffic sources')).toBeInTheDocument();
-    expect(screen.getByText('Instagram')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Human vs. Bot' }));
-    expect(screen.getByText('Sessions')).toBeInTheDocument();
-    expect(screen.getByText('94%')).toBeInTheDocument();
-  });
-
-  it('switches to QR designer and updates style, color, and center logo', () => {
-    render(<Features />);
-    fireEvent.click(screen.getByRole('tab', { name: /qr designer/i }));
-
     expect(screen.getByText('ECC H · SVG')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Dots' }));
     expect(screen.getByLabelText('QR preview in dots style')).toBeInTheDocument();
@@ -43,32 +53,28 @@ describe('Features', () => {
     expect(screen.getByText('ECC M · SVG')).toBeInTheDocument();
   });
 
-  it('switches to Live clickstream and supports filtering and pausing', () => {
+  it('marks both examples as examples', () => {
     render(<Features />);
-    fireEvent.click(screen.getByRole('tab', { name: /live clickstream/i }));
-
-    expect(screen.getByText('/spring-sale')).toBeInTheDocument();
-    expect(screen.getByText('/pricing')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Bot' }));
-    expect(screen.getByText('/pricing')).toBeInTheDocument();
-    expect(screen.queryByText('/spring-sale')).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: /live · 5s/i }));
-    expect(screen.getByRole('button', { name: 'Paused' })).toBeInTheDocument();
+    screen.getAllByRole('figure').forEach((figure) => expect(figure).toHaveTextContent('Example'));
   });
 
-  it('lists all six dashboard capability cards', () => {
-    render(<Features />);
-    [
-      'Conditional routing & A/B splits',
-      'Human vs. bot analytics',
-      'Real-time clickstream',
-      'Branded SVG QR codes',
-      'Custom social previews & HTTP codes',
-      'Custom domains & fallback pages',
-    ].forEach((heading) => {
-      expect(screen.getByRole('heading', { level: 3, name: heading })).toBeInTheDocument();
-    });
+  it('opens and closes descriptions on phones, with the first one open', () => {
+    const media = mockNarrow(true);
+    const { unmount } = render(<Features />);
+    const button = (name: string) => screen.getByRole('button', { name });
+    expect(button(NAMES[0])).toHaveAttribute('aria-expanded', 'true');
+    NAMES.slice(1).forEach((name) => expect(button(name)).toHaveAttribute('aria-expanded', 'false'));
+
+    const text = screen.getByText(/checked for known threats/i);
+    expect(text).not.toBeVisible();
+    fireEvent.click(button('Link checks'));
+    expect(button('Link checks')).toHaveAttribute('aria-expanded', 'true');
+    expect(text).toBeVisible();
+    expect(button(NAMES[0])).toHaveAttribute('aria-expanded', 'true');
+
+    fireEvent.click(button('Link checks'));
+    expect(text).not.toBeVisible();
+    unmount();
+    media.restore();
   });
 });

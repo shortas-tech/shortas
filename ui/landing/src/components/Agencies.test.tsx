@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import Agencies from './Agencies';
+import { mockNarrow } from '../testUtils';
 
 describe('Agencies', () => {
   it('is anchored at #agencies for the header nav link to target', () => {
@@ -26,5 +27,21 @@ describe('Agencies', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /velvet studio/i }));
     expect(screen.getByText('claire@velvetstudio.example')).toBeInTheDocument();
+  });
+
+  it('shows members or workspaces, not both, on phones', () => {
+    const media = mockNarrow(true);
+    const { unmount } = render(<Agencies />);
+    expect(screen.getByText('henrik@nordicroast.example')).toBeInTheDocument();
+    expect(screen.queryByText(/seasonal lookbook/i)).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Kite Athletics' }));
+    expect(screen.getByText('nina@kite.example')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Workspaces (3)' }));
+    expect(screen.getByText(/seasonal lookbook/i)).toBeInTheDocument();
+    expect(screen.queryByText('nina@kite.example')).toBeNull();
+    unmount();
+    media.restore();
   });
 });

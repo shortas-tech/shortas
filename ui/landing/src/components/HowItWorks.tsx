@@ -1,5 +1,6 @@
 import React from 'react';
 import './HowItWorks.css';
+import SectionHead from './SectionHead';
 
 const STEPS = [
   {
@@ -21,7 +22,7 @@ const STEPS = [
     title: 'See results',
     description:
       'Share the link and watch clicks arrive. With Pro, follow them through to conversions and revenue.',
-    preview: '1,240 clicks · €3,038',
+    preview: 'clicks · conversions · revenue',
   },
 ];
 
@@ -29,31 +30,22 @@ const HowItWorks: React.FC = () => {
   return (
     <section id="how-it-works" className="how-it-works section">
       <div className="container">
-        <span className="section-eyebrow">How it works</span>
-        <h2 className="section-title">From domain to first click in three steps</h2>
-        <p className="section-subtitle">
+        <SectionHead eyebrow="How it works" title="From domain to first click in three steps">
           Nothing to install. You do everything in the dashboard.
-        </p>
+        </SectionHead>
 
-        <div className="steps-container">
-          {STEPS.map((step, index) => (
-            <div key={step.step} className="step">
-              <div className="step-card">
-                <div className="step-header">
-                  <div className="step-number" aria-hidden="true">
-                    {step.step}
-                  </div>
-                  <span className="step-preview">{step.preview}</span>
-                </div>
-                <div className="step-content">
-                  <h3 className="step-title">{step.title}</h3>
-                  <p className="step-description">{step.description}</p>
-                </div>
+        <ol className="steps">
+          {STEPS.map((step) => (
+            <li key={step.step} className="step">
+              <div className="step-head">
+                <span className="step-number" aria-hidden="true">{step.step}</span>
+                <span className="step-preview">{step.preview}</span>
               </div>
-              {index < STEPS.length - 1 && <div className="step-connector" aria-hidden="true" />}
-            </div>
+              <h3>{step.title}</h3>
+              <p>{step.description}</p>
+            </li>
           ))}
-        </div>
+        </ol>
       </div>
     </section>
   );

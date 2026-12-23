@@ -10,6 +10,9 @@
   --color-border: #e2e8f0;
   --color-border-strong: #cbd5e1;
 
+  /* The heavy line that opens a table, list or statement */
+  --color-rule: #0f172a;
+
   --color-text: #0f172a;
   --color-text-secondary: #475569;
   --color-text-muted: #64748b;
@@ -24,12 +27,23 @@
   --color-amber-dark: #b45309;
   --color-amber-soft: rgba(245, 158, 11, 0.12);
 
+  /* Bars only: too light for small text on white. Text uses the one below. */
   --color-emerald: #059669;
+  --color-emerald-text: #047857;
   --color-emerald-light: #10b981;
   --color-emerald-soft: rgba(16, 185, 129, 0.1);
 
   --color-accent: #4f46e5;
   --color-accent-soft: rgba(79, 70, 229, 0.09);
+
+  /* The one dark section (AI assistants) */
+  --color-dark-bg: #0f172a;
+  --color-dark-surface: #1e293b;
+  --color-dark-border: #475569;
+  --color-dark-text: #f8fafc;
+  --color-dark-text-secondary: #cbd5e1;
+  --color-dark-accent: #93c5fd;
+  --color-dark-emerald: #6ee7b7;
 
   --gradient-brand: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
   --gradient-text: linear-gradient(125deg, #1d4ed8 0%, #2563eb 55%, #4f46e5 100%);
@@ -57,7 +71,7 @@
 
 html {
   scroll-behavior: smooth;
-  scroll-padding-top: 84px;
+  scroll-padding-top: 76px;
 }
 
 body {
@@ -72,6 +86,7 @@ body {
 
 h1, h2, h3, h4 {
   font-family: var(--font-display);
+  text-wrap: balance;
 }
 
 code {
