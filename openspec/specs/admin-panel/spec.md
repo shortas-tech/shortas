@@ -7,19 +7,24 @@ Gives system administrators one place to see the general state of the service (u
 ## Requirements
 
 ### Requirement: Administrator-only access
-The admin panel SHALL be a separate web app from the dashboard and SHALL be usable only by system administrators, meaning users with the realm role `admin`. Every admin API endpoint SHALL refuse callers without that role with forbidden. Being an Owner or Admin of a workspace SHALL NOT grant access.
+The admin panel SHALL be a separate web app from the dashboard and SHALL be usable only by system administrators: users with the Keycloak realm role `admin`, or members of the Cognito group `admin`, depending on the environment's identity provider. Every admin API endpoint SHALL refuse other callers with forbidden. Being an Owner or Admin of a workspace SHALL NOT grant access.
 
 #### Scenario: Administrator signs in
-- **WHEN** a user with the realm role `admin` signs in to the admin panel
+- **WHEN** a system administrator signs in to the admin panel
 - **THEN** the overview is shown
 
 #### Scenario: Ordinary user signs in
-- **WHEN** a user without the realm role `admin` signs in to the admin panel
+- **WHEN** a user who is not a system administrator signs in to the admin panel
 - **THEN** the panel shows that access is restricted to administrators and loads no data
 
 #### Scenario: Workspace admin calls the admin API
-- **WHEN** a user who is Admin of a workspace but has no realm role `admin` requests the admin users list
+- **WHEN** a user who is Admin of a workspace but not a system administrator requests the admin users list
 - **THEN** the request is refused with forbidden
+
+#### Scenario: Admin panel on AWS
+- **GIVEN** an environment on AWS, configured for Cognito
+- **WHEN** a member of the Cognito group `admin` opens the admin panel's address
+- **THEN** they sign in through Cognito and the overview is shown
 
 ### Requirement: Overview figures
 The overview SHALL show the number of users in total, per plan and blocked; the number of workspaces and domains; and the number of routes in total and by status: active, blocked by a safety check, blocked by an administrator, and suspended by plan. It SHALL show how many routes wait in the review queue and link to it. The numbers of workspaces and domains SHALL link to their lists. Variants SHALL NOT be counted as separate routes. Figures SHALL be current to within one minute.
