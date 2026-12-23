@@ -170,12 +170,21 @@
   --shadow-2xl: var(--theme-shadow-2xl);
 
   /* Spacing */
+  /* Vertical gaps use only these steps. */
+  --space-2xs: 0.125rem;
   --space-xs: 0.25rem;
   --space-sm: 0.5rem;
+  --space-ms: 0.75rem;
   --space-md: 1rem;
   --space-lg: 1.5rem;
   --space-xl: 2rem;
   --space-2xl: 3rem;
+
+  /* Least height of a row; rows with more lines grow. */
+  --row-bar: 32px;
+  --row-compact: 36px;
+  --row-head: 44px;
+  --row-detail: 52px;
 
   /* Typography - Enhanced */
   --font-family-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', sans-serif;
@@ -305,15 +314,15 @@ body {
   /* Left-aligned: page content starts next to the sidebar at every width;
      on wide screens the spare space stays on the right. */
   margin: 0;
-  padding: 1.25rem 1.5rem 2rem;
+  padding: var(--space-md) 1.5rem var(--space-xl);
 }
 
 .page-header {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 0.75rem var(--space-lg);
-  margin-bottom: 1rem;
+  gap: var(--space-ms) var(--space-lg);
+  margin-bottom: var(--space-md);
   flex-wrap: wrap;
 }
 
@@ -350,8 +359,8 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-md);
-  margin-bottom: var(--space-lg);
+  gap: var(--space-sm) var(--space-md);
+  margin-bottom: var(--space-md);
   flex-wrap: wrap;
 }
 
@@ -772,7 +781,7 @@ input.form-control:not(.form-control-sm),
 
 /* ===== ALERTS ===== */
 .alert {
-  padding: 0.625rem 0.875rem;
+  padding: var(--space-ms) 0.875rem;
   border: 1px solid var(--border-secondary);
   border-left: 3px solid var(--text-muted);
   border-radius: 0;
@@ -815,7 +824,7 @@ input.form-control:not(.form-control-sm),
 }
 
 .modal-header {
-  padding: 0.75rem 1.125rem;
+  padding: var(--space-ms) 1.125rem;
   border-bottom: 1px solid var(--border-primary);
   display: flex;
   align-items: center;
@@ -852,13 +861,13 @@ input.form-control:not(.form-control-sm),
 }
 
 .modal-body {
-  padding: 1.125rem;
+  padding: var(--space-md) 1.125rem;
   flex: 1;
   overflow-y: auto;
 }
 
 .modal-footer {
-  padding: 0.75rem 1.125rem;
+  padding: var(--space-ms) 1.125rem;
   border-top: 1px solid var(--border-primary);
   display: flex;
   flex-wrap: wrap;
@@ -966,7 +975,7 @@ input.form-control:not(.form-control-sm),
 @media (max-width: 767px) {
   .container {
     /* Keep vertical breathing room below the sticky topbar; only tighten the sides */
-    padding: 1rem 1rem 1.5rem;
+    padding: var(--space-md) 1rem var(--space-lg);
   }
 
   .app-topbar,
@@ -991,7 +1000,7 @@ input.form-control:not(.form-control-sm),
 
 .search-box {
   position: relative;
-  margin-bottom: 1rem;
+  margin-bottom: var(--space-md);
 }
 
 .search-box svg {
@@ -1207,7 +1216,8 @@ input.form-control:not(.form-control-sm),
   justify-content: space-between;
   gap: 1rem;
   width: 100%;
-  padding: 0.375rem 0;
+  min-height: var(--row-head);
+  padding: var(--space-sm) 0;
   cursor: pointer;
   color: var(--text-primary);
   font-size: 0.875rem;
@@ -1528,7 +1538,7 @@ input.form-control:not(.form-control-sm),
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0.875rem 1.5rem;
+  padding: var(--space-ms) 1.5rem;
   border-top: 1px solid var(--border-primary);
   background: var(--bg-secondary);
   color: var(--text-muted);
@@ -1692,10 +1702,12 @@ body.nav-drawer-open {
   :root { --control-height: 40px; }
 }
 
-/* Section: heading and short summary on the left, controls on the right. */
+/* Section: heading and short summary on the left, controls on the right. A heavy
+   line opens it and space closes it: rows draw a line only above themselves,
+   after another row, so a list never ends with one. */
 .ledger-section {
   min-width: 0;
-  margin: 0 0 1.75rem;
+  margin: 0 0 var(--space-xl);
   border-top: 2px solid var(--rule-ink);
 }
 
@@ -1705,10 +1717,14 @@ body.nav-drawer-open {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 0.375rem 1rem;
-  min-height: 44px;
-  padding: 0.5rem 0;
+  min-height: var(--row-head);
+  padding: var(--space-sm) 0;
   border-bottom: 1px solid var(--border-primary);
 }
+
+/* Column names, or a sort control in their place, have their own line. */
+.ledger-head:has(+ div > .ledger-table),
+.ledger-head:has(+ div > div > .ledger-table) { border-bottom: 0; }
 
 .ledger-head-text {
   display: flex;
@@ -1741,12 +1757,12 @@ body.nav-drawer-open {
 }
 
 .ledger-body {
-  padding: 1rem 0;
+  padding: var(--space-md) 0 0;
 }
 
 .ledger-empty {
-  padding: 1.5rem 0;
-  border-bottom: 1px solid var(--border-primary);
+  margin: 0;
+  padding: var(--space-md) 0 0;
   font-size: 0.875rem;
   color: var(--text-muted);
 }
@@ -1767,13 +1783,12 @@ body.nav-drawer-open {
 }
 
 .analytics-paused {
-  padding: 1.25rem 0;
-  border-bottom: 1px solid var(--border-primary);
+  padding: var(--space-md) 0 0;
 }
 
 .analytics-paused p {
   max-width: 75ch;
-  margin: 0.5rem 0;
+  margin: var(--space-sm) 0;
   font-size: 0.875rem;
   color: var(--text-secondary);
 }
@@ -1781,8 +1796,7 @@ body.nav-drawer-open {
 /* Key figures: a leading row and a compact row, divided by rules. */
 .figures {
   border-top: 2px solid var(--rule-ink);
-  border-bottom: 1px solid var(--border-secondary);
-  margin-bottom: 1rem;
+  margin-bottom: var(--space-xl);
 }
 
 .figures-lead,
@@ -1807,7 +1821,7 @@ body.nav-drawer-open {
   align-items: flex-start;
   min-width: 0;
   margin: -1px 0 0 -1px;
-  padding: 0.625rem 0.875rem;
+  padding: var(--space-ms) 0.875rem;
   border: 0;
   border-top: 1px solid var(--border-primary);
   border-left: 1px solid var(--border-primary);
@@ -1836,10 +1850,6 @@ body.nav-drawer-open {
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
-}
-
-.figures-lead .figure {
-  padding-block: 0.875rem;
 }
 
 .figures-lead .figure-value {
@@ -1895,7 +1905,7 @@ button.figure[aria-pressed="true"] .figure-label {
 }
 
 .ledger-table th {
-  padding: 0.5rem 0.625rem;
+  padding: var(--space-sm) 0.625rem;
   border-bottom: 1px solid var(--border-secondary);
   text-align: left;
   font-size: 0.75rem;
@@ -1904,10 +1914,13 @@ button.figure[aria-pressed="true"] .figure-label {
 }
 
 .ledger-table td {
-  padding: 0.625rem;
-  border-bottom: 1px solid var(--border-primary);
+  height: var(--row-compact);
+  padding: var(--space-sm) 0.625rem;
   vertical-align: middle;
 }
+
+/* :where keeps this as easy to override as a plain cell. */
+.ledger-table :where(tr + tr) > td { border-top: 1px solid var(--border-primary); }
 
 .ledger-table tr > :first-child { padding-left: 0; }
 .ledger-table tr > :last-child { padding-right: 0; }
@@ -1949,13 +1962,12 @@ button.figure[aria-pressed="true"] .figure-label {
 .ledger-controls > a:hover { text-decoration: underline; }
 
 .load-error {
-  padding: 1.25rem 0;
+  padding: var(--space-md) 0;
   border-top: 2px solid var(--ink-error);
-  border-bottom: 1px solid var(--border-primary);
 }
 
 .load-error p {
-  margin: 0.375rem 0 1rem;
+  margin: var(--space-xs) 0 var(--space-md);
   font-size: 0.875rem;
   color: var(--text-secondary);
 }
@@ -1974,9 +1986,18 @@ button.figure[aria-pressed="true"] .figure-label {
   align-items: center;
   gap: 0.75rem;
   min-width: 0;
-  padding: 0.75rem 0;
-  border-bottom: 1px solid var(--border-primary);
+  min-height: var(--row-detail);
+  padding: var(--space-ms) 0;
   font-size: 0.875rem;
+}
+
+.ledger-row + .ledger-row { border-top: 1px solid var(--border-primary); }
+
+/* Rows with one line of text. */
+.ledger-rows.compact .ledger-row {
+  min-height: var(--row-compact);
+  padding: var(--space-sm) 0;
+  line-height: 1.25rem;
 }
 
 .ledger-row-main {
@@ -2048,9 +2069,12 @@ a.ledger-name:hover { text-decoration: underline; }
 .ledger-tabs {
   display: flex;
   gap: 1.25rem;
-  margin-bottom: 1rem;
+  margin-bottom: var(--space-md);
   border-bottom: 1px solid var(--border-secondary);
 }
+
+/* A section right below opens with its own line. */
+.ledger-tabs:has(+ .ledger-section, + .cv-form) { border-bottom-color: transparent; }
 
 .ledger-tab {
   margin-bottom: -1px;
@@ -2212,7 +2236,7 @@ a.ledger-name:hover { text-decoration: underline; }
   position: sticky;
   bottom: 0;
   z-index: 2;
-  padding: 0.75rem 0;
+  padding: var(--space-ms) 0;
   border-top: 1px solid var(--border-secondary);
   background: var(--bg-secondary);
 }
@@ -2261,8 +2285,8 @@ a.ledger-name:hover { text-decoration: underline; }
 }
 
 .shortcut-table { width: 100%; font-size: 0.8125rem; }
-.shortcut-table td { padding: 0.35rem 0.5rem 0.35rem 0; }
-.shortcut-table .shortcut-rule { padding: 0 0 0.375rem; border-bottom: 1px solid var(--border-primary); }
+.shortcut-table td { padding: var(--space-xs) 0.5rem var(--space-xs) 0; }
+.shortcut-table .shortcut-rule { padding: 0 0 var(--space-sm); border-bottom: 1px solid var(--border-primary); }
 
 .address {
   font-family: var(--font-family-mono);
@@ -2281,7 +2305,13 @@ a.ledger-name:hover { text-decoration: underline; }
 .figures :focus-visible { outline-offset: -3px; }
 
 @media (max-width: 767px) {
-  .ledger-section { margin-bottom: 1.5rem; }
+  .ledger-section,
+  .figures { margin-bottom: var(--space-lg); }
+
+  /* These hide their column names here. */
+  .ledger-head:has(+ div > :is(.stacks, .cs-table, .cv-list, .cv-log)) {
+    border-bottom: 1px solid var(--border-primary);
+  }
 
   .figures-lead,
   .figures-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -2303,16 +2333,15 @@ a.ledger-name:hover { text-decoration: underline; }
     clip-path: inset(50%);
   }
 
-  .ledger-table.stacks tr {
-    padding: 0.625rem 0;
-    border-bottom: 1px solid var(--border-primary);
-  }
+  .ledger-table.stacks tr { padding: var(--space-ms) 0; }
+  .ledger-table.stacks tr + tr { border-top: 1px solid var(--border-primary); }
 
   .ledger-table.stacks td {
     display: flex;
     justify-content: space-between;
     gap: 1rem;
-    padding: 0.125rem 0;
+    height: auto;
+    padding: var(--space-2xs) 0;
     border: 0;
     text-align: right;
   }

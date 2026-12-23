@@ -28,7 +28,7 @@ const RouteConversions: React.FC<{ conversions: Loaded<ConversionSummaryItem[]>;
         aria-busy={refreshing}
         data-testid="route-conversions-body"
       >
-        <ul className="ledger-rows">
+        <ul className="ledger-rows compact">
           {items.map(({ conversion, summary }) => {
             const { current, previous } = summary;
             const change = formatChange(current.conversions, previous.conversions || null, range);

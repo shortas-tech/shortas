@@ -26,7 +26,7 @@ const ConversionsTile: React.FC<{ conversions: Loaded<WorkspaceConversionSummary
       controls={<Link to="/conversions">All conversions</Link>}
       busy={refreshing}
     >
-      <ul className="ledger-rows">
+      <ul className="ledger-rows compact">
         {top.map(({ conversion, summary }) => (
           <li key={conversion.id} className="ledger-row">
             <Link className="ledger-row-main ledger-name" to={`/conversions/${conversion.id}`}>{conversion.name}</Link>

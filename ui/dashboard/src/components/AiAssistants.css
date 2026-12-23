@@ -6,11 +6,11 @@
 .ai-page .ledger-summary { color: var(--text-muted); }
 .ai-page .ledger-summary { font-size: 0.8125rem; }
 
-.ai-page p { margin: 0.75rem 0 0; }
+.ai-page p { margin: var(--space-ms) 0 0; }
 .ai-page .page-subtitle, .ai-page .ledger-summary { margin: 0; }
 .ai-page code { font-family: var(--font-family-mono); font-size: 0.92em; color: var(--text-primary); }
-.ai-steps { margin: 0.75rem 0 1rem; padding-left: 1.25rem; }
-.ai-steps li + li { margin-top: 0.375rem; }
+.ai-steps { margin: var(--space-ms) 0 0; padding-left: 1.25rem; }
+.ai-steps li + li { margin-top: var(--space-xs); }
 .ai-page .ledger-tabs { flex-wrap: wrap; gap: 0 1.25rem; margin-bottom: 0; }
 
 .ai-example {
@@ -19,10 +19,9 @@
   justify-content: space-between;
   gap: 1rem;
   width: 100%;
-  min-height: 44px;
-  padding: 0.5rem 0;
+  min-height: var(--row-head);
+  padding: var(--space-sm) 0;
   border: 0;
-  border-bottom: 1px solid var(--border-primary);
   background: none;
   text-align: left;
   font-size: 0.875rem;
@@ -30,6 +29,7 @@
   cursor: pointer;
 }
 
+li + li > .ai-example { border-top: 1px solid var(--border-primary); }
 .ai-example:hover { background: var(--bg-tertiary); }
 .ai-example svg { flex-shrink: 0; color: var(--text-muted); }
 .ai-example.copied svg { color: var(--ink-success); }

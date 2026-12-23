@@ -79,11 +79,12 @@
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 0.25rem 0.75rem;
-    padding: 0.625rem 0;
-    border-bottom: 1px solid var(--border-primary);
+    padding: var(--space-ms) 0;
   }
 
-  .cs-table tbody td { padding: 0; border: 0; min-width: 0; }
+  .cs-table tbody tr + tr { border-top: 1px solid var(--border-primary); }
+
+  .cs-table tbody td { height: auto; padding: 0; border: 0; min-width: 0; }
   .cs-table td.cs-route { grid-area: 1 / 1 / 2 / 3; width: auto; }
   .cs-table td.cs-time { grid-area: 1 / 2; justify-self: end; width: auto; }
   .cs-table td.cs-type { grid-area: 3 / 2; width: auto; }
