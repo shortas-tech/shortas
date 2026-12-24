@@ -51,9 +51,11 @@ services:
         cd /tls
         [ -f redis.crt ] && exit 0
         openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj "/CN=Shortas local CA" \
-          -addext "basicConstraints=critical,CA:TRUE" -keyout ca.key -out ca.crt
+          -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign,cRLSign" \
+          -keyout ca.key -out ca.crt
         openssl req -newkey rsa:2048 -nodes -subj "/CN=localhost" -keyout redis.key -out redis.csr
-        printf 'subjectAltName=DNS:localhost,DNS:redis,IP:127.0.0.1' > san
+        printf '%s\n' 'subjectAltName=DNS:localhost,DNS:redis,IP:127.0.0.1' \
+          'authorityKeyIdentifier=keyid' 'extendedKeyUsage=serverAuth' > san
         openssl x509 -req -in redis.csr -CA ca.crt -CAkey ca.key -CAcreateserial -days 3650 \
           -extfile san -out redis.crt
         chmod 644 redis.key ca.crt redis.crt

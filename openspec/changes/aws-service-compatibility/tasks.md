@@ -3,7 +3,7 @@
 ## 1. Prerequisites
 
 - [x] 1.1 Confirm `trusted-click-ip` is merged to `main` and rebase on it. Verify that a request to Click Router with a forged `X-Forwarded-For` and no trusted proxies is recorded with the connection's address.
-- [ ] 1.2 Add an optional Compose file with DynamoDB Local, a Kinesis emulator, OpenSearch and a TLS-enabled Redis, and document it in `docs/development/index.md`. Verify by starting it from a clean checkout with the documented command.
+- [x] 1.2 Add an optional Compose file with DynamoDB Local, a Kinesis emulator, OpenSearch and a TLS-enabled Redis, and document it in `docs/development/index.md`. Verify by starting it from a clean checkout with the documented command.
 
 ## 2. Stream crate
 
