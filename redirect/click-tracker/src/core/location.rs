@@ -1,7 +1,7 @@
 use std::net::IpAddr;
 
-use super::Country;
+pub use super::Location;
 
 pub trait LocationDetector {
-    fn detect_country(&self, ip_addr: &IpAddr) -> Option<Country>;
+    fn detect(&self, ip_addr: &IpAddr) -> Option<Location>;
 }

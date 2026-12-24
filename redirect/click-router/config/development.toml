@@ -45,7 +45,7 @@ host = "localhost:9103"
 yaml = "../data/ua-parser/regexes.yaml"
 
 [geo_ip]
-mmdb = "../data/geo-ip/GeoLite2-Country.mmdb"
+mmdb = "../data/geo-ip/opengeoip-country.mmdb"
 
 [redirect]
 not_found_url = "http://localhost:5801/404/{}"

@@ -45,6 +45,9 @@
 **/*.prof
 **/perf.data*
 
+# Downloaded by `make geo-data`; the Dockerfiles take their own pinned copies
+redirect/data/geo-ip/opengeoip-*.mmdb
+
 # Infrastructure data directories
 infra/custom/fs/
 

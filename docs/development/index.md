@@ -73,6 +73,24 @@ Start the full stack (see [Getting Started](/getting-started/)), stop the contai
 
 The Management API refuses to start without `domain_verifier.txt_secret`, which keys custom domains' TXT challenge values. `config/development.toml` sets a development value; hosted deployments set `APP__DOMAIN_VERIFIER__TXT_SECRET` and must keep it the same across redeploys.
 
+### Geolocation databases
+
+Click Router looks visitors up in OpenGeoIP's country database, and Click Tracker in its city database. Neither service starts without its file. The images include them; to run the services from source, download them once (needs Docker):
+
+```bash
+make geo-data
+```
+
+Both Dockerfiles pin the same release in `GEOIP_VERSION`, as `<release>@<image digest>`. They take it from our own copy of OpenGeoIP's images, because OpenGeoIP deletes all but its 30 newest releases. To move to a newer release:
+
+1. Set `GEOIP_VERSION` in `redirect/click-tracker/Dockerfile` (image `ghcr.io/opengeoip/databases/city`) and `redirect/click-router/Dockerfile` (image `ghcr.io/opengeoip/databases/country`). `docker buildx imagetools inspect <image>:<release>` prints the digest.
+2. Run `make geo-mirror` to copy both images to our registry. This publishes them, and needs `docker login ghcr.io` with permission to write packages.
+3. Run `make geo-data` and commit the Dockerfiles.
+
+To try a release before copying it, use OpenGeoIP's images directly: `make geo-data GEOIP_PREFIX=ghcr.io/opengeoip/databases/`, or `--build-arg GEOIP_PREFIX=ghcr.io/opengeoip/databases/` when building an image.
+
+To put a service back on the GeoLite2 country file, which its image also includes, set `APP__GEO_IP__MMDB=./data/geo-ip/GeoLite2-Country.mmdb` and restart it. Clicks then have no city.
+
 `make up` / `make down` / `make logs` start and stop only the redirect stack (`redirect/docker-compose.yml`).
 
 ## Trying the MCP server locally

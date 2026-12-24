@@ -1,12 +1,12 @@
 use criterion::{black_box, criterion_group, criterion_main, Criterion, BenchmarkId};
-use click_tracker::core::{ClickStreamItem, HitRoute, Country, Device, OS, UserAgent};
+use click_tracker::core::{ClickStreamItem, HitRoute, Country, Device, Location, OS, UserAgent};
 use chrono::Utc;
 
 /// Simulate the OLD approach with excessive cloning
 fn build_stream_item_with_cloning(
     hit_id: &str,
     route: &Option<HitRoute>,
-    country: &Option<Country>,
+    location: &Option<Location>,
     user_agent: &Option<UserAgent>,
     os: &Option<OS>,
     device: &Option<Device>,
@@ -25,8 +25,9 @@ fn build_stream_item_with_cloning(
         stream_item.workspace_id = route.workspace_id.clone();
     }
 
-    if let Some(country) = country {
-        stream_item.country = Some(country.iso_code.clone());
+    if let Some(location) = location {
+        stream_item.country = location.country.as_ref().map(|c| c.iso_code.clone());
+        stream_item.location = location.city.clone();
     }
 
     if let Some(user_agent) = user_agent.clone() {
@@ -52,7 +53,7 @@ fn build_stream_item_with_cloning(
 fn build_stream_item_optimized(
     hit_id: &str,
     route: &Option<HitRoute>,
-    country: &Option<Country>,
+    location: &Option<Location>,
     user_agent: Option<UserAgent>,
     os: Option<OS>,
     device: Option<Device>,
@@ -71,8 +72,9 @@ fn build_stream_item_optimized(
         stream_item.workspace_id = route.workspace_id.as_ref().map(|s| s.to_owned());
     }
 
-    if let Some(country) = country {
-        stream_item.country = Some(country.iso_code.clone());
+    if let Some(location) = location {
+        stream_item.country = location.country.as_ref().map(|c| c.iso_code.clone());
+        stream_item.location = location.city.clone();
     }
 
     // Take ownership since we don't need these after
@@ -98,7 +100,7 @@ fn build_stream_item_optimized(
 fn create_test_data() -> (
     String,
     Option<HitRoute>,
-    Option<Country>,
+    Option<Location>,
     Option<UserAgent>,
     Option<OS>,
     Option<Device>,
@@ -112,8 +114,11 @@ fn create_test_data() -> (
         workspace_id: Some("workspace_abc".to_string()),
     });
 
-    let country = Some(Country {
-        iso_code: "US".to_string(),
+    let location = Some(Location {
+        country: Some(Country {
+            iso_code: "us".to_string(),
+        }),
+        city: Some("New York".to_string()),
     });
 
     let user_agent = Some(UserAgent {
@@ -137,18 +142,18 @@ fn create_test_data() -> (
         model: None,
     });
 
-    (hit_id, route, country, user_agent, os, device)
+    (hit_id, route, location, user_agent, os, device)
 }
 
 fn bench_aggregate_cloning(c: &mut Criterion) {
-    let (hit_id, route, country, user_agent, os, device) = create_test_data();
+    let (hit_id, route, location, user_agent, os, device) = create_test_data();
 
     c.bench_function("aggregate_with_cloning", |b| {
         b.iter(|| {
             build_stream_item_with_cloning(
                 black_box(&hit_id),
                 black_box(&route),
-                black_box(&country),
+                black_box(&location),
                 black_box(&user_agent),
                 black_box(&os),
                 black_box(&device),
@@ -160,12 +165,12 @@ fn bench_aggregate_cloning(c: &mut Criterion) {
 fn bench_aggregate_optimized(c: &mut Criterion) {
     c.bench_function("aggregate_optimized", |b| {
         b.iter(|| {
-            let (hit_id, route, country, user_agent, os, device) = create_test_data();
+            let (hit_id, route, location, user_agent, os, device) = create_test_data();
 
             build_stream_item_optimized(
                 black_box(&hit_id),
                 black_box(&route),
-                black_box(&country),
+                black_box(&location),
                 black_box(user_agent),
                 black_box(os),
                 black_box(device),
@@ -178,12 +183,12 @@ fn bench_aggregate_comparison(c: &mut Criterion) {
     let mut group = c.benchmark_group("aggregate_comparison");
 
     group.bench_function("with_cloning", |b| {
-        let (hit_id, route, country, user_agent, os, device) = create_test_data();
+        let (hit_id, route, location, user_agent, os, device) = create_test_data();
         b.iter(|| {
             build_stream_item_with_cloning(
                 black_box(&hit_id),
                 black_box(&route),
-                black_box(&country),
+                black_box(&location),
                 black_box(&user_agent),
                 black_box(&os),
                 black_box(&device),
@@ -193,11 +198,11 @@ fn bench_aggregate_comparison(c: &mut Criterion) {
 
     group.bench_function("optimized", |b| {
         b.iter(|| {
-            let (hit_id, route, country, user_agent, os, device) = create_test_data();
+            let (hit_id, route, location, user_agent, os, device) = create_test_data();
             build_stream_item_optimized(
                 black_box(&hit_id),
                 black_box(&route),
-                black_box(&country),
+                black_box(&location),
                 black_box(user_agent),
                 black_box(os),
                 black_box(device),
@@ -214,11 +219,11 @@ fn bench_aggregate_throughput(c: &mut Criterion) {
 
     group.bench_function("with_cloning_throughput", |b| {
         b.iter(|| {
-            let (hit_id, route, country, user_agent, os, device) = create_test_data();
+            let (hit_id, route, location, user_agent, os, device) = create_test_data();
             build_stream_item_with_cloning(
                 black_box(&hit_id),
                 black_box(&route),
-                black_box(&country),
+                black_box(&location),
                 black_box(&user_agent),
                 black_box(&os),
                 black_box(&device),
@@ -228,11 +233,11 @@ fn bench_aggregate_throughput(c: &mut Criterion) {
 
     group.bench_function("optimized_throughput", |b| {
         b.iter(|| {
-            let (hit_id, route, country, user_agent, os, device) = create_test_data();
+            let (hit_id, route, location, user_agent, os, device) = create_test_data();
             build_stream_item_optimized(
                 black_box(&hit_id),
                 black_box(&route),
-                black_box(&country),
+                black_box(&location),
                 black_box(user_agent),
                 black_box(os),
                 black_box(device),
@@ -277,14 +282,14 @@ fn bench_aggregate_scaling(c: &mut Criterion) {
     });
 
     // Test with full data
-    let (hit_id, route, country, user_agent, os, device) = create_test_data();
+    let (hit_id, route, location, user_agent, os, device) = create_test_data();
 
     group.bench_function("full_data_cloning", |b| {
         b.iter(|| {
             build_stream_item_with_cloning(
                 black_box(&hit_id),
                 black_box(&route),
-                black_box(&country),
+                black_box(&location),
                 black_box(&user_agent),
                 black_box(&os),
                 black_box(&device),
@@ -294,11 +299,11 @@ fn bench_aggregate_scaling(c: &mut Criterion) {
 
     group.bench_function("full_data_optimized", |b| {
         b.iter(|| {
-            let (hit_id, route, country, user_agent, os, device) = create_test_data();
+            let (hit_id, route, location, user_agent, os, device) = create_test_data();
             build_stream_item_optimized(
                 black_box(&hit_id),
                 black_box(&route),
-                black_box(&country),
+                black_box(&location),
                 black_box(user_agent),
                 black_box(os),
                 black_box(device),

@@ -40,7 +40,7 @@ linger_millis = 100
 yaml = "./data/ua-parser/regexes.yaml"
 
 [geo_ip]
-mmdb = "./data/geo-ip/GeoLite2-Country.mmdb"
+mmdb = "./data/geo-ip/opengeoip-city.mmdb"
 
 [redis]
 host = "redis://:eYVX7EwVmmxKPCDmwMtyKVge8oLd2t81@redis:6379"

@@ -3,7 +3,7 @@ use anyhow::Result;
 use crate::{
     adapters::ClickAggsRegistrarType,
     core::{
-        ClickStreamItem, HitData, TrackingPipeContext, aggs::ClickAggsRegistrar,
+        ClickStreamItem, HitData, Location, TrackingPipeContext, aggs::ClickAggsRegistrar,
         in_app::in_app_browser, tracking_pipe::TrackingModule,
     },
 };
@@ -58,9 +58,7 @@ impl TrackingModule for AggregateModule {
                 stream_item.is_bot = context.spider;
             }
 
-            if let Some(country) = &context.client_country {
-                stream_item.country = Some(country.iso_code.clone());
-            }
+            set_location(&mut stream_item, context.client_location.take());
 
             if let Some(session) = &context.session {
                 stream_item.session_clicks = Some(session.count);
@@ -100,10 +98,56 @@ impl TrackingModule for AggregateModule {
     }
 }
 
+/// Unknown parts stay `None`, which is stored as unknown.
+fn set_location(item: &mut ClickStreamItem, location: Option<Location>) {
+    let Location { country, city } = location.unwrap_or_default();
+    item.country = country.map(|country| country.iso_code);
+    item.location = city;
+}
+
 impl AggregateModule {
     pub fn new(click_aggs_registrar: ClickAggsRegistrarType) -> Self {
         Self {
             click_aggs_registrar,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::core::Country;
+
+    fn stored(location: Option<Location>) -> (Option<String>, Option<String>) {
+        let mut item = ClickStreamItem::default();
+        set_location(&mut item, location);
+        assert_eq!(item.continent, None);
+        (item.country, item.location)
+    }
+
+    fn germany() -> Option<Country> {
+        Some(Country {
+            iso_code: "de".to_string(),
+        })
+    }
+
+    #[test]
+    fn known_parts_of_the_place_reach_the_click() {
+        let berlin = Location {
+            country: germany(),
+            city: Some("Berlin".to_string()),
+        };
+        assert_eq!(stored(Some(berlin)), (Some("de".to_string()), Some("Berlin".to_string())));
+
+        let country_only = Location {
+            country: germany(),
+            city: None,
+        };
+        assert_eq!(stored(Some(country_only)), (Some("de".to_string()), None));
+    }
+
+    #[test]
+    fn an_unknown_place_leaves_the_click_without_one() {
+        assert_eq!(stored(None), (None, None));
     }
 }

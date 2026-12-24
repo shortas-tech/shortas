@@ -44,7 +44,7 @@ Every backend service is Rust (Salvo / Tokio). The two frontends are React.
 3. Responds with a redirect or a QR code. If the link is paused, blocked or missing, it shows a branded page from the small `pages` nginx service.
 4. Publishes a raw click event to the Fluvio topic `hit-stream-main`.
 
-**Click Tracker** consumes those events and enriches them with geolocation (MaxMind), parsed user agent, and a Redis-backed session. It publishes the results to `click-aggs-main`.
+**Click Tracker** consumes those events and enriches them with the visitor's country and city ([OpenGeoIP](https://github.com/opengeoip/databases)), parsed user agent, and a Redis-backed session. It publishes the results to `click-aggs-main`.
 
 **Click Aggregator** stores the enriched events in ClickHouse, one INSERT per batch.
 

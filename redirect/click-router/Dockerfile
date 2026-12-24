@@ -7,6 +7,14 @@
 ARG RUST_VERSION=1.95
 ARG DEBIAN_VERSION=trixie
 
+# The geolocation database, from our copy of OpenGeoIP's image. OpenGeoIP
+# deletes old versions, so a new one is copied first: see "Geolocation
+# databases" in docs/development.
+ARG GEOIP_PREFIX=ghcr.io/shortas-tech/shortas/opengeoip-
+ARG GEOIP_VERSION=2026.12.23@sha256:9d9c7eb14395600754b13474f811cbe3366d2fc78a3079d81cabac2c144cec2d
+
+FROM ${GEOIP_PREFIX}country:${GEOIP_VERSION} AS geoip
+
 # ------------------------------------------------------------------------------
 # Stage 1: Builder - Compile application
 # ------------------------------------------------------------------------------
@@ -63,6 +71,7 @@ WORKDIR /app
 COPY --from=builder --chown=shortas:shortas /app/redirect/target/release/click-router ./
 COPY --from=builder --chown=shortas:shortas /app/redirect/click-router/config/ ./config/
 COPY --from=builder --chown=shortas:shortas /app/redirect/data/ ./data/
+COPY --from=geoip --chown=shortas:shortas /opengeoip-country.mmdb ./data/geo-ip/
 
 USER shortas
 

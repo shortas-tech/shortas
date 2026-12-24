@@ -22,10 +22,10 @@ use uaparser::user_agent_detector::UAParserUserAgentDetector;
 use crate::{
     adapters::mongodb::user_settings_store::MongodbUserSettingsStore,
     core::{
-        ClickStreamItem, Country, UserAgent, UserAgentDetector,
+        ClickStreamItem, UserAgent, UserAgentDetector,
         UserSettingsCache, UserSettingsStore,
         aggs::ClickAggsRegistrar,
-        location::LocationDetector,
+        location::{Location, LocationDetector},
         session::{Session, SessionDetector},
     },
 };
@@ -36,9 +36,9 @@ pub enum LocationDetectorType {
 }
 
 impl LocationDetector for LocationDetectorType {
-    fn detect_country(&self, ip_addr: &IpAddr) -> Option<Country> {
+    fn detect(&self, ip_addr: &IpAddr) -> Option<Location> {
         match self {
-            LocationDetectorType::GeoIP(detector) => detector.detect_country(ip_addr),
+            LocationDetectorType::GeoIP(detector) => detector.detect(ip_addr),
         }
     }
 }
