@@ -135,6 +135,12 @@ pub enum UserAgentDetectorType {
 }
 
 impl UserAgentDetector for UserAgentDetectorType {
+    fn parse_client(&self, user_agent: &str) -> crate::core::Client {
+        match self {
+            UserAgentDetectorType::UAParser(detector) => detector.parse_client(user_agent),
+        }
+    }
+
     fn parse_user_agent(&self, user_agent: &str) -> UserAgent {
         match self {
             UserAgentDetectorType::UAParser(detector) => detector.parse_user_agent(user_agent),

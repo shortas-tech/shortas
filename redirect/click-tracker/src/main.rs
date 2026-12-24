@@ -1,4 +1,4 @@
-use std::{thread::available_parallelism, time::Duration};
+use std::time::Duration;
 
 use anyhow::{Context, Result};
 
@@ -32,6 +32,9 @@ use tokio_util::sync::CancellationToken;
 
 /// Most hits in a batch, and so the most a crash can publish twice.
 const MAX_BATCH: usize = 1_000;
+/// Hits tracked at the same time unless set. They mostly wait for Redis, so
+/// this is far more than there are processors.
+const PARALLELISM: usize = 64;
 /// Longest a hit waits for others before its batch is tracked.
 const BATCH_TIME: Duration = Duration::from_millis(500);
 
@@ -178,7 +181,7 @@ async fn main() -> Result<()> {
     let parallelism = settings
         .pipeline
         .parallelism
-        .unwrap_or_else(|| usize::from(available_parallelism().unwrap()) / 2);
+        .unwrap_or(PARALLELISM);
     let stream = settings.hit_stream()?;
     let counters = Counters::register("tracker", &stream).context("registering reader counters")?;
     let mut tracker = Tracker::new(modules, parallelism, registrar, counters.clone());

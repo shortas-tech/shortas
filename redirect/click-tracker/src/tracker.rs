@@ -1,8 +1,10 @@
 //! Enriches each batch of hits read from the stream and publishes the clicks.
 
+use std::hash::{DefaultHasher, Hash, Hasher};
+
 use anyhow::{Context, Result};
-use futures::future::try_join_all;
 use shortas_stream::{Counters, Handler, Record};
+use tokio::task::JoinSet;
 
 use crate::{
     adapters::ClickAggsRegistrarType,
@@ -14,8 +16,9 @@ use crate::{
 };
 
 pub struct Tracker {
-    /// One set of modules per concurrent worker.
-    workers: Vec<Vec<ClickModules>>,
+    modules: Vec<ClickModules>,
+    /// Most hits tracked at the same time.
+    parallelism: usize,
     registrar: ClickAggsRegistrarType,
     counters: Counters,
 }
@@ -29,7 +32,8 @@ impl Tracker {
         counters: Counters,
     ) -> Self {
         Self {
-            workers: vec![modules; parallelism.max(1)],
+            modules,
+            parallelism: parallelism.max(1),
             registrar,
             counters,
         }
@@ -38,15 +42,14 @@ impl Tracker {
 
 #[async_trait::async_trait]
 impl Handler for Tracker {
-    /// Tracks the hits, at most one per worker at a time, then waits until
-    /// every click is published. A click that could not be published fails
-    /// the batch, so it is not committed.
+    /// Tracks the hits of different visitors side by side, on all processors,
+    /// then waits until every click is published. A click that could not be
+    /// published fails the batch, so it is not committed.
     async fn handle(&mut self, records: &[Record]) -> Result<()> {
-        let workers = self.workers.len();
-        let mut groups: Vec<Vec<Hit>> = (0..workers).map(|_| Vec::new()).collect();
-        for (i, record) in records.iter().enumerate() {
+        let mut groups: Vec<Vec<Hit>> = (0..self.parallelism).map(|_| Vec::new()).collect();
+        for record in records {
             match serde_json::from_slice::<Hit>(&record.value) {
-                Ok(hit) => groups[i % workers].push(hit),
+                Ok(hit) => groups[group(&hit, self.parallelism)].push(hit),
                 Err(e) => {
                     self.counters.unreadable.inc();
                     CLICKS.with_label_values(&["unreadable"]).inc();
@@ -54,9 +57,26 @@ impl Handler for Tracker {
                 }
             }
         }
-        try_join_all(self.workers.iter_mut().zip(groups).map(|(modules, hits)| track(modules, hits))).await?;
+        // Dropped on an error, which stops the others.
+        let mut tasks = JoinSet::new();
+        for hits in groups.into_iter().filter(|hits| !hits.is_empty()) {
+            let mut modules = self.modules.clone();
+            tasks.spawn(async move { track(&mut modules, hits).await });
+        }
+        while let Some(tracked) = tasks.join_next().await {
+            tracked.context("tracking stopped unexpectedly")??;
+        }
         self.registrar.flush().await.context("publishing clicks failed")
     }
+}
+
+/// One visitor's hits on a link share a group, which tracks them in order:
+/// the first one starts the session and counts as unique.
+fn group(hit: &Hit, groups: usize) -> usize {
+    let mut hasher = DefaultHasher::new();
+    hit.route.as_ref().and_then(|route| route.id.as_ref()).hash(&mut hasher);
+    hit.ip.hash(&mut hasher);
+    (hasher.finish() % groups as u64) as usize
 }
 
 async fn track(modules: &mut [ClickModules], hits: Vec<Hit>) -> Result<()> {
@@ -85,5 +105,35 @@ fn name(module: &ClickModules) -> &'static str {
         ClickModules::Session(_) => "session",
         ClickModules::UserAgent(_) => "user_agent",
         ClickModules::Aggregate(_) => "aggregate",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn hit(route: &str, ip: &str) -> Hit {
+        serde_json::from_value(serde_json::json!({
+            "id": "1", "data": {"Click": {"dest": null}}, "route": {"id": route}, "user_agent": null, "ip": ip,
+            "utc": "2026-01-01T00:00:00Z",
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn a_visitors_hits_on_a_link_stay_together() {
+        for n in 0..100 {
+            let ip = format!("192.0.2.{n}");
+            assert_eq!(group(&hit("a", &ip), 64), group(&hit("a", &ip), 64));
+        }
+    }
+
+    #[test]
+    fn visitors_are_spread_over_the_groups() {
+        let mut sizes = [0; 8];
+        for n in 0..800 {
+            sizes[group(&hit("a", &format!("10.0.{}.{}", n / 256, n % 256)), 8)] += 1;
+        }
+        assert!(sizes.iter().all(|size| (50..200).contains(size)), "{sizes:?}");
     }
 }

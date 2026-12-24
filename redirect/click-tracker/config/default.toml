@@ -1,5 +1,5 @@
 [pipeline]
-# parallelism = 4             # Optional: Override auto-detection (CPUs/2)
+# parallelism = 64  # Visitors tracked at the same time
 
 [aws]
 

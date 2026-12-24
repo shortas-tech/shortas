@@ -90,7 +90,7 @@ AWS launches with the same Safe Browsing lookup service as the other environment
 
 | Part | Today | Why it is not enough |
 |---|---|---|
-| Click Tracker | one task, one thread | Browser detection alone manages about 2,400 clicks per second on a full core of a development computer, measured 2026-12-24. An AWS vCPU is slower. Sessions are looked up one after another. |
+| Click Tracker | one task | 2,050 clicks per second on a core of a development computer, and 18,600 after the change of 2026-12-24. An AWS vCPU is slower: not measured yet. |
 | Kinesis | on demand, starting at 4 MB/s | It grows to double its earlier peak. A sudden twentyfold rise is refused for minutes. |
 | Click Router | up to 20 tasks | Not measured. Each task keeps 20,000 clicks while Kinesis refuses them and then drops new ones: 10 seconds at 2,000 per second and task. |
 | Click Aggregator | one task | Not measured. |

@@ -3,7 +3,7 @@
 # stops when one is missing: see docs/deployment/aws-settings.md.
 
 [pipeline]
-# parallelism = 4  # Half of the processors unless set
+# parallelism = 64  # Visitors tracked at the same time
 
 [event_stream]
 provider = "kinesis"

@@ -23,7 +23,8 @@ pub struct Server {
 #[derive(Debug, Deserialize, Clone)]
 #[allow(unused)]
 pub struct Pipeline {
-    pub parallelism: Option<usize>,  // None = auto-detect (CPUs/2)
+    /// Hits tracked at the same time.
+    pub parallelism: Option<usize>,
 }
 
 #[derive(Debug, Deserialize, Clone)]
