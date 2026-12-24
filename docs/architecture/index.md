@@ -64,6 +64,7 @@ Each environment carries clicks and conversions over one stream service: Fluvio 
   - One visitor's clicks on a link share a shard. When a stream is split or merged, a new shard is read only after the ones it came from are finished, so those clicks stay in order.
   - Records Kinesis refuses, or doesn't confirm, are sent again. A click whose confirmation was lost is stored twice.
 - On a deploy (SIGTERM), each reader finishes and commits its current batch before exiting, so no click is lost or repeated. A crash can store up to one batch twice per reader, because ClickHouse's views sum clicks as they are inserted.
+- A click is stored with the time the visitor clicked, even when an outage delays it, so it lands in the right place in the stats.
 - Each process exits when any of its tasks stops, and Docker restarts it.
 
 | Service | Metrics port | Delivery metrics |

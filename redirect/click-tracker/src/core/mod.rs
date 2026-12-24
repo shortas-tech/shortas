@@ -272,7 +272,6 @@ pub enum TrackingState {
 #[derive(Debug)]
 pub struct TrackingPipeContext {
     pub id: String,
-    pub utc: DateTime<Utc>,
     pub hit: Hit,
     pub data: Option<HashMap<&'static str, TrackingPipeData>>,
     pub client_os: Option<OS>,
@@ -288,7 +287,6 @@ impl TrackingPipeContext {
     pub fn new(hit: Hit) -> Self {
         Self {
             id: Ulid::new().to_string(),
-            utc: Utc::now(),
             hit,
             data: None,  // Lazy initialization - only create HashMap if needed
             client_os: None,
