@@ -60,6 +60,17 @@ Operators SHALL be notified within ten minutes when clicks are dropped, a stream
 - **WHEN** the condition is over
 - **THEN** the alarm returns to normal without anyone resetting it
 
+### Requirement: Peaks lose no clicks
+`prod` SHALL handle 2,000 clicks per second on average and scale to 40,000 without operator action. Click Router SHALL answer and no click SHALL be dropped while capacity is added.
+
+#### Scenario: Sudden peak
+- **WHEN** clicks rise from 2,000 to 40,000 per second
+- **THEN** visitors are still redirected and every click is stored
+
+#### Scenario: Peak ends
+- **WHEN** clicks return to the average
+- **THEN** the added capacity is removed without breaking open connections
+
 ### Requirement: Logs are kept centrally
 Logs of every service SHALL be searchable in CloudWatch for a set period, 14 days in `dev` and 90 days in `prod`. They SHALL NOT contain secret values.
 

@@ -216,7 +216,7 @@ Administrators are members of the Cognito group `admin`: see [Admin panel](../..
 - **Elastic IPs:** `prod` needs 9 and `dev` uses 4, but an account starts with a limit of 5. Ask for more under Service Quotas → Amazon EC2.
 - **Email:** ask AWS to take Amazon SES out of its sandbox. Until then it only sends to verified addresses.
 - **Cost:** `prod` costs several times as much as `dev`. The estimate is in the change `aws-two-vpc-infrastructure`, task 6.4.
-- **DNS:** `prod` starts without public names, so that it can be tested first. When it should go live, set `publish_dns = true` in its `terraform.tfvars` and apply the platform again.
+- **DNS:** `prod` starts without public names, so that it can be tested first. When it should go live, set `publish_dns = true` in its `terraform.tfvars`, and apply the platform and then the services. Sign-in then moves from Cognito's address to `auth.<domain>`, so everyone has to sign in again.
 - **Paid plans:** fill in the `polar` secret, then set `billing_enabled = true` in the platform's `terraform.tfvars`, and apply the platform and then the services.
 
 ## Delete an environment

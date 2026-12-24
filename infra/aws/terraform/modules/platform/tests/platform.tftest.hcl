@@ -78,7 +78,7 @@ mock_provider "aws" {
   mock_resource "aws_acm_certificate" {
     defaults = {
       arn                       = "arn:aws:acm:us-east-1:123456789012:certificate/1"
-      domain_validation_options = [for name in ["", "www.", "app.", "admin.", "api.", "images."] : { domain_name = "${name}example.com", resource_record_name = "_${name}example.com", resource_record_type = "CNAME", resource_record_value = "_x" }]
+      domain_validation_options = [for name in ["", "www.", "app.", "admin.", "api.", "images.", "auth."] : { domain_name = "${name}example.com", resource_record_name = "_${name}example.com", resource_record_type = "CNAME", resource_record_value = "_x" }]
     }
   }
   mock_resource "aws_acm_certificate_validation" {
@@ -306,6 +306,30 @@ run "highly_available" {
   assert {
     condition     = length(module.backend.public_uses.nat_gateways) == 3 && length(aws_rds_cluster_instance.this) == 2 && aws_rds_cluster.this.deletion_protection && length(aws_eip.router) == 3
     error_message = "Replicas, NAT gateways or protection are missing."
+  }
+}
+
+run "sign_in_has_its_own_address" {
+  command = plan
+  assert {
+    condition     = local.cognito_login == "https://auth.example.com" && length(aws_route53_record.sign_in) == 1
+    error_message = "People must sign in at the environment's own domain."
+  }
+  assert {
+    condition     = toset(keys(aws_cognito_managed_login_branding.app)) == toset(keys(aws_cognito_user_pool_client.app))
+    error_message = "An app without a style has no sign-in page."
+  }
+}
+
+# Cognito refuses its own address while the domain has no public record.
+run "sign_in_before_going_live" {
+  command = plan
+  variables {
+    publish_dns = false
+  }
+  assert {
+    condition     = local.cognito_login == "https://shortas-test-123456789012.auth.us-east-1.amazoncognito.com" && length(aws_cognito_user_pool_domain.own) == 0
+    error_message = "Before the domain is public, sign-in must use Cognito's address."
   }
 }
 

@@ -84,6 +84,20 @@ All go to one SNS topic per environment. "Reader behind" uses lag, not Kinesis's
 
 AWS launches with the same Safe Browsing lookup service as the other environments. Moving to Google Web Risk is deferred by the maintainer and will be its own change. Google limits the Safe Browsing API to non-commercial use, so the runbook lists this as a known follow-up; it does not block go-live. Route Verifier only needs a lookup address, so the later move replaces one container.
 
+### 9. Capacity
+
+`prod` must handle 2,000 clicks per second on average, about 5 billion a month, and 40,000 at peak. The current setup does not:
+
+| Part | Today | Why it is not enough |
+|---|---|---|
+| Click Tracker | one task, one thread | Browser detection alone manages about 2,400 clicks per second on a full core of a development computer, measured 2026-12-24. An AWS vCPU is slower. Sessions are looked up one after another. |
+| Kinesis | on demand, starting at 4 MB/s | It grows to double its earlier peak. A sudden twentyfold rise is refused for minutes. |
+| Click Router | up to 20 tasks | Not measured. Each task keeps 20,000 clicks while Kinesis refuses them and then drops new ones: 10 seconds at 2,000 per second and task. |
+| Click Aggregator | one task | Not measured. |
+| ClickHouse | one instance, 500 GB for 30 days | Not measured. 5 billion rows a month probably need more disk. |
+
+Redirects and accepting clicks must keep up with the peak. Statistics may fall behind and catch up, because Kinesis keeps clicks for 7 days. This is a proposal until task 8.1 confirms it: the alternative is to size the readers and ClickHouse for the peak as well.
+
 ## Risks / Trade-offs
 
 - [A release fails halfway, leaving mixed versions] → Services must accept their neighbors' previous version, which rolling updates already require. The runbook releases the previous commit.

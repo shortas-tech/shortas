@@ -133,7 +133,7 @@ resource "aws_cloudfront_distribution" "images" {
 # ── Certificate and names ────────────────────────────────────────────────
 
 locals {
-  hosts = ["www", "app", "admin", "api", "images"]
+  hosts = ["www", "app", "admin", "api", "images", "auth"]
 }
 
 resource "aws_acm_certificate" "this" {

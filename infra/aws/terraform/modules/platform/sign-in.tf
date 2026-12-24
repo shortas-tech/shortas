@@ -13,7 +13,14 @@ variable "threat_protection" {
 
 locals {
   cognito_issuer = "https://cognito-idp.${local.region}.amazonaws.com/${aws_cognito_user_pool.this.id}"
-  cognito_login  = "https://${aws_cognito_user_pool_domain.this.domain}.auth.${local.region}.amazoncognito.com"
+  # Cognito accepts an own address only once the domain itself has a public
+  # record. Until then, `prod` signs in at Cognito's address. Not read from the
+  # resource, which needs the sites, which need this address.
+  sign_in_host = "auth.${var.domain}"
+  cognito_login = (
+    var.publish_dns ? "https://${local.sign_in_host}" :
+    "https://${aws_cognito_user_pool_domain.this.domain}.auth.${local.region}.amazoncognito.com"
+  )
 
   # Where each app is, and the path it returns to after signing out.
   sign_in_apps = {
@@ -62,8 +69,38 @@ resource "aws_cognito_user_pool" "this" {
 }
 
 resource "aws_cognito_user_pool_domain" "this" {
-  domain       = "${local.prefix}-${local.account}"
-  user_pool_id = aws_cognito_user_pool.this.id
+  domain                = "${local.prefix}-${local.account}"
+  user_pool_id          = aws_cognito_user_pool.this.id
+  managed_login_version = 2 # the pages that can be branded
+}
+
+resource "aws_cognito_user_pool_domain" "own" {
+  count                 = var.publish_dns ? 1 : 0
+  domain                = local.sign_in_host
+  user_pool_id          = aws_cognito_user_pool.this.id
+  certificate_arn       = aws_acm_certificate_validation.this.certificate_arn
+  managed_login_version = 2
+  depends_on            = [aws_route53_record.public]
+}
+
+resource "aws_route53_record" "sign_in" {
+  count   = var.publish_dns ? 1 : 0
+  zone_id = var.zone_id
+  name    = local.sign_in_host
+  type    = "A"
+  alias {
+    name                   = aws_cognito_user_pool_domain.own[0].cloudfront_distribution
+    zone_id                = aws_cognito_user_pool_domain.own[0].cloudfront_distribution_zone_id
+    evaluate_target_health = false
+  }
+}
+
+# An app without a style has no sign-in page at all.
+resource "aws_cognito_managed_login_branding" "app" {
+  for_each                    = aws_cognito_user_pool_client.app
+  user_pool_id                = aws_cognito_user_pool.this.id
+  client_id                   = each.value.id
+  use_cognito_provided_values = true
 }
 
 # One client per app, so that administrator sessions are apart. Who is an
