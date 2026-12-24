@@ -1,5 +1,6 @@
 # What the environments need before they can be created: the bucket for
-# Terraform's own state, and a role that exists once per AWS account. Applied
+# Terraform's own state, the domains' DNS zones, and a role that exists once
+# per AWS account. Applied
 # once per account, by hand. Its own small state stays on the operator's
 # machine: see the README.
 
@@ -22,6 +23,11 @@ variable "create_opensearch_role" {
   description = "Create the service-linked role OpenSearch needs to join a VPC. Turn off if the account has it already."
   type        = bool
   default     = true
+}
+
+variable "domains" {
+  description = "Domains of the environments, such as dev.example.com. Each gets a DNS zone, whose name servers must be entered where the parent domain is managed."
+  type        = set(string)
 }
 
 provider "aws" {
@@ -85,6 +91,20 @@ resource "aws_s3_bucket_policy" "state" {
 resource "aws_iam_service_linked_role" "opensearch" {
   count            = var.create_opensearch_role ? 1 : 0
   aws_service_name = "opensearchservice.amazonaws.com"
+}
+
+resource "aws_route53_zone" "environment" {
+  for_each = var.domains
+  name     = each.key
+  # A new zone gets other name servers, which would have to be entered again.
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+output "zones" {
+  description = "Zone IDs for the environments, and the name servers to enter at the parent domain."
+  value       = { for domain, zone in aws_route53_zone.environment : domain => { zone_id = zone.zone_id, name_servers = zone.name_servers } }
 }
 
 output "state_bucket" {

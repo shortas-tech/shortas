@@ -54,7 +54,7 @@ Every allowed connection is listed in [`modules/platform/connections.tf`](module
 
 | Directory | Contents |
 |---|---|
-| `bootstrap` | The bucket for Terraform's state. Once per AWS account. |
+| `bootstrap` | The bucket for Terraform's state and the domains' DNS zones. Once per AWS account. |
 | `environments/<env>/platform` | Networks, stores, load balancers, sites, roles and secrets |
 | `environments/<env>/services` | ECS services. A release changes only these. |
 | `modules/platform`, `modules/services` | What both environments share. The environments hold only values. |
@@ -63,15 +63,17 @@ Every allowed connection is listed in [`modules/platform/connections.tf`](module
 
 ## Create an environment
 
-You need Terraform 1.11 or later, the AWS CLI with credentials, and a Route 53 hosted zone for the domain.
+You need Terraform 1.11 or later, the AWS CLI with credentials, and a domain whose DNS you can change.
 
-1. Create the state bucket, once per account. Keep `bootstrap/terraform.tfstate` somewhere safe.
+1. Create the state bucket and the DNS zones, once per account. List the environments' domains in `bootstrap/terraform.tfvars`. Keep `bootstrap/terraform.tfstate` somewhere safe.
 
    ```bash
    cd bootstrap && terraform init && terraform apply
    ```
 
    If the account already has the OpenSearch service-linked role, add `-var create_opensearch_role=false`.
+
+   Then enter each zone's name servers, from the `zones` output, as NS records at the provider that manages the parent domain. The next step waits for this: AWS issues no certificate before the domain resolves.
 
 2. Create the platform. It takes about 40 minutes.
 

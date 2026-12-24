@@ -1,0 +1,1 @@
+domains = ["dev.shortas.com"]
