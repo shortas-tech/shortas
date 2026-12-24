@@ -515,6 +515,7 @@ const RoutesPage: React.FC = () => {
                 </div>
                 {qrUrl ? (
                   <QRCodeDesigner
+                    key={qrDesignerRoute.id}
                     url={qrUrl}
                     routeId={qrDesignerRoute.id}
                     ownerId={qrDesignerRoute.properties?.ownerId}

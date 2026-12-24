@@ -3,7 +3,7 @@ import QRCodeStyling, { type DotType, type Options } from 'qr-code-styling';
 import { Download, Save, Loader2 } from 'lucide-react';
 import { useAlert } from '../contexts/AlertContext';
 import { apiService, QrCodeSettingsDto } from '../services/api';
-import { getRouteImagesBaseUrl } from '../config/runtimeEnv';
+import { fetchImageUrl, LOGO_EXTENSIONS, publicUrl, resizeSvg, toImageUrl, uploadFile } from '../utils/qrImage';
 import './QRCodeDesigner.css';
 
 const DOT_STYLES: { value: DotType; label: string }[] = [
@@ -28,6 +28,14 @@ const PRESET_COLORS = [
 
 const DEFAULT_DATA = 'https://example.com';
 
+/**
+ * The code is always drawn at this size, and the chosen size is set on the
+ * file. The library rounds modules to whole pixels, so drawing at the chosen
+ * size would change the margin with every step of the slider.
+ */
+const DRAWING_SIZE = 1024;
+const LOGO_MARGIN = 15;
+
 interface QRCodeDesignerProps {
   /** When set, QR content is this URL and the content input is read-only */
   url?: string;
@@ -50,16 +58,22 @@ const QRCodeDesigner: React.FC<QRCodeDesignerProps> = ({ url, routeId, ownerId, 
   const [fgColor, setFgColor] = useState('#000000');
   const [bgColor, setBgColor] = useState('#ffffff');
   const [size, setSize] = useState(280);
+  /** The logo in the preview: an object URL of an image known to load. */
   const [centerImage, setCenterImage] = useState<string | undefined>(undefined);
+  /** The logo of the saved settings, by its stored address. */
+  const [savedLogoUrl, setSavedLogoUrl] = useState<string | undefined>(undefined);
+  const [savedLogoFailed, setSavedLogoFailed] = useState(false);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [logoChanged, setLogoChanged] = useState(false);
+  // Counts the logos asked for, so that only the last one is shown.
+  const logoRequest = useRef(0);
 
   const buildOptions = useCallback(
     (): Partial<Options> => ({
-      width: size,
-      height: size,
+      width: DRAWING_SIZE,
+      height: DRAWING_SIZE,
       type: 'svg',
       data: effectiveData || ' ',
       dotsOptions: { color: fgColor, type: dotStyle },
@@ -69,68 +83,73 @@ const QRCodeDesigner: React.FC<QRCodeDesignerProps> = ({ url, routeId, ownerId, 
       qrOptions: { errorCorrectionLevel: centerImage ? 'H' : 'M' },
       image: centerImage,
       imageOptions: centerImage
-        ? { hideBackgroundDots: true, imageSize: 0.4, margin: 4 }
+        ? { hideBackgroundDots: true, imageSize: 0.4, margin: LOGO_MARGIN }
         : { hideBackgroundDots: false, imageSize: 0, margin: 0 },
     }),
-    [effectiveData, dotStyle, fgColor, bgColor, size, centerImage]
+    [effectiveData, dotStyle, fgColor, bgColor, centerImage]
   );
 
   // Load settings when routeId changes
   useEffect(() => {
     if (!routeId) return;
 
-    setIsLoading(true);
-    apiService.routes.qr.getSettings(routeId)
-      .then((settings: QrCodeSettingsDto) => {
-        if (settings.dotStyle) setDotStyle(settings.dotStyle as DotType);
-        if (settings.fgColor) setFgColor(settings.fgColor);
-        if (settings.bgColor) setBgColor(settings.bgColor);
-        if (settings.size) setSize(settings.size);
-        if (settings.centerImageUrl) {
-          setCenterImage(settings.centerImageUrl);
+    let current = true;
+    const load = async () => {
+      setIsLoading(true);
+      const settings = await apiService.routes.qr.getSettings(routeId).catch(() => null);
+      if (!current) return;
+      // Without saved settings the defaults stay.
+      if (settings?.dotStyle) setDotStyle(settings.dotStyle as DotType);
+      if (settings?.fgColor) setFgColor(settings.fgColor);
+      if (settings?.bgColor) setBgColor(settings.bgColor);
+      if (settings?.size) setSize(settings.size);
+      if (settings?.centerImageUrl) {
+        setSavedLogoUrl(settings.centerImageUrl);
+        try {
+          const image = await fetchImageUrl(settings.centerImageUrl);
+          if (!current) {
+            URL.revokeObjectURL(image);
+            return;
+          }
+          setCenterImage(image);
+        } catch (err) {
+          if (!current) return;
+          console.error('Failed to load the QR logo:', err);
+          setSavedLogoFailed(true);
         }
-      })
-      .catch(() => {
-        // Use defaults if no settings found
-      })
-      .finally(() => {
-        setIsLoading(false);
-      });
+      }
+      setIsLoading(false);
+    };
+    load();
+    return () => { current = false; };
   }, [routeId]);
+
+  /** What the preview shows, at the chosen size. */
+  const exportSvg = useCallback(async (): Promise<Blob> => {
+    const drawing = await qrRef.current?.getRawData('svg');
+    if (!drawing) throw new Error('There is no QR code to export');
+    return resizeSvg(drawing as Blob, size);
+  }, [size]);
 
   // Save handler
   const handleSave = useCallback(async () => {
-    if (!routeId || !qrRef.current) return;
+    if (!routeId) return;
 
     setIsSaving(true);
     try {
+      const svg = await exportSvg();
+
       // 1. Upload logo if changed
-      let centerImageUrl = centerImage;
+      let centerImageUrl = savedLogoUrl;
       if (logoChanged && imageFile) {
-        const logoUploadResponse = await apiService.routes.qr.getLogoUploadUrl(routeId, imageFile.type);
-        await fetch(logoUploadResponse.url, {
-          method: 'PUT',
-          body: imageFile,
-          headers: {
-            'Content-Type': imageFile.type,
-          },
-        });
-        // Construct the public URL for the logo
-        centerImageUrl = `${getRouteImagesBaseUrl()}/route-images/${logoUploadResponse.key}`;
+        const logoUpload = await apiService.routes.qr.getLogoUploadUrl(routeId, LOGO_EXTENSIONS[imageFile.type]);
+        await uploadFile(logoUpload.url, imageFile, imageFile.type);
+        centerImageUrl = publicUrl(logoUpload.url);
       }
 
       // 2. Upload QR SVG
-      const svgBlob = await qrRef.current.getRawData('svg');
-      if (svgBlob) {
-        const uploadResponse = await apiService.routes.qr.getUploadUrl(routeId);
-        await fetch(uploadResponse.url, {
-          method: 'PUT',
-          body: svgBlob,
-          headers: {
-            'Content-Type': 'image/svg+xml',
-          },
-        });
-      }
+      const upload = await apiService.routes.qr.getUploadUrl(routeId);
+      await uploadFile(upload.url, svg, 'image/svg+xml');
 
       // 3. Save settings
       const settings: QrCodeSettingsDto = {
@@ -142,6 +161,7 @@ const QRCodeDesigner: React.FC<QRCodeDesignerProps> = ({ url, routeId, ownerId, 
       };
       await apiService.routes.qr.updateSettings(routeId, settings);
 
+      setSavedLogoUrl(centerImageUrl);
       setLogoChanged(false);
       showToast('QR code settings saved successfully', 'success');
     } catch (err) {
@@ -150,7 +170,7 @@ const QRCodeDesigner: React.FC<QRCodeDesignerProps> = ({ url, routeId, ownerId, 
     } finally {
       setIsSaving(false);
     }
-  }, [routeId, dotStyle, fgColor, bgColor, size, centerImage, imageFile, logoChanged, showToast]);
+  }, [routeId, exportSvg, dotStyle, fgColor, bgColor, size, savedLogoUrl, imageFile, logoChanged, showToast]);
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -163,36 +183,60 @@ const QRCodeDesigner: React.FC<QRCodeDesignerProps> = ({ url, routeId, ownerId, 
     }
   }, [buildOptions]);
 
+  // Frees the logo when another replaces it, and when the designer closes.
   useEffect(() => {
     return () => {
-      if (centerImage && centerImage.startsWith('blob:')) URL.revokeObjectURL(centerImage);
+      if (centerImage) URL.revokeObjectURL(centerImage);
     };
   }, [centerImage]);
 
-  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  useEffect(() => () => { logoRequest.current += 1; }, []);
+
+  const handleImageChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
-    if (!file.type.startsWith('image/')) {
-      showToast('Please select an image file (PNG, JPG, SVG, etc.).', 'warning');
+    if (!LOGO_EXTENSIONS[file.type]) {
+      showToast('Please select a PNG, JPG, GIF, WebP or SVG image.', 'warning');
       return;
     }
-    if (centerImage && centerImage.startsWith('blob:')) URL.revokeObjectURL(centerImage);
-    setImageFile(file);
-    setCenterImage(URL.createObjectURL(file));
-    setLogoChanged(true);
-    e.target.value = '';
+    const request = ++logoRequest.current;
+    try {
+      const image = await toImageUrl(file);
+      if (request !== logoRequest.current) {
+        URL.revokeObjectURL(image);
+        return;
+      }
+      setImageFile(file);
+      setCenterImage(image);
+      setSavedLogoFailed(false);
+      setLogoChanged(true);
+    } catch {
+      if (request === logoRequest.current) showToast('This image cannot be read. Please choose another one.', 'warning');
+    }
   };
 
   const clearImage = () => {
-    if (centerImage && centerImage.startsWith('blob:')) URL.revokeObjectURL(centerImage);
+    logoRequest.current += 1;
     setCenterImage(undefined);
     setImageFile(null);
+    setSavedLogoUrl(undefined);
+    setSavedLogoFailed(false);
     setLogoChanged(true);
   };
 
   const handleDownload = async () => {
-    if (!qrRef.current) return;
-    await qrRef.current.download({ name: 'qrcode', extension: 'svg' });
+    try {
+      const url = URL.createObjectURL(await exportSvg());
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'qrcode.svg';
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error('Failed to download the QR code:', err);
+      showToast('Failed to download the QR code', 'error');
+    }
   };
 
   return (
@@ -294,25 +338,30 @@ const QRCodeDesigner: React.FC<QRCodeDesignerProps> = ({ url, routeId, ownerId, 
           <span className="field-label">Center image (logo)</span>
           <div className="qr-image-actions">
             <label className="btn btn-outline qr-file-btn">
-              <input type="file" accept="image/*" className="qr-file-input" onChange={handleImageChange} />
+              <input type="file" accept={Object.keys(LOGO_EXTENSIONS).join(',')} className="qr-file-input" onChange={handleImageChange} disabled={isLoading || isSaving} />
               Choose image
             </label>
-            {centerImage && (
-              <button type="button" className="btn btn-outline" onClick={clearImage}>
+            {(centerImage || savedLogoFailed) && (
+              <button type="button" className="btn btn-outline" onClick={clearImage} disabled={isSaving}>
                 Remove
               </button>
             )}
             {imageFile && <span className="field-hint">{imageFile.name}</span>}
           </div>
+          {savedLogoFailed && (
+            <p className="field-error" role="alert">
+              The saved logo could not be loaded. To save, choose another image or remove the logo.
+            </p>
+          )}
         </div>
 
         <div className="qr-actions">
-          <button type="button" className="btn btn-primary" onClick={handleDownload}>
+          <button type="button" className="btn btn-primary" onClick={handleDownload} disabled={isLoading}>
             <Download size={16} aria-hidden="true" />
             Download SVG
           </button>
           {routeId && (
-            <button type="button" className="btn btn-outline" onClick={handleSave} disabled={isSaving}>
+            <button type="button" className="btn btn-outline" onClick={handleSave} disabled={isSaving || isLoading || savedLogoFailed}>
               {isSaving ? <Loader2 size={16} className="icon-spin" aria-hidden="true" /> : <Save size={16} aria-hidden="true" />}
               {isSaving ? 'Saving...' : 'Save'}
             </button>

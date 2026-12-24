@@ -7,12 +7,10 @@
   color: var(--text-muted);
 }
 
-.tr-table .tr-domain {
-  color: var(--text-secondary);
-}
-
 .tr-name .ledger-name {
   display: block;
+  overflow: visible;
+  white-space: normal;
   line-height: 1.25rem;
 }
 
@@ -87,19 +85,15 @@
 
   .tr-table .tr-name {
     order: 2;
-    flex: 1;
+    /* Leaves room for the clicks only, so the other figures start a new line. */
+    flex: 1 1 calc(100% - 6rem);
     min-width: 0;
   }
 
   .tr-table .tr-clicks { order: 3; }
 
-  .tr-table .tr-domain {
-    order: 4;
-    flex-basis: 100%;
-  }
-
   .tr-table .tr-more {
-    order: 5;
+    order: 4;
     font-size: 0.75rem;
     color: var(--text-muted);
   }

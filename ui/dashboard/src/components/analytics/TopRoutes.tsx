@@ -2,6 +2,8 @@ import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
 import { RoutePerformanceDto } from '../../services/api';
+import { routeAddress } from '../../utils/routeAddress';
+import Address from '../Address';
 import LedgerSection from '../LedgerSection';
 import './TopRoutes.css';
 
@@ -19,7 +21,7 @@ const COLUMNS: [SortKey, string][] = [
 const SHOWN = 5;
 
 /**
- * The best routes by any figure. On phones each row is a name with its
+ * The best routes by any figure. On phones each row is an address with its
  * clicks, and the other figures below; a list chooses the order instead of
  * the column headings. The roles keep it a table when CSS lays it out so.
  */
@@ -59,7 +61,6 @@ const TopRoutes: React.FC<{ routes: RoutePerformanceDto[] }> = ({ routes }) => {
             <thead>
               <tr role="row">
                 <th role="columnheader">#</th>
-                <th role="columnheader">Domain</th>
                 <th role="columnheader">Route</th>
                 {COLUMNS.map(([key, label]) => {
                   const active = sort.key === key;
@@ -86,13 +87,18 @@ const TopRoutes: React.FC<{ routes: RoutePerformanceDto[] }> = ({ routes }) => {
               </tr>
             </thead>
             <tbody>
-              {top.map((route, index) => (
+              {top.map((route, index) => {
+                const address = routeAddress(route.route_domain_name, route.route_name);
+                return (
                 <tr key={route.route_id} role="row">
                   <td role="cell" className="tr-rank">{index + 1}</td>
-                  <td role="cell" className="tr-domain address">{route.route_domain_name ?? '—'}</td>
                   <td role="cell" className="tr-name">
-                    <Link className="ledger-name" to={`/routes/${encodeURIComponent(route.route_id)}`}>
-                      {route.route_name ?? '—'}
+                    <Link
+                      className="ledger-name"
+                      to={`/routes/${encodeURIComponent(route.route_id)}`}
+                      aria-label={address.full || undefined}
+                    >
+                      <Address address={address} />
                     </Link>
                   </td>
                   <td role="cell" className="num tr-clicks">
@@ -107,7 +113,8 @@ const TopRoutes: React.FC<{ routes: RoutePerformanceDto[] }> = ({ routes }) => {
                     </td>
                   ))}
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>

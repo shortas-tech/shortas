@@ -1,11 +1,11 @@
 /**
- * ISO 3166-1 alpha-2 code to display name (for Top Countries chart/list).
- * Pipeline returns ISO codes; we show full names in the UI.
+ * ISO 3166-1 alpha-2 code to display name, where we choose the name. The world
+ * map finds its shapes by these names. Other codes get the browser's name.
  */
 const ISO_TO_DISPLAY_NAME: Record<string, string> = {
   ad: 'Andorra', ae: 'United Arab Emirates', af: 'Afghanistan', al: 'Albania', am: 'Armenia', ao: 'Angola',
   aq: 'Antarctica', ar: 'Argentina', at: 'Austria', au: 'Australia', az: 'Azerbaijan', ba: 'Bosnia and Herzegovina',
-  bd: 'Bangladesh', be: 'Belgium', bf: 'Burkina Faso', bg: 'Bulgaria', bh: 'Bhutan', bi: 'Burundi', bj: 'Benin',
+  bd: 'Bangladesh', be: 'Belgium', bf: 'Burkina Faso', bg: 'Bulgaria', bh: 'Bahrain', bi: 'Burundi', bj: 'Benin',
   bn: 'Brunei', bo: 'Bolivia', br: 'Brazil', bs: 'Bahamas', bt: 'Bhutan', bw: 'Botswana', by: 'Belarus',
   bz: 'Belize', ca: 'Canada', cd: 'Democratic Republic of the Congo', cf: 'Central African Republic', cg: 'Congo',
   ch: 'Switzerland', ci: "Côte d'Ivoire", cl: 'Chile', cm: 'Cameroon', cn: 'China', co: 'Colombia', cr: 'Costa Rica',
@@ -13,12 +13,12 @@ const ISO_TO_DISPLAY_NAME: Record<string, string> = {
   ec: 'Ecuador', ee: 'Estonia', eg: 'Egypt', eh: 'Western Sahara', er: 'Eritrea', es: 'Spain', et: 'Ethiopia',
   fi: 'Finland', fj: 'Fiji', fr: 'France', ga: 'Gabon', gb: 'United Kingdom', ge: 'Georgia', gh: 'Ghana',
   gm: 'Gambia', gn: 'Guinea', gq: 'Equatorial Guinea', gr: 'Greece', gt: 'Guatemala', gw: 'Guinea-Bissau',
-  gy: 'Guyana', hn: 'Honduras', hr: 'Croatia', ht: 'Haiti', hu: 'Hungary', id: 'Indonesia', ie: 'Ireland',
+  gy: 'Guyana', hk: 'Hong Kong', hn: 'Honduras', hr: 'Croatia', ht: 'Haiti', hu: 'Hungary', id: 'Indonesia', ie: 'Ireland',
   il: 'Israel', in: 'India', iq: 'Iraq', ir: 'Iran', is: 'Iceland', it: 'Italy', jm: 'Jamaica', jo: 'Jordan',
   jp: 'Japan', ke: 'Kenya', kg: 'Kyrgyzstan', kh: 'Cambodia', kp: 'North Korea', kr: 'South Korea',
   kw: 'Kuwait', kz: 'Kazakhstan', la: 'Laos', lb: 'Lebanon', lk: 'Sri Lanka', lr: 'Liberia', ls: 'Lesotho',
   lt: 'Lithuania', lu: 'Luxembourg', lv: 'Latvia', ly: 'Libya', ma: 'Morocco', md: 'Moldova', me: 'Montenegro',
-  mg: 'Madagascar', mk: 'North Macedonia', ml: 'Mali', mm: 'Myanmar', mn: 'Mongolia', mr: 'Mauritania', mt: 'Malta',
+  mg: 'Madagascar', mk: 'North Macedonia', ml: 'Mali', mm: 'Myanmar', mn: 'Mongolia', mo: 'Macao', mr: 'Mauritania', mt: 'Malta',
   mw: 'Malawi', mx: 'Mexico', my: 'Malaysia', mz: 'Mozambique', na: 'Namibia', ne: 'Niger', ng: 'Nigeria',
   ni: 'Nicaragua', nl: 'Netherlands', no: 'Norway', np: 'Nepal', nz: 'New Zealand', om: 'Oman', pa: 'Panama',
   pe: 'Peru', pg: 'Papua New Guinea', ph: 'Philippines', pk: 'Pakistan', pl: 'Poland', pt: 'Portugal',
@@ -31,6 +31,17 @@ const ISO_TO_DISPLAY_NAME: Record<string, string> = {
   vu: 'Vanuatu', ye: 'Yemen', za: 'South Africa', zm: 'Zambia', zw: 'Zimbabwe',
 };
 
+/** The browser's English name for a code, or undefined when it has none. */
+function browserCountryName(code: string): string | undefined {
+  // "ZZ" is the code for an unknown region, which the browser names as one.
+  if (code === 'ZZ' || typeof Intl.DisplayNames !== 'function') return undefined;
+  try {
+    return new Intl.DisplayNames(['en'], { type: 'region', fallback: 'none' }).of(code);
+  } catch {
+    return undefined; // Not a region code, for example "1x".
+  }
+}
+
 /**
  * Returns display name for a country. If the value is a 2-letter ISO code, returns the full name; otherwise returns the input.
  */
@@ -38,9 +49,19 @@ export function getCountryDisplayName(isoOrName: string): string {
   if (!isoOrName || typeof isoOrName !== 'string') return isoOrName || '';
   const trimmed = isoOrName.trim();
   if (trimmed.length === 2) {
-    return ISO_TO_DISPLAY_NAME[trimmed.toLowerCase()] ?? trimmed.toUpperCase();
+    const code = trimmed.toUpperCase();
+    return ISO_TO_DISPLAY_NAME[trimmed.toLowerCase()] ?? browserCountryName(code) ?? code;
   }
   return trimmed;
+}
+
+const isKnown = (value?: string | null): value is string =>
+  !!value && value.trim() !== '' && value.trim().toLowerCase() !== 'unknown';
+
+/** A click's place as shown: "Germany, Berlin", or the country alone when the city is not known. */
+export function placeLabel(country?: string | null, location?: string | null): string {
+  const name = isKnown(country) ? getCountryDisplayName(country) : 'Unknown';
+  return isKnown(location) ? `${name}, ${location.trim()}` : name;
 }
 
 // --- Topology keys (world-110m / Natural Earth) for map matching ---
@@ -69,7 +90,7 @@ const API_TO_TOPOLOGY: Record<string, string> = {
 const ISO_TO_TOPOLOGY: Record<string, string> = {
   ad: 'andorra', ae: 'united arab emirates', af: 'afghanistan', al: 'albania', am: 'armenia', ao: 'angola',
   aq: 'antarctica', ar: 'argentina', at: 'austria', au: 'australia', az: 'azerbaijan', ba: 'bosnia and herz.',
-  bd: 'bangladesh', be: 'belgium', bf: 'burkina faso', bg: 'bulgaria', bh: 'bhutan', bi: 'burundi', bj: 'benin',
+  bd: 'bangladesh', be: 'belgium', bf: 'burkina faso', bg: 'bulgaria', bi: 'burundi', bj: 'benin',
   bn: 'brunei', bo: 'bolivia', br: 'brazil', bs: 'bahamas', bt: 'bhutan', bw: 'botswana', by: 'belarus',
   bz: 'belize', ca: 'canada', cd: 'dem. rep. congo', cf: 'central african rep.', cg: 'congo', ch: 'switzerland',
   ci: "côte d'ivoire", cl: 'chile', cm: 'cameroon', cn: 'china', co: 'colombia', cr: 'costa rica', cu: 'cuba',
@@ -108,7 +129,7 @@ export function getCountryTopologyKey(isoOrName: string): string {
   if (!isoOrName || typeof isoOrName !== 'string') return '';
   const trimmed = isoOrName.trim();
   if (trimmed.length === 2) {
-    return ISO_TO_TOPOLOGY[trimmed.toLowerCase()] ?? trimmed.toLowerCase();
+    return ISO_TO_TOPOLOGY[trimmed.toLowerCase()] ?? normalizeTopologyKey(getCountryDisplayName(trimmed));
   }
   return normalizeTopologyKey(trimmed);
 }
