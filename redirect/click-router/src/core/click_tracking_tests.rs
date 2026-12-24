@@ -127,7 +127,7 @@ impl Setup {
             if self.geo_ip {
                 LocationDetectorType::GeoIP(GeoIPLocationDetector::new(&GeoIP {
                     mmdb: "../data/geo-ip/GeoLite2-Country.mmdb".into(),
-                }))
+                }).unwrap())
             } else {
                 LocationDetectorType::None()
             },
