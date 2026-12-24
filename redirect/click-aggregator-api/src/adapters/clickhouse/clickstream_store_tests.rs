@@ -31,6 +31,9 @@ struct Clicks<'a> {
     route: &'a str,
     /// SQL for the IP of click `number`, e.g. `'10.0.0.1'` or `toString(number)`
     ip: &'a str,
+    country: &'a str,
+    /// SQL for the city of click `number`
+    city: &'a str,
     is_bot: bool,
     dest: &'a str,
     browser: (&'a str, &'a str),
@@ -49,6 +52,8 @@ impl Default for Clicks<'_> {
             days_ago: 3,
             route: "r1",
             ip: "'10.0.0.1'",
+            country: "DE",
+            city: "'Berlin'",
             is_bot: false,
             dest: "https://a.example",
             browser: ("Chrome", "120"),
@@ -115,11 +120,12 @@ impl Db {
                 referrer_host, in_app, variant)
              SELECT toString(generateUUIDv4()), 'owner', 'creator', {{route:String}}, {{ws:String}},
                 toDateTime64({{day:String}}, 3, 'UTC') + toIntervalHour({{hour:UInt32}}) + toIntervalMillisecond(number),
-                {{dest:String}}, {ip}, 'EU', 'DE', 'Berlin', 'iOS', '17', {{browser:String}}, {{version:String}},
+                {{dest:String}}, {ip}, 'EU', {{country:String}}, {city}, 'iOS', '17', {{browser:String}}, {{version:String}},
                 'Apple', 'iPhone', 'iPhone', toDateTime64(0, 3), 0, 0, {{bot:UInt8}}, 0,
                 {{referrer:String}}, {{in_app:String}}, {{variant:String}}
              FROM numbers({{n:UInt64}})",
-            ip = c.ip
+            ip = c.ip,
+            city = c.city
         );
         self.run(
             &sql,
@@ -128,6 +134,7 @@ impl Db {
                 ("ws", workspace.into()),
                 ("day", day(c.days_ago).to_string()),
                 ("dest", c.dest.into()),
+                ("country", c.country.into()),
                 ("browser", c.browser.0.into()),
                 ("version", c.browser.1.into()),
                 ("bot", u8::from(c.is_bot).to_string()),
@@ -216,6 +223,48 @@ async fn one_visitor_over_twenty_batches_is_one_unique_ip() {
         assert_eq!((daily.len(), daily[0].total_clicks, daily[0].unique_ips), (1, 20, 1));
         db.merge().await;
     }
+}
+
+/// Spec: Country statistics ignore cities — several cities in one country.
+#[tokio::test]
+#[ignore]
+async fn cities_of_a_country_are_counted_as_one_country() {
+    let db = Db::new();
+    for (n, country, city) in [(30, "DE", "'Berlin'"), (12, "DE", "'Munich'"), (8, "DE", "'_unknown'"), (40, "FR", "'Paris'")] {
+        db.clicks(Clicks { n, country, city, ..Default::default() }).await;
+    }
+    for _ in 0..2 {
+        let geo = db.store.get_geographic_stats(None, db.ws(), Some("r1"), None, None).await.unwrap();
+        let rows: Vec<_> = geo.iter().map(|g| (g.country.as_str(), g.location.as_deref(), g.total_clicks)).collect();
+        assert_eq!(rows, [("DE", Some("_unknown"), 50), ("FR", Some("_unknown"), 40)]);
+        db.merge().await;
+    }
+    let raw = db.run("SELECT DISTINCT location FROM click_stream WHERE workspace_id = {ws:String} ORDER BY location", &[("ws", db.workspace.clone())]).await;
+    assert_eq!(raw, "Berlin\nMunich\nParis\n_unknown\n", "raw clicks keep their cities");
+}
+
+/// Spec: Country statistics ignore cities — many cities.
+#[tokio::test]
+#[ignore]
+async fn many_cities_do_not_hide_a_small_country() {
+    let db = Db::new();
+    db.clicks(Clicks { n: 1_500, city: "concat('City ', toString(number % 150))", ..Default::default() }).await;
+    db.clicks(Clicks { n: 5, country: "PT", city: "'_unknown'", ..Default::default() }).await;
+    let geo = db.store.get_geographic_stats(None, db.ws(), None, None, None).await.unwrap();
+    let rows: Vec<_> = geo.iter().map(|g| (g.country.as_str(), g.total_clicks)).collect();
+    assert_eq!(rows, [("DE", 1_500), ("PT", 5)]);
+}
+
+/// Spec: Country statistics ignore cities — visitor seen in two cities.
+#[tokio::test]
+#[ignore]
+async fn a_visitor_in_two_cities_is_one_unique_ip() {
+    let db = Db::new();
+    for city in ["'Berlin'", "'Munich'"] {
+        db.clicks(Clicks { city, ..Default::default() }).await;
+    }
+    let geo = db.store.get_geographic_stats(None, db.ws(), None, None, None).await.unwrap();
+    assert_eq!((geo.len(), geo[0].total_clicks, geo[0].unique_ips), (1, 2, 1));
 }
 
 /// Spec: Unique counts are not inflated — large audience, within 2%.

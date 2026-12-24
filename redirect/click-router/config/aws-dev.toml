@@ -49,7 +49,7 @@ time_to_idle_minutes = 2
 yaml = "/app/data/ua-parser/regexes.yaml"
 
 [geo_ip]
-mmdb = "/app/data/geo-ip/GeoLite2-Country.mmdb"
+mmdb = "/app/data/geo-ip/opengeoip-country.mmdb"
 
 # RabbitMQ URI is loaded from environment variable APP_RABBITMQ_URI
 [rabbitmq]

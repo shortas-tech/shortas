@@ -280,8 +280,9 @@ impl AppBuilder {
     }
 
     pub fn with_geo_ip(mut self) -> Self {
-        let location_detector =
-            LocationDetectorType::GeoIP(GeoIPLocationDetector::new(&self.settings.geo_ip));
+        let detector = GeoIPLocationDetector::new(&self.settings.geo_ip)
+            .unwrap_or_else(|error| panic!("{error:#}"));
+        let location_detector = LocationDetectorType::GeoIP(detector);
 
         self.location_detector = Some(location_detector);
 

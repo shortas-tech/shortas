@@ -43,9 +43,9 @@ pub struct Args {
     pub config_path: String,
 }
 
-async fn init_modules(settings: &Settings, registrar: ClickAggsRegistrarType) -> Vec<ClickModules> {
+async fn init_modules(settings: &Settings, registrar: ClickAggsRegistrarType) -> Result<Vec<ClickModules>> {
     let location = EnrichLocationModule::new(LocationDetectorType::GeoIP(
-        GeoIPLocationDetector::new(&settings.geo_ip),
+        GeoIPLocationDetector::new(&settings.geo_ip)?,
     ));
     let session = EnrichSessionModule::new(SessionDetectorType::Redis(
         RedisSessionDetector::new(&settings.redis).await,
@@ -53,13 +53,13 @@ async fn init_modules(settings: &Settings, registrar: ClickAggsRegistrarType) ->
     let user_agent = EnrichUserAgentModule::new(UserAgentDetectorType::UAParser(
         UAParserUserAgentDetector::new(settings.uaparser.yaml.as_str()),
     ));
-    vec![
+    Ok(vec![
         ClickModules::Init(InitModule),
         ClickModules::Location(location),
         ClickModules::Session(session),
         ClickModules::UserAgent(user_agent),
         ClickModules::Aggregate(AggregateModule::new(registrar)),
-    ]
+    ])
 }
 
 async fn load_aws_config(settings: &click_tracker::adapters::aws::settings::AWS) -> aws_config::SdkConfig {
@@ -167,7 +167,7 @@ async fn main() -> Result<()> {
     let registrar = ClickAggsRegistrarType::Fluvio(
         FluvioClickAggsRegistrar::new(&settings.fluvio.click_aggs, token.clone()).await?,
     );
-    let modules = init_modules(&settings, registrar.clone()).await;
+    let modules = init_modules(&settings, registrar.clone()).await?;
     let parallelism = settings
         .pipeline
         .parallelism

@@ -32,15 +32,11 @@ pub struct Country {
     pub iso_code: String,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize, Eq, Hash, PartialEq)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize, Eq, Hash, PartialEq)]
 pub struct Location {
     pub country: Option<Country>,
-}
-
-impl Default for Location {
-    fn default() -> Self {
-        Self { country: None }
-    }
+    /// The city's English name.
+    pub city: Option<String>,
 }
 
 pub const SKIP_TRACKING: &'static str = "tracking";
@@ -282,7 +278,7 @@ pub struct TrackingPipeContext {
     pub client_os: Option<OS>,
     pub client_ua: Option<UserAgent>,
     pub client_device: Option<Device>,
-    pub client_country: Option<Country>,
+    pub client_location: Option<Location>,
     pub spider: bool,
     pub session: Option<Session>,
     pub state: TrackingState,
@@ -298,7 +294,7 @@ impl TrackingPipeContext {
             client_os: None,
             client_ua: None,
             client_device: None,
-            client_country: None,
+            client_location: None,
             session: None,
             state: TrackingState::Ok,
             spider: false,

@@ -1,1 +1,2 @@
-# *.mmdb
+# Downloaded by `make geo-data`
+opengeoip-*.mmdb

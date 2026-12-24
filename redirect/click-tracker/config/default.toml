@@ -44,7 +44,7 @@ time_to_idle_minutes = 20
 yaml = "../data/ua-parser/user-agents.yaml"
 
 [geo_ip]
-mmdb = "../data/geo-ip/GeoLite2-Country.mmdb"
+mmdb = "../data/geo-ip/opengeoip-city.mmdb"
 
 [redis]
 host = "redis://:eYVX7EwVmmxKPCDmwMtyKVge8oLd2t81@cache"

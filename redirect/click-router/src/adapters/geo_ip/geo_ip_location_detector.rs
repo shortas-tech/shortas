@@ -1,5 +1,6 @@
 use std::{net::IpAddr, sync::Arc};
 
+use anyhow::{Context, Result};
 use maxminddb::{geoip2, MaxMindDbError, Reader};
 use tracing::info;
 
@@ -13,14 +14,15 @@ pub struct GeoIPLocationDetector {
 }
 
 impl GeoIPLocationDetector {
-    pub fn new(settings: &GeoIP) -> Self {
+    pub fn new(settings: &GeoIP) -> Result<Self> {
         info!("  mmdb -> {}", settings.mmdb);
 
-        let reader = Reader::open_readfile(&settings.mmdb).unwrap();
+        let reader = Reader::open_readfile(&settings.mmdb)
+            .with_context(|| format!("reading the geolocation database {}", settings.mmdb))?;
 
-        Self {
+        Ok(Self {
             reader: Arc::new(reader),
-        }
+        })
     }
 }
 
@@ -44,5 +46,19 @@ impl LocationDetector for GeoIPLocationDetector {
             },
             None => None,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_missing_database_is_an_error_naming_the_file() {
+        let settings = GeoIP {
+            mmdb: "/nowhere/country.mmdb".to_string(),
+        };
+        let error = GeoIPLocationDetector::new(&settings).unwrap_err();
+        assert!(format!("{error:#}").contains("/nowhere/country.mmdb"), "{error:#}");
     }
 }

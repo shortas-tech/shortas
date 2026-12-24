@@ -75,6 +75,40 @@ bench:
 bench-%:
 	cargo bench --manifest-path $(call manifest_for,$*) -p $*
 
+# ── Geolocation databases ─────────────────────────────────
+
+# Pinned in the Dockerfiles of the two services. GEOIP_PREFIX is where to take
+# them from: our copies, or OpenGeoIP's own images for a version not copied yet.
+GEOIP_PREFIX ?= ghcr.io/shortas-tech/shortas/opengeoip-
+GEOIP_UPSTREAM := ghcr.io/opengeoip/databases/
+GEOIP_DIR := redirect/data/geo-ip
+geoip_version = $(shell sed -n 's/^ARG GEOIP_VERSION=//p' redirect/$(1)/Dockerfile)
+GEOIP_CITY = city:$(call geoip_version,click-tracker)
+GEOIP_COUNTRY = country:$(call geoip_version,click-router)
+
+.PHONY: geo-check geo-data geo-mirror
+geo-check:
+	@city='$(GEOIP_CITY)'; country='$(GEOIP_COUNTRY)'; \
+	city=$${city#*:}; country=$${country#*:}; \
+	test -n "$${city%%@*}" && test "$${city%%@*}" = "$${country%%@*}" || \
+		{ echo "The router and the tracker must pin the same GEOIP_VERSION: $$country, $$city"; exit 1; }
+
+# Downloads both databases, to run the services from source
+geo-data: geo-check
+	@set -e; for image in $(GEOIP_CITY) $(GEOIP_COUNTRY); do \
+		file=opengeoip-$${image%%:*}.mmdb; \
+		id=$$(docker create $(GEOIP_PREFIX)$$image none); \
+		docker cp -q $$id:/$$file $(GEOIP_DIR)/$$file || { docker rm $$id >/dev/null; exit 1; }; \
+		docker rm $$id >/dev/null; \
+		echo "$(GEOIP_DIR)/$$file"; \
+	done
+
+# Copies the pinned images to our registry. This publishes them.
+geo-mirror: geo-check
+	@set -e; for image in $(GEOIP_CITY) $(GEOIP_COUNTRY); do \
+		docker buildx imagetools create -t $(GEOIP_PREFIX)$${image%%@*} $(GEOIP_UPSTREAM)$$image; \
+	done
+
 # ── Docker ────────────────────────────────────────────────
 
 .PHONY: up down logs ps

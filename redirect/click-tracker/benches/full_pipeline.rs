@@ -1,7 +1,7 @@
 use criterion::{black_box, criterion_group, criterion_main, Criterion, BenchmarkId, Throughput};
 use click_tracker::core::{
     Hit, HitData, Click, HitRoute, TrackingPipeContext, ClickStreamItem,
-    UserAgentDetector, Client, Device, OS, UserAgent, Country,
+    UserAgentDetector, Client, Device, OS, UserAgent, Country, Location,
     session::{Session, SessionDetector},
     location::LocationDetector,
 };
@@ -54,15 +54,22 @@ impl UserAgentDetector for MockUserAgentDetector {
     }
 }
 
+fn us_location() -> Location {
+    Location {
+        country: Some(Country {
+            iso_code: "us".to_string(),
+        }),
+        city: Some("New York".to_string()),
+    }
+}
+
 /// Mock LocationDetector that returns hardcoded US location
 #[derive(Clone, Debug)]
 struct MockLocationDetector;
 
 impl LocationDetector for MockLocationDetector {
-    fn detect_country(&self, _ip_addr: &IpAddr) -> Option<Country> {
-        Some(Country {
-            iso_code: "US".to_string(),
-        })
+    fn detect(&self, _ip_addr: &IpAddr) -> Option<Location> {
+        Some(us_location())
     }
 }
 
@@ -155,9 +162,7 @@ async fn process_event_through_pipeline(hit: Hit) -> Result<ClickStreamItem> {
     // Step 3: Enrich Location
     if let Some(ip) = &context.hit.ip {
         let detector = MockLocationDetector;
-        if let Some(country) = detector.detect_country(ip) {
-            context.client_country = Some(country);
-        }
+        context.client_location = detector.detect(ip);
     }
 
     // Step 4: Enrich Session
@@ -211,8 +216,9 @@ async fn process_event_through_pipeline(hit: Hit) -> Result<ClickStreamItem> {
         stream_item.is_bot = context.spider;
     }
 
-    if let Some(country) = &context.client_country {
-        stream_item.country = Some(country.iso_code.clone());
+    if let Some(location) = context.client_location.take() {
+        stream_item.country = location.country.map(|c| c.iso_code);
+        stream_item.location = location.city;
     }
 
     if let Some(session) = &context.session {
@@ -329,7 +335,7 @@ fn bench_individual_steps(c: &mut Criterion) {
         b.iter(|| {
             let detector = MockLocationDetector;
             let ip: IpAddr = "192.168.1.1".parse().unwrap();
-            black_box(detector.detect_country(&ip))
+            black_box(detector.detect(&ip))
         });
     });
 
@@ -369,9 +375,7 @@ fn bench_individual_steps(c: &mut Criterion) {
             brand: None,
             model: None,
         });
-        context.client_country = Some(Country {
-            iso_code: "US".to_string(),
-        });
+        context.client_location = Some(us_location());
         context.session = Some(Session {
             first: Utc::now(),
             count: 1,

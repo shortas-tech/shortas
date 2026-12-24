@@ -2,6 +2,14 @@
 ARG RUST_VERSION=1.95
 ARG DEBIAN_VERSION=trixie
 
+# The geolocation database, from our copy of OpenGeoIP's image. OpenGeoIP
+# deletes old versions, so a new one is copied first: see "Geolocation
+# databases" in docs/development.
+ARG GEOIP_PREFIX=ghcr.io/shortas-tech/shortas/opengeoip-
+ARG GEOIP_VERSION=2026.12.23@sha256:722fd8b2617db251e038171f0b3206ab39066d9314c37369756f6233761907a8
+
+FROM ${GEOIP_PREFIX}city:${GEOIP_VERSION} AS geoip
+
 FROM rust:${RUST_VERSION}-slim as builder
 
 # Install system dependencies
@@ -60,6 +68,9 @@ COPY --from=builder /app/redirect/data/ ./data/
 
 # Change ownership
 RUN chown -R shortas:shortas /app
+
+# After the chown, which would store a second copy of the file
+COPY --from=geoip --chown=shortas:shortas /opengeoip-city.mmdb ./data/geo-ip/
 
 # Switch to non-root user
 USER shortas

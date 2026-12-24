@@ -37,7 +37,7 @@ linger = 100          # 100ms batching window
 yaml = "./data/ua-parser/regexes.yaml"
 
 [geo_ip]
-mmdb = "./data/geo-ip/GeoLite2-Country.mmdb"
+mmdb = "./data/geo-ip/opengeoip-country.mmdb"
 
 [moka]
 [moka.crypto_cache]
