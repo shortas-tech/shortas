@@ -5,6 +5,7 @@ resource "aws_ecr_repository" "this" {
   for_each             = toset(local.services)
   name                 = "shortas/${var.environment}/${each.key}"
   image_tag_mutability = "IMMUTABLE"
+  force_delete         = !var.protected
   image_scanning_configuration {
     scan_on_push = true
   }

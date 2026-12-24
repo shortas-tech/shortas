@@ -41,8 +41,9 @@ locals {
 }
 
 resource "aws_s3_bucket" "this" {
-  for_each = local.buckets
-  bucket   = "${local.prefix}-${each.key}-${local.account}"
+  for_each      = local.buckets
+  bucket        = "${local.prefix}-${each.key}-${local.account}"
+  force_destroy = !var.protected
 }
 
 resource "aws_s3_bucket_public_access_block" "this" {

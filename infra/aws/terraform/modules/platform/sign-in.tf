@@ -28,7 +28,7 @@ resource "aws_cognito_user_pool" "this" {
   auto_verified_attributes = ["email"]
   mfa_configuration        = var.require_mfa ? "ON" : "OPTIONAL"
   user_pool_tier           = var.threat_protection ? "PLUS" : "ESSENTIALS"
-  deletion_protection      = var.highly_available ? "ACTIVE" : "INACTIVE"
+  deletion_protection      = var.protected ? "ACTIVE" : "INACTIVE"
 
   password_policy {
     minimum_length                   = 12

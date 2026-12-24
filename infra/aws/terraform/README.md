@@ -59,55 +59,182 @@ Every allowed connection is listed in [`modules/platform/connections.tf`](module
 | `environments/<env>/services` | ECS services. A release changes only these. |
 | `modules/platform`, `modules/services` | What both environments share. The environments hold only values. |
 
-`dev` has single instances and one NAT gateway per VPC, and runs workers on spare capacity. `prod` has replicas, one NAT gateway per zone and protection against deletion.
+`dev` has single instances and one NAT gateway per VPC, and runs workers on spare capacity. `prod` has replicas, one NAT gateway per zone and protection against deletion (`protected`).
 
 ## Create an environment
 
-You need Terraform 1.11 or later, the AWS CLI with credentials, and a domain whose DNS you can change.
+The steps are the same for `dev` and `prod`. What differs is listed under [Before `prod`](#before-prod).
 
-1. Create the state bucket and the DNS zones, once per account. List the environments' domains in `bootstrap/terraform.tfvars`. Keep `bootstrap/terraform.tfstate` somewhere safe.
+You need:
 
-   ```bash
-   cd bootstrap && terraform init && terraform apply
-   ```
+- Terraform 1.11 or later (`terraform version`)
+- the AWS CLI, signed in to the right account. Use an administrator who isn't the root user.
+- a domain whose DNS you can change
 
-   If the account already has the OpenSearch service-linked role, add `-var create_opensearch_role=false`.
+Run everything below in one terminal, from `infra/aws/terraform`:
 
-   Then enter each zone's name servers, from the `zones` output, as NS records at the provider that manages the parent domain. The next step waits for this: AWS issues no certificate before the domain resolves.
+```bash
+export AWS_PROFILE=shortas-dev      # your profile
+export AWS_REGION=us-east-1
+export ENVIRONMENT=dev              # or prod
+aws sts get-caller-identity         # is this the right account?
+```
 
-2. Create the platform. It takes about 40 minutes.
+### 1. State bucket and DNS zone
 
-   ```bash
-   cd environments/dev/platform
-   cp terraform.tfvars.example terraform.tfvars    # fill in
-   terraform init -backend-config=bucket=<state bucket>
-   terraform apply
-   ```
+Once per account, and again whenever an environment's domain is added. List all domains in `bootstrap/terraform.tfvars`:
 
-3. Fill in the secrets that come from outside, as JSON:
+```hcl
+domains = ["dev.example.com", "example.com"]
+```
 
-   | Secret | Keys |
-   |---|---|
-   | `shortas/<env>/external/safe-browsing` | `GSB_API_KEY` |
-   | `shortas/<env>/external/polar`, for paid plans only | `APP__BILLING__POLAR__ACCESS_TOKEN`, `APP__BILLING__POLAR__WEBHOOK_SECRET`, `APP__BILLING__POLAR__PRODUCTS__PRO` |
+```bash
+terraform -chdir=bootstrap init
+terraform -chdir=bootstrap apply
+terraform -chdir=bootstrap output          # name servers, zone IDs, bucket
+export STATE_BUCKET=$(terraform -chdir=bootstrap output -raw state_bucket)
+```
 
-4. Prepare what Terraform can't reach:
-   - Push the images to the `shortas/<env>/<service>` repositories. `safe-browsing` is a copy of `mlsecproject/gglsbl-rest`, tagged `1`.
-   - Create the PostgreSQL users `shortas_api` (owner of the database `shortas`), `shortas_notifications` and `shortas_billing`. Their passwords are in the services' secrets, and the administrator's is in the `database_admin_secret_arn` output. Connect from a one-off task in the Management API's security group and private subnets.
-   - Apply `redirect/click-aggregator-api/migrations` on the ClickHouse instance (`aws ssm start-session --target <clickhouse_instance_id>`).
-   - Upload the built sites to the `site_buckets`, without `env.js`, which Terraform writes. Upload `workers/notification-templates/` to the `templates_bucket`.
+- If the account already has the OpenSearch service-linked role, add `-var create_opensearch_role=false`.
+- `bootstrap/terraform.tfstate` is only on your machine. Keep a copy somewhere safe.
 
-5. Create the services:
+Enter the zone's four name servers as NS records at the provider that manages the parent domain. For a domain that isn't a subdomain, replace its name servers instead, after copying its existing records to the new zone. Continue when this lists them:
 
-   ```bash
-   cd environments/dev/services
-   terraform init -backend-config=bucket=<state bucket>
-   terraform apply -var state_bucket=<state bucket> -var image_tag=<tag>
-   ```
+```bash
+curl -s "https://dns.google/resolve?name=dev.example.com&type=NS"
+```
 
-6. Point each link domain's A records at the `router_addresses`. Customers' own domains use the same addresses. They never change.
+### 2. Platform
+
+Networks, databases, load balancers, sites, roles and secrets. **This starts the costs**, and takes about 40 minutes.
+
+```bash
+cd environments/$ENVIRONMENT/platform
+cp -n terraform.tfvars.example terraform.tfvars     # fill in the domain and zone ID
+terraform init -backend-config=bucket=$STATE_BUCKET
+terraform plan -out=tfplan                          # read it before going on
+terraform apply tfplan && rm tfplan
+terraform output
+cd -
+```
+
+Don't interrupt `apply`, and stay signed in while it runs. If it fails, fix the cause, then plan and apply again: it continues where it stopped.
+
+### 3. Secrets from outside
+
+Terraform creates these secrets empty. Enter their values as JSON:
+
+| Secret | Keys |
+|---|---|
+| `shortas/<env>/external/safe-browsing` | `GSB_API_KEY` |
+| `shortas/<env>/external/polar`, for paid plans only | `APP__BILLING__POLAR__ACCESS_TOKEN`, `APP__BILLING__POLAR__WEBHOOK_SECRET`, `APP__BILLING__POLAR__PRODUCTS__PRO` |
+
+```bash
+read -rs KEY        # paste the key, then press Enter: it isn't shown or kept in the history
+printf '{"GSB_API_KEY":"%s"}' "$KEY" | aws secretsmanager put-secret-value \
+  --secret-id shortas/$ENVIRONMENT/external/safe-browsing --secret-string file:///dev/stdin
+unset KEY
+```
+
+### 4. What Terraform can't reach
+
+- Push the images to the `shortas/<env>/<service>` repositories. `safe-browsing` is a copy of `mlsecproject/gglsbl-rest`, tagged `1`.
+- Create the PostgreSQL users `shortas_api` (owner of the database `shortas`), `shortas_notifications` and `shortas_billing`. Their passwords are in the services' secrets, and the administrator's is in the `database_admin_secret_arn` output. Connect from a one-off task in the Management API's security group and private subnets.
+- Apply `redirect/click-aggregator-api/migrations` on the ClickHouse instance (`aws ssm start-session --target <clickhouse_instance_id>`).
+- Upload the built sites to the `site_buckets`, without `env.js`, which Terraform writes. Upload `workers/notification-templates/` to the `templates_bucket`.
+
+### 5. Services
+
+```bash
+cd environments/$ENVIRONMENT/services
+terraform init -backend-config=bucket=$STATE_BUCKET
+terraform plan -var state_bucket=$STATE_BUCKET -var image_tag=<tag> -out=tfplan
+terraform apply tfplan && rm tfplan
+cd -
+```
+
+This is also how a new version is released: only `image_tag` changes.
+
+### 6. Link domains
+
+Point each link domain's A records at the `router_addresses` output of the platform. Customers' own domains use the same addresses. They stay the same until the environment is deleted.
 
 Administrators are members of the Cognito group `admin`: see [Admin panel](../../../docs/deployment/admin-panel.md#aws).
+
+### Before `prod`
+
+- **Elastic IPs:** `prod` needs 9 and `dev` uses 4, but an account starts with a limit of 5. Ask for more under Service Quotas → Amazon EC2.
+- **Email:** ask AWS to take Amazon SES out of its sandbox. Until then it only sends to verified addresses.
+- **Cost:** `prod` costs several times as much as `dev`. The estimate is in the change `aws-two-vpc-infrastructure`, task 6.4.
+- **DNS:** `prod` starts without public names, so that it can be tested first. When it should go live, set `publish_dns = true` in its `terraform.tfvars` and apply the platform again.
+- **Paid plans:** fill in the `polar` secret, then set `billing_enabled = true` and apply both the platform and the services.
+
+## Delete an environment
+
+> **This deletes all data of the environment: users, links, clicks and backups.** It can't be undone. Check `$ENVIRONMENT` and `aws sts get-caller-identity` first.
+
+Stopping the services alone saves little: most of the cost is the platform.
+
+1. **For `prod` only, turn off the protection.** Until then AWS refuses to delete the databases and load balancers, and Terraform refuses to delete buckets with files in them. `dev` isn't protected.
+
+   ```bash
+   terraform -chdir=environments/prod/platform apply -var protected=false
+   ```
+
+2. **Delete the services.** `image_tag` can be anything here.
+
+   ```bash
+   cd environments/$ENVIRONMENT/services
+   terraform destroy -var state_bucket=$STATE_BUCKET -var image_tag=none
+   cd -
+   ```
+
+3. **Release three things Terraform never deletes by itself:** Click Router's public addresses, ClickHouse's data volume and the key for domains' TXT values. This only makes Terraform forget them. Steps 5 and 6 delete the first two.
+
+   ```bash
+   cd environments/$ENVIRONMENT/platform
+   terraform state rm 'module.platform.aws_eip.router' \
+     'module.platform.module.clickhouse.aws_ebs_volume.data' \
+     'module.platform.random_password.domain_txt'
+   ```
+
+4. **Delete the platform.** It takes about 30 minutes. For `prod`, add `-var protected=false`.
+
+   ```bash
+   terraform destroy
+   cd -
+   ```
+
+5. **Release the public addresses.** They cost money as long as they exist, and can't be got back.
+
+   ```bash
+   aws ec2 describe-addresses --filters "Name=tag:Name,Values=shortas-$ENVIRONMENT-router-*" \
+     --query 'Addresses[].[AllocationId,PublicIp]' --output table
+   aws ec2 release-address --allocation-id <AllocationId>      # for each one
+   ```
+
+6. **Delete ClickHouse's data volume.**
+
+   ```bash
+   aws ec2 describe-volumes --filters "Name=tag:Name,Values=shortas-$ENVIRONMENT-clickhouse" \
+     --query 'Volumes[].[VolumeId,Size,State]' --output table
+   aws ec2 delete-volume --volume-id <VolumeId>
+   ```
+
+7. **Check what is left.** This list can still show deleted things for some hours.
+
+   ```bash
+   aws resourcegroupstaggingapi get-resources \
+     --tag-filters Key=Project,Values=shortas Key=Environment,Values=$ENVIRONMENT \
+     --query 'ResourceTagMappingList[].ResourceARN' --output table
+   ```
+
+What stays on purpose:
+
+- **`prod`'s last database snapshot**, `shortas-prod-final`. It costs a little until you delete it. A new `prod` can't be deleted again while a snapshot with this name exists.
+- **`prod`'s secrets**, which AWS keeps for 30 days. Their names are taken until then, so `prod` can't be created again before that, unless you delete them with `aws secretsmanager delete-secret --force-delete-without-recovery`.
+- **Log groups that AWS created itself**, such as those of the database. Look for them with `aws logs describe-log-groups`.
+- **`bootstrap`:** the state bucket and the DNS zones, for less than a dollar a month. Keep them if you might create an environment again: a new zone gets other name servers. To remove them for good, first delete the NS records at the parent domain, then delete both in the AWS console.
 
 ## Operate
 
@@ -121,7 +248,7 @@ aws ecs execute-command --cluster shortas-dev --task <task> --container api --in
 - **Secrets:** Terraform's state contains generated passwords. Only operators should be able to read the state bucket.
 - **Settings:** [`docs/deployment/aws-settings.md`](../../../docs/deployment/aws-settings.md) lists every service's variables. A test compares them with `modules/services`.
 - **Firewall:** managed rules only count matches at first, because links can look like attacks. After reviewing the counts, set `waf_blocks = true`. The rate limit always blocks.
-- **Protected resources:** Terraform refuses to delete Click Router's addresses, ClickHouse's data volume and the key for domains' TXT values. To remove an environment, first take them out of the state with `terraform state rm`.
+- **Protected resources:** Terraform refuses to delete Click Router's addresses, ClickHouse's data volume and the key for domains' TXT values. See [Delete an environment](#delete-an-environment).
 - **ClickHouse backups** run every night at 03:15 UTC. To restore a table:
 
   ```bash

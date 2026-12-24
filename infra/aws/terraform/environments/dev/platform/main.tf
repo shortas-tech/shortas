@@ -55,6 +55,7 @@ module "platform" {
   front_cidr       = "10.30.0.0/16"
   backend_cidr     = "10.40.0.0/16"
   highly_available = false
+  protected        = false
   kinesis_shards   = 1
   allow_exec       = true
 

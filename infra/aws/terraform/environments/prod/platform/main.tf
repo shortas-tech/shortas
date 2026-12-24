@@ -48,6 +48,12 @@ variable "publish_dns" {
   default     = false
 }
 
+variable "protected" {
+  description = "Turn off, and apply, only to delete the environment."
+  type        = bool
+  default     = true
+}
+
 variable "billing_enabled" {
   type    = bool
   default = false
@@ -67,6 +73,7 @@ module "platform" {
   front_cidr        = "10.10.0.0/16"
   backend_cidr      = "10.20.0.0/16"
   highly_available  = true
+  protected         = var.protected
   require_mfa       = true
   threat_protection = true
 

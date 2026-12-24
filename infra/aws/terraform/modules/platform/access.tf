@@ -126,8 +126,9 @@ resource "random_password" "domain_txt" {
 }
 
 resource "aws_secretsmanager_secret" "service" {
-  for_each = local.secret_names
-  name     = "shortas/${var.environment}/${each.key}"
+  for_each                = local.secret_names
+  name                    = "shortas/${var.environment}/${each.key}"
+  recovery_window_in_days = local.secret_recovery_days
 }
 
 resource "aws_secretsmanager_secret_version" "service" {
@@ -139,9 +140,10 @@ resource "aws_secretsmanager_secret_version" "service" {
 }
 
 resource "aws_secretsmanager_secret" "external" {
-  for_each    = local.external_secrets
-  name        = "shortas/${var.environment}/external/${each.key}"
-  description = "JSON entered by hand, with: ${join(", ", each.value.names)}"
+  for_each                = local.external_secrets
+  name                    = "shortas/${var.environment}/external/${each.key}"
+  recovery_window_in_days = local.secret_recovery_days
+  description             = "JSON entered by hand, with: ${join(", ", each.value.names)}"
 }
 
 module "identity" {

@@ -23,7 +23,7 @@ resource "aws_rds_cluster" "this" {
   vpc_security_group_ids = [local.groups["database"]]
 
   storage_encrypted            = true
-  deletion_protection          = var.highly_available
+  deletion_protection          = var.protected
   skip_final_snapshot          = !var.highly_available
   final_snapshot_identifier    = "${local.prefix}-final"
   backup_retention_period      = var.highly_available ? 14 : 3
@@ -200,7 +200,7 @@ resource "aws_dynamodb_table" "this" {
   billing_mode                = "PAY_PER_REQUEST"
   hash_key                    = each.value.key
   range_key                   = each.value.sort
-  deletion_protection_enabled = var.highly_available
+  deletion_protection_enabled = var.protected
 
   dynamic "attribute" {
     for_each = toset(compact(concat([each.value.key, each.value.sort], values(each.value.indexes))))
@@ -310,7 +310,8 @@ resource "random_password" "clickhouse" {
 }
 
 resource "aws_secretsmanager_secret" "clickhouse" {
-  name = "shortas/${var.environment}/clickhouse"
+  name                    = "shortas/${var.environment}/clickhouse"
+  recovery_window_in_days = local.secret_recovery_days
 }
 
 resource "aws_secretsmanager_secret_version" "clickhouse" {

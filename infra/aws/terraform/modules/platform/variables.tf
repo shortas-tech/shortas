@@ -40,8 +40,14 @@ variable "backend_cidr" {
 }
 
 variable "highly_available" {
-  description = "Replicas in several zones, one NAT gateway per zone, protection against deletion, and long backups."
+  description = "Replicas in several zones, one NAT gateway per zone, and long backups."
   type        = bool
+}
+
+variable "protected" {
+  description = "Refuse to delete stores and load balancers, and anything that still holds data. Turn off, and apply, before destroying the environment."
+  type        = bool
+  default     = true
 }
 
 variable "sizes" {

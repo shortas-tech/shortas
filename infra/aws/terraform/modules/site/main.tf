@@ -35,6 +35,11 @@ variable "env" {
   type        = map(string)
 }
 
+variable "protected" {
+  description = "Refuse to delete the bucket while it holds files."
+  type        = bool
+}
+
 locals {
   # Browser caching by path. The first that matches counts.
   caching = {
@@ -54,7 +59,8 @@ locals {
 }
 
 resource "aws_s3_bucket" "this" {
-  bucket = var.bucket
+  bucket        = var.bucket
+  force_destroy = !var.protected
 }
 
 resource "aws_s3_bucket_public_access_block" "this" {

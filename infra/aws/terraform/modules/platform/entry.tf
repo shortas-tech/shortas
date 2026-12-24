@@ -21,7 +21,7 @@ resource "aws_lb" "router" {
   load_balancer_type               = "network"
   security_groups                  = [local.groups["router-nlb"]]
   enable_cross_zone_load_balancing = true
-  enable_deletion_protection       = var.highly_available
+  enable_deletion_protection       = var.protected
 
   dynamic "subnet_mapping" {
     for_each = aws_eip.router
@@ -70,7 +70,7 @@ resource "aws_lb" "api" {
   subnets                    = values(module.front.public_subnet_ids)
   security_groups            = [local.groups["api-alb"]]
   drop_invalid_header_fields = true
-  enable_deletion_protection = var.highly_available
+  enable_deletion_protection = var.protected
 
   access_logs {
     bucket  = aws_s3_bucket.this["logs"].bucket

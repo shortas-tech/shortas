@@ -22,3 +22,7 @@ override.tf.json
 # CLI config
 .terraformrc
 terraform.rc
+
+# Saved plans contain secrets
+tfplan
+*.tfplan

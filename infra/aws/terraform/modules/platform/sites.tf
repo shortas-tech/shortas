@@ -55,6 +55,7 @@ module "site" {
   headers         = each.value.headers
   noindex         = each.value.noindex
   env             = each.value.env
+  protected       = var.protected
 }
 
 # ── Route images ─────────────────────────────────────────────────────────

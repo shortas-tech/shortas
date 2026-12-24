@@ -10,6 +10,9 @@ locals {
   region  = data.aws_region.current.region
   account = data.aws_caller_identity.current.account_id
 
+  # Names of deleted secrets stay taken for this long.
+  secret_recovery_days = var.protected ? 30 : 0
+
   aws_endpoints = setunion(
     ["ecr.api", "ecr.dkr", "logs", "secretsmanager", "kinesis-streams"],
     var.allow_exec ? ["ssmmessages"] : [],
