@@ -53,7 +53,8 @@
 
 - [x] 6.1 Build the `platform` and `services` roots for `dev` and `prod` from shared modules. Remove `budget`, the old root files, and the Keycloak and Fluvio resources, once 1.1 is approved. Verify that a second plan in `dev` is empty.
   - 2026-12-24, in `dev`: second plans of both roots are empty. The old Terraform is removed.
-- [ ] 6.2 Add Terraform formatting, validation and tests to CI. Verify that a pull request with a badly formatted file fails.
+- [x] 6.2 Add Terraform formatting, validation and tests to CI. Verify that a pull request with a badly formatted file fails.
+  - 2026-12-24: pull request 47 had one badly formatted file, and its check failed at the formatting step. Pull request 46 is formatted correctly and passed.
 - [ ] 6.3 Rewrite the AWS README and the AWS parts of the deployment, admin panel and architecture docs, with the connection table. Verify by following them in `dev`.
   - 2026-12-24: `dev` was created and deleted again by the runbook's steps, and the runbook corrected where they differed. The steps for `prod` are untried. `dev` no longer exists, so the open checks below need a new one.
 - [ ] 6.4 Estimate the monthly cost of `dev` and `prod`. Verify that the maintainer has approved it here before `prod` is created.
