@@ -23,10 +23,10 @@
 
 - [x] 3.1 Adapt Aurora, ElastiCache, Amazon MQ and OpenSearch to the backend VPC, with encryption and per-service secrets. Verify with a plan that none is public.
 - [x] 3.2 Update DynamoDB for the current tables and add the three Kinesis streams. Verify that every table and stream in `docs/deployment/aws-settings.md` exists in the plan.
-- [ ] 3.3 Split buckets into images, templates, ClickHouse cold data, ClickHouse backups and logs, all private. Verify that an anonymous request to each is denied, and that Click Router can read a QR image.
-  - 2026-12-24, in `dev`: anonymous requests to all buckets are refused. Reading a QR image is still to check.
-- [ ] 3.4 Adapt the ClickHouse module as described in the design. Verify that data is still there after the instance is replaced, that rows moved to the cold volume can be queried, and that the startup script holds no password.
-  - 2026-12-24: the start script was run on Amazon Linux 2023 against a local S3. Data survived a replacement, cold rows were queryable, the script held no password, and a restore worked with the cold bucket emptied. Still to check on a real instance.
+- [x] 3.3 Split buckets into images, templates, ClickHouse cold data, ClickHouse backups and logs, all private. Verify that an anonymous request to each is denied, and that Click Router can read a QR image.
+  - 2026-12-24, in `dev`: anonymous requests to all buckets are refused. Click Router served an uploaded QR code from the private bucket.
+- [x] 3.4 Adapt the ClickHouse module as described in the design. Verify that data is still there after the instance is replaced, that rows moved to the cold volume can be queried, and that the startup script holds no password.
+  - 2026-12-24: the start script was run on Amazon Linux 2023 against a local S3. Data survived a replacement, cold rows were queryable, the script held no password, and a restore worked with the cold bucket emptied. In `dev`, the instance was replaced: all rows were still there, clicks from the meantime arrived (one was stored twice, which a broken-off insert may cause), rows moved to S3 were queried, a backup ran, and the start script did not contain the password.
 
 ## 4. Services
 
@@ -35,16 +35,19 @@
   - 2026-12-24, in `dev`: all 14 services run and are healthy. Billing Sync is still to check: it runs only with paid plans turned on.
 - [x] 4.3 Give each role only the access its service uses. Verify in `dev` that Click Router's role cannot write certificates and the icon worker's role cannot read the database secret.
   - 2026-12-24, in `dev`: Click Router may read certificates and not write them, and neither role of the icon worker may read the database password.
-- [ ] 4.4 Add the EFS volume for Cert Bot's account key. Verify that a restarted Cert Bot uses the same Let's Encrypt account.
+- [x] 4.4 Add the EFS volume for Cert Bot's account key. Verify that a restarted Cert Bot uses the same Let's Encrypt account.
+  - 2026-12-24, in `dev`: the first start created an account, and the next task loaded it from the volume.
 
 ## 5. Public entry
 
-- [ ] 5.1 Add the NLB with fixed addresses for Click Router. Verify that a request over HTTP and HTTPS is recorded with the caller's real address, and that the addresses survive a change to the load balancer's targets.
-  - 2026-12-24, in `dev`: HTTP and HTTPS clicks were recorded with the caller's real address, and a forged `X-Forwarded-For` was ignored. The addresses after a change of targets are still to check.
+- [x] 5.1 Add the NLB with fixed addresses for Click Router. Verify that a request over HTTP and HTTPS is recorded with the caller's real address, and that the addresses survive a change to the load balancer's targets.
+  - 2026-12-24, in `dev`: HTTP and HTTPS clicks were recorded with the caller's real address, and a forged `X-Forwarded-For` was ignored. After Click Router's tasks were replaced the addresses were the same, and 100 of 100 requests meanwhile were redirected.
 - [ ] 5.2 Add the ALB, its certificate and WAF in count mode for the Management API. Verify that `/health`, `/api/*` and the Polar webhook path reach the API, and that port 80 redirects.
-- [ ] 5.3 Add the site module, three sites and the images distribution. Verify with a sample file set the headers of each site against its `nginx.conf`, a deep link, a missing file, and `env.js` caching.
+  - 2026-12-24, in `dev`: `/health` and `/api/*` answer, port 80 redirects, and managed rules count. The webhook path reaches the API's host rule, but paid plans are off, so the API answers 404. Check it again with paid plans on.
+- [x] 5.3 Add the site module, three sites and the images distribution. Verify with a sample file set the headers of each site against its `nginx.conf`, a deep link, a missing file, and `env.js` caching.
+  - 2026-12-24, in `dev`: headers of the start page, a built file, an icon and `env.js` match each site's `nginx.conf`. A deep link loads the app, a missing file is a 404, and `env.js` is not cached. The images address served an image.
 - [ ] 5.4 Update the Cognito module for the CloudFront addresses. Verify signing in to and out of the dashboard and the admin panel in `dev`.
-  - 2026-12-24, in `dev`: signing in to the dashboard works. Signing out, and the admin panel, are still to check.
+  - 2026-12-24, in `dev`: signing in to the dashboard and signing out of both apps work, and the admin API refuses a user outside the group. Signing in to the admin panel as an administrator is still to check.
 
 ## 6. Environments
 
