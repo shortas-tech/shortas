@@ -15,7 +15,7 @@ Terraform for running Shortas on AWS, in `us-east-1`. Services run on ECS Fargat
 | Dashboard, admin and landing containers | S3 and CloudFront |
 | ClickHouse | ClickHouse on EC2, with old data and backups in S3 |
 
-> **Being replaced:** `environments/budget`, the files directly in `environments/dev` and `environments/prod`, the `.tf` files next to this README, and the modules only they use describe the previous single-VPC setup. So do the scripts in `infra/aws/scripts`. Don't apply them.
+> The scripts in `infra/aws/scripts`, except `grant-admins.sh`, are for a previous setup and don't work with this one.
 
 ## Networks
 

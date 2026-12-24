@@ -28,7 +28,7 @@ Any other value in `aws.toml` can be changed the same way. `APP__SECTION__KEY` s
 
 Don't set AWS access keys. Services use the role of their ECS task, and ECS provides the region. Addresses that start with `rediss://`, `amqps://` and `https://` are encrypted, and a server whose certificate isn't trusted is refused.
 
-Names of tables, streams, buckets and queues are up to the environment. Tables need the keys and indexes in `infra/aws/terraform/modules/dynamodb`, and `stream-positions` needs the key `reader` and the sort key `item`, both text.
+Names of tables, streams, buckets and queues are up to the environment. Tables need the keys and indexes in `infra/aws/terraform/modules/platform/stores.tf`.
 
 ## Click Router
 

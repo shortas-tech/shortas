@@ -2,8 +2,8 @@
 
 ## 1. Before building
 
-- [ ] 1.1 Check the AWS account and any state files for resources created by the old Terraform, using read-only commands. Verify that the result is noted here, and that the maintainer approves before anything found is changed or removed.
-  - 2026-12-24: no Terraform state or plan files in the repository, its history, or `~/dev`. In the AWS account, every enabled region was listed with read-only commands: nothing of Shortas exists, and `us-east-1` is empty. `eu-central-1` has a separate quiz bot and an ECS cluster made in the console, which must be left alone. Waiting for the maintainer's approval to remove the old Terraform files.
+- [x] 1.1 Check the AWS account and any state files for resources created by the old Terraform, using read-only commands. Verify that the result is noted here, and that the maintainer approves before anything found is changed or removed.
+  - 2026-12-24: no Terraform state or plan files in the repository, its history, or `~/dev`. In the AWS account, every enabled region was listed with read-only commands: nothing of Shortas exists, and `us-east-1` is empty. `eu-central-1` has a separate quiz bot and an ECS cluster made in the console, which must be left alone. The maintainer approved removing the old Terraform files; removed the same day.
   - Found on the way: the account has no Route 53 hosted zone, email sending (SES) is still in the sandbox, and the limit of 5 Elastic IPs in `us-east-1` is enough for `dev` (4) but not for `prod` (9 more).
 - [ ] 1.2 In a temporary setup, connect from one VPC to Aurora, Amazon MQ and OpenSearch in another through resource endpoints, using their original names over TLS. Verify that a client connects to each and record which need the fallback. Destroy the setup afterwards.
 - [ ] 1.3 Add the `bootstrap` root for the state bucket, and pin a provider version that supports resource endpoints. Verify that state is stored and locked by running two plans at once.
