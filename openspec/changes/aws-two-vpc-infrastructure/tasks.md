@@ -1,0 +1,47 @@
+# Tasks
+
+## 1. Before building
+
+- [ ] 1.1 Check the AWS account and any state files for resources created by the old Terraform, using read-only commands. Verify that the result is noted here, and that the maintainer approves before anything found is changed or removed.
+- [ ] 1.2 In a temporary setup, connect from one VPC to Aurora, Amazon MQ and OpenSearch in another through resource endpoints, using their original names over TLS. Verify that a client connects to each and record which need the fallback. Destroy the setup afterwards.
+- [ ] 1.3 Add the `bootstrap` root for the state bucket, and pin a provider version that supports resource endpoints. Verify that state is stored and locked by running two plans at once.
+
+## 2. Networks
+
+- [ ] 2.1 Write the VPC module with subnets, NAT and AWS service endpoints, and use it for front and backend. Verify with `terraform validate` and a plan that the backend has no public subnets other than those for NAT.
+- [ ] 2.2 Write the connection map and generate security group rules from it. Verify with a Terraform test that it holds exactly the seven front-to-backend ports, that no rule allows a whole VPC range, and that no inbound rule in the backend allows `0.0.0.0/0`.
+- [ ] 2.3 Add the internal NLB, the endpoint service, the resource endpoints and the private DNS names. Verify from a test task in the front that each name resolves to an endpoint.
+
+## 3. Data stores
+
+- [ ] 3.1 Adapt Aurora, ElastiCache, Amazon MQ and OpenSearch to the backend VPC, with encryption and per-service secrets. Verify with a plan that none is public.
+- [ ] 3.2 Update DynamoDB for the current tables and add the three Kinesis streams. Verify that every table and stream in `docs/deployment/aws-settings.md` exists in the plan.
+- [ ] 3.3 Split buckets into images, templates, ClickHouse cold data, ClickHouse backups and logs, all private. Verify that an anonymous request to each is denied, and that Click Router can read a QR image.
+- [ ] 3.4 Adapt the ClickHouse module as described in the design. Verify that data is still there after the instance is replaced, that rows moved to the cold volume can be queried, and that the startup script holds no password.
+
+## 4. Services
+
+- [ ] 4.1 Write the ECS service module with its own role, security group, logs and secrets. Verify with a Terraform test that two services share none of them.
+- [ ] 4.2 Define the 13 backend services, `pages` and the link-safety service in the `services` root, using the documented settings. For the checks in `dev`, push images, create the database users and apply the ClickHouse migrations by hand; `aws-deploy-and-operations` automates this. Verify in `dev` that all reach a healthy state and that health checks use the paths and ports each service really serves.
+- [ ] 4.3 Give each role only the access its service uses. Verify in `dev` that Click Router's role cannot write certificates and the icon worker's role cannot read the database secret.
+- [ ] 4.4 Add the EFS volume for Cert Bot's account key. Verify that a restarted Cert Bot uses the same Let's Encrypt account.
+
+## 5. Public entry
+
+- [ ] 5.1 Add the NLB with fixed addresses for Click Router. Verify that a request over HTTP and HTTPS is recorded with the caller's real address, and that the addresses survive a change to the load balancer's targets.
+- [ ] 5.2 Add the ALB, its certificate and WAF in count mode for the Management API. Verify that `/health`, `/api/*` and the Polar webhook path reach the API, and that port 80 redirects.
+- [ ] 5.3 Add the site module, three sites and the images distribution. Verify with a sample file set the headers of each site against its `nginx.conf`, a deep link, a missing file, and `env.js` caching.
+- [ ] 5.4 Update the Cognito module for the CloudFront addresses. Verify signing in to and out of the dashboard and the admin panel in `dev`.
+
+## 6. Environments
+
+- [ ] 6.1 Build the `platform` and `services` roots for `dev` and `prod` from shared modules. Remove `budget`, the old root files, and the Keycloak and Fluvio resources, once 1.1 is approved. Verify that a second plan in `dev` is empty.
+- [ ] 6.2 Add Terraform formatting, validation and tests to CI. Verify that a pull request with a badly formatted file fails.
+- [ ] 6.3 Rewrite the AWS README and the AWS parts of the deployment, admin panel and architecture docs, with the connection table. Verify by following them in `dev`.
+- [ ] 6.4 Estimate the monthly cost of `dev` and `prod`. Verify that the maintainer has approved it here before `prod` is created.
+
+## 7. Whole environment
+
+- [ ] 7.1 From tasks in each front service and in one worker, try every backend port and the reverse direction. Verify that only the connections in the spec succeed.
+- [ ] 7.2 Scan the public addresses of `dev`. Verify that only 80 and 443 answer and that the metrics port does not.
+- [ ] 7.3 Add a custom domain in `dev` with Let's Encrypt's staging directory. Verify that it is issued and served, and that a click and a conversion on it appear in the dashboard.
