@@ -19,6 +19,7 @@ pub struct Args {
 
 #[tokio::main]
 async fn main() -> Result<()> {
+    shortas_common::install_crypto_provider();
     dotenv::from_filename("./.env").ok();
 
     // Initialize tracing with Loki integration

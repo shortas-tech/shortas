@@ -57,6 +57,7 @@ fn cancel_on_signals(token: CancellationToken) -> Result<()> {
 /// Runs until a signal, or until any task stops, which is an error.
 #[tokio::main]
 async fn main() -> Result<()> {
+    shortas_common::install_crypto_provider();
     dotenv::from_filename("./conversion-attributor/.env").ok();
     init_tracing();
 

@@ -144,8 +144,7 @@ fn cancel_on_signals(token: CancellationToken) -> Result<()> {
 async fn main() -> Result<()> {
     dotenv::from_filename("./.env").ok();
     init_tracing();
-    // Several are compiled in, so the one for Redis over TLS must be chosen.
-    let _ = rustls::crypto::ring::default_provider().install_default();
+    shortas_common::install_crypto_provider();
 
     let args = Args::parse();
     let settings = Settings::new(Some(args.run_mode.as_str()), Some(args.config_path.as_str()))

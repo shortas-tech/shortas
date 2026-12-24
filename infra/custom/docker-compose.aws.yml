@@ -42,23 +42,24 @@ services:
       interval: 3s
       retries: 40
 
-  # A CA and a certificate for Redis, made once and kept in a volume.
+  # A CA and a certificate for Redis and RabbitMQ, made once and kept in a
+  # volume.
   tls:
     image: alpine/openssl:3.5.4
     entrypoint: ["/bin/sh", "-ec"]
     command:
       - |
         cd /tls
-        [ -f redis.crt ] && exit 0
+        [ -f server.crt ] && exit 0
         openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj "/CN=Shortas local CA" \
           -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign,cRLSign" \
           -keyout ca.key -out ca.crt
-        openssl req -newkey rsa:2048 -nodes -subj "/CN=localhost" -keyout redis.key -out redis.csr
-        printf '%s\n' 'subjectAltName=DNS:localhost,DNS:redis,IP:127.0.0.1' \
+        openssl req -newkey rsa:2048 -nodes -subj "/CN=localhost" -keyout server.key -out server.csr
+        printf '%s\n' 'subjectAltName=DNS:localhost,DNS:redis,DNS:rabbitmq,IP:127.0.0.1' \
           'authorityKeyIdentifier=keyid' 'extendedKeyUsage=serverAuth' > san
-        openssl x509 -req -in redis.csr -CA ca.crt -CAkey ca.key -CAcreateserial -days 3650 \
-          -extfile san -out redis.crt
-        chmod 644 redis.key ca.crt redis.crt
+        openssl x509 -req -in server.csr -CA ca.crt -CAkey ca.key -CAcreateserial -days 3650 \
+          -extfile san -out server.crt
+        chmod 644 server.key ca.crt server.crt
     volumes:
       - tls:/tls
 
@@ -70,7 +71,7 @@ services:
     # TLS only, with a password, as ElastiCache is set up.
     command: >
       redis-server --port 0 --tls-port 6379 --requirepass local
-      --tls-cert-file /tls/redis.crt --tls-key-file /tls/redis.key
+      --tls-cert-file /tls/server.crt --tls-key-file /tls/server.key
       --tls-ca-cert-file /tls/ca.crt --tls-auth-clients no --save ""
     ports:
       - "127.0.0.1:6390:6379"
@@ -80,6 +81,38 @@ services:
       test: ["CMD-SHELL", "redis-cli --tls --cacert /tls/ca.crt -a local ping 2>/dev/null | grep -q PONG"]
       interval: 2s
       retries: 30
+
+  rabbitmq:
+    image: rabbitmq:3-alpine
+    depends_on:
+      tls:
+        condition: service_completed_successfully
+    # TLS only, as Amazon MQ is.
+    configs:
+      - source: rabbitmq
+        target: /etc/rabbitmq/conf.d/20-tls.conf
+    ports:
+      - "127.0.0.1:5690:5671"
+    volumes:
+      - tls:/tls:ro
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_running"]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+
+configs:
+  rabbitmq:
+    content: |
+      listeners.tcp = none
+      listeners.ssl.default = 5671
+      ssl_options.cacertfile = /tls/ca.crt
+      ssl_options.certfile = /tls/server.crt
+      ssl_options.keyfile = /tls/server.key
+      ssl_options.verify = verify_none
+      default_user = local
+      default_pass = local
+      loopback_users = none
 
 volumes:
   tls:

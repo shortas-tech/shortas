@@ -57,6 +57,52 @@ impl DynamoCryptoStore {
     }
 }
 
+impl DynamoCryptoStore {
+    /// Replaces the domain's certificate, or adds it. An existing owner is kept
+    /// unless a new one is given.
+    async fn replace(&self, hostname: &str, certificate: &Keycert, owner_id: Option<&str>) -> Result<()> {
+        use base64::{Engine as _, engine::general_purpose::STANDARD};
+
+        let expires_at = certificate_expiry(&certificate.cert).map(|at| at.timestamp_millis().to_string());
+        let ocsp_resp = Some(&certificate.ocsp_resp).filter(|ocsp| !ocsp.is_empty());
+        let mut set = vec!["#key = :key", "#cert = :cert"];
+        let mut remove = Vec::new();
+        let mut update = self
+            .client
+            .update_item()
+            .table_name(&self.encryption_table)
+            .key("hostname", AttributeValue::S(hostname.to_ascii_lowercase()))
+            .expression_attribute_names("#key", "key")
+            .expression_attribute_names("#cert", "cert")
+            .expression_attribute_values(":key", AttributeValue::S(STANDARD.encode(&certificate.key)))
+            .expression_attribute_values(":cert", AttributeValue::S(STANDARD.encode(&certificate.cert)));
+        match ocsp_resp {
+            Some(ocsp) => {
+                set.push("ocsp_resp = :ocsp_resp");
+                update = update.expression_attribute_values(":ocsp_resp", AttributeValue::S(STANDARD.encode(ocsp)));
+            }
+            None => remove.push("ocsp_resp"),
+        }
+        match expires_at {
+            Some(expires_at) => {
+                set.push("expires_at = :expires_at");
+                update = update.expression_attribute_values(":expires_at", AttributeValue::N(expires_at));
+            }
+            None => remove.push("expires_at"),
+        }
+        if let Some(owner_id) = owner_id {
+            set.push("owner_id = :owner_id");
+            update = update.expression_attribute_values(":owner_id", AttributeValue::S(owner_id.to_string()));
+        }
+        let mut expression = format!("SET {}", set.join(", "));
+        if !remove.is_empty() {
+            expression.push_str(&format!(" REMOVE {}", remove.join(", ")));
+        }
+        update.update_expression(expression).send().await?;
+        Ok(())
+    }
+}
+
 #[async_trait::async_trait()]
 impl CryptoStore for DynamoCryptoStore {
     async fn store_certificate(&self, hostname: &str, certificate: &Keycert) -> Result<()> {
@@ -69,59 +115,11 @@ impl CryptoStore for DynamoCryptoStore {
         certificate: &Keycert,
         owner_id: Option<&str>,
     ) -> Result<()> {
-        use base64::{Engine as _, engine::general_purpose::STANDARD};
-
-        let mut request = self
-            .client
-            .put_item()
-            .table_name(&self.encryption_table)
-            .item("hostname", AttributeValue::S(hostname.to_ascii_lowercase()))
-            .item("key", AttributeValue::S(STANDARD.encode(&certificate.key)))
-            .item("cert", AttributeValue::S(STANDARD.encode(&certificate.cert)));
-
-        if !certificate.ocsp_resp.is_empty() {
-            request = request.item("ocsp_resp", AttributeValue::S(STANDARD.encode(&certificate.ocsp_resp)));
-        }
-
-        if let Some(oid) = owner_id {
-            request = request.item("owner_id", AttributeValue::S(oid.to_string()));
-        }
-
-        // Extract expiry from certificate
-        if let Some(expires_at) = certificate_expiry(&certificate.cert) {
-            request = request.item("expires_at", AttributeValue::N(expires_at.timestamp_millis().to_string()));
-        }
-
-        request
-            .condition_expression("attribute_not_exists(hostname)")
-            .send()
-            .await?;
-
-        Ok(())
+        self.replace(hostname, certificate, owner_id).await
     }
 
     async fn update_certificate(&self, hostname: &str, certificate: &Keycert) -> Result<()> {
-        use base64::{Engine as _, engine::general_purpose::STANDARD};
-
-        let mut request = self
-            .client
-            .put_item()
-            .table_name(&self.encryption_table)
-            .item("hostname", AttributeValue::S(hostname.to_ascii_lowercase()))
-            .item("key", AttributeValue::S(STANDARD.encode(&certificate.key)))
-            .item("cert", AttributeValue::S(STANDARD.encode(&certificate.cert)));
-
-        if !certificate.ocsp_resp.is_empty() {
-            request = request.item("ocsp_resp", AttributeValue::S(STANDARD.encode(&certificate.ocsp_resp)));
-        }
-
-        // Extract expiry from certificate
-        if let Some(expires_at) = certificate_expiry(&certificate.cert) {
-            request = request.item("expires_at", AttributeValue::N(expires_at.timestamp_millis().to_string()));
-        }
-
-        request.send().await?;
-        Ok(())
+        self.replace(hostname, certificate, None).await
     }
 
     async fn delete_certificate(&self, hostname: &str) -> Result<()> {
@@ -160,10 +158,87 @@ impl CryptoStore for DynamoCryptoStore {
 
     async fn get_certificates_expiring_before(
         &self,
-        _before: DateTime<Utc>,
+        before: DateTime<Utc>,
     ) -> Result<Vec<CertificateInfo>> {
-        // DynamoDB implementation would require a scan with filter
-        // For now, return empty vec - MongoDB is the primary store
-        Ok(vec![])
+        // Cert Bot asks once a day, so reading the whole table is fine.
+        let mut items = self
+            .client
+            .scan()
+            .table_name(&self.encryption_table)
+            .filter_expression("expires_at < :before")
+            .projection_expression("hostname, owner_id, expires_at")
+            .expression_attribute_values(":before", AttributeValue::N(before.timestamp_millis().to_string()))
+            .into_paginator()
+            .items()
+            .send();
+        let mut found = Vec::new();
+        while let Some(item) = items.next().await {
+            let item = item?;
+            let text = |name: &str| item.get(name).and_then(|v| v.as_s().ok()).cloned();
+            let expires_at = item.get("expires_at").and_then(|v| v.as_n().ok()).and_then(|n| n.parse().ok());
+            if let Some(domain) = text("hostname") {
+                found.push(CertificateInfo {
+                    domain,
+                    owner_id: text("owner_id"),
+                    expires_at: expires_at.and_then(DateTime::from_timestamp_millis),
+                });
+            }
+        }
+        Ok(found)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use aws_sdk_dynamodb::types::{AttributeDefinition, BillingMode, KeySchemaElement, KeyType, ScalarAttributeType};
+
+    /// Run against DynamoDB Local with `TEST_DYNAMODB_URL` and any AWS
+    /// credentials and region set.
+    #[tokio::test]
+    #[ignore = "needs DynamoDB"]
+    async fn storing_replaces_keeps_owner_and_finds_expiring() {
+        let config = aws_config::defaults(aws_config::BehaviorVersion::latest())
+            .endpoint_url(std::env::var("TEST_DYNAMODB_URL").unwrap())
+            .load()
+            .await;
+        let table = "certificates-test";
+        let store = DynamoCryptoStore::new(&config, table.into());
+        let _ = store.client.delete_table().table_name(table).send().await;
+        store
+            .client
+            .create_table()
+            .table_name(table)
+            .billing_mode(BillingMode::PayPerRequest)
+            .attribute_definitions(
+                AttributeDefinition::builder()
+                    .attribute_name("hostname")
+                    .attribute_type(ScalarAttributeType::S)
+                    .build()
+                    .unwrap(),
+            )
+            .key_schema(KeySchemaElement::builder().attribute_name("hostname").key_type(KeyType::Hash).build().unwrap())
+            .send()
+            .await
+            .unwrap();
+        // Expires in 2030.
+        let real = include_bytes!("../../../../tests/data/expires-2030.pem");
+        let keycert = |cert: &[u8]| Keycert { key: b"key".to_vec(), cert: cert.to_vec(), ocsp_resp: vec![] };
+
+        store.store_certificate_with_owner("a.test", &keycert(b"old"), Some("owner")).await.unwrap();
+        store.store_certificate("A.test", &keycert(real)).await.unwrap();
+        store.update_certificate("b.test", &keycert(b"no expiry")).await.unwrap();
+        let found = store.get_certificate("a.test").await.unwrap().unwrap();
+        assert_eq!((found.key.as_slice(), found.cert.as_slice()), (b"key".as_slice(), real.as_slice()));
+
+        let at = |year: i32| chrono::TimeZone::with_ymd_and_hms(&Utc, year, 1, 1, 0, 0, 0).unwrap();
+        assert!(store.get_certificates_expiring_before(at(2029)).await.unwrap().is_empty());
+        let expiring = store.get_certificates_expiring_before(at(2032)).await.unwrap();
+        assert_eq!(expiring.len(), 1);
+        assert_eq!((expiring[0].domain.as_str(), expiring[0].owner_id.as_deref()), ("a.test", Some("owner")));
+        assert!(expiring[0].expires_at.unwrap() > at(2029));
+
+        store.delete_certificate("a.test").await.unwrap();
+        assert!(store.get_certificate("a.test").await.unwrap().is_none());
     }
 }

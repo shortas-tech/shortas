@@ -16,6 +16,7 @@ pub struct Args {
 
 #[tokio::main]
 async fn main() -> Result<()> {
+    shortas_common::install_crypto_provider();
     // Load .env file before initializing logging so RUST_LOG is available
     dotenv::from_filename("./.env").ok();
 

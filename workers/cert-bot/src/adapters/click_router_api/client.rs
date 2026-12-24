@@ -92,16 +92,16 @@ impl ClickRouterApiClient {
         Ok(())
     }
 
-    /// Delete all challenges for a domain
-    pub async fn delete_domain_challenges(&self, domain: &str) -> Result<()> {
-        let url = format!("{}/v1/challenges/{}", self.base_url, domain);
+    /// Delete an ACME challenge of a domain
+    pub async fn delete_challenge(&self, domain: &str, token: &str) -> Result<()> {
+        let url = format!("{}/v1/challenges/{}/{}", self.base_url, domain, token);
 
         let response = self.client.delete(&url).send().await?;
 
         if !response.status().is_success() {
             let status = response.status();
             let body = response.text().await.unwrap_or_default();
-            anyhow::bail!("Failed to delete challenges: {} - {}", status, body);
+            anyhow::bail!("Failed to delete challenge: {} - {}", status, body);
         }
 
         Ok(())
@@ -240,17 +240,17 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_delete_domain_challenges_success() {
+    async fn test_delete_challenge_success() {
         let server = MockServer::start().await;
         Mock::given(method("DELETE"))
-            .and(path("/v1/challenges/example.com"))
+            .and(path("/v1/challenges/example.com/token1"))
             .respond_with(ResponseTemplate::new(200))
             .expect(1)
             .mount(&server)
             .await;
 
         let client = test_client(server.uri());
-        client.delete_domain_challenges("example.com").await.unwrap();
+        client.delete_challenge("example.com", "token1").await.unwrap();
     }
 
     #[tokio::test]

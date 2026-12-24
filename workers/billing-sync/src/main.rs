@@ -58,6 +58,7 @@ fn init_tracing() {
 
 #[tokio::main]
 async fn main() -> Result<()> {
+    shortas_common::install_crypto_provider();
     dotenv::from_filename("./.env").ok();
     init_tracing();
     info!("Starting billing-sync v{}", env!("CARGO_PKG_VERSION"));

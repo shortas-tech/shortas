@@ -131,7 +131,7 @@ mod tests {
 
     /// Whether the CA of `make aws-up` is trusted depends on `SSL_CERT_FILE`.
     async fn connect() -> Result<RedisSessionDetector> {
-        let _ = rustls::crypto::ring::default_provider().install_default();
+        shortas_common::install_crypto_provider();
         RedisSessionDetector::new(&Redis { host: ADDRESS.into(), password: String::new() }).await
     }
 

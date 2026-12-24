@@ -5,6 +5,7 @@ use crate::adapters::api::{
     app_state::AppState, error_presenter::ErrorResponse as ErrorPresenter,
     openapi_schemas::ErrorResponse,
 };
+use crate::adapters::rabbitmq::messages::{ChangeAction, RouteChangedMessage};
 use crate::dto::ChallengeDto;
 use crate::model::error::{ApiError, RouteError, ValidationError};
 use crate::model::route::{ChallengeRouting, Route, RouteProperties, RoutingPolicy};
@@ -224,6 +225,11 @@ pub async fn delete_challenge(req: &mut Request, depot: &mut Depot, res: &mut Re
         .await
     {
         Ok(_) => {
+            // Click Router keeps routes in memory for hours.
+            if let Some(publisher) = &app_state.rabbitmq_publisher {
+                let route = Route { switch: domain, link, ..Default::default() };
+                publisher.publish_route_changed(&RouteChangedMessage::from_route(&route, ChangeAction::Deleted)).await;
+            }
             res.status_code(StatusCode::NO_CONTENT);
         }
         Err(e) => {

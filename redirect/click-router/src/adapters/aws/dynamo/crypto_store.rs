@@ -6,6 +6,7 @@ use aws_config::SdkConfig;
 use aws_sdk_dynamodb::operation::get_item::GetItemOutput;
 use aws_sdk_dynamodb::types::AttributeValue;
 use aws_sdk_dynamodb::Client;
+use base64::{engine::general_purpose::STANDARD, Engine as _};
 
 use crate::core::CryptoStore;
 use crate::model::Keycert;
@@ -39,15 +40,21 @@ impl DynamoCryptoStore {
         let mut result = Keycert::new();
 
         if let Some(key) = text("key")? {
-            result = result.key(key.as_bytes());
+            result = result.key(decode(key));
         }
 
         if let Some(cert) = text("cert")? {
-            result = result.cert(cert.as_bytes());
+            result = result.cert(decode(cert));
         }
 
         Ok(Some(result))
     }
+}
+
+/// Click Router API stores certificates and keys as base64. PEM text itself
+/// isn't valid base64, and is taken as it is.
+fn decode(text: &str) -> Vec<u8> {
+    STANDARD.decode(text).unwrap_or_else(|_| text.as_bytes().to_vec())
 }
 
 #[async_trait::async_trait()]
@@ -65,5 +72,17 @@ impl CryptoStore for DynamoCryptoStore {
             .await;
 
         self.to_entity(item?)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn certificates_are_read_as_click_router_api_writes_them() {
+        let pem = "-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n";
+        assert_eq!(decode(&STANDARD.encode(pem)), pem.as_bytes());
+        assert_eq!(decode(pem), pem.as_bytes());
     }
 }

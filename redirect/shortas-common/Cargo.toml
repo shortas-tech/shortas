@@ -16,6 +16,7 @@ testing = []
 
 [dependencies]
 config.workspace = true
+rustls = { workspace = true, features = ["ring"] }
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
 thiserror = { workspace = true, optional = true }

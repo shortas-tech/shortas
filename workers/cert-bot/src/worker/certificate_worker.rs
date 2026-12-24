@@ -273,6 +273,24 @@ impl CertificateWorker {
         Ok(())
     }
 
+    /// Deletes the challenges of an order that is over. A failure is only
+    /// logged: the tokens are of no use to anyone.
+    async fn delete_challenges(&self, acme_order: &mut instant_acme::Order, domain: &str) {
+        let mut authorizations = acme_order.authorizations();
+        while let Some(authorization) = authorizations.next().await {
+            let result = match authorization {
+                Ok(mut authorization) => match authorization.challenge(ChallengeType::Http01) {
+                    Some(challenge) => self.api_client.delete_challenge(domain, &challenge.token).await,
+                    None => continue,
+                },
+                Err(e) => Err(e.into()),
+            };
+            if let Err(e) = result {
+                warn!("Deleting the challenge of {} failed: {:#}", domain, e);
+            }
+        }
+    }
+
     async fn check_and_finalize_order(&self, order: &mut CertificateOrder) -> Result<()> {
         let account = self.account.as_ref().ok_or_else(|| anyhow::anyhow!("ACME account not initialized"))?;
 
@@ -324,8 +342,7 @@ impl CertificateWorker {
                     .store_certificate(&order.domain, &private_key_pem, &cert_chain_pem)
                     .await?;
 
-                // Cleanup challenge
-                let _ = self.api_client.delete_domain_challenges(&order.domain).await;
+                self.delete_challenges(&mut acme_order, &order.domain).await;
 
                 order.status = OrderStatus::Valid;
                 order.updated_at = Utc::now();
@@ -334,6 +351,8 @@ impl CertificateWorker {
                 info!("Certificate issued successfully for domain: {}", order.domain);
             }
             AcmeOrderStatus::Invalid => {
+                self.delete_challenges(&mut acme_order, &order.domain).await;
+
                 order.status = OrderStatus::Failed;
                 order.error_message = Some("ACME order became invalid".into());
                 order.updated_at = Utc::now();

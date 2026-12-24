@@ -32,6 +32,12 @@ route_exchange = "cache.invalidation.routes"
 user_settings_exchange = "cache.invalidation.user_settings"
 reconnect_seconds = 5
 
+[redirect]
+click_ids_enabled = true
+
+[conversions]
+enabled = true
+
 [network]
 # Visitors connect through a network load balancer, which keeps their address
 # and adds no headers. Trusting any proxy would let a visitor choose the
