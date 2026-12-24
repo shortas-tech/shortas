@@ -122,19 +122,53 @@ Don't interrupt `apply`, and stay signed in while it runs. If it fails, fix the 
 
 ### 3. Secrets from outside
 
-Terraform creates these secrets empty. Enter their values as JSON:
+Terraform generates all passwords itself. Only these values come from other providers, and it creates their secrets empty:
 
-| Secret | Keys |
-|---|---|
-| `shortas/<env>/external/safe-browsing` | `GSB_API_KEY` |
-| `shortas/<env>/external/polar`, for paid plans only | `APP__BILLING__POLAR__ACCESS_TOKEN`, `APP__BILLING__POLAR__WEBHOOK_SECRET`, `APP__BILLING__POLAR__PRODUCTS__PRO` |
+| Secret | Keys | Needed |
+|---|---|---|
+| `shortas/<env>/external/safe-browsing` | `GSB_API_KEY`: an API key for Google's Safe Browsing API | always |
+| `shortas/<env>/external/polar` | `APP__BILLING__POLAR__ACCESS_TOKEN`, `APP__BILLING__POLAR__WEBHOOK_SECRET`, `APP__BILLING__POLAR__PRODUCTS__PRO` (the Pro product's ID) | for paid plans |
+
+Enter them in your terminal, with the variables from the start of this section set. `read -rs` waits for you to paste a value and press Enter. It shows nothing and keeps the value out of the shell's history.
+
+**Safe Browsing:**
 
 ```bash
-read -rs KEY        # paste the key, then press Enter: it isn't shown or kept in the history
+read -rs KEY
 printf '{"GSB_API_KEY":"%s"}' "$KEY" | aws secretsmanager put-secret-value \
   --secret-id shortas/$ENVIRONMENT/external/safe-browsing --secret-string file:///dev/stdin
 unset KEY
 ```
+
+**Polar**, always all three values together, because each call replaces the whole secret:
+
+```bash
+read -rs TOKEN        # access token
+read -rs WEBHOOK      # webhook secret
+read -r PRODUCT       # Pro product ID, which isn't secret
+printf '{"APP__BILLING__POLAR__ACCESS_TOKEN":"%s","APP__BILLING__POLAR__WEBHOOK_SECRET":"%s","APP__BILLING__POLAR__PRODUCTS__PRO":"%s"}' \
+  "$TOKEN" "$WEBHOOK" "$PRODUCT" | aws secretsmanager put-secret-value \
+  --secret-id shortas/$ENVIRONMENT/external/polar --secret-string file:///dev/stdin
+unset TOKEN WEBHOOK PRODUCT
+```
+
+**Check** that the keys are there, without showing the values (needs `jq`):
+
+```bash
+aws secretsmanager get-secret-value --secret-id shortas/$ENVIRONMENT/external/safe-browsing \
+  --query SecretString --output text | jq keys
+```
+
+An error that the secret can't be found means that no value was entered yet, or that `$ENVIRONMENT` or the region is wrong.
+
+**To change a value later,** enter it again the same way. Services read secrets only when they start, so restart the ones that use it: `safe-browsing` for the Google key, `api` and `billing-sync` for Polar.
+
+```bash
+aws ecs update-service --cluster shortas-$ENVIRONMENT --service safe-browsing \
+  --force-new-deployment --query service.serviceName
+```
+
+Don't change the other secrets under `shortas/<env>/` by hand: Terraform sets them, and would put its own values back.
 
 ### 4. What Terraform can't reach
 
@@ -183,7 +217,7 @@ Administrators are members of the Cognito group `admin`: see [Admin panel](../..
 - **Email:** ask AWS to take Amazon SES out of its sandbox. Until then it only sends to verified addresses.
 - **Cost:** `prod` costs several times as much as `dev`. The estimate is in the change `aws-two-vpc-infrastructure`, task 6.4.
 - **DNS:** `prod` starts without public names, so that it can be tested first. When it should go live, set `publish_dns = true` in its `terraform.tfvars` and apply the platform again.
-- **Paid plans:** fill in the `polar` secret, then set `billing_enabled = true` and apply both the platform and the services.
+- **Paid plans:** fill in the `polar` secret, then set `billing_enabled = true` in the platform's `terraform.tfvars`, and apply the platform and then the services.
 
 ## Delete an environment
 
