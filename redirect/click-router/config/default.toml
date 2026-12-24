@@ -69,10 +69,15 @@ qr_images_base_url = "http://minio-nginx/route-images"
 # Add shortas_cid to the destinations of routes covered by conversions
 click_ids_enabled = false
 
+[network]
+# Proxies in front of the router: networks or addresses whose X-Forwarded-For
+# is believed, for clicks and conversions. Anything else is ignored and the
+# connection's address is used. List every proxy placed in front of the
+# router, or each click will be recorded from the proxy's address.
+trusted_proxies = []
+
 [conversions]
 enabled = false
-# Networks whose X-Forwarded-For is believed, for limits per client address
-trusted_proxies = []
 max_concurrent_requests = 256
 # Per client address. Servers with a valid secret key are exempt.
 address_rate = { per_second = 20.0, burst = 100.0 }

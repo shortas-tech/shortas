@@ -2,6 +2,7 @@
 
 use std::{
     collections::HashSet,
+    net::SocketAddr,
     sync::{Arc, Mutex},
 };
 
@@ -18,16 +19,18 @@ use crate::{
             settings::{RoutesCacheSettings, UserSettingsCacheSettings},
             user_settings_cache::MokaUserSettingsCache,
         },
+        geo_ip::{geo_ip_location_detector::GeoIPLocationDetector, settings::GeoIP},
         uaparser::{settings::UAParser, user_agent_detector::UAParserUserAgentDetector},
         HitRegistrarType, LocationDetectorType, RequestType, ResponseType, RoutesCacheType,
         RoutesStoreType, UserAgentDetectorType, UserSettingsCacheType, UserSettingsStoreType,
     },
     core::{
+        client_address::TrustedProxies,
         flow_router::{FlowRouter, FlowRouterResult, RequestData, ResponseData},
         modules::{ConditionalModule, FlowModules, RedirectOnlyModule},
     },
     model::{
-        expression::{Expression, RND, UA},
+        expression::{Country as CountryRule, Expression, RND, UA},
         route::{ConditionalRouting, DestinationFormat, RoutingPolicy},
         user_settings::SKIP_TRACKING,
         Route, UserSettings,
@@ -47,6 +50,12 @@ struct Setup {
     method: Method,
     user_agent: &'static str,
     referer: Option<&'static str>,
+    /// The connection's address.
+    peer: Option<&'static str>,
+    headers: Vec<(&'static str, &'static str)>,
+    trusted_proxies: Vec<&'static str>,
+    /// Detect countries from the bundled GeoIP database.
+    geo_ip: bool,
 }
 
 impl Default for Setup {
@@ -60,6 +69,10 @@ impl Default for Setup {
             method: Method::GET,
             user_agent: FIREFOX,
             referer: None,
+            peer: None,
+            headers: vec![],
+            trusted_proxies: vec![],
+            geo_ip: false,
         }
     }
 }
@@ -111,7 +124,13 @@ impl Setup {
             UserAgentDetectorType::UAParser(UAParserUserAgentDetector::new(&UAParser {
                 yaml: "../data/ua-parser/regexes.yaml".into(),
             })),
-            LocationDetectorType::None(),
+            if self.geo_ip {
+                LocationDetectorType::GeoIP(GeoIPLocationDetector::new(&GeoIP {
+                    mmdb: "../data/geo-ip/GeoLite2-Country.mmdb".into(),
+                }))
+            } else {
+                LocationDetectorType::None()
+            },
             HitRegistrarType::Recording(hits),
             vec![
                 FlowModules::Conditional(ConditionalModule::new()),
@@ -119,6 +138,12 @@ impl Setup {
             ],
         )
         .with_click_ids(self.enabled)
+        .with_trusted_proxies(
+            TrustedProxies::parse(
+                &self.trusted_proxies.iter().map(|p| p.to_string()).collect::<Vec<_>>(),
+            )
+            .unwrap(),
+        )
     }
 
     async fn send(&self, router: &FlowRouter) -> String {
@@ -128,10 +153,14 @@ impl Setup {
         if let Some(referer) = self.referer {
             headers.insert("referer", referer.parse().unwrap());
         }
+        for (name, value) in &self.headers {
+            headers.append(*name, value.parse().unwrap());
+        }
         let request = RequestType::Test(RequestData {
             uri: "/test".parse().unwrap(),
             method: self.method.clone(),
             headers,
+            remote_addr: self.peer.map(|p| SocketAddr::new(p.parse().unwrap(), 443)),
             ..Default::default()
         });
         let response = ResponseType::Test(ResponseData::default());
@@ -380,4 +409,74 @@ async fn ids_differ_across_instances() {
     let hits = hits.lock().unwrap();
     let ids: HashSet<_> = hits.iter().map(|hit| hit["id"].as_str().unwrap()).collect();
     assert_eq!(ids.len(), 8_000);
+}
+
+// Strato in Germany and SoftBank in Japan, per the bundled GeoLite2 data.
+const GERMAN: &str = "85.214.132.117";
+const JAPANESE: &str = "126.0.0.1";
+
+/// A route sending Japanese visitors to its `jp` branch.
+fn for_japan() -> (Route, Route) {
+    let japan = Expression { country: Some(CountryRule::EQ("JP".into())), ..Default::default() };
+    let (rule, target) = branch("jp", japan, "https://jp.example/");
+    let mut route = route("test", "https://everyone.example/");
+    route.policy = RoutingPolicy::Conditional(vec![rule]);
+    (route, target)
+}
+
+#[tokio::test]
+async fn forged_forwarding_header_changes_neither_address_nor_country() {
+    let (route, target) = for_japan();
+    let (location, hit) = Setup {
+        route,
+        extra: vec![target],
+        peer: Some(GERMAN),
+        headers: vec![("x-forwarded-for", JAPANESE)],
+        geo_ip: true,
+        ..Default::default()
+    }
+    .open()
+    .await;
+    assert!(location.starts_with("https://everyone.example/"), "{location}");
+    let hit = hit.unwrap();
+    assert_eq!(hit["ip"], GERMAN);
+    assert_eq!(hit["variant"], "_default");
+}
+
+#[tokio::test]
+async fn trusted_load_balancer_forwards_address_and_country() {
+    let (route, target) = for_japan();
+    let (location, hit) = Setup {
+        route,
+        extra: vec![target],
+        peer: Some("10.1.0.5"),
+        headers: vec![("x-forwarded-for", JAPANESE)],
+        trusted_proxies: vec!["10.1.0.0/16"],
+        geo_ip: true,
+        ..Default::default()
+    }
+    .open()
+    .await;
+    assert!(location.starts_with("https://jp.example/"), "{location}");
+    let hit = hit.unwrap();
+    assert_eq!(hit["ip"], JAPANESE);
+    assert_eq!(hit["variant"], "jp");
+}
+
+#[tokio::test]
+async fn debug_address_counts_only_on_debug_routes() {
+    let debug = |allow_debug: bool| {
+        let mut route = route("test", DEST);
+        route.properties.allow_debug = allow_debug;
+        Setup {
+            route,
+            peer: Some(GERMAN),
+            headers: vec![("x_debug_ip", JAPANESE)],
+            ..Default::default()
+        }
+    };
+    let (_, hit) = debug(false).open().await;
+    assert_eq!(hit.unwrap()["ip"], GERMAN);
+    let (_, hit) = debug(true).open().await;
+    assert_eq!(hit.unwrap()["ip"], JAPANESE);
 }

@@ -31,6 +31,7 @@ use crate::{
 
 use super::{
     click_id::add_click_id,
+    client_address::TrustedProxies,
     flow_module::{FlowModule, FlowStepContinuation},
     hits_register::HitRegistrar,
     host::{HostExtractor, HostInfo},
@@ -552,6 +553,13 @@ impl FlowRouter {
     /// Add click IDs to the destinations of covered routes.
     pub fn with_click_ids(mut self, enabled: bool) -> Self {
         self.click_ids_enabled = enabled;
+        self
+    }
+
+    /// Believe the forwarded addresses these proxies send. Without this,
+    /// clicks come from the connection's address.
+    pub fn with_trusted_proxies(mut self, proxies: TrustedProxies) -> Self {
+        self.ip_extractor = IPExtractor::trusting(proxies);
         self
     }
 

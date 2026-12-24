@@ -326,6 +326,8 @@ async fn main() {
     let tls_settings = settings.tls.clone();
 
     let app_builder = AppBuilder::new(settings)
+        .with_trusted_proxies()
+        .expect("Invalid network.trusted_proxies")
         .with_geo_ip()
         .with_ua_parser()
         .with_fluvio()

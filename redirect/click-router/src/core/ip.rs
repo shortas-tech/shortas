@@ -2,7 +2,7 @@ use std::{net::IpAddr, str::FromStr};
 
 use crate::adapters::RequestType;
 
-use super::flow_router::Request;
+use super::{client_address::TrustedProxies, flow_router::Request};
 
 #[derive(Clone, Debug)]
 pub struct IPInfo {
@@ -10,14 +10,21 @@ pub struct IPInfo {
 }
 
 const DEBUG_IP_PARAM: &'static str = "x_debug_ip";
-const X_FORWARDED_FOR_HEADER: &'static str = "X-Forwarded-For";
 
-#[derive(Clone)]
-pub struct IPExtractor {}
+/// The address a click came from, believing only trusted proxies.
+#[derive(Clone, Default)]
+pub struct IPExtractor {
+    proxies: TrustedProxies,
+}
 
 impl IPExtractor {
+    /// Believes no forwarded address.
     pub fn new() -> Self {
-        Self {}
+        Self::default()
+    }
+
+    pub fn trusting(proxies: TrustedProxies) -> Self {
+        Self { proxies }
     }
 }
 
@@ -39,26 +46,10 @@ fn get_debug(request: &RequestType) -> Option<String> {
     None
 }
 
-fn detect_for_headers(request: &RequestType) -> Option<String> {
-    if let Some(proto_header) = request.headers().get(X_FORWARDED_FOR_HEADER) {
-        let header = proto_header.to_str().unwrap_or_default();
-
-        // Avoid allocating a space-stripped copy of the whole header: take
-        // the last comma-separated entry first (that's all we need), then
-        // only allocate once, trimming + lowercasing in a single pass.
-        let last_entry = header.rsplit(',').next().unwrap_or_default().trim();
-
-        if last_entry.is_empty() {
-            return None;
-        }
-
-        return Some(last_entry.to_ascii_lowercase());
-    }
-
-    None
-}
-
 impl IPExtractor {
+    /// With `debug`, a debug address wins; only routes that allow debugging
+    /// ask for it. Otherwise the connection's address, or the one a trusted
+    /// proxy forwarded.
     pub fn detect(&self, request: &RequestType, debug: bool) -> Option<IPInfo> {
         if debug {
             if let Some(debug_ip) = get_debug(&request) {
@@ -71,131 +62,85 @@ impl IPExtractor {
             }
         }
 
-        if let Some(ip_header) = detect_for_headers(&request) {
-            let addr = IpAddr::from_str(ip_header.as_str());
-
-            if let Ok(addr) = addr {
-                return Some(IPInfo { address: addr });
-            }
-        }
-
-        if let Some(ip) = request.remote_addr() {
-            return Some(IPInfo { address: ip.ip() });
-        }
-
-        None
+        let peer = request.remote_addr()?;
+        Some(IPInfo {
+            address: self.proxies.client_address(peer.ip(), request.headers()),
+        })
     }
 }
+
 
 #[cfg(test)]
 mod tests {
     use std::net::SocketAddr;
 
-    use crate::{
-        adapters::ResponseType,
-        core::flow_router::{FlowInRoute, FlowRouterContext, RequestData, ResponseData},
-    };
+    use crate::core::flow_router::RequestData;
 
     use super::*;
 
-    fn get_default_request<'a>(
-        header_value: &'a str,
-        debug_header_value: &'a str,
-        remote_addr: &'a str,
-    ) -> RequestType<'a> {
-        let mut request_data = RequestData {
-            local_addr: Some(SocketAddr::new("192.168.0.1".parse().unwrap(), 80)),
-            remote_addr: Some(SocketAddr::new(remote_addr.parse().unwrap(), 80)),
-            tls_info: None,
+    fn request<'a>(peer: &str, headers: &[(&'static str, &str)]) -> RequestType<'a> {
+        let mut data = RequestData {
+            remote_addr: Some(SocketAddr::new(peer.parse().unwrap(), 443)),
             ..Default::default()
         };
-
-        request_data
-            .headers
-            .insert(X_FORWARDED_FOR_HEADER, header_value.parse().unwrap());
-
-        request_data
-            .headers
-            .insert(DEBUG_IP_PARAM, debug_header_value.parse().unwrap());
-
-        let request = RequestType::Test(request_data);
-        request
+        for (name, value) in headers {
+            data.headers.append(*name, value.parse().unwrap());
+        }
+        RequestType::Test(data)
     }
 
-    fn get_default_context<'a>(
-        request: &'a RequestType<'a>,
-        response: &'a mut ResponseType<'a>,
-    ) -> FlowRouterContext<'a> {
-        FlowRouterContext::new(
-            FlowInRoute::new(
-                String::from("http"),
-                String::from("test.com"),
-                80,
-                String::from("/"),
-                String::from(""),
-            ),
-            request,
-            response,
-        )
+    fn detect(trusted: &[&str], request: &RequestType, debug: bool) -> Option<IpAddr> {
+        let trusted: Vec<String> = trusted.iter().map(|t| t.to_string()).collect();
+        IPExtractor::trusting(TrustedProxies::parse(&trusted).unwrap())
+            .detect(request, debug)
+            .map(|info| info.address)
+    }
+
+    fn ip(address: &str) -> Option<IpAddr> {
+        Some(address.parse().unwrap())
     }
 
     #[test]
-    fn should_extract_debug_from_header_when_present() {
-        let req = get_default_request("183.143.0.2", "183.143.0.3", "183.143.0.1");
-        let mut res = ResponseType::Test(ResponseData::default());
-
-        let context = get_default_context(&req, &mut res);
-
-        let result = IPExtractor::new().detect(&context.request, true);
-
-        assert!(result.is_some());
-        let ip_info = result.unwrap();
-        assert_eq!(ip_info.address, "183.143.0.3".parse::<IpAddr>().unwrap());
+    fn a_direct_client_cannot_forge_its_address() {
+        let req = request("203.0.113.7", &[("x-forwarded-for", "8.8.4.4")]);
+        assert_eq!(detect(&["10.1.0.0/16"], &req, false), ip("203.0.113.7"));
     }
 
     #[test]
-    fn should_extract_from_header_when_present() {
-        let req = get_default_request("183.143.0.2", "183.143.0.3", "183.143.0.1");
-        let mut res = ResponseType::Test(ResponseData::default());
-
-        let context = get_default_context(&req, &mut res);
-
-        let result = IPExtractor::new().detect(&context.request, false);
-
-        assert!(result.is_some());
-        let ip_info = result.unwrap();
-        assert_eq!(ip_info.address, "183.143.0.2".parse::<IpAddr>().unwrap());
+    fn a_trusted_load_balancer_forwards_the_client() {
+        let req = request("10.1.0.5", &[("x-forwarded-for", "8.8.4.4, 198.51.100.20")]);
+        assert_eq!(detect(&["10.1.0.0/16"], &req, false), ip("198.51.100.20"));
     }
 
     #[test]
-    fn should_use_last_value_from_header() {
-        let req = get_default_request(
-            "183.143.0.2, 183.143.0.3, 183.143.0.4",
-            "183.143.0.3",
-            "183.143.0.1",
-        );
-        let mut res = ResponseType::Test(ResponseData::default());
-
-        let context = get_default_context(&req, &mut res);
-
-        let result = IPExtractor::new().detect(&context.request, false);
-
-        assert!(result.is_some());
-        let ip_info = result.unwrap();
-        assert_eq!(ip_info.address, "183.143.0.4".parse::<IpAddr>().unwrap());
+    fn a_chain_of_trusted_proxies_is_followed() {
+        let req = request("10.1.4.5", &[("x-forwarded-for", "198.51.100.20, 10.1.2.3")]);
+        assert_eq!(detect(&["10.1.0.0/16"], &req, false), ip("198.51.100.20"));
     }
 
     #[test]
-    fn should_use_remote_addr_when_header_not_present() {
-        let req = get_default_request("", "183.143.0.3", "183.143.0.1");
-        let mut res = ResponseType::Test(ResponseData::default());
+    fn without_trusted_proxies_the_connection_counts() {
+        let req = request("10.1.0.5", &[("x-forwarded-for", "198.51.100.20")]);
+        assert_eq!(detect(&[], &req, false), ip("10.1.0.5"));
+    }
 
-        let context = get_default_context(&req, &mut res);
+    #[test]
+    fn ipv4_mapped_proxies_are_recognised() {
+        let req = request("::ffff:10.1.0.5", &[("x-forwarded-for", "198.51.100.20")]);
+        assert_eq!(detect(&["10.1.0.0/16"], &req, false), ip("198.51.100.20"));
+    }
 
-        let result = IPExtractor::new().detect(&context.request, false);
+    #[test]
+    fn debug_addresses_count_only_when_asked() {
+        let req = request("203.0.113.7", &[(DEBUG_IP_PARAM, "183.143.0.3")]);
+        assert_eq!(detect(&[], &req, true), ip("183.143.0.3"));
+        assert_eq!(detect(&[], &req, false), ip("203.0.113.7"));
+    }
 
-        assert!(result.is_some());
-        let ip_info = result.unwrap();
-        assert_eq!(ip_info.address, "183.143.0.1".parse::<IpAddr>().unwrap());
+    #[test]
+    fn no_connection_address_means_none() {
+        let mut data = RequestData::default();
+        data.headers.insert("x-forwarded-for", "8.8.4.4".parse().unwrap());
+        assert_eq!(detect(&["0.0.0.0/0"], &RequestType::Test(data), false), None);
     }
 }

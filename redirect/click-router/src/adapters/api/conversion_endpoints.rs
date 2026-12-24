@@ -93,6 +93,7 @@ pub struct ConversionEndpoints {
 impl ConversionEndpoints {
     pub fn new(
         settings: &Conversions,
+        proxies: TrustedProxies,
         definitions: MokaConversionCache,
         publisher: Arc<dyn ConversionPublisher>,
     ) -> anyhow::Result<Self> {
@@ -100,7 +101,7 @@ impl ConversionEndpoints {
             definitions,
             publisher,
             permits: Arc::new(Semaphore::new(settings.max_concurrent_requests)),
-            proxies: TrustedProxies::parse(&settings.trusted_proxies)?,
+            proxies,
             addresses: RateLimiter::new(settings.address_rate),
             failed_secrets: RateLimiter::new(settings.address_rate),
             browser_keys: RateLimiter::new(settings.key_rate),
