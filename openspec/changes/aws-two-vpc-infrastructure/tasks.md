@@ -9,7 +9,8 @@
   - 2026-12-24, in `us-east-1`: Aurora 15, RabbitMQ 3.13 and OpenSearch 2.19 were all reached from another VPC by their original names, with certificates that matched. The database and broker answered their own protocols, and OpenSearch stored and found a document. No fallback is needed. The backend's own addresses and other ports were unreachable.
   - Linked by ARN, the database gets two names, and the first is read-only. It is linked by its writer's name instead.
   - Amazon MQ no longer offers `mq.t3.micro` for RabbitMQ, so `dev` uses `mq.m7g.medium`, the smallest.
-- [ ] 1.3 Add the `bootstrap` root for the state bucket, and pin a provider version that supports resource endpoints. Verify that state is stored and locked by running two plans at once.
+- [x] 1.3 Add the `bootstrap` root for the state bucket, and pin a provider version that supports resource endpoints. Verify that state is stored and locked by running two plans at once.
+  - 2026-12-24: state is in the bucket. Of two plans started together, the second was refused because the first held the lock.
 
 ## 2. Networks
 
