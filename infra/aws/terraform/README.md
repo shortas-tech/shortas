@@ -248,7 +248,7 @@ Stopping the services alone saves little: most of the cost is the platform.
      'module.platform.random_password.domain_txt'
    ```
 
-4. **Delete the platform.** It takes about 30 minutes. For `prod`, add `-var protected=false`.
+4. **Delete the platform.** It takes about 30 minutes. If it is interrupted, run it again: it continues where it stopped. If Terraform then says that the state is locked, and nobody else is working on it, release the lock with `terraform force-unlock <ID>`. For `prod`, add `-var protected=false`.
 
    ```bash
    terraform destroy
@@ -271,7 +271,9 @@ Stopping the services alone saves little: most of the cost is the platform.
    aws ec2 delete-volume --volume-id <VolumeId>
    ```
 
-7. **Check what is left.** This list can still show deleted things for some hours.
+7. **Remove the DNS records of link domains** that are managed elsewhere, such as customers' own domains. They point at addresses that someone else can now get, who could then serve their own content under those names.
+
+8. **Check what is left.** This list can still show deleted things for some hours.
 
    ```bash
    aws resourcegroupstaggingapi get-resources \
@@ -283,7 +285,7 @@ What stays on purpose:
 
 - **`prod`'s last database snapshot**, `shortas-prod-final`. It costs a little until you delete it. A new `prod` can't be deleted again while a snapshot with this name exists.
 - **`prod`'s secrets**, which AWS keeps for 30 days. Their names are taken until then, so `prod` can't be created again before that, unless you delete them with `aws secretsmanager delete-secret --force-delete-without-recovery`.
-- **Log groups that AWS created itself**, such as those of the database. Look for them with `aws logs describe-log-groups`.
+- **Log groups that AWS created itself**, for the database, the broker and ECS. Find them with `aws logs describe-log-groups` and delete them with `aws logs delete-log-group --log-group-name <name>`.
 - **`bootstrap`:** the state bucket and the DNS zones, for less than a dollar a month. Keep them if you might create an environment again: a new zone gets other name servers. To remove them for good, first delete the NS records at the parent domain, then delete both in the AWS console.
 
 ## Operate

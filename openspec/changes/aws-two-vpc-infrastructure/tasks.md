@@ -55,6 +55,7 @@
   - 2026-12-24, in `dev`: second plans of both roots are empty. The old Terraform is removed.
 - [ ] 6.2 Add Terraform formatting, validation and tests to CI. Verify that a pull request with a badly formatted file fails.
 - [ ] 6.3 Rewrite the AWS README and the AWS parts of the deployment, admin panel and architecture docs, with the connection table. Verify by following them in `dev`.
+  - 2026-12-24: `dev` was created and deleted again by the runbook's steps, and the runbook corrected where they differed. The steps for `prod` are untried. `dev` no longer exists, so the open checks below need a new one.
 - [ ] 6.4 Estimate the monthly cost of `dev` and `prod`. Verify that the maintainer has approved it here before `prod` is created.
   - Estimate of 2026-12-24, in US dollars a month with little traffic, before tax. From AWS's public price lists for `us-east-1`, except NAT gateways, EC2 and disks, which are from memory. Data transfer comes on top.
 
