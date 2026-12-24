@@ -19,7 +19,7 @@
 - [ ] 3.1 Publish clicks and conversions from Click Router through the selected stream, with the partition keys in the design. Verify that redirects stay fast with the emulator stopped, and that `clicks_dropped_total` counts the overflow.
 - [ ] 3.2 Read and publish through the selected stream in Click Tracker, and enable Redis TLS. Verify session detection against the TLS Redis, and that an untrusted certificate fails with a clear error.
 - [ ] 3.3 Read from the selected stream in Click Aggregator and Conversion Attributor. Verify that a click and its conversion reach ClickHouse over Kinesis.
-- [ ] 3.4 Update the click delivery section of `docs/architecture/index.md`. Verify that its metric names match the running services.
+- [x] 3.4 Update the click delivery section of `docs/architecture/index.md`. Verify that its metric names match the running services.
 
 ## 4. AWS settings
 

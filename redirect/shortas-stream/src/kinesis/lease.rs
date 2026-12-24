@@ -223,17 +223,17 @@ impl Lease {
                 return Ok(());
             };
             let reasons: Vec<&str> = match error.as_service_error() {
-                Some(TransactWriteItemsError::TransactionCanceledException(e)) => {
-                    e.cancellation_reasons().iter().filter_map(|r| r.code()).collect()
+                Some(TransactWriteItemsError::TransactionCanceledException(cancelled)) => {
+                    cancelled.cancellation_reasons().iter().filter_map(|r| r.code()).collect()
                 }
                 _ => vec![],
             };
-            if reasons.iter().any(|r| *r == "ConditionalCheckFailed") {
+            if reasons.contains(&"ConditionalCheckFailed") {
                 self.lost.cancel();
                 bail!("another process reads the stream now; the position was not committed");
             }
             // The lease was being renewed at the same moment.
-            if reasons.iter().any(|r| *r == "TransactionConflict") {
+            if reasons.contains(&"TransactionConflict") {
                 sleep(RETRY_DELAY).await;
                 continue;
             }
@@ -253,7 +253,7 @@ impl Lease {
         match released {
             Ok(true) => tracing::info!(reader = self.reader, "Released the lease of the stream"),
             Ok(false) => {}
-            Err(e) => tracing::warn!(error = %format!("{e:#}"), "Releasing the lease failed; it will expire"),
+            Err(error) => tracing::warn!(error = %format!("{error:#}"), "Releasing the lease failed; it will expire"),
         }
     }
 }
@@ -304,8 +304,8 @@ async fn try_acquire(client: &Client, table: &str, reader: &str, times: &LeaseTi
     };
     match put.send().await {
         Ok(_) => Ok(Some(counter)),
-        Err(e) if e.as_service_error().is_some_and(|e| e.is_conditional_check_failed_exception()) => Ok(None),
-        Err(e) => Err(describe(e).context(format!("taking the lease in {table} failed"))),
+        Err(error) if error.as_service_error().is_some_and(|error| error.is_conditional_check_failed_exception()) => Ok(None),
+        Err(error) => Err(describe(error).context(format!("taking the lease in {table} failed"))),
     }
 }
 
@@ -326,8 +326,8 @@ async fn update(client: &Client, table: &str, reader: &str, counter: u64, expire
         .await;
     match result {
         Ok(_) => Ok(true),
-        Err(e) if e.as_service_error().is_some_and(|e| e.is_conditional_check_failed_exception()) => Ok(false),
-        Err(e) => Err(describe(e)),
+        Err(error) if error.as_service_error().is_some_and(|error| error.is_conditional_check_failed_exception()) => Ok(false),
+        Err(error) => Err(describe(error)),
     }
 }
 
@@ -360,8 +360,8 @@ async fn renew(
                 tracing::error!(reader, "Another process took the lease of the stream");
                 break;
             }
-            Ok(Err(e)) => {
-                tracing::warn!(reader, error = %format!("{e:#}"), "Renewing the lease failed; trying again");
+            Ok(Err(error)) => {
+                tracing::warn!(reader, error = %format!("{error:#}"), "Renewing the lease failed; trying again");
                 pause = times.renew / 10;
             }
             Err(_) => pause = Duration::ZERO,

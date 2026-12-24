@@ -54,6 +54,8 @@ Sign-in goes through Cognito. Terraform sets it up for every part of the service
 
 Keycloak environments need none of these settings: the provider defaults to Keycloak.
 
+Services run with `APP_RUN_MODE=aws` and get everything that differs between environments from environment variables. [AWS settings](/deployment/aws-settings/) lists them for every service.
+
 ## Remote MCP server
 
 The Management API can serve a remote [MCP](https://modelcontextprotocol.io) server at `https://<api-host>/mcp`, so customers can use Shortas from Claude, Cursor, VS Code and other assistants. Customer setup is in [Use Shortas from AI assistants](/api/mcp). It is off by default.

@@ -119,9 +119,9 @@ impl KinesisSource {
         };
         let positions = match lease.positions().await {
             Ok(positions) => positions,
-            Err(e) => {
+            Err(error) => {
                 lease.release().await;
-                return Err(e);
+                return Err(error);
             }
         };
         let (sender, events) = mpsc::channel(QUEUED_READS);
@@ -140,9 +140,9 @@ impl KinesisSource {
             backlogs: backlogs.clone(),
             _lag: AbortOnDropHandle::new(tokio::spawn(measure_lag(backlogs, lag))),
         };
-        if let Err(e) = source.start_shards().await {
+        if let Err(error) = source.start_shards().await {
             source.close().await;
-            return Err(e);
+            return Err(error);
         }
         Ok(Some(source))
     }
@@ -223,7 +223,7 @@ impl KinesisSource {
                         records.into_iter().map(|(sequence, value)| (shard.clone(), sequence, value)),
                     ),
                     Event::End(shard) => self.ended.push(shard),
-                    Event::Failed(e) => return Err(e),
+                    Event::Failed(error) => return Err(error),
                 },
                 // The shards that follow a closed one may be listed late.
                 _ = sleep(REFRESH), if self.readers.is_empty() => self.start_shards().await?,
@@ -353,7 +353,7 @@ async fn read_shard(
 ) {
     let event = match read_to_end(&client, &stream, &shard, after, &sender, &backlogs).await {
         Ok(()) => Event::End(shard),
-        Err(e) => Event::Failed(e),
+        Err(error) => Event::Failed(error),
     };
     // Fails only when the source is gone.
     let _ = sender.send(event).await;
@@ -373,7 +373,7 @@ async fn read_to_end(
         let read = client.get_records().shard_iterator(&current).limit(READ_LIMIT).send().await;
         let read = match read {
             Ok(read) => read,
-            Err(e) => match e.as_service_error() {
+            Err(error) => match error.as_service_error() {
                 // Iterators last five minutes, and the send below waits for
                 // as long as the records before it are not handled.
                 Some(GetRecordsError::ExpiredIteratorException(_)) => {
@@ -387,7 +387,7 @@ async fn read_to_end(
                     position = Some(current);
                     continue;
                 }
-                _ => return Err(describe(e).context(format!("reading {shard} of {stream} failed"))),
+                _ => return Err(describe(error).context(format!("reading {shard} of {stream} failed"))),
             },
         };
         position = read.next_shard_iterator;

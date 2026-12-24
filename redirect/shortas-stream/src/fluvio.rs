@@ -80,7 +80,7 @@ impl FluvioSource {
                 .await
                 .context("reading skipped records timed out")?
                 .context("the stream ended while reading skipped records")?
-                .map_err(|e| anyhow!("{e}"))?;
+                .map_err(|error| anyhow!("{error}"))?;
             records.push(record(found));
         }
         let found: Vec<i64> = records.iter().map(|(offset, _)| *offset).collect();
@@ -111,14 +111,14 @@ impl Source for FluvioSource {
                     self.gap = self.sequence.read(offset);
                     self.ready.push_back((offset, record));
                 }
-                Err(e) => return Some(Err(anyhow!("{e}"))),
+                Err(error) => return Some(Err(anyhow!("{error}"))),
             }
         }
         if !self.gap.is_empty() {
             tracing::warn!(skipped = ?self.gap, "The stream skipped records; reading them again");
             let found = match self.reread(self.gap.clone()).await {
                 Ok(found) => found,
-                Err(e) => return Some(Err(e)),
+                Err(error) => return Some(Err(error)),
             };
             self.skipped.inc_by(found.len() as u64);
             self.gap = 0..0;
@@ -148,12 +148,12 @@ impl Source for FluvioSource {
                 .next()
                 .await
                 .context("the stream ended while committing")?
-                .map_err(|e| anyhow!("{e}"))?;
+                .map_err(|error| anyhow!("{error}"))?;
             if found.offset() != last {
                 bail!("committing {last} read offset {}", found.offset());
             }
-            stream.offset_commit().await.map_err(|e| anyhow!("{e}"))?;
-            stream.offset_flush().await.map_err(|e| anyhow!("{e}"))
+            stream.offset_commit().await.map_err(|error| anyhow!("{error}"))?;
+            stream.offset_flush().await.map_err(|error| anyhow!("{error}"))
         })
         .await
         .context("committing the position timed out")?

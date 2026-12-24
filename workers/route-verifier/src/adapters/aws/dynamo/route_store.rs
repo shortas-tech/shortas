@@ -438,16 +438,14 @@ mod dynamo_tests {
                     .unwrap(),
             );
         }
-        for (index, name) in [("owner-index", "owner_id")] {
-            create = create.global_secondary_indexes(
-                GlobalSecondaryIndex::builder()
-                    .index_name(index)
-                    .key_schema(key(name))
-                    .projection(Projection::builder().projection_type(ProjectionType::All).build())
-                    .build()
-                    .unwrap(),
-            );
-        }
+        create = create.global_secondary_indexes(
+            GlobalSecondaryIndex::builder()
+                .index_name("owner-index")
+                .key_schema(key("owner_id"))
+                .projection(Projection::builder().projection_type(ProjectionType::All).build())
+                .build()
+                .unwrap(),
+        );
         create.send().await.unwrap();
         DynamoRouteStore::new(&config, table)
     }

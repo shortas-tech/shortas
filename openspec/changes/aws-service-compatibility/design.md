@@ -47,7 +47,7 @@ Table `stream-positions`, key `reader` (`<stream>/<consumer>`) and sort key `ite
 - The lease holds an owner ID, a counter that grows with each new owner, and an expiry of 30 seconds, renewed every 10.
 - Each commit is a transaction: positions are written only if the lease still has this owner's counter. A stalled reader therefore cannot overwrite its successor's position.
 - On SIGTERM the reader finishes its batch, commits, and releases the lease, so a deploy does not wait for the expiry.
-- Transactions hold up to 100 items. A commit touching more shards than that is refused at startup by checking the shard count.
+- Transactions hold up to 100 items. A commit touching more shards is split into several transactions, each with its own check of the lease, so any number of shards works. If the lease is lost between two of them, the rest of the batch is read again, as after a crash.
 
 *Alternative:* relying on ECS to run exactly one task. ECS can run two during a replacement or a network split, which would double clicks.
 
@@ -61,13 +61,13 @@ Table `stream-positions`, key `reader` (`<stream>/<consumer>`) and sort key `ite
 
 ### 6. One Kinesis producer in `shortas-stream`
 
-It collects up to 500 records or 4 MB, or waits 100 ms, then calls `PutRecords`. Refused records are sent again with growing delays. It has the three behaviors callers use today: queue and forget (router clicks, with the existing 20,000 queue and drop counter), send and wait (conversions, 3 s limit), and register then flush (tracker).
+It collects up to 500 records or 4 MB, or waits 100 ms, then calls `PutRecords`. Refused records are sent again with growing delays, up to one second, so that a conversion waiting for its 3 s limit is served soon after an outage. It has the three behaviors callers use today: queue and forget (router clicks, with the existing 20,000 queue and drop counter), send and wait (conversions, 3 s limit), and register then flush (tracker).
 
 Refused records are sent again after later ones, so order within a visitor can change during throttling. Session detection already tolerates out-of-order clicks.
 
 ### 7. One `aws` profile per service
 
-`aws.toml` holds only values that are the same in every environment. Names and addresses come from environment variables. Each service checks its required settings at startup in AWS modes. `aws-dev.toml` files are deleted, along with table names that end in `-prod`.
+`aws.toml` holds only values that are the same in every environment. Names and addresses come from environment variables. In AWS modes a service reads only `aws.toml` and the environment, not `default.toml`, so local defaults can't be used by accident. It then checks its required settings. `aws-dev.toml` files are deleted, along with table names that end in `-prod`.
 
 The `mongodb` and `fluvio` sections become optional, so AWS profiles need no empty placeholders.
 
@@ -79,7 +79,7 @@ Use the crate's Tokio and rustls features, with the `ring` provider the workspac
 
 ### 9. OpenSearch through the existing client
 
-The Elasticsearch 8 client can send media types that OpenSearch refuses. Test against the OpenSearch version we deploy first. If it fails, set plain JSON headers on the transport; if that is not enough, replace the client with a small `reqwest` one, since only index, delete and search are used. Responses are checked for error statuses, which today are ignored.
+The Elasticsearch 8 client can send media types that OpenSearch refuses. Test against the OpenSearch version we deploy first. (Tested: the client works unchanged with OpenSearch 2.19 and the fallbacks were not needed.) If it fails, set plain JSON headers on the transport; if that is not enough, replace the client with a small `reqwest` one, since only index, delete and search are used. Responses are checked for error statuses, which today are ignored.
 
 ## Risks / Trade-offs
 

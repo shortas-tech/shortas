@@ -86,7 +86,7 @@ pub mod testing {
         }
         load_from(path, "aws", prefix, required, all)
             .and_then(read)
-            .unwrap_or_else(|e| panic!("aws.toml does not load with the required settings alone: {e}"))
+            .unwrap_or_else(|error| panic!("aws.toml does not load with the required settings alone: {error}"))
     }
 }
 

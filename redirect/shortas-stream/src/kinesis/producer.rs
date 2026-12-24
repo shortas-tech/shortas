@@ -206,7 +206,7 @@ async fn publish(
     let mut left_over: Option<Entry> = None;
     let mut delay = RETRY_DELAY;
     loop {
-        batch.retain(|e| !e.abandoned());
+        batch.retain(|entry| !entry.abandoned());
         let mut bytes: usize = batch.iter().map(Entry::size).sum();
         if batch.is_empty() {
             delay = RETRY_DELAY;
@@ -221,7 +221,7 @@ async fn publish(
             batch.push_back(first);
         }
         let deadline = Instant::now() + linger;
-        while batch.len() < MAX_RECORDS && left_over.as_ref().is_none_or(|e| bytes + e.size() <= MAX_BYTES) {
+        while batch.len() < MAX_RECORDS && left_over.as_ref().is_none_or(|entry| bytes + entry.size() <= MAX_BYTES) {
             let entry = match left_over.take() {
                 Some(entry) => entry,
                 None => match timeout_at(deadline, records.recv()).await {
@@ -237,7 +237,7 @@ async fn publish(
             batch.push_back(entry);
         }
 
-        let accepted = put.put(batch.iter().map(|e| (e.key.clone(), e.data.clone())).collect()).await;
+        let accepted = put.put(batch.iter().map(|entry| (entry.key.clone(), entry.data.clone())).collect()).await;
         match accepted {
             Ok(accepted) => {
                 let mut refused = VecDeque::new();
@@ -250,11 +250,11 @@ async fn publish(
                 }
                 batch = refused;
             }
-            Err(e) => tracing::error!(
+            Err(error) => tracing::error!(
                 stream,
                 records = batch.len(),
                 queued = records.len(),
-                error = %format!("{e:#}"),
+                error = %format!("{error:#}"),
                 "Publishing failed; trying again"
             ),
         }
