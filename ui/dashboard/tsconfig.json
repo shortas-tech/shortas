@@ -4,7 +4,8 @@
     "lib": [
       "dom",
       "dom.iterable",
-      "es6"
+      "es6",
+      "es2020.intl"
     ],
     "allowJs": true,
     "skipLibCheck": true,

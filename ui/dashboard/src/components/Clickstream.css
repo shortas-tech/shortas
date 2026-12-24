@@ -50,10 +50,6 @@
 
 .cs-route > .address:not(.cs-address) { word-break: break-all; }
 
-.cs-segment { display: inline-block; max-width: 100%; }
-.cs-path { font-weight: 600; color: var(--text-primary); }
-.cs-unknown { color: var(--text-muted); }
-
 .cs-line {
   display: flex;
   align-items: center;

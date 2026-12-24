@@ -1,0 +1,8 @@
+/* A route's address, in the Clickstream and in Top Performing Routes. */
+.cs-address { overflow-wrap: anywhere; font-weight: 400; color: var(--text-muted); }
+.cs-segment { display: inline-block; max-width: 100%; }
+.cs-path { font-weight: 600; color: var(--text-primary); }
+.cs-unknown { color: var(--text-muted); }
+
+/* A link does not underline the inline blocks inside it. */
+a:hover > .cs-address > .cs-segment { text-decoration: underline; }

@@ -9,7 +9,9 @@ import { useAnalyticsPaused } from '../hooks/useAnalyticsPaused';
 import { AnalyticsPausedPanel } from './plans/PlanHints';
 import { browserIcon, deviceTypeIcon, osIcon } from './UserAgentIcons';
 import { classifyDeviceType, DEVICE_TYPE_LABELS, DeviceType, deviceModelLabel } from '../utils/deviceType';
-import { pathSegments, routeAddress, RouteAddress } from '../utils/routeAddress';
+import { placeLabel } from '../utils/countries';
+import { routeAddress } from '../utils/routeAddress';
+import Address from './Address';
 import LedgerSection, { LoadError } from './LedgerSection';
 import RangeGroup from './RangeGroup';
 import './DesignSystem.css';
@@ -21,8 +23,10 @@ interface ClickEvent {
   url: string;
   routeName: string;
   routeDomainName: string;
+  /** The country's code, or "Unknown". */
   country: string;
-  city: string;
+  /** The country and city as shown. */
+  place: string;
   deviceType: DeviceType;
   deviceModel: string | null;
   browser: string;
@@ -39,19 +43,6 @@ interface ClickstreamFilters {
   route: string;
   search: string;
 }
-
-// Wraps between segments first, so a word is only split when it is longer than the line.
-const Address: React.FC<{ address: RouteAddress }> = ({ address: { domain, path, full } }) => {
-  if (!full) return <div className="cs-unknown">Unknown route</div>;
-  return (
-    <div className="address cs-address">
-      {domain && <span className="cs-segment">{path ? `${domain}/` : domain}</span>}
-      {pathSegments(path).map((segment, i) => (
-        <span key={i} className="cs-segment cs-path">{segment}</span>
-      ))}
-    </div>
-  );
-};
 
 const DATE_RANGES = [
   { value: '1h', label: '1H' },
@@ -91,10 +82,6 @@ const Clickstream: React.FC = () => {
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
 
   const mapToClickEvent = (apiEvent: ClickStreamEvent): ClickEvent => {
-    const city = apiEvent.location
-      ? (apiEvent.location.split(',')[0] || apiEvent.location)
-      : 'Unknown';
-
     return {
       id: apiEvent.id,
       timestamp: apiEvent.created,
@@ -102,7 +89,7 @@ const Clickstream: React.FC = () => {
       routeName: apiEvent.routeName || '',
       routeDomainName: apiEvent.routeDomainName || '',
       country: apiEvent.country || 'Unknown',
-      city: city,
+      place: placeLabel(apiEvent.country, apiEvent.location?.split(',')[0]),
       deviceType: classifyDeviceType({
         os: apiEvent.osFamily,
         browser: apiEvent.userAgentFamily,
@@ -239,7 +226,7 @@ const Clickstream: React.FC = () => {
       filtered = filtered.filter(e =>
         e.url.toLowerCase().includes(filters.search.toLowerCase()) ||
         routeAddress(e.routeDomainName, e.routeName).full.toLowerCase().includes(filters.search.toLowerCase()) ||
-        e.city.toLowerCase().includes(filters.search.toLowerCase()) ||
+        e.place.toLowerCase().includes(filters.search.toLowerCase()) ||
         e.country.toLowerCase().includes(filters.search.toLowerCase())
       );
     }
@@ -452,7 +439,7 @@ const Clickstream: React.FC = () => {
                         <div className="address">→ {event.url || '—'}</div>
                       </td>
                       <td role="cell" className="cs-place">
-                        <div>{event.city}, {event.country}</div>
+                        <div>{event.place}</div>
                         <div className="address">{event.ip}</div>
                       </td>
                       <td role="cell" data-testid="cs-device-cell">

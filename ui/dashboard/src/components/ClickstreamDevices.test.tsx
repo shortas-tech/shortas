@@ -35,7 +35,7 @@ const mockEvents = [
   mockClick('pixel', 'Android', '14', 'Chrome Mobile', 'Pixel 8'),
   mockClick('insta', 'iOS', '17.1', 'Instagram', 'iPhone'),
   mockClick('google', 'Linux', '', 'Googlebot', 'Spider', true),
-  { ...mockClick('gone', 'Windows', '11', 'Edge', 'Other'), routeName: null, routeDomainName: null, dest: 'https://gone.example' },
+  { ...mockClick('gone', 'Windows', '11', 'Edge', 'Other'), routeName: null, routeDomainName: null, dest: 'https://gone.example', country: 'GB', location: 'Unknown' },
 ];
 
 jest.mock('../services/api', () => ({
@@ -136,7 +136,7 @@ describe('Clickstream rows', () => {
   it('show every recorded field', async () => {
     await renderPage();
     const row = rowOf('route-pixel');
-    for (const text of ['sho.rt/', 'route-pixel', /example\.com/, 'Berlin, DE', '127.0.0.1', 'Pixel 8', 'Chrome Mobile', 'Android 14', 'New']) {
+    for (const text of ['sho.rt/', 'route-pixel', /example\.com/, 'Germany, Berlin', '127.0.0.1', 'Pixel 8', 'Chrome Mobile', 'Android 14', 'New']) {
       expect(within(row).getByText(text)).toBeInTheDocument();
     }
   });
@@ -177,6 +177,28 @@ describe('Clickstream route address', () => {
     search('sho.rt');
     expect(findRow('route-iphone')).not.toBeNull();
     expect(findRow('route-windows')).not.toBeNull();
+    expect(screen.queryByText('Unknown route')).toBeNull();
+  });
+
+  it('is found by its destination', async () => {
+    await renderPage();
+    search('gone.example');
+    expect(screen.getByText('Unknown route')).toBeInTheDocument();
+    expect(findRow('route-iphone')).toBeNull();
+  });
+});
+
+describe('Clickstream place', () => {
+  it('is the country alone when the city is not known', async () => {
+    await renderPage();
+    const row = screen.getByText('Unknown route').closest('tr') as HTMLElement;
+    expect(within(row).getByText('United Kingdom')).toBeInTheDocument();
+  });
+
+  it.each(['germany', 'DE', 'Germany, Ber', 'berlin'])('is found by "%s"', async (value) => {
+    await renderPage();
+    fireEvent.change(screen.getByRole('textbox', { name: /search routes/i }), { target: { value } });
+    expect(findRow('route-iphone')).not.toBeNull();
     expect(screen.queryByText('Unknown route')).toBeNull();
   });
 });

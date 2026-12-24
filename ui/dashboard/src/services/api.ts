@@ -461,9 +461,10 @@ export interface QrCodeSettingsDto {
   centerImageUrl?: string;
 }
 
+/** Fields named as the API's PresignedUrlDto sends them. */
 export interface PresignedUrlResponseDto {
   url: string;
-  key: string;
+  expires_at: string;
 }
 
 // Route Search Types (Elasticsearch)
@@ -1032,8 +1033,8 @@ export const apiService = {
         return response.data;
       },
 
-      getLogoUploadUrl: async (routeId: string, contentType: string): Promise<PresignedUrlResponseDto> => {
-        const response = await routerApi.post(`/routes/${routeId}/qr/logo-upload-url`, { contentType });
+      getLogoUploadUrl: async (routeId: string, extension: string): Promise<PresignedUrlResponseDto> => {
+        const response = await routerApi.post(`/routes/${routeId}/qr/logo-upload-url`, null, { params: { extension } });
         return response.data;
       },
     },
