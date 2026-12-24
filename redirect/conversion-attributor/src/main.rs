@@ -77,7 +77,7 @@ async fn main() -> Result<()> {
             tracing::error!("Metrics server failed: {e:#}");
         }
     });
-    conversion_attributor::spawn(&settings, &token, &mut tasks);
+    conversion_attributor::spawn(&settings, &token, &mut tasks)?;
 
     let result = tasks.supervise(&token).await;
     if let Err(e) = &result {

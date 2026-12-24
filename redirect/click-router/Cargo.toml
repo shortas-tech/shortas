@@ -54,6 +54,7 @@ kafka.workspace = true
 ulid.workspace = true
 rdkafka.workspace = true
 fluvio.workspace = true
+shortas-stream.workspace = true
 typed-builder.workspace = true
 hyper-rustls.workspace = true
 fastrand.workspace = true

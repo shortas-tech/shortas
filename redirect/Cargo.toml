@@ -26,7 +26,7 @@ shortas-stream = { path = "shortas-stream" }
 
 # Core async runtime and utilities
 tokio = { version = "1.47.1", features = ["full"] }
-tokio-util = "0.7.14"
+tokio-util = { version = "0.7.14", features = ["rt"] }
 async-trait = "0.1.88"
 async-recursion = "1.1.1"
 futures = "0.3.31"
@@ -54,6 +54,8 @@ dotenv = "0.15.0"
 aws-config = "1.3.0"
 aws-sdk-dynamodb = "1.25.0"
 aws-sdk-kinesis = "1.25.0"
+aws-smithy-runtime-api = "1"
+aws-smithy-types = "1"
 
 # HTTP and web framework
 salvo = { version = "0.84.0", features = ["oapi"] }
@@ -66,7 +68,7 @@ reqwest = { version = "0.12.0", features = ["json"] }
 
 # Caching and storage
 moka = { version = "0.12.7", features = ["future"] }
-redis = { version = "0.32.5", features = ["cluster", "aio", "tokio-comp", "connection-manager"] }
+redis = { version = "0.32.5", features = ["cluster", "aio", "tokio-rustls-comp", "connection-manager"] }
 mongodb = "3.3.0"
 clickhouse = { version = "0.13.2", features = ["inserter", "chrono"] }
 

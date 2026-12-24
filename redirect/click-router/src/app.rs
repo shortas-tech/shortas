@@ -17,6 +17,7 @@ use crate::{
         },
         fluvio::{conversion_publisher::FluvioConversionPublisher, hit_registrar::FluvioHitRegistrar},
         geo_ip::geo_ip_location_detector::GeoIPLocationDetector,
+        kinesis::{KinesisConversionPublisher, KinesisHitRegistrar},
         moka::{
             conversion_cache::MokaConversionCache,
             crypto_cache::MokaCryptoCache,
@@ -36,6 +37,7 @@ use crate::{
     },
     core::{
         client_address::TrustedProxies,
+        conversion_publisher::ConversionPublisher,
         flow_router::FlowRouter,
         modules::{
             acme_challenge::AcmeChallengeModule, blocked::BlockedModule,
@@ -226,12 +228,13 @@ impl AppBuilder {
     }
 
     pub async fn with_mongodb(mut self) -> Self {
+        let mongodb = self.settings.mongodb.as_ref().expect("Missing [mongodb] settings");
         let (routes_cache, crypto_cache, user_settings_cache, qr_code_cache) = self
-            .init_moka_cache_with_mongodb_stores(&self.settings.moka, &self.settings.mongodb)
+            .init_moka_cache_with_mongodb_stores(&self.settings.moka, mongodb)
             .await;
 
         self.conversion_cache = Some(MokaConversionCache::new(
-            Arc::new(MongodbConversionStore::new(&self.settings.mongodb).await),
+            Arc::new(MongodbConversionStore::new(mongodb).await),
             &self.settings.moka.conversion_cache,
         ));
         self.crypto_cache = Some(crypto_cache);
@@ -265,10 +268,15 @@ impl AppBuilder {
         self
     }
 
-    pub async fn with_fluvio(mut self) -> Self {
-        let hit_registrar = HitRegistrarType::Fluvio(
-            FluvioHitRegistrar::new(&self.settings.fluvio.hit_stream),
-        );
+    /// Sends clicks to the event stream of the environment.
+    pub async fn with_event_stream(mut self) -> Self {
+        let stream = &self.settings.event_stream;
+        let hit_registrar = if stream.is_kinesis() {
+            HitRegistrarType::Kinesis(KinesisHitRegistrar::new(&stream.kinesis.hit_stream).await)
+        } else {
+            let fluvio = self.settings.fluvio.as_ref().expect("Missing [fluvio] settings");
+            HitRegistrarType::Fluvio(FluvioHitRegistrar::new(&fluvio.hit_stream))
+        };
 
         self.hit_registrar = Some(hit_registrar);
 
@@ -398,18 +406,19 @@ impl AppBuilder {
     }
 
     /// The conversion endpoints. When off, their path still answers not found.
-    pub fn conversion_endpoints(&self) -> anyhow::Result<axum::Router> {
+    pub async fn conversion_endpoints(&self) -> anyhow::Result<axum::Router> {
         let settings = &self.settings.conversions;
-        match &self.conversion_cache {
-            Some(definitions) if settings.enabled => Ok(ConversionEndpoints::new(
-                settings,
-                self.trusted_proxies.clone(),
-                definitions.clone(),
-                Arc::new(FluvioConversionPublisher::new(&settings.stream)),
-            )?
-            .router()),
-            _ => Ok(not_found_prefix()),
-        }
+        let stream = &self.settings.event_stream;
+        let definitions = match &self.conversion_cache {
+            Some(definitions) if settings.enabled => definitions.clone(),
+            _ => return Ok(not_found_prefix()),
+        };
+        let publisher: Arc<dyn ConversionPublisher> = if stream.is_kinesis() {
+            Arc::new(KinesisConversionPublisher::new(&stream.kinesis.conversion_stream).await)
+        } else {
+            Arc::new(FluvioConversionPublisher::new(&settings.stream))
+        };
+        Ok(ConversionEndpoints::new(settings, self.trusted_proxies.clone(), definitions, publisher)?.router())
     }
 
     /// Get the crypto cache for dynamic TLS certificate resolution

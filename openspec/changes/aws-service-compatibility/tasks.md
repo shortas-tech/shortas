@@ -7,12 +7,12 @@
 
 ## 2. Stream crate
 
-- [ ] 2.1 Change record positions to text, move skipped-record detection into `FluvioSource`, and reduce `Source` to `next` and `commit`. Verify that the existing reader tests pass and that a Fluvio backlog of several megabytes is read without a gap.
-- [ ] 2.2 Add stream selection to the settings, with Fluvio as the default. Verify with settings tests that unchanged Hetzner and local configuration still selects Fluvio.
-- [ ] 2.3 Add the DynamoDB lease and position store. Verify with DynamoDB Local tests for taking, renewing, releasing and expiring a lease, and for refusing a commit from a former owner.
-- [ ] 2.4 Add the Kinesis reader for several shards. Verify with emulator tests for resuming, an expired iterator, a split and a merge, and stopping during a batch.
-- [ ] 2.5 Add the Kinesis producer with its three sending behaviors. Verify with tests for a full batch, a partly refused batch, a lost answer and a full queue.
-- [ ] 2.6 Export reader lag and lease ownership as metrics. Verify that lag grows while a handler is blocked and returns to zero afterwards.
+- [x] 2.1 Change record positions to text, move skipped-record detection into `FluvioSource`, and reduce `Source` to `next` and `commit`. Verify that the existing reader tests pass and that a Fluvio backlog of several megabytes is read without a gap.
+- [x] 2.2 Add stream selection to the settings, with Fluvio as the default. Verify with settings tests that unchanged Hetzner and local configuration still selects Fluvio.
+- [x] 2.3 Add the DynamoDB lease and position store. Verify with DynamoDB Local tests for taking, renewing, releasing and expiring a lease, and for refusing a commit from a former owner.
+- [x] 2.4 Add the Kinesis reader for several shards. Verify with emulator tests for resuming, an expired iterator, a split and a merge, and stopping during a batch.
+- [x] 2.5 Add the Kinesis producer with its three sending behaviors. Verify with tests for a full batch, a partly refused batch, a lost answer and a full queue.
+- [x] 2.6 Export reader lag and lease ownership as metrics. Verify that lag grows while a handler is blocked and returns to zero afterwards.
 
 ## 3. Click and conversion services
 

@@ -1,5 +1,7 @@
+use anyhow::Context;
 use config::{Config, ConfigError, Environment, File};
 use serde_derive::Deserialize;
+use shortas_stream::{EventStream, FluvioStream, KinesisStream, StreamConfig};
 
 use crate::adapters::{clickhouse::settings::Clickhouse, fluvio::Fluvio};
 
@@ -15,11 +17,35 @@ pub struct Server {
 #[allow(unused)]
 pub struct Settings {
     pub clickhouse: Clickhouse,
-    pub fluvio: Fluvio,
+    /// Which stream clicks are read from.
+    #[serde(default)]
+    pub event_stream: EventStream,
+    /// Needed for clicks over Fluvio.
+    pub fluvio: Option<Fluvio>,
 }
 const DEV_RUN_MODE: &'static str = "development";
+/// The name positions are committed under on Kinesis.
+const KINESIS_CONSUMER: &str = "click_aggs";
 
 impl Settings {
+    /// The stream of enriched clicks.
+    pub fn click_stream(&self) -> anyhow::Result<StreamConfig> {
+        let kinesis = &self.event_stream.kinesis;
+        if self.event_stream.is_kinesis() {
+            return Ok(StreamConfig::Kinesis(KinesisStream {
+                stream: kinesis.click_stream.clone(),
+                consumer: KINESIS_CONSUMER.into(),
+                positions_table: kinesis.positions_table.clone(),
+            }));
+        }
+        let stream = &self.fluvio.as_ref().context("missing [fluvio] settings")?.click_stream;
+        Ok(StreamConfig::Fluvio(FluvioStream {
+            host: stream.host.clone(),
+            topic: stream.topic.clone(),
+            consumer: stream.consumer.clone(),
+        }))
+    }
+
     pub fn new(run_mode: Option<&str>, path: Option<&str>) -> Result<Self, ConfigError> {
         let run_mode = run_mode.unwrap_or(DEV_RUN_MODE);
 
@@ -49,5 +75,20 @@ impl Settings {
         // // You can deserialize (and thus freeze) the entire configuration as
 
         s.try_deserialize()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const CONFIG: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/config");
+
+    #[test]
+    fn fluvio_stays_the_stream_outside_aws() {
+        for mode in ["development", "production", "test"] {
+            let stream = Settings::new(Some(mode), Some(CONFIG)).unwrap().click_stream().unwrap();
+            assert!(matches!(stream, StreamConfig::Fluvio(_)), "{mode}: {stream:?}");
+        }
     }
 }

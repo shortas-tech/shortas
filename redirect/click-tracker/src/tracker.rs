@@ -50,7 +50,7 @@ impl Handler for Tracker {
                 Err(e) => {
                     self.counters.unreadable.inc();
                     CLICKS.with_label_values(&["unreadable"]).inc();
-                    tracing::error!(offset = record.offset, error = %e, "Skipping an unreadable hit");
+                    tracing::error!(position = record.position, error = %e, "Skipping an unreadable hit");
                 }
             }
         }

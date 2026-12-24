@@ -26,6 +26,7 @@ aws-sdk-dynamodb.workspace = true
 aws-sdk-kinesis.workspace = true
 chrono.workspace = true
 redis.workspace = true
+rustls.workspace = true
 tracing.workspace = true
 moka.workspace = true
 uaparser.workspace = true

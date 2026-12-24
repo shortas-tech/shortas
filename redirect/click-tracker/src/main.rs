@@ -12,6 +12,7 @@ use click_tracker::{
         ClickAggsRegistrarType, LocationDetectorType, SessionDetectorType,
         UserAgentDetectorType, UserSettingsCacheType,
         fluvio::FluvioClickAggsRegistrar,
+        kinesis::KinesisClickAggsRegistrar,
         geo_ip::geo_ip_location_detector::GeoIPLocationDetector,
         moka::user_settings_cache::MokaUserSettingsCache,
         redis::session_detector::RedisSessionDetector,
@@ -48,7 +49,7 @@ async fn init_modules(settings: &Settings, registrar: ClickAggsRegistrarType) ->
         GeoIPLocationDetector::new(&settings.geo_ip)?,
     ));
     let session = EnrichSessionModule::new(SessionDetectorType::Redis(
-        RedisSessionDetector::new(&settings.redis).await,
+        RedisSessionDetector::new(&settings.redis).await?,
     ));
     let user_agent = EnrichUserAgentModule::new(UserAgentDetectorType::UAParser(
         UAParserUserAgentDetector::new(settings.uaparser.yaml.as_str()),
@@ -88,7 +89,8 @@ async fn init_user_settings_cache_for_rabbitmq(
         let store = DynamoUserSettingsStore::new(&aws_config, settings.aws.dynamo.user_settings_table.clone());
         click_tracker::adapters::UserSettingsStoreType::Dynamo(store)
     } else {
-        let store = MongodbUserSettingsStore::new(&settings.mongodb).await;
+        let mongodb = settings.mongodb.as_ref().expect("missing [mongodb] settings");
+        let store = MongodbUserSettingsStore::new(mongodb).await;
         click_tracker::adapters::UserSettingsStoreType::Mongodb(store)
     };
 
@@ -142,6 +144,8 @@ fn cancel_on_signals(token: CancellationToken) -> Result<()> {
 async fn main() -> Result<()> {
     dotenv::from_filename("./.env").ok();
     init_tracing();
+    // Several are compiled in, so the one for Redis over TLS must be chosen.
+    let _ = rustls::crypto::ring::default_provider().install_default();
 
     let args = Args::parse();
     let settings = Settings::new(Some(args.run_mode.as_str()), Some(args.config_path.as_str()))
@@ -164,21 +168,23 @@ async fn main() -> Result<()> {
         tracing::warn!("RabbitMQ configured but user settings cache init skipped");
     }
 
-    let registrar = ClickAggsRegistrarType::Fluvio(
-        FluvioClickAggsRegistrar::new(&settings.fluvio.click_aggs, token.clone()).await?,
-    );
+    let registrar = if settings.event_stream.is_kinesis() {
+        let stream = &settings.event_stream.kinesis.click_stream;
+        ClickAggsRegistrarType::Kinesis(KinesisClickAggsRegistrar::new(stream, token.clone()).await)
+    } else {
+        let click_aggs = &settings.fluvio()?.click_aggs;
+        ClickAggsRegistrarType::Fluvio(FluvioClickAggsRegistrar::new(click_aggs, token.clone()).await?)
+    };
     let modules = init_modules(&settings, registrar.clone()).await?;
     let parallelism = settings
         .pipeline
         .parallelism
         .unwrap_or_else(|| usize::from(available_parallelism().unwrap()) / 2);
-    let counters = Counters::register("tracker").context("registering reader counters")?;
+    let stream = settings.hit_stream()?;
+    let counters = Counters::register("tracker", &stream).context("registering reader counters")?;
     let mut tracker = Tracker::new(modules, parallelism, registrar, counters.clone());
-    let stream = &settings.fluvio.hit_stream;
     let config = ReaderConfig {
-        host: stream.host.clone(),
-        topic: stream.topic.clone(),
-        consumer: stream.consumer.clone(),
+        stream,
         max_batch: MAX_BATCH,
         batch_time: BATCH_TIME,
     };

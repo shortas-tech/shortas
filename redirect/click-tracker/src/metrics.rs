@@ -6,7 +6,8 @@ use prometheus::{IntCounter, IntCounterVec, register_int_counter, register_int_c
 
 lazy_static! {
     /// Hits read, by outcome: `published` (a click, sent on), `ignored`
-    /// (not a click) or `unreadable`.
+    /// (not a click) or `unreadable`. Also `too_large`, for a published click
+    /// that Kinesis can't take.
     pub static ref CLICKS: IntCounterVec = register_int_counter_vec!(
         "tracker_clicks_total",
         "Hits read from the stream, by outcome",
@@ -29,7 +30,7 @@ lazy_static! {
 
 /// Registers the metrics, so they read 0 before anything happens.
 pub fn init() {
-    for outcome in ["published", "ignored", "unreadable"] {
+    for outcome in ["published", "ignored", "unreadable", "too_large"] {
         CLICKS.with_label_values(&[outcome]);
     }
     lazy_static::initialize(&PUBLISH_RETRIES);

@@ -330,7 +330,7 @@ async fn main() {
         .expect("Invalid network.trusted_proxies")
         .with_geo_ip()
         .with_ua_parser()
-        .with_fluvio()
+        .with_event_stream()
         .await;
 
     // AWS run modes (aws, aws-dev) use DynamoDB; everything else (local dev,
@@ -349,6 +349,7 @@ async fn main() {
 
     let conversion_endpoints = app_builder
         .conversion_endpoints()
+        .await
         .expect("Invalid conversion settings");
 
     let flow_router = app_builder.build();

@@ -81,7 +81,7 @@ async fn main() -> Result<()> {
             tracing::error!("Metrics server failed: {e:#}");
         }
     });
-    click_aggregator::spawn(&settings, &token, &mut tasks);
+    click_aggregator::spawn(&settings, &token, &mut tasks)?;
 
     let result = tasks.supervise(&token).await;
     if let Err(e) = &result {

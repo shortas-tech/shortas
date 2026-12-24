@@ -1,5 +1,6 @@
 use config::{Config, ConfigError, Environment, File};
 use serde_derive::Deserialize;
+use shortas_stream::EventStream;
 
 use crate::adapters::aws::settings::AWS;
 use crate::adapters::fluvio::settings::{Fluvio, HitStreamConfig};
@@ -36,7 +37,7 @@ pub struct Server {
 #[serde(default)]
 pub struct Conversions {
     pub enabled: bool,
-    /// Must be acknowledged, so the linger time delays every response.
+    /// The Fluvio topic. Must be acknowledged, so the linger time delays every response.
     pub stream: HitStreamConfig,
     pub max_concurrent_requests: usize,
     /// Per client address. Servers with a valid secret key are exempt.
@@ -132,8 +133,13 @@ pub struct Settings {
     #[serde(default)]
     pub conversions: Conversions,
     pub aws: AWS,
-    pub mongodb: Mongodb,
-    pub fluvio: Fluvio,
+    /// Needed in every run mode but the AWS ones.
+    pub mongodb: Option<Mongodb>,
+    /// Which stream clicks and conversions go to.
+    #[serde(default)]
+    pub event_stream: EventStream,
+    /// Needed for clicks over Fluvio.
+    pub fluvio: Option<Fluvio>,
     pub moka: Moka,
     pub uaparser: UAParser,
     pub geo_ip: GeoIP,
@@ -212,6 +218,15 @@ mod tests {
         }
         for mode in ["development", "production", "test"] {
             assert!(load(mode, &[]).network.trusted_proxies.is_empty(), "{mode}");
+        }
+    }
+
+    #[test]
+    fn fluvio_stays_the_stream_outside_aws() {
+        for mode in ["development", "production", "test"] {
+            let settings = load(mode, &[]);
+            assert!(!settings.event_stream.is_kinesis(), "{mode}");
+            assert!(settings.fluvio.is_some(), "{mode}");
         }
     }
 }
