@@ -139,9 +139,23 @@ unset KEY
 ### 4. What Terraform can't reach
 
 - Push the images to the `shortas/<env>/<service>` repositories. `safe-browsing` is a copy of `mlsecproject/gglsbl-rest`, tagged `1`.
-- Create the PostgreSQL users `shortas_api` (owner of the database `shortas`), `shortas_notifications` and `shortas_billing`. Their passwords are in the services' secrets, and the administrator's is in the `database_admin_secret_arn` output. Connect from a one-off task in the Management API's security group and private subnets.
+- Create the PostgreSQL users `shortas_api`, `shortas_notifications` and `shortas_billing`, with the passwords in the secrets `shortas/<env>/<service>`. Run SQL from your machine through the database's Data API, as the administrator in the `database_admin_secret_arn` output (`aws rds-data execute-statement`):
+
+  ```sql
+  CREATE ROLE shortas_api LOGIN PASSWORD '...';               -- and the other two
+  GRANT shortas_api TO shortas_admin;
+  ALTER DATABASE shortas OWNER TO shortas_api;                -- the API creates the tables
+  GRANT USAGE ON SCHEMA public TO shortas_notifications, shortas_billing;
+  ```
+
+  Once the Management API has started and created its tables:
+
+  ```sql
+  GRANT SELECT, INSERT, UPDATE ON notifications TO shortas_notifications;
+  GRANT SELECT ON users TO shortas_notifications;
+  ```
 - Apply `redirect/click-aggregator-api/migrations` on the ClickHouse instance (`aws ssm start-session --target <clickhouse_instance_id>`).
-- Upload the built sites to the `site_buckets`, without `env.js`, which Terraform writes. Upload `workers/notification-templates/` to the `templates_bucket`.
+- Upload the built sites to the `site_buckets`, without `env.js`, which Terraform writes. Upload `workers/notification-templates/` to `notification-templates/` in the `templates_bucket`.
 
 ### 5. Services
 
@@ -156,6 +170,8 @@ cd -
 This is also how a new version is released: only `image_tag` changes.
 
 ### 6. Link domains
+
+Link domains below the environment's own domain, such as `go.dev.example.com`, are set up by Terraform. For any other, do this:
 
 Point each link domain's A records at the `router_addresses` output of the platform. Customers' own domains use the same addresses. They stay the same until the environment is deleted.
 

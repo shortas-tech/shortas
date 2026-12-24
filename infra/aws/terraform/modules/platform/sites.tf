@@ -190,6 +190,17 @@ resource "aws_route53_record" "public" {
   }
 }
 
+# Link domains below the environment's own domain. Others are pointed at the
+# router's addresses where they are managed.
+resource "aws_route53_record" "shared_domain" {
+  for_each = toset([for name in var.shared_domains : name if var.publish_dns && endswith(name, ".${var.domain}")])
+  zone_id  = var.zone_id
+  name     = each.key
+  type     = "A"
+  ttl      = 300
+  records  = [for zone in var.zones : aws_eip.router[zone].public_ip]
+}
+
 # ── Email ────────────────────────────────────────────────────────────────
 
 resource "aws_sesv2_email_identity" "this" {

@@ -19,6 +19,11 @@ resource "aws_rds_cluster" "this" {
   master_username             = "shortas_admin"
   manage_master_user_password = true
 
+  # Lets operators run SQL through AWS's API, as nothing outside the network
+  # can connect. Needs IAM access to the administrator's secret, which no
+  # service has.
+  enable_http_endpoint = true
+
   db_subnet_group_name   = aws_db_subnet_group.this.name
   vpc_security_group_ids = [local.groups["database"]]
 

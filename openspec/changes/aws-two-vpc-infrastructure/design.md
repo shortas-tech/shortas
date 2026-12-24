@@ -98,7 +98,7 @@ One instance in one zone, on a separate encrypted data volume that Terraform wil
 
 ### 8. Database users
 
-The Management API, Notification Worker and Billing Sync each get a secret for their own Postgres user. The API's user owns the schema, because the API applies its migrations at startup. Terraform cannot reach the private database, so `aws-deploy-and-operations` creates the users.
+The Management API, Notification Worker and Billing Sync each get a secret for their own Postgres user. The API's user owns the schema, because the API applies its migrations at startup. Terraform does not run SQL, so `aws-deploy-and-operations` creates the users. It does so through the Data API, because nothing outside the network can connect. That needs access to the administrator's secret, which no service has.
 
 ### 9. Kinesis and DynamoDB
 
