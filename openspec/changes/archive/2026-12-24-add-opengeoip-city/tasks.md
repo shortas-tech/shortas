@@ -4,7 +4,7 @@
 
 - [x] 1.1 The maintainer reviews the terms of OpenGeoIP's sources and approves publishing copies of the country and city images. Verify that the decision is noted in this file before 1.3 runs. Decision: approved by the maintainer on 2026-12-24.
 - [x] 1.2 Add the pinned image to both Dockerfiles, copying the file to `data/geo-ip/` in the runtime stage. Exclude `opengeoip-*.mmdb` in `.dockerignore` and `redirect/data/geo-ip/.gitignore`. Add `make geo-data`. Verify, using a temporary local registry or override in place of our copies, that each image holds only its own OpenGeoIP file, with the SHA-256 of the release, and that git ignores the downloaded files.
-- [ ] 1.3 Add `make geo-mirror` and, once 1.1 is approved, run it. Verify that our images have the pinned digests and that both services build with the default arguments, locally and with the workflow's token.
+- [x] 1.3 Add `make geo-mirror` and, once 1.1 is approved, run it. Verify that our images have the pinned digests and that both services build with the default arguments, locally and with the workflow's token.
 
 ## 2. Click Router
 
