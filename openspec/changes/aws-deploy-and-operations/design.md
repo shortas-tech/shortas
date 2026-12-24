@@ -92,7 +92,7 @@ AWS launches with the same Safe Browsing lookup service as the other environment
 |---|---|---|
 | Click Tracker | one task | 2,050 clicks per second on a core of a development computer, and 18,600 after the change of 2026-12-24. An AWS vCPU is slower: not measured yet. |
 | Kinesis | on demand, starting at 4 MB/s | It grows to double its earlier peak. A sudden twentyfold rise is refused for minutes. |
-| Click Router | up to 20 tasks | Not measured. Each task keeps 20,000 clicks while Kinesis refuses them and then drops new ones: 10 seconds at 2,000 per second and task. |
+| Click Router | 3 to 20 tasks of 1 vCPU | About 900 new HTTPS visitors per second and vCPU on a development computer, measured 2026-12-24 with one new connection per click; 24,000 over HTTP. Nearly all of the time is the TLS handshake: `ring` takes 0.83 ms, `aws-lc`, which is already compiled in, 0.16 ms. With `aws-lc` it was about 2,200 per vCPU, and a fifth less for links that track conversions. An AWS vCPU is probably slower. Each task keeps 20,000 clicks while Kinesis refuses them and then drops new ones. |
 | Click Aggregator | one task | Not measured. |
 | ClickHouse | one instance, 500 GB for 30 days | Not measured. 5 billion rows a month probably need more disk. |
 
