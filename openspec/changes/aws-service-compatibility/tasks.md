@@ -31,7 +31,7 @@
 
 - [ ] 5.1 Remove the unused challenge stores, traits, caches and table settings from Click Router and Click Router API. Verify that both build, and that on DynamoDB Local a stored challenge is answered by the router and is gone after deletion.
 - [ ] 5.2 Run the DynamoDB tests that are currently ignored in both router services and the three workers, and fix what fails. Verify that they pass against DynamoDB Local.
-- [ ] 5.3 Test route search against OpenSearch, apply the fallback in the design if needed, and log refused requests. Verify indexing, searching and deleting on OpenSearch and on the Elasticsearch version Hetzner uses.
+- [x] 5.3 Test route search against OpenSearch, apply the fallback in the design if needed, and log refused requests. Verify indexing, searching and deleting on OpenSearch and on the Elasticsearch version Hetzner uses.
 
 ## 6. Whole path
 

@@ -15,7 +15,6 @@ routes_collection = "core_routes_main"
 hostname_mappings_collection = "core_routes_hostname_mapping_main"
 user_settings_collection = "core_user_settings_main"
 conversions_collection = "core_conversions_main"
-challenges_collection = "acme_challenges"
 
 
 [kafka]
@@ -49,11 +48,6 @@ time_to_idle_minutes = 20
 max_capacity = 10_000
 time_to_live_minutes = 60
 time_to_idle_minutes = 20
-
-[moka.challenge_cache]
-max_capacity = 10_000
-time_to_live_minutes = 5
-time_to_idle_minutes = 2
 
 [uaparser]
 yaml = "../data/ua-parser/user-agents.yaml"

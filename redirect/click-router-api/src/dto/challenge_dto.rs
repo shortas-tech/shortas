@@ -2,7 +2,6 @@ use chrono::{DateTime, Utc};
 use salvo::oapi::ToSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::model::challenge::Challenge;
 
 /// ACME HTTP-01 challenge DTO for API requests/responses
 #[derive(Clone, Serialize, Deserialize, Debug, ToSchema)]
@@ -33,27 +32,5 @@ impl ChallengeDto {
     pub fn with_expiry(mut self, expires_at: DateTime<Utc>) -> Self {
         self.expires_at = Some(expires_at);
         self
-    }
-}
-
-impl From<Challenge> for ChallengeDto {
-    fn from(challenge: Challenge) -> Self {
-        Self {
-            domain: Some(challenge.domain),
-            token: Some(challenge.token),
-            key_authorization: challenge.key_authorization,
-            expires_at: Some(challenge.expires_at),
-        }
-    }
-}
-
-impl From<&Challenge> for ChallengeDto {
-    fn from(challenge: &Challenge) -> Self {
-        Self {
-            domain: Some(challenge.domain.clone()),
-            token: Some(challenge.token.clone()),
-            key_authorization: challenge.key_authorization.clone(),
-            expires_at: Some(challenge.expires_at),
-        }
     }
 }

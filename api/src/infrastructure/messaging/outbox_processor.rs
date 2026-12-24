@@ -1,5 +1,6 @@
 //! Outbox processor for reliable message delivery.
 
+use anyhow::Context;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::broadcast;
@@ -164,8 +165,8 @@ impl OutboxProcessor {
                     }
                 }
                 Err(e) => {
-                    let error_msg = e.to_string();
-                    warn!("Failed to process message {}: {}", message.id, error_msg);
+                    let error_msg = format!("{e:#}");
+                    error!("Failed to process message {}: {}", message.id, error_msg);
                     if let Err(e) = self.outbox_repo.mark_failed(message.id, &error_msg).await {
                         error!("Failed to mark message {} as failed: {}", message.id, e);
                     }
@@ -188,7 +189,7 @@ impl OutboxProcessor {
             .await?
             .ok_or_else(|| anyhow::anyhow!("Route not found: {}", route_id))?;
 
-        self.search_service.index_route(&route).await?;
+        self.search_service.index_route(&route).await.with_context(|| format!("indexing route {route_id} failed"))?;
 
         info!("Indexed route: {}", route_id);
         Ok(())
@@ -202,7 +203,10 @@ impl OutboxProcessor {
 
         let route_uuid = uuid::Uuid::parse_str(route_id)?;
 
-        self.search_service.delete_route(route_uuid).await?;
+        self.search_service
+            .delete_route(route_uuid)
+            .await
+            .with_context(|| format!("removing route {route_id} from the search index failed"))?;
 
         info!("Deleted route index: {}", route_id);
         Ok(())

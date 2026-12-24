@@ -167,8 +167,6 @@ impl AppBuilder {
         self.routes_cache = Some(routes_cache);
         self.user_settings_cache = Some(user_settings_cache);
         self.qr_code_cache = Some(qr_code_cache);
-        // Note: DynamoDB challenge store not implemented yet, challenges only work with MongoDB
-
         self
     }
 
