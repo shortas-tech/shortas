@@ -1,7 +1,7 @@
 # The look of Cognito's sign-in pages: a plain page with lines instead of a
 # card, like the landing page. Colours are those of the dashboard, see
 # ui/DESIGN.md. Cognito has no settings for texts, fonts or more lines, so the
-# thick line at the top is part of the logo.
+# thick line at the top is the form's background image.
 
 locals {
   # The admin panel has no dark theme.
@@ -24,6 +24,16 @@ resource "aws_cognito_managed_login_branding" "app" {
       color_mode = asset.value
       extension  = "SVG"
       bytes      = filebase64("${path.module}/sign-in/${each.key}-${lower(asset.value)}.svg")
+    }
+  }
+
+  dynamic "asset" {
+    for_each = each.value.modes
+    content {
+      category   = "FORM_BACKGROUND"
+      color_mode = asset.value
+      extension  = "SVG"
+      bytes      = filebase64("${path.module}/sign-in/line-${lower(asset.value)}.svg")
     }
   }
 
@@ -211,7 +221,7 @@ resource "aws_cognito_managed_login_branding" "app" {
       }
       form = {
         backgroundImage = {
-          enabled = false
+          enabled = true
         }
         borderRadius = 0
         darkMode = {
@@ -253,18 +263,19 @@ resource "aws_cognito_managed_login_branding" "app" {
         }
       }
       primaryButton = {
+        # Dark text: Cognito did not show white text here when it was tried.
         darkMode = {
           defaults = {
-            backgroundColor = "2563ebff"
-            textColor       = "ffffffff"
+            backgroundColor = "60a5faff"
+            textColor       = "0f172aff"
           }
           hover = {
-            backgroundColor = "1d4ed8ff"
-            textColor       = "ffffffff"
+            backgroundColor = "93c5fdff"
+            textColor       = "0f172aff"
           }
           active = {
-            backgroundColor = "1e40afff"
-            textColor       = "ffffffff"
+            backgroundColor = "3b82f6ff"
+            textColor       = "0f172aff"
           }
           disabled = {
             backgroundColor = "1c2232ff"
