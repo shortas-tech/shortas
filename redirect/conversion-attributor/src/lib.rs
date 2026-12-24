@@ -48,11 +48,12 @@ lazy_static! {
 
 
 /// Adds the consumer, the reconciler and the late re-checks to `tasks`.
-pub fn spawn(settings: &Settings, token: &CancellationToken, tasks: &mut Tasks) {
+pub fn spawn(settings: &Settings, token: &CancellationToken, tasks: &mut Tasks) -> Result<()> {
     let store = ConversionStore::new(&settings.clickhouse);
 
-    let config = consumer::reader_config(&settings.stream);
-    let counters = Counters::register("conversion").expect("conversion counters are registered once");
+    let stream = settings.conversion_stream()?;
+    let counters = Counters::register("conversion", &stream)?;
+    let config = consumer::reader_config(stream);
     let (mut storer, consumer_token) = (
         consumer::Storer { store: store.clone(), counters: counters.clone() },
         token.clone(),
@@ -83,6 +84,7 @@ pub fn spawn(settings: &Settings, token: &CancellationToken, tasks: &mut Tasks) 
         })
         .await;
     });
+    Ok(())
 }
 
 /// Runs `operation` until cancelled, with a pause after each run. Errors are

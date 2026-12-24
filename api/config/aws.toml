@@ -1,0 +1,43 @@
+# On AWS this is the only file read, and it is the same in every environment.
+# What differs between them comes from environment variables, and the service
+# stops when one is missing: see docs/deployment/aws-settings.md.
+
+[server]
+host = "0.0.0.0"
+port = 8080
+
+[database]
+port = 5432
+max_connections = 20
+
+[jwt]
+provider = "cognito"
+
+[click_router]
+timeout_ms = 5000
+
+[route_verifier]
+timeout_ms = 5000
+
+[domain_verifier]
+timeout_ms = 5000
+
+[click_aggregator]
+timeout_ms = 10000
+
+[elasticsearch]
+routes_index = "routes"
+
+[minio]
+region = "us-east-1"
+
+[rabbitmq]
+domain_verification_queue = "domain-verification"
+route_status_queue = "route-status"
+
+[email]
+provider = "ses"
+ses_region = "us-east-1"
+
+[mcp]
+enabled = false

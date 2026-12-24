@@ -1,28 +1,15 @@
-# AWS Production Configuration for Route Verifier
-# This config is used when running on AWS ECS
+# On AWS this is the only file read, and it is the same in every environment.
+# What differs between them comes from environment variables, and the service
+# stops when one is missing: see docs/deployment/aws-settings.md.
 
 [server]
 port = 5831
 
-[aws]
-local = false
-
-[aws.dynamo]
-routes_table = "core-routes-to-verify-prod"
-
-# MongoDB is not used in AWS - DynamoDB is the primary store
-[mongodb]
-connection_string = ""
-database_name = ""
-collection = ""
-
-# RabbitMQ URI is loaded from environment variable APP_RABBITMQ_URI
 [rabbitmq]
 route_status_exchange = "route.status.changed"
 reconnect_seconds = 5
 
 [safe_browsing]
-base_url = "http://safe-browsing.prod.shortas.local:5000"
 timeout_seconds = 120
 
 [worker]

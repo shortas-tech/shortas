@@ -24,7 +24,7 @@ Only system administrators can use it: users with the `admin` realm role in Keyc
 | Local | `http://localhost:3003` (`ui/docker-compose.yml`, or `npm start` in `ui/admin`) | built from `ui/admin` |
 | Hetzner budget | `https://$ADMIN_HOSTNAME` (`infra/hetzner-budget`) | `${IMAGE_REGISTRY}/admin` |
 | Hetzner | `https://$ADMIN_HOSTNAME`, on both app nodes (`infra/hetzner/docker-compose.app.yml`) | `${IMAGE_REGISTRY}/admin` |
-| AWS | `https://admin.<domain>` (ECS service `admin`, see [AWS](#aws)) | ECR `<env>/admin` |
+| AWS | `https://admin.<domain>` (S3 and CloudFront, see [AWS](#aws)) | none: static files |
 
 The image is published with the others (`.github/images.json`, service `admin`). Like the dashboard, it reads its settings when the container starts:
 
@@ -107,23 +107,14 @@ Every change made from the panel is in the audit log with who made it, when, the
 
 The AWS deployment signs users in with Cognito. There, a system administrator is a member of the Cognito group `admin`, which Terraform creates. The panel has its own app client and is served at `https://admin.<domain>`.
 
-1. Apply Terraform. It creates the admin panel's app client, ECS service, load balancer rule and DNS record, and sets the sign-in settings for the panel, the dashboard and the API:
+1. Create the environment as the [runbook](https://github.com/FlyingCow/shortas/tree/main/infra/aws/terraform) describes. Terraform creates the panel's app client, bucket, CloudFront distribution and DNS record, and writes the sign-in settings to its `env.js`.
+
+2. Upload the built panel to its bucket, `admin` in the `site_buckets` output. Leave out `env.js`.
+
+3. Have each administrator sign up in the dashboard, then add them to the group. The pool's ID is the `cognito_user_pool_id` output of `environments/<env>/platform`:
 
    ```bash
-   infra/aws/scripts/deploy-infra.sh dev apply
-   ```
-
-2. Build and deploy the images. `admin` is in both scripts' service lists:
-
-   ```bash
-   infra/aws/scripts/build-push-images.sh dev
-   infra/aws/scripts/deploy-services.sh dev
-   ```
-
-3. Have each administrator sign up in the dashboard, then add them to the group:
-
-   ```bash
-   ADMIN_EMAILS="ana@example.com,joe@example.com" infra/aws/scripts/grant-admins.sh dev
+   USER_POOL_ID=<pool id> ADMIN_EMAILS="ana@example.com,joe@example.com" infra/aws/scripts/grant-admins.sh dev
    ```
 
    The script only adds people and can be re-run. It reports anyone who has not signed up yet.

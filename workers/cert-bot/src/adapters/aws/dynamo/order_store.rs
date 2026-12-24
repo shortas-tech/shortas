@@ -367,3 +367,75 @@ impl OrderStore for DynamoOrderStore {
         Ok(())
     }
 }
+
+/// Against DynamoDB Local (`make aws-up`), with `TEST_DYNAMODB_URL` and any
+/// AWS credentials and region set.
+#[cfg(test)]
+mod dynamo_tests {
+    use super::*;
+    use aws_sdk_dynamodb::types::{
+        AttributeDefinition, BillingMode, GlobalSecondaryIndex, KeySchemaElement, KeyType, Projection, ProjectionType,
+        ScalarAttributeType,
+    };
+
+    async fn store() -> DynamoOrderStore {
+        let config = aws_config::defaults(aws_config::BehaviorVersion::latest())
+            .endpoint_url(std::env::var("TEST_DYNAMODB_URL").unwrap())
+            .load()
+            .await;
+        let table = format!("orders-{}", uuid::Uuid::new_v4());
+        let key = |name: &str| {
+            KeySchemaElement::builder().attribute_name(name).key_type(KeyType::Hash).build().unwrap()
+        };
+        let client = Client::new(&config);
+        let mut create = client
+            .create_table()
+            .table_name(&table)
+            .billing_mode(BillingMode::PayPerRequest)
+            .key_schema(key("order_id"));
+        for name in ["order_id", "status_key", "domain_active"] {
+            create = create.attribute_definitions(
+                AttributeDefinition::builder()
+                    .attribute_name(name)
+                    .attribute_type(ScalarAttributeType::S)
+                    .build()
+                    .unwrap(),
+            );
+        }
+        for (index, name) in [("status-index", "status_key"), ("domain-active-index", "domain_active")] {
+            create = create.global_secondary_indexes(
+                GlobalSecondaryIndex::builder()
+                    .index_name(index)
+                    .key_schema(key(name))
+                    .projection(Projection::builder().projection_type(ProjectionType::All).build())
+                    .build()
+                    .unwrap(),
+            );
+        }
+        create.send().await.unwrap();
+        DynamoOrderStore::new(&config, table)
+    }
+
+    #[tokio::test]
+    #[ignore = "needs DynamoDB"]
+    async fn orders_are_found_by_status_and_active_domain() {
+        let store = store().await;
+        let mut order = CertificateOrder::new("Go.Example.com".into(), "a".into(), 3);
+        store.store_order(&order).await.unwrap();
+        assert!(store.store_order(&order).await.is_err(), "stored twice");
+        let active = store.get_active_order_for_domain("go.example.com").await.unwrap().unwrap();
+        assert_eq!(active.order_id, order.order_id);
+        assert_eq!(store.get_orders_by_status(OrderStatus::Pending, 10).await.unwrap().len(), 1);
+
+        order.status = OrderStatus::Valid;
+        order.acme_certificate_url = Some("https://ca.example/cert/1".into());
+        store.update_order(&order).await.unwrap();
+        assert!(store.get_active_order_for_domain("go.example.com").await.unwrap().is_none());
+        assert!(store.get_orders_by_status(OrderStatus::Pending, 10).await.unwrap().is_empty());
+        let found = store.get_orders_by_status(OrderStatus::Valid, 10).await.unwrap();
+        assert_eq!(found[0].acme_certificate_url, order.acme_certificate_url);
+
+        store.delete_order(&order.order_id).await.unwrap();
+        assert!(store.get_order(&order.order_id).await.unwrap().is_none());
+    }
+}

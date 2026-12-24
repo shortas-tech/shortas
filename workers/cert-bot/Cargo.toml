@@ -5,6 +5,7 @@ edition.workspace = true
 description = "Let's Encrypt certificate automation bot using HTTP-01 challenge"
 
 [dependencies]
+shortas-common.workspace = true
 # ACME client for Let's Encrypt
 instant-acme.workspace = true
 
@@ -55,4 +56,5 @@ futures.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
+shortas-common = { workspace = true, features = ["testing"] }
 wiremock.workspace = true

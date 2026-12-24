@@ -1,0 +1,4 @@
+# Copy to terraform.tfvars and fill in.
+domain         = "dev.example.com"
+zone_id        = "Z..."
+shared_domains = ["links.dev.example.com"]

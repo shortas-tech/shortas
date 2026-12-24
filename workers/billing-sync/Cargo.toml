@@ -13,6 +13,7 @@ name = "billing-sync"
 path = "src/main.rs"
 
 [dependencies]
+shortas-common.workspace = true
 # Reuses `api`'s billing service, Polar client, repositories and settings,
 # so the webhook and this re-sync share one implementation.
 api = { path = "../../api" }
@@ -29,6 +30,7 @@ tracing-loki.workspace = true
 url.workspace = true
 
 [dev-dependencies]
+shortas-common = { workspace = true, features = ["testing"] }
 api = { path = "../../api", features = ["mocks"] }
 mockall.workspace = true
 uuid.workspace = true

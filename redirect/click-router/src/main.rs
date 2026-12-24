@@ -330,13 +330,13 @@ async fn main() {
         .expect("Invalid network.trusted_proxies")
         .with_geo_ip()
         .with_ua_parser()
-        .with_fluvio()
+        .with_event_stream()
         .await;
 
-    // AWS run modes (aws, aws-dev) use DynamoDB; everything else (local dev,
+    // On AWS, services use DynamoDB; everything else (local dev,
     // docker-compose "production") uses MongoDB. See AppBuilder::with_dynamo/
     // with_mongodb - both populate the same cache fields, so exactly one must run.
-    let app_builder = if args.run_mode.starts_with("aws") {
+    let app_builder = if shortas_common::aws::is_aws(&args.run_mode) {
         app_builder.with_dynamo().await
     } else {
         app_builder.with_mongodb().await
@@ -349,6 +349,7 @@ async fn main() {
 
     let conversion_endpoints = app_builder
         .conversion_endpoints()
+        .await
         .expect("Invalid conversion settings");
 
     let flow_router = app_builder.build();

@@ -3,7 +3,7 @@ use anyhow::Result;
 use crate::{
     adapters::ClickAggsRegistrarType,
     core::{
-        ClickStreamItem, HitData, Location, TrackingPipeContext, aggs::ClickAggsRegistrar,
+        ClickStreamItem, Hit, HitData, Location, TrackingPipeContext, aggs::ClickAggsRegistrar,
         in_app::in_app_browser, tracking_pipe::TrackingModule,
     },
 };
@@ -18,11 +18,7 @@ impl TrackingModule for AggregateModule {
     async fn execute(&mut self, context: &mut TrackingPipeContext) -> Result<()> {
         // Handle regular click events
         if let HitData::Click(_) = &context.hit.data {
-            let mut stream_item = ClickStreamItem {
-                id: context.hit.id.clone(),
-                created: context.utc,
-                ..Default::default()
-            };
+            let mut stream_item = new_item(&context.hit);
 
             if let Some(ip) = context.hit.ip {
                 stream_item.ip = Some(ip.to_string());
@@ -98,6 +94,16 @@ impl TrackingModule for AggregateModule {
     }
 }
 
+/// A click happened when the visitor opened the link, however late it is
+/// tracked. Conversions are matched against that time.
+fn new_item(hit: &Hit) -> ClickStreamItem {
+    ClickStreamItem {
+        id: hit.id.clone(),
+        created: hit.utc,
+        ..Default::default()
+    }
+}
+
 /// Unknown parts stay `None`, which is stored as unknown.
 fn set_location(item: &mut ClickStreamItem, location: Option<Location>) {
     let Location { country, city } = location.unwrap_or_default();
@@ -129,6 +135,16 @@ mod tests {
         Some(Country {
             iso_code: "de".to_string(),
         })
+    }
+
+    #[test]
+    fn a_click_keeps_the_time_the_visitor_clicked() {
+        let hit: Hit = serde_json::from_str(
+            r#"{"id":"1","data":{"Click":{"dest":null}},"route":null,"user_agent":null,"ip":null,
+                "utc":"2026-01-01T00:00:00.123Z"}"#,
+        )
+        .unwrap();
+        assert_eq!(new_item(&hit).created.to_rfc3339(), "2026-01-01T00:00:00.123+00:00");
     }
 
     #[test]

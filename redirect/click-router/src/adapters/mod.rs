@@ -67,6 +67,7 @@ use aws::dynamo::{
     user_settings_store::DynamoUserSettingsStore,
 };
 use fluvio::hit_registrar::FluvioHitRegistrar;
+use kinesis::KinesisHitRegistrar;
 use geo_ip::geo_ip_location_detector::GeoIPLocationDetector;
 use http::{header::IntoHeaderName, uri::Scheme, HeaderValue};
 use moka::{
@@ -105,6 +106,7 @@ pub mod adapter_enum;
 pub mod api;
 pub mod aws;
 pub mod fluvio;
+pub mod kinesis;
 pub mod geo_ip;
 pub mod memory;
 pub mod moka;
@@ -120,6 +122,7 @@ pub mod uaparser;
 pub enum HitRegistrarType {
     Kafka(KafkaHitRegistrar),
     Fluvio(FluvioHitRegistrar),
+    Kinesis(KinesisHitRegistrar),
     None(),
     /// Keeps the serialized hits
     #[cfg(test)]
@@ -132,6 +135,7 @@ impl HitRegistrar for HitRegistrarType {
         match self {
             HitRegistrarType::Kafka(registrar) => registrar.register(hit).await,
             HitRegistrarType::Fluvio(registrar) => registrar.register(hit).await,
+            HitRegistrarType::Kinesis(registrar) => registrar.register(hit).await,
             HitRegistrarType::None() => Ok(()),
             #[cfg(test)]
             HitRegistrarType::Recording(hits) => {

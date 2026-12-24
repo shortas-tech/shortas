@@ -5,6 +5,29 @@ use serde::Deserialize;
 
 const DEV_RUN_MODE: &str = "development";
 
+/// Must be set on AWS.
+const REQUIRED_ON_AWS: &[&str] = &[
+    "database.host",
+    "database.username",
+    "database.password",
+    "database.database",
+    "jwt.issuer",
+    "jwt.jwks_url",
+    "jwt.allowed_clients",
+    "jwt.userinfo_url",
+    "click_router.base_url",
+    "route_verifier.base_url",
+    "domain_verifier.base_url",
+    "domain_verifier.txt_secret",
+    "click_aggregator.base_url",
+    "elasticsearch.url",
+    "minio.bucket",
+    "rabbitmq.url",
+    "shared_domains.names",
+    "email.from_address",
+    "email.dashboard_base_url",
+];
+
 /// Root settings structure. Every section is `#[serde(default)]` so a
 /// binary that only needs a subset (e.g. `notification-worker` doesn't
 /// care about `server`/`jwt`/`click_router`/`elasticsearch`) can ship a
@@ -145,6 +168,8 @@ impl McpSettings {
 /// Shared domains settings.
 #[derive(Debug, Clone, Deserialize)]
 pub struct SharedDomainsSettings {
+    /// In an environment variable, separate them with commas.
+    #[serde(deserialize_with = "list_or_commas")]
     pub names: Vec<String>,
 }
 
@@ -154,6 +179,23 @@ impl Default for SharedDomainsSettings {
             names: vec!["shortas.space".to_string()],
         }
     }
+}
+
+/// A list, or one string of comma-separated items as environment variables
+/// give it.
+fn list_or_commas<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<String>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Items {
+        List(Vec<String>),
+        Commas(String),
+    }
+    Ok(match Items::deserialize(d)? {
+        Items::List(items) => items,
+        Items::Commas(text) => {
+            text.split(',').map(str::trim).filter(|item| !item.is_empty()).map(String::from).collect()
+        }
+    })
 }
 
 /// HTTP server settings.
@@ -542,16 +584,24 @@ impl Settings {
     /// 3. `{config_path}/local.toml` - Local overrides, not in git (optional)
     /// 4. Environment variables with `APP__` prefix (e.g., `APP__SERVER__PORT=8080`)
     pub fn new(run_mode: Option<&str>, config_path: Option<&str>) -> Result<Self, ConfigError> {
-        let settings = Self::load_unvalidated(run_mode, config_path)?;
+        let settings = Self::load_unvalidated(run_mode, config_path, REQUIRED_ON_AWS)?;
         settings.validate()?;
         Ok(settings)
     }
 
     /// Load settings without the API's checks, for a worker that reads only
-    /// some sections and checks those itself.
-    pub fn load_unvalidated(run_mode: Option<&str>, config_path: Option<&str>) -> Result<Self, ConfigError> {
+    /// some sections and checks those itself. On AWS, `required_on_aws` must
+    /// be set, such as `database.host`.
+    pub fn load_unvalidated(
+        run_mode: Option<&str>,
+        config_path: Option<&str>,
+        required_on_aws: &[&str],
+    ) -> Result<Self, ConfigError> {
         let run_mode = run_mode.unwrap_or(DEV_RUN_MODE);
         let path = config_path.unwrap_or("./config");
+        if shortas_common::aws::is_aws(run_mode) {
+            return Self::from_config(shortas_common::aws::load(path, run_mode, "APP", required_on_aws)?);
+        }
 
         let s = Config::builder()
             // Start off by merging in the "default" configuration file
@@ -568,7 +618,11 @@ impl Settings {
             .add_source(Environment::with_prefix("APP").separator("__"))
             .build()?;
 
-        let mut settings: Self = s.try_deserialize()?;
+        Self::from_config(s)
+    }
+
+    pub fn from_config(config: Config) -> Result<Self, ConfigError> {
+        let mut settings: Self = config.try_deserialize()?;
         settings.billing.normalize();
         Ok(settings)
     }
@@ -650,7 +704,7 @@ mod tests {
     fn keycloak_is_the_default_provider_and_its_config_is_unchanged() {
         let path = concat!(env!("CARGO_MANIFEST_DIR"), "/config");
         for mode in ["development", "production"] {
-            let jwt = Settings::load_unvalidated(Some(mode), Some(path)).expect("config loads").jwt;
+            let jwt = Settings::load_unvalidated(Some(mode), Some(path), &[]).expect("config loads").jwt;
             assert_eq!(jwt.provider, IdentityProvider::Keycloak, "{mode}");
             assert!(!jwt.audience.is_empty(), "{mode}");
             jwt.validate().unwrap();
@@ -796,5 +850,19 @@ mod tests {
         let path = concat!(env!("CARGO_MANIFEST_DIR"), "/config");
         let settings = Settings::new(Some("development"), Some(path)).expect("development config loads");
         assert!(!settings.domain_verifier.txt_secret.is_empty());
+    }
+
+    #[test]
+    fn the_aws_profile_needs_only_its_required_settings() {
+        let config = concat!(env!("CARGO_MANIFEST_DIR"), "/config");
+        let settings = shortas_common::aws::testing::check_profile(config, "APP", REQUIRED_ON_AWS, |c| {
+            let settings = Settings::from_config(c)?;
+            settings.validate()?;
+            Ok(settings)
+        });
+        assert_eq!(settings.jwt.provider, IdentityProvider::Cognito);
+        assert_eq!(settings.email.provider, "ses");
+        assert_eq!(settings.shared_domains.names, ["value"]);
+        assert!(settings.minio.endpoint.is_none() && settings.minio.access_key.is_none());
     }
 }

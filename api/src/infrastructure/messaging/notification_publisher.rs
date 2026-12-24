@@ -1,6 +1,7 @@
 //! Publishes `PublishNotificationEvent` outbox payloads onto the
 //! notifications exchange for `notification-worker` to consume.
 
+use anyhow::Context;
 use lapin::{
     options::{BasicPublishOptions, ConfirmSelectOptions},
     BasicProperties, Connection, ConnectionProperties,
@@ -19,7 +20,9 @@ pub struct NotificationPublisher {
 impl NotificationPublisher {
     pub async fn new(settings: &RabbitMqSettings) -> anyhow::Result<Self> {
         let connection =
-            Connection::connect(&settings.url, ConnectionProperties::default()).await?;
+            Connection::connect(&settings.url, ConnectionProperties::default())
+                .await
+                .context("connecting to RabbitMQ failed")?;
         let channel = connection.create_channel().await?;
         channel
             .confirm_select(ConfirmSelectOptions::default())

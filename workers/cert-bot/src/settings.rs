@@ -93,7 +93,8 @@ fn default_renewal_days_before() -> i64 {
 pub struct Settings {
     pub acme: AcmeSettings,
     pub click_router_api: ClickRouterApiSettings,
-    pub mongodb: MongodbSettings,
+    /// Needed in every run mode but the AWS ones.
+    pub mongodb: Option<MongodbSettings>,
     #[serde(default)]
     pub aws: AwsSettings,
     pub rabbitmq: RabbitMqSettings,
@@ -101,11 +102,23 @@ pub struct Settings {
     pub renewal: RenewalSettings,
 }
 
+/// Must be set on AWS.
+const REQUIRED_ON_AWS: &[&str] = &[
+    "acme.directory_url",
+    "acme.account_email",
+    "click_router_api.base_url",
+    "aws.dynamo.orders_table",
+    "rabbitmq.uri",
+];
+
 impl Settings {
     pub fn new(run_mode: Option<&str>, config_path: Option<&str>) -> anyhow::Result<Self> {
         let run_mode = run_mode.unwrap_or("development");
         let config_path = config_path.unwrap_or("./config");
 
+        if shortas_common::aws::is_aws(run_mode) {
+            return shortas_common::aws::load(config_path, run_mode, "CERTBOT", REQUIRED_ON_AWS)?.try_deserialize().map_err(Into::into);
+        }
         let builder = Config::builder()
             .add_source(File::with_name(&format!("{}/default", config_path)).required(false))
             .add_source(File::with_name(&format!("{}/{}", config_path, run_mode)).required(false))
@@ -115,5 +128,18 @@ impl Settings {
         let settings = builder.build()?.try_deserialize()?;
 
         Ok(settings)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_aws_profile_needs_only_its_required_settings() {
+        let config = concat!(env!("CARGO_MANIFEST_DIR"), "/config");
+        shortas_common::aws::testing::check_profile(config, "CERTBOT", REQUIRED_ON_AWS, |c| {
+            c.try_deserialize::<Settings>()
+        });
     }
 }

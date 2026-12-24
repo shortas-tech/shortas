@@ -20,11 +20,21 @@ pub struct Server {
 #[allow(unused)]
 pub struct Settings {
     pub aws: AWS,
-    pub mongodb: Mongodb,
+    /// Needed in every run mode but the AWS ones.
+    pub mongodb: Option<Mongodb>,
     pub server: Server,
     pub rabbitmq: Option<RabbitMqSettings>,
 }
 const DEV_RUN_MODE: &str = "development";
+
+/// Must be set on AWS.
+const REQUIRED_ON_AWS: &[&str] = &[
+    "aws.dynamo.encryption_table",
+    "aws.dynamo.routes_table",
+    "aws.dynamo.user_settings_table",
+    "aws.dynamo.conversions_table",
+    "rabbitmq.uri",
+];
 
 impl Settings {
     pub fn new(run_mode: Option<&str>, path: Option<&str>) -> Result<Self, ConfigError> {
@@ -32,6 +42,9 @@ impl Settings {
 
         let path = path.expect("No configuration folder specified.");
 
+        if shortas_common::aws::is_aws(run_mode) {
+            return shortas_common::aws::load(path, run_mode, "APP", REQUIRED_ON_AWS)?.try_deserialize();
+        }
         let s = Config::builder()
             // Start off by merging in the "default" configuration file
             .add_source(File::with_name(&format!("{}/default", path)))
@@ -56,5 +69,18 @@ impl Settings {
         // // You can deserialize (and thus freeze) the entire configuration as
 
         s.try_deserialize()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_aws_profile_needs_only_its_required_settings() {
+        let config = concat!(env!("CARGO_MANIFEST_DIR"), "/config");
+        shortas_common::aws::testing::check_profile(config, "APP", REQUIRED_ON_AWS, |c| {
+            c.try_deserialize::<Settings>()
+        });
     }
 }

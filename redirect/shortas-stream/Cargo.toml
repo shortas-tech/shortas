@@ -11,12 +11,26 @@ documentation.workspace = true
 [dependencies]
 anyhow.workspace = true
 async-trait.workspace = true
+aws-config.workspace = true
+aws-sdk-dynamodb.workspace = true
+aws-sdk-kinesis.workspace = true
 fluvio.workspace = true
 futures.workspace = true
 http-body-util.workspace = true
 hyper.workspace = true
 hyper-util.workspace = true
 prometheus.workspace = true
+serde.workspace = true
+sha2.workspace = true
 tokio.workspace = true
 tokio-util.workspace = true
 tracing.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+fluvio = { workspace = true, features = ["admin"] }
+tokio = { workspace = true, features = ["test-util"] }
+aws-smithy-runtime-api.workspace = true
+aws-smithy-types.workspace = true
+config.workspace = true
+serde_json.workspace = true

@@ -2,6 +2,7 @@ pub mod aws;
 pub mod fluvio;
 pub mod geo_ip;
 pub mod kafka;
+pub mod kinesis;
 pub mod moka;
 pub mod mongodb;
 pub mod rabbitmq;
@@ -14,6 +15,7 @@ use chrono::{DateTime, Utc};
 use fluvio::FluvioClickAggsRegistrar;
 use geo_ip::geo_ip_location_detector::GeoIPLocationDetector;
 use kafka::KafkaClickAggsRegistrar;
+use kinesis::KinesisClickAggsRegistrar;
 use moka::user_settings_cache::MokaUserSettingsCache;
 use redis::session_detector::RedisSessionDetector;
 use std::net::IpAddr;
@@ -47,6 +49,7 @@ impl LocationDetector for LocationDetectorType {
 pub enum ClickAggsRegistrarType {
     Kafka(KafkaClickAggsRegistrar),
     Fluvio(FluvioClickAggsRegistrar),
+    Kinesis(KinesisClickAggsRegistrar),
 }
 
 #[async_trait::async_trait]
@@ -55,6 +58,7 @@ impl ClickAggsRegistrar for ClickAggsRegistrarType {
         match self {
             ClickAggsRegistrarType::Kafka(registrar) => registrar.register(click).await,
             ClickAggsRegistrarType::Fluvio(registrar) => registrar.register(click).await,
+            ClickAggsRegistrarType::Kinesis(registrar) => registrar.register(click).await,
         }
     }
 
@@ -62,6 +66,7 @@ impl ClickAggsRegistrar for ClickAggsRegistrarType {
         match self {
             ClickAggsRegistrarType::Kafka(registrar) => registrar.flush().await,
             ClickAggsRegistrarType::Fluvio(registrar) => registrar.flush().await,
+            ClickAggsRegistrarType::Kinesis(registrar) => registrar.flush().await,
         }
     }
 }
@@ -130,6 +135,12 @@ pub enum UserAgentDetectorType {
 }
 
 impl UserAgentDetector for UserAgentDetectorType {
+    fn parse_client(&self, user_agent: &str) -> crate::core::Client {
+        match self {
+            UserAgentDetectorType::UAParser(detector) => detector.parse_client(user_agent),
+        }
+    }
+
     fn parse_user_agent(&self, user_agent: &str) -> UserAgent {
         match self {
             UserAgentDetectorType::UAParser(detector) => detector.parse_user_agent(user_agent),

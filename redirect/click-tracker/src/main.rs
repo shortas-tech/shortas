@@ -1,4 +1,4 @@
-use std::{thread::available_parallelism, time::Duration};
+use std::time::Duration;
 
 use anyhow::{Context, Result};
 
@@ -12,6 +12,7 @@ use click_tracker::{
         ClickAggsRegistrarType, LocationDetectorType, SessionDetectorType,
         UserAgentDetectorType, UserSettingsCacheType,
         fluvio::FluvioClickAggsRegistrar,
+        kinesis::KinesisClickAggsRegistrar,
         geo_ip::geo_ip_location_detector::GeoIPLocationDetector,
         moka::user_settings_cache::MokaUserSettingsCache,
         redis::session_detector::RedisSessionDetector,
@@ -31,6 +32,9 @@ use tokio_util::sync::CancellationToken;
 
 /// Most hits in a batch, and so the most a crash can publish twice.
 const MAX_BATCH: usize = 1_000;
+/// Hits tracked at the same time unless set. They mostly wait for Redis, so
+/// this is far more than there are processors.
+const PARALLELISM: usize = 64;
 /// Longest a hit waits for others before its batch is tracked.
 const BATCH_TIME: Duration = Duration::from_millis(500);
 
@@ -48,7 +52,7 @@ async fn init_modules(settings: &Settings, registrar: ClickAggsRegistrarType) ->
         GeoIPLocationDetector::new(&settings.geo_ip)?,
     ));
     let session = EnrichSessionModule::new(SessionDetectorType::Redis(
-        RedisSessionDetector::new(&settings.redis).await,
+        RedisSessionDetector::new(&settings.redis).await?,
     ));
     let user_agent = EnrichUserAgentModule::new(UserAgentDetectorType::UAParser(
         UAParserUserAgentDetector::new(settings.uaparser.yaml.as_str()),
@@ -82,13 +86,14 @@ async fn init_user_settings_cache_for_rabbitmq(
 ) -> Option<UserSettingsCacheType> {
     let _rmq = settings.rabbitmq.as_ref()?;
 
-    // AWS run modes (aws, aws-dev) use DynamoDB; everything else uses MongoDB.
-    let store_type = if run_mode.starts_with("aws") {
+    // On AWS, services use DynamoDB; everything else uses MongoDB.
+    let store_type = if shortas_common::aws::is_aws(run_mode) {
         let aws_config = load_aws_config(&settings.aws).await;
         let store = DynamoUserSettingsStore::new(&aws_config, settings.aws.dynamo.user_settings_table.clone());
         click_tracker::adapters::UserSettingsStoreType::Dynamo(store)
     } else {
-        let store = MongodbUserSettingsStore::new(&settings.mongodb).await;
+        let mongodb = settings.mongodb.as_ref().expect("missing [mongodb] settings");
+        let store = MongodbUserSettingsStore::new(mongodb).await;
         click_tracker::adapters::UserSettingsStoreType::Mongodb(store)
     };
 
@@ -142,6 +147,7 @@ fn cancel_on_signals(token: CancellationToken) -> Result<()> {
 async fn main() -> Result<()> {
     dotenv::from_filename("./.env").ok();
     init_tracing();
+    shortas_common::install_crypto_provider();
 
     let args = Args::parse();
     let settings = Settings::new(Some(args.run_mode.as_str()), Some(args.config_path.as_str()))
@@ -164,21 +170,23 @@ async fn main() -> Result<()> {
         tracing::warn!("RabbitMQ configured but user settings cache init skipped");
     }
 
-    let registrar = ClickAggsRegistrarType::Fluvio(
-        FluvioClickAggsRegistrar::new(&settings.fluvio.click_aggs, token.clone()).await?,
-    );
+    let registrar = if settings.event_stream.is_kinesis() {
+        let stream = &settings.event_stream.kinesis.click_stream;
+        ClickAggsRegistrarType::Kinesis(KinesisClickAggsRegistrar::new(stream, token.clone()).await)
+    } else {
+        let click_aggs = &settings.fluvio()?.click_aggs;
+        ClickAggsRegistrarType::Fluvio(FluvioClickAggsRegistrar::new(click_aggs, token.clone()).await?)
+    };
     let modules = init_modules(&settings, registrar.clone()).await?;
     let parallelism = settings
         .pipeline
         .parallelism
-        .unwrap_or_else(|| usize::from(available_parallelism().unwrap()) / 2);
-    let counters = Counters::register("tracker").context("registering reader counters")?;
+        .unwrap_or(PARALLELISM);
+    let stream = settings.hit_stream()?;
+    let counters = Counters::register("tracker", &stream).context("registering reader counters")?;
     let mut tracker = Tracker::new(modules, parallelism, registrar, counters.clone());
-    let stream = &settings.fluvio.hit_stream;
     let config = ReaderConfig {
-        host: stream.host.clone(),
-        topic: stream.topic.clone(),
-        consumer: stream.consumer.clone(),
+        stream,
         max_batch: MAX_BATCH,
         batch_time: BATCH_TIME,
     };

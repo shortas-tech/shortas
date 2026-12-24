@@ -180,7 +180,7 @@ async fn process_event_through_pipeline(hit: Hit) -> Result<ClickStreamItem> {
     // Step 5: Aggregate (build ClickStreamItem)
     let mut stream_item = ClickStreamItem {
         id: context.hit.id.clone(),
-        created: context.utc,
+        created: context.hit.utc,
         ..Default::default()
     };
 
@@ -385,7 +385,7 @@ fn bench_individual_steps(c: &mut Criterion) {
             // Simulate building the ClickStreamItem
             let mut stream_item = ClickStreamItem {
                 id: context.hit.id.clone(),
-                created: context.utc,
+                created: context.hit.utc,
                 ..Default::default()
             };
 

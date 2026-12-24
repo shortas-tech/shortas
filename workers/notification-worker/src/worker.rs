@@ -1,6 +1,7 @@
 //! RabbitMQ consume loop: render + deliver one `NotificationEvent` per
 //! message, across whatever channels its template declares.
 
+use anyhow::Context;
 use std::sync::Arc;
 
 use futures::StreamExt;
@@ -47,7 +48,9 @@ impl NotificationWorker {
 
     pub async fn run(&self, mut shutdown: broadcast::Receiver<()>) -> anyhow::Result<()> {
         let connection =
-            Connection::connect(&self.settings.url, ConnectionProperties::default()).await?;
+            Connection::connect(&self.settings.url, ConnectionProperties::default())
+                .await
+                .context("connecting to RabbitMQ failed")?;
         let channel = connection.create_channel().await?;
 
         declare_notification_topology(&channel, &self.settings).await?;

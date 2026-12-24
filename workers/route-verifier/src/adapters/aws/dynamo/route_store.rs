@@ -1,9 +1,10 @@
 use std::collections::HashMap;
 
-use anyhow::{anyhow, Result};
+use anyhow::{anyhow, Context, Result};
 use aws_config::SdkConfig;
-use aws_sdk_dynamodb::types::AttributeValue;
-use aws_sdk_dynamodb::Client;
+use aws_sdk_dynamodb::{
+    error::DisplayErrorContext, operation::update_item::builders::UpdateItemFluentBuilder, types::AttributeValue, Client,
+};
 use chrono::{DateTime, Utc};
 
 use crate::core::RouteStore;
@@ -20,6 +21,18 @@ impl DynamoRouteStore {
         Self {
             routes_table,
             client: Client::new(sdk_config),
+        }
+    }
+
+    /// Updates a route unless it is gone: without the condition, DynamoDB
+    /// would create an item with only the updated fields.
+    async fn update_existing(&self, update: UpdateItemFluentBuilder) -> Result<()> {
+        let updated =
+            update.table_name(&self.routes_table).condition_expression("attribute_exists(id)").send().await;
+        match updated {
+            Ok(_) => Ok(()),
+            Err(e) if e.as_service_error().is_some_and(|e| e.is_conditional_check_failed_exception()) => Ok(()),
+            Err(e) => Err(anyhow!("{}", DisplayErrorContext(&e))),
         }
     }
 
@@ -148,45 +161,30 @@ impl RouteStore for DynamoRouteStore {
     }
 
     async fn update_route(&self, route: &RouteToVerify) -> Result<()> {
-        self.client
+        let destinations = route.destinations.iter().map(|d| AttributeValue::S(d.clone())).collect();
+        let mut set = "SET link = :link, destinations = :destinations".to_string();
+        let mut remove = Vec::new();
+        let mut update = self
+            .client
             .update_item()
-            .table_name(&self.routes_table)
             .key("id", AttributeValue::S(route.id.clone()))
-            .update_expression(
-                "SET link = :link, destinations = :destinations, owner_id = :owner_id, workspace_id = :workspace_id",
-            )
             .expression_attribute_values(":link", AttributeValue::S(route.link.clone()))
-            .expression_attribute_values(
-                ":destinations",
-                AttributeValue::L(
-                    route
-                        .destinations
-                        .iter()
-                        .map(|d| AttributeValue::S(d.clone()))
-                        .collect(),
-                ),
-            )
-            .expression_attribute_values(
-                ":owner_id",
-                route
-                    .owner_id
-                    .as_ref()
-                    .map(|s| AttributeValue::S(s.clone()))
-                    .unwrap_or(AttributeValue::Null(true)),
-            )
-            .expression_attribute_values(
-                ":workspace_id",
-                route
-                    .workspace_id
-                    .as_ref()
-                    .map(|s| AttributeValue::S(s.clone()))
-                    .unwrap_or(AttributeValue::Null(true)),
-            )
-            .send()
-            .await
-            .map_err(|e| anyhow!("Failed to update route: {}", e))?;
-
-        Ok(())
+            .expression_attribute_values(":destinations", AttributeValue::L(destinations));
+        // Removed rather than set to null, which an index key can't be.
+        for (name, value) in [("owner_id", &route.owner_id), ("workspace_id", &route.workspace_id)] {
+            match value {
+                Some(value) => {
+                    set.push_str(&format!(", {name} = :{name}"));
+                    update =
+                        update.expression_attribute_values(format!(":{name}"), AttributeValue::S(value.clone()));
+                }
+                None => remove.push(name),
+            }
+        }
+        if !remove.is_empty() {
+            set.push_str(&format!(" REMOVE {}", remove.join(", ")));
+        }
+        self.update_existing(update.update_expression(set)).await.context("Failed to update route")
     }
 
     async fn delete_route(&self, id: &str) -> Result<()> {
@@ -345,9 +343,9 @@ impl RouteStore for DynamoRouteStore {
         last_check: DateTime<Utc>,
         next_check: DateTime<Utc>,
     ) -> Result<()> {
-        self.client
+        let update = self
+            .client
             .update_item()
-            .table_name(&self.routes_table)
             .key("id", AttributeValue::S(route_id.to_string()))
             .update_expression(
                 "SET last_safety_check = :last_check, next_safety_check = :next_check",
@@ -359,29 +357,21 @@ impl RouteStore for DynamoRouteStore {
             .expression_attribute_values(
                 ":next_check",
                 AttributeValue::N(next_check.timestamp_millis().to_string()),
-            )
-            .send()
-            .await
-            .map_err(|e| anyhow!("Failed to update safety check timestamps: {}", e))?;
-
-        Ok(())
+            );
+        self.update_existing(update).await.context("Failed to update safety check timestamps")
     }
 
     async fn postpone_safety_check(&self, route_id: &str, next_check: DateTime<Utc>) -> Result<()> {
-        self.client
+        let update = self
+            .client
             .update_item()
-            .table_name(&self.routes_table)
             .key("id", AttributeValue::S(route_id.to_string()))
             .update_expression("SET next_safety_check = :next_check")
             .expression_attribute_values(
                 ":next_check",
                 AttributeValue::N(next_check.timestamp_millis().to_string()),
-            )
-            .send()
-            .await
-            .map_err(|e| anyhow!("Failed to postpone safety check: {}", e))?;
-
-        Ok(())
+            );
+        self.update_existing(update).await.context("Failed to postpone safety check")
     }
 
     async fn update_route_status(
@@ -397,7 +387,6 @@ impl RouteStore for DynamoRouteStore {
         let mut builder = self
             .client
             .update_item()
-            .table_name(&self.routes_table)
             .key("id", AttributeValue::S(route_id.to_string()))
             .expression_attribute_values(":status", AttributeValue::S(status.to_string()));
 
@@ -409,13 +398,115 @@ impl RouteStore for DynamoRouteStore {
             update_expr.push_str(" REMOVE blocked_reason");
         }
 
-        builder
-            .update_expression(update_expr)
-            .set_expression_attribute_names(Some(expr_attr_names))
-            .send()
-            .await
-            .map_err(|e| anyhow!("Failed to update route status: {}", e))?;
+        let update =
+            builder.update_expression(update_expr).set_expression_attribute_names(Some(expr_attr_names));
+        self.update_existing(update).await.context("Failed to update route status")
+    }
+}
 
-        Ok(())
+/// Against DynamoDB Local (`make aws-up`), with `TEST_DYNAMODB_URL` and any
+/// AWS credentials and region set.
+#[cfg(test)]
+mod dynamo_tests {
+    use super::*;
+    use aws_sdk_dynamodb::types::{
+        AttributeDefinition, BillingMode, GlobalSecondaryIndex, KeySchemaElement, KeyType, Projection, ProjectionType,
+        ScalarAttributeType,
+    };
+
+    async fn store() -> DynamoRouteStore {
+        let config = aws_config::defaults(aws_config::BehaviorVersion::latest())
+            .endpoint_url(std::env::var("TEST_DYNAMODB_URL").unwrap())
+            .load()
+            .await;
+        let table = format!("routes-to-verify-{}", uuid::Uuid::new_v4());
+        let key = |name: &str| {
+            KeySchemaElement::builder().attribute_name(name).key_type(KeyType::Hash).build().unwrap()
+        };
+        let client = Client::new(&config);
+        let mut create = client
+            .create_table()
+            .table_name(&table)
+            .billing_mode(BillingMode::PayPerRequest)
+            .key_schema(key("id"));
+        for name in ["id", "owner_id"] {
+            create = create.attribute_definitions(
+                AttributeDefinition::builder()
+                    .attribute_name(name)
+                    .attribute_type(ScalarAttributeType::S)
+                    .build()
+                    .unwrap(),
+            );
+        }
+        create = create.global_secondary_indexes(
+            GlobalSecondaryIndex::builder()
+                .index_name("owner-index")
+                .key_schema(key("owner_id"))
+                .projection(Projection::builder().projection_type(ProjectionType::All).build())
+                .build()
+                .unwrap(),
+        );
+        create.send().await.unwrap();
+        DynamoRouteStore::new(&config, table)
+    }
+
+    fn route(id: &str, owner: Option<&str>) -> RouteToVerify {
+        let destinations = vec!["https://example.com/".into()];
+        RouteToVerify::new(id.into(), format!("e.com/{id}"), destinations, owner.map(Into::into), None)
+    }
+
+    #[tokio::test]
+    #[ignore = "needs DynamoDB"]
+    async fn routes_are_stored_updated_and_deleted() {
+        let store = store().await;
+        store.store_route(&route("1", Some("a"))).await.unwrap();
+        store.store_route(&route("2", None)).await.unwrap();
+
+        store.update_route_status("1", "Blocked", Some("MALWARE")).await.unwrap();
+        let found = store.get_route("1").await.unwrap().unwrap();
+        assert_eq!((found.status.as_str(), found.blocked_reason.as_deref()), ("Blocked", Some("MALWARE")));
+        // Changing the route keeps its status, and may take its owner away.
+        let changed = RouteToVerify { link: "e.com/new".into(), ..route("1", None) };
+        store.update_route(&changed).await.unwrap();
+        let found = store.get_route("1").await.unwrap().unwrap();
+        assert_eq!((found.link.as_str(), found.owner_id, found.status.as_str()), ("e.com/new", None, "Blocked"));
+        store.update_route_status("1", "Active", None).await.unwrap();
+        assert_eq!(store.get_route("1").await.unwrap().unwrap().blocked_reason, None);
+
+        let (page, total) = store.list_routes(None, 2, 1).await.unwrap();
+        assert_eq!((page.len(), total), (1, 2));
+        store.delete_route("1").await.unwrap();
+        assert!(store.get_route("1").await.unwrap().is_none());
+    }
+
+    #[tokio::test]
+    #[ignore = "needs DynamoDB"]
+    async fn only_due_routes_with_destinations_are_checked() {
+        let store = store().await;
+        let now = Utc::now();
+        for id in ["new", "due", "later"] {
+            store.store_route(&route(id, Some("a"))).await.unwrap();
+        }
+        store.store_route(&RouteToVerify { destinations: vec![], ..route("empty", None) }).await.unwrap();
+        store.update_safety_check_timestamps("due", now, now - chrono::Duration::minutes(1)).await.unwrap();
+        store.postpone_safety_check("later", now + chrono::Duration::minutes(1)).await.unwrap();
+        let mut found: Vec<_> =
+            store.get_routes_for_verification(now, 10).await.unwrap().into_iter().map(|r| r.id).collect();
+        found.sort();
+        assert_eq!(found, ["due", "new"]);
+    }
+
+    /// A check may end after its route was deleted, as in MongoDB.
+    #[tokio::test]
+    #[ignore = "needs DynamoDB"]
+    async fn updating_a_deleted_route_does_not_bring_it_back() {
+        let store = store().await;
+        let now = Utc::now();
+        store.update_route(&route("1", Some("a"))).await.unwrap();
+        store.update_route_status("1", "Blocked", Some("MALWARE")).await.unwrap();
+        store.update_safety_check_timestamps("1", now, now).await.unwrap();
+        store.postpone_safety_check("1", now).await.unwrap();
+        let items = store.client.scan().table_name(&store.routes_table).send().await.unwrap();
+        assert_eq!(items.count(), 0);
     }
 }

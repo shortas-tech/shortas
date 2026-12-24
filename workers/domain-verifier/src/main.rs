@@ -15,6 +15,7 @@ pub struct Args {
 
 #[tokio::main]
 async fn main() -> Result<()> {
+    shortas_common::install_crypto_provider();
     dotenv::from_filename("./.env").ok();
 
     // Initialize tracing with Loki integration
@@ -70,7 +71,7 @@ async fn main() -> Result<()> {
     let mut app_builder = AppBuilder::new(settings);
 
     // AWS run modes (aws, aws-dev) use DynamoDB; everything else uses MongoDB.
-    if args.run_mode.starts_with("aws") {
+    if shortas_common::aws::is_aws(&args.run_mode) {
         app_builder.with_aws().await;
     } else {
         app_builder.with_mongodb().await;

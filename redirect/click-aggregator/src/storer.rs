@@ -80,7 +80,7 @@ impl Storer {
                 }
                 Err(e) => {
                     self.counters.unreadable.inc();
-                    tracing::error!(offset = record.offset, error = %e, "Skipping an unreadable click");
+                    tracing::error!(position = record.position, error = %e, "Skipping an unreadable click");
                 }
             }
         }

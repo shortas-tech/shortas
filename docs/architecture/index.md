@@ -42,7 +42,7 @@ Every backend service is Rust (Salvo / Tokio). The two frontends are React.
 1. Looks up the route by domain and path. Routes live in MongoDB, with an in-memory cache in front.
 2. Evaluates any conditional rules (country, device, browser, OS, language) to pick a destination.
 3. Responds with a redirect or a QR code. If the link is paused, blocked or missing, it shows a branded page from the small `pages` nginx service.
-4. Publishes a raw click event to the Fluvio topic `hit-stream-main`.
+4. Publishes a raw click event to the event stream (the Fluvio topic `hit-stream-main`).
 
 **Click Tracker** consumes those events and enriches them with the visitor's country and city ([OpenGeoIP](https://github.com/opengeoip/databases)), parsed user agent, and a Redis-backed session. It publishes the results to `click-aggs-main`.
 
@@ -50,21 +50,31 @@ Every backend service is Rust (Salvo / Tokio). The two frontends are React.
 
 ### Click delivery
 
-- Click Router never makes a redirect wait for the stream. It queues up to 20,000 clicks per instance while the stream is unavailable, and publishes them in batches of up to 512 KiB.
-- Click Tracker and Click Aggregator read through the shared `shortas-stream` crate. It reads batches of up to 1,000 records or 500 ms, and commits a batch's stream position only after the batch is published (Tracker) or stored (Aggregator).
+Each environment carries clicks and conversions over one stream service: Fluvio locally and on Hetzner, Kinesis on AWS. `event_stream.provider` chooses it, and Fluvio is the default. Delivery works the same on both, except where noted.
+
+- Click Router never makes a redirect wait for the stream. It queues up to 20,000 clicks per instance while the stream is unavailable, and publishes them in batches of up to 512 KiB (Fluvio), or 500 records or 4 MB (Kinesis).
+- Click Tracker and Click Aggregator read through the shared `shortas-stream` crate. It reads batches of up to 1,000 records or 500 ms (Tracker), or 20,000 records or 2 s (Aggregator), and commits a batch's stream position only after the batch is published (Tracker) or stored (Aggregator).
   - A failed publish or insert is retried, and the batch is not committed until it succeeds.
   - A record that can't be read is counted and skipped.
   - A stream error reconnects from the committed position.
   - Records the Fluvio stream skips while reading a backlog are read again.
+- On Kinesis, one instance of a reader reads all shards of a stream. It holds a lease in the `stream-positions` table in DynamoDB, next to the position of each shard. Other instances wait.
+  - A stopped reader releases the lease, so the next one starts at once. After a crash the lease expires in 30 seconds.
+  - A reader that stalled and lost the lease can't commit, and stops reading.
+  - One visitor's clicks on a link share a shard. When a stream is split or merged, a new shard is read only after the ones it came from are finished, so those clicks stay in order.
+  - Records Kinesis refuses, or doesn't confirm, are sent again. A click whose confirmation was lost is stored twice.
 - On a deploy (SIGTERM), each reader finishes and commits its current batch before exiting, so no click is lost or repeated. A crash can store up to one batch twice per reader, because ClickHouse's views sum clicks as they are inserted.
+- A click is stored with the time the visitor clicked, even when an outage delays it, so it lands in the right place in the stats.
 - Each process exits when any of its tasks stops, and Docker restarts it.
 
 | Service | Metrics port | Delivery metrics |
 |---|---|---|
-| Click Router | 9092 | `clicks_dropped_total`: clicks dropped because the queue was full |
-| Click Tracker | 9093 (not published locally) | `tracker_clicks_total{outcome="published"\|"ignored"\|"unreadable"}`, `tracker_publish_retries_total`, `tracker_module_errors_total{module}` (listed after the first failure), `tracker_stream_skipped_total`, `tracker_unreadable_total`, `tracker_stream_errors_total` |
+| Click Router | 9092 | `clicks_dropped_total`: clicks dropped because the queue was full. On Kinesis also `clicks_publish_retries_total` and `conversions_publish_retries_total` |
+| Click Tracker | 9093 (not published locally) | `tracker_clicks_total{outcome="published"\|"ignored"\|"unreadable"\|"too_large"}`, `tracker_publish_retries_total`, `tracker_module_errors_total{module}` (listed after the first failure), `tracker_stream_skipped_total`, `tracker_unreadable_total`, `tracker_stream_errors_total` |
 | Click Aggregator | 9090 | `aggregator_clicks_processed_total`, `aggregator_insert_retries_total`, `aggregator_stream_skipped_total`, `aggregator_unreadable_total`, `aggregator_stream_errors_total` |
 | Conversion Attributor | 9095 | `conversion_stream_skipped_total`, `conversion_unreadable_total`, `conversion_stream_errors_total`, with its own metrics |
+
+Every reader also has `<prefix>_stream_active`, which is 1 while that instance reads the stream. On Kinesis, `<prefix>_stream_lag_seconds` is the age of the oldest record not handled yet. The prefixes are `tracker`, `aggregator` and `conversion`.
 
 **Conversion Attributor** consumes the conversion events Click Router publishes to `conversion-stream-main` and stores them in ClickHouse. It attributes each event to the click it names by reading the clicks Click Aggregator stored, and keeps trying for events that arrive before their click. It runs as its own process, so it can crash, restart or be deployed without affecting click aggregation.
 
@@ -117,7 +127,7 @@ Click Router terminates TLS itself. It looks up the certificate for the requeste
 
 Click Router API announces stored, replaced and deleted certificates on the RabbitMQ exchange `cache.invalidation.certificates`, and routers drop their cached copy. Set `tls.sni_enabled = false` to serve only the fallback.
 
-On AWS the load balancer terminates TLS with its own certificate, so this does not apply to custom domains there.
+On AWS the load balancer in front of Click Router passes TCP through, so this works the same way there.
 
 ## Notifications
 
@@ -135,7 +145,7 @@ Templates live in the repo under `workers/notification-templates/` and are synce
 | Elasticsearch | Route search index |
 | Redis | Visitor sessions |
 | S3 / MinIO | Favicons, QR assets, notification templates, ClickHouse cold data |
-| Fluvio | Click event stream |
+| Fluvio (Kinesis on AWS) | Click event stream |
 | RabbitMQ | Cache invalidation, state-change events, notifications |
 
 ## Observability
@@ -148,7 +158,7 @@ The `redirect/` services ship warning and error logs to Loki. Click Router, Clic
 |---|---|
 | Services | Rust, Salvo, Tokio, SQLx |
 | Frontends | React, TypeScript, Bootstrap |
-| Streaming / messaging | Fluvio, RabbitMQ |
+| Streaming / messaging | Fluvio or Kinesis, RabbitMQ |
 | Auth | Keycloak (local), Cognito (AWS) |
 | Certificates | Let's Encrypt via `instant-acme` |
 | Monitoring | Prometheus, Grafana, Loki |

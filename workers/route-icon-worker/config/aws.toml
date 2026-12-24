@@ -1,17 +1,15 @@
-# AWS Production Configuration for Route Icon Worker
+# On AWS this is the only file read, and it is the same in every environment.
+# What differs between them comes from environment variables, and the service
+# stops when one is missing: see docs/deployment/aws-settings.md.
 
 [rabbitmq]
-# URI is loaded from environment variable APP_RABBITMQ_URI
 route_exchange = "cache.invalidation.routes"
 reconnect_seconds = 5
 
 [s3]
-# No endpoint - uses AWS S3 default
-# No credentials - uses IAM role via default credential chain
-bucket = "shortas-route-images-prod"
 region = "us-east-1"
 use_path_style = false
 
 [worker]
 request_timeout_seconds = 15
-max_image_size_bytes = 2097152  # 2MB
+max_image_size_bytes = 2097152  # 2 MB

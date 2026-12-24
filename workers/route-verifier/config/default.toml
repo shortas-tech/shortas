@@ -6,7 +6,7 @@ connection_string = "mongodb://root:example@mongo:27017/"
 database_name = "shortas"
 collection = "routes_to_verify"
 
-# Used only in aws/aws-dev run modes (see AppBuilder::with_aws). The real
+# Used only in the aws run mode (see AppBuilder::with_aws). The real
 # table name is always injected by Terraform via APP__AWS__DYNAMO__ROUTES_TABLE.
 [aws]
 local = false

@@ -4,10 +4,6 @@ fn default_conversions_collection() -> String {
     "core_conversions".to_string()
 }
 
-fn default_challenges_collection() -> String {
-    "acme_challenges".to_string()
-}
-
 #[derive(Default, Debug, Deserialize, Clone)]
 #[allow(unused)]
 pub struct Mongodb {
@@ -19,6 +15,4 @@ pub struct Mongodb {
     pub user_settings_collection: String,
     #[serde(default = "default_conversions_collection")]
     pub conversions_collection: String,
-    #[serde(default = "default_challenges_collection")]
-    pub challenges_collection: String,
 }

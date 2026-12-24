@@ -6,9 +6,7 @@ use std::time::Duration;
 
 use anyhow::Result;
 use chrono::Utc;
-use shortas_stream::{Counters, Handler, ReaderConfig, Record};
-
-use crate::settings::Stream;
+use shortas_stream::{Counters, Handler, ReaderConfig, Record, StreamConfig};
 
 use super::{
     record::ConversionRecord,
@@ -19,11 +17,9 @@ use super::{
 const MAX_BATCH: usize = 1_000;
 const BATCH_TIME: Duration = Duration::from_millis(500);
 
-pub fn reader_config(settings: &Stream) -> ReaderConfig {
+pub fn reader_config(stream: StreamConfig) -> ReaderConfig {
     ReaderConfig {
-        host: settings.host.clone(),
-        topic: settings.topic.clone(),
-        consumer: settings.consumer.clone(),
+        stream,
         max_batch: MAX_BATCH,
         batch_time: BATCH_TIME,
     }

@@ -20,6 +20,18 @@ use api::settings::Settings;
 
 mod worker;
 
+/// Must be set on AWS.
+const REQUIRED_ON_AWS: &[&str] = &[
+    "database.host",
+    "database.username",
+    "database.password",
+    "database.database",
+    "minio.bucket",
+    "rabbitmq.url",
+    "email.from_address",
+    "email.dashboard_base_url",
+];
+
 /// Command-line arguments for the notification worker.
 #[derive(Parser, Debug)]
 #[command(version)]
@@ -32,6 +44,7 @@ pub struct Args {
 
 #[tokio::main]
 async fn main() -> Result<()> {
+    shortas_common::install_crypto_provider();
     let subscriber = FmtSubscriber::builder()
         .with_max_level(Level::INFO)
         .with_target(true)
@@ -48,7 +61,7 @@ async fn main() -> Result<()> {
 
     let args = Args::parse();
     // Not `Settings::new`: its checks cover settings only the API uses.
-    let settings = Settings::load_unvalidated(Some(&args.run_mode), Some(&args.config_path))?;
+    let settings = Settings::load_unvalidated(Some(&args.run_mode), Some(&args.config_path), REQUIRED_ON_AWS)?;
     info!("Loaded configuration");
 
     let pool = PgPoolOptions::new()
@@ -77,7 +90,7 @@ async fn main() -> Result<()> {
         let worker = worker.clone();
         tokio::spawn(async move {
             if let Err(e) = worker.run(shutdown_rx).await {
-                tracing::error!("Notification worker stopped with error: {}", e);
+                tracing::error!("Notification worker stopped with error: {:#}", e);
             }
         })
     };
@@ -101,7 +114,13 @@ mod tests {
     #[test]
     fn production_config_loads_without_the_api_only_settings() {
         let config = concat!(env!("CARGO_MANIFEST_DIR"), "/config");
-        let settings = Settings::load_unvalidated(Some("production"), Some(config)).unwrap();
+        let settings = Settings::load_unvalidated(Some("production"), Some(config), &[]).unwrap();
         assert!(settings.domain_verifier.txt_secret.is_empty());
+    }
+
+    #[test]
+    fn the_aws_profile_needs_only_its_required_settings() {
+        let config = concat!(env!("CARGO_MANIFEST_DIR"), "/config");
+        shortas_common::aws::testing::check_profile(config, "APP", REQUIRED_ON_AWS, Settings::from_config);
     }
 }

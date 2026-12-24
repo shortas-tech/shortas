@@ -1,26 +1,7 @@
-# AWS Production Configuration for Click Router API
-# This config is used when running on AWS ECS
+# On AWS this is the only file read, and it is the same in every environment.
+# What differs between them comes from environment variables, and the service
+# stops when one is missing: see docs/deployment/aws-settings.md.
 
-[aws]
-local = false
-
-[aws.dynamo]
-encryption_table = "core-routes-encryption-prod"
-routes_table = "core-routes-prod"
-hostname_mappings_table = "core-routes-hostname-mapping-prod"
-user_settings_table = "core-user-settings-prod"
-conversions_table = "core-conversions-prod"
-
-# MongoDB is not used in AWS - DynamoDB is the primary store
-[mongodb]
-connection_string = ""
-database_name = ""
-routes_collection = ""
-crypto_collection = ""
-user_settings_collection = ""
-challenges_collection = ""
-
-# RabbitMQ URI is loaded from environment variable APP_RABBITMQ_URI
 [rabbitmq]
 route_exchange = "cache.invalidation.routes"
 user_settings_exchange = "cache.invalidation.user_settings"
@@ -29,4 +10,4 @@ user_settings_exchange = "cache.invalidation.user_settings"
 threads = 16
 listen_os_signals = true
 exit = true
-port = 3000
+port = 5810

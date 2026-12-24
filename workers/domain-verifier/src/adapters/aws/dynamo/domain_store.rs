@@ -375,3 +375,95 @@ mod tests {
         assert!(!read.skip_dns_checks);
     }
 }
+
+/// Against DynamoDB Local (`make aws-up`), with `TEST_DYNAMODB_URL` and any
+/// AWS credentials and region set.
+#[cfg(test)]
+mod dynamo_tests {
+    use super::*;
+    use aws_sdk_dynamodb::types::{
+        AttributeDefinition, BillingMode, GlobalSecondaryIndex, KeySchemaElement, KeyType, Projection, ProjectionType,
+        ScalarAttributeType,
+    };
+
+    async fn store() -> DynamoDomainStore {
+        let config = aws_config::defaults(aws_config::BehaviorVersion::latest())
+            .endpoint_url(std::env::var("TEST_DYNAMODB_URL").unwrap())
+            .load()
+            .await;
+        let table = format!("domains-{}", uuid::Uuid::new_v4());
+        let key = |name: &str| {
+            KeySchemaElement::builder().attribute_name(name).key_type(KeyType::Hash).build().unwrap()
+        };
+        let client = Client::new(&config);
+        let mut create = client
+            .create_table()
+            .table_name(&table)
+            .billing_mode(BillingMode::PayPerRequest)
+            .key_schema(key("id"));
+        for name in ["id", "owner_name", "owner_id"] {
+            create = create.attribute_definitions(
+                AttributeDefinition::builder()
+                    .attribute_name(name)
+                    .attribute_type(ScalarAttributeType::S)
+                    .build()
+                    .unwrap(),
+            );
+        }
+        for (index, name) in [("owner_name-index", "owner_name"), ("owner-index", "owner_id")] {
+            create = create.global_secondary_indexes(
+                GlobalSecondaryIndex::builder()
+                    .index_name(index)
+                    .key_schema(key(name))
+                    .projection(Projection::builder().projection_type(ProjectionType::All).build())
+                    .build()
+                    .unwrap(),
+            );
+        }
+        create.send().await.unwrap();
+        DynamoDomainStore::new(&config, table)
+    }
+
+    fn domain(id: &str, name: &str, owner: &str) -> Domain {
+        Domain::new(id.into(), name.into(), owner.into())
+    }
+
+    #[tokio::test]
+    #[ignore = "needs DynamoDB"]
+    async fn domains_are_stored_found_and_deleted() {
+        let store = store().await;
+        store.store_domain(&domain("1", "Go.Example.com", "a")).await.unwrap();
+        store.store_domain(&domain("2", "b.example.com", "b")).await.unwrap();
+        assert!(store.store_domain(&domain("1", "other.com", "a")).await.is_err(), "stored over another");
+        assert!(store.update_domain(&domain("3", "other.com", "a")).await.is_err(), "updated a missing one");
+
+        assert_eq!(store.get_domain_by_name("go.example.COM", "a").await.unwrap().unwrap().id, "1");
+        assert!(store.get_domain_by_name("go.example.com", "b").await.unwrap().is_none());
+        let mut verified = domain("1", "Go.Example.com", "a");
+        verified.status = VerificationStatus::Verified;
+        store.update_domain(&verified).await.unwrap();
+        assert!(matches!(store.get_domain("1").await.unwrap().unwrap().status, VerificationStatus::Verified));
+
+        let (all, total) = store.list_domains(None, 1, 1).await.unwrap();
+        assert_eq!((all.len(), total), (1, 2));
+        let (own, total) = store.list_domains(Some("b"), 1, 10).await.unwrap();
+        assert_eq!((own[0].id.as_str(), total), ("2", 1));
+
+        store.delete_domain("1").await.unwrap();
+        assert!(store.get_domain("1").await.unwrap().is_none());
+    }
+
+    #[tokio::test]
+    #[ignore = "needs DynamoDB"]
+    async fn only_due_domains_are_verified() {
+        let store = store().await;
+        let now = Utc::now();
+        let due = |id: &str, next: Option<DateTime<Utc>>| Domain { next_check_at: next, ..domain(id, id, "a") };
+        store.store_domain(&due("due", Some(now - chrono::Duration::minutes(1)))).await.unwrap();
+        store.store_domain(&due("never", None)).await.unwrap();
+        store.store_domain(&due("later", Some(now + chrono::Duration::minutes(1)))).await.unwrap();
+        let ids = |found: Vec<Domain>| found.into_iter().map(|d| d.id).collect::<Vec<_>>();
+        assert_eq!(ids(store.get_domains_for_verification(now, 10).await.unwrap()), ["never", "due"]);
+        assert_eq!(store.get_domains_for_verification(now, 1).await.unwrap().len(), 1);
+    }
+}

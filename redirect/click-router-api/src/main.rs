@@ -16,6 +16,7 @@ pub struct Args {
 
 #[tokio::main]
 async fn main() -> Result<()> {
+    shortas_common::install_crypto_provider();
     // Load .env file before initializing logging so RUST_LOG is available
     dotenv::from_filename("./.env").ok();
 
@@ -71,8 +72,8 @@ async fn main() -> Result<()> {
 
     let mut app_builder = AppBuilder::new(settings);
 
-    // AWS run modes (aws, aws-dev) use DynamoDB; everything else uses MongoDB.
-    if args.run_mode.starts_with("aws") {
+    // On AWS, services use DynamoDB; everything else uses MongoDB.
+    if shortas_common::aws::is_aws(&args.run_mode) {
         app_builder.with_aws().await;
     } else {
         app_builder.with_mongodb().await;

@@ -22,16 +22,14 @@ const BATCH_TIME: Duration = Duration::from_secs(2);
 
 /// Adds the reader, which stores clicks from the stream until `token` is
 /// cancelled, reconnecting after stream errors.
-pub fn spawn(settings: &Settings, token: &CancellationToken, tasks: &mut Tasks) {
-    let stream = &settings.fluvio.click_stream;
+pub fn spawn(settings: &Settings, token: &CancellationToken, tasks: &mut Tasks) -> anyhow::Result<()> {
+    let stream = settings.click_stream()?;
+    let counters = Counters::register("aggregator", &stream)?;
     let config = ReaderConfig {
-        host: stream.host.clone(),
-        topic: stream.topic.clone(),
-        consumer: stream.consumer.clone(),
+        stream,
         max_batch: MAX_BATCH,
         batch_time: BATCH_TIME,
     };
-    let counters = Counters::register("aggregator").expect("aggregator counters are registered once");
     let mut storer = storer::Storer {
         store: ClickhouseClickStreamStore::new(&settings.clickhouse.click_stream_store),
         counters: counters.clone(),
@@ -41,4 +39,5 @@ pub fn spawn(settings: &Settings, token: &CancellationToken, tasks: &mut Tasks) 
     tasks.spawn("read", async move {
         shortas_stream::run(&config, &mut storer, &counters, &token).await;
     });
+    Ok(())
 }

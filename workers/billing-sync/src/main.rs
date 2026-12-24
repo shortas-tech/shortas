@@ -18,6 +18,14 @@ use api::settings::Settings;
 
 mod worker;
 
+/// Must be set on AWS.
+const REQUIRED_ON_AWS: &[&str] = &[
+    "database.host",
+    "database.username",
+    "database.password",
+    "database.database",
+];
+
 #[derive(Parser, Debug)]
 #[command(version)]
 pub struct Args {
@@ -50,6 +58,7 @@ fn init_tracing() {
 
 #[tokio::main]
 async fn main() -> Result<()> {
+    shortas_common::install_crypto_provider();
     dotenv::from_filename("./.env").ok();
     init_tracing();
     info!("Starting billing-sync v{}", env!("CARGO_PKG_VERSION"));
@@ -57,7 +66,7 @@ async fn main() -> Result<()> {
     let args = Args::parse();
     // Only `database` and `billing` are read here; the API's other checks
     // (such as the domain TXT secret) don't apply.
-    let settings = Settings::load_unvalidated(Some(&args.run_mode), Some(&args.config_path))?;
+    let settings = Settings::load_unvalidated(Some(&args.run_mode), Some(&args.config_path), REQUIRED_ON_AWS)?;
     settings.validate_billing()?;
     let Some(polar) = settings.billing.polar.clone() else {
         info!("Billing is not configured (no billing.polar); nothing to sync");
@@ -87,5 +96,16 @@ async fn main() -> Result<()> {
                 return Ok(());
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_aws_profile_needs_only_its_required_settings() {
+        let config = concat!(env!("CARGO_MANIFEST_DIR"), "/config");
+        shortas_common::aws::testing::check_profile(config, "APP", REQUIRED_ON_AWS, Settings::from_config);
     }
 }

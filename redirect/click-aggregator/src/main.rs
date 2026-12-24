@@ -58,6 +58,7 @@ fn cancel_on_signals(token: CancellationToken) -> Result<()> {
 /// Runs until a signal, or until any task stops, which is an error.
 #[tokio::main]
 async fn main() -> Result<()> {
+    shortas_common::install_crypto_provider();
     dotenv::from_filename("./click-aggregator/.env").ok();
     init_tracing();
 
@@ -81,7 +82,7 @@ async fn main() -> Result<()> {
             tracing::error!("Metrics server failed: {e:#}");
         }
     });
-    click_aggregator::spawn(&settings, &token, &mut tasks);
+    click_aggregator::spawn(&settings, &token, &mut tasks)?;
 
     let result = tasks.supervise(&token).await;
     if let Err(e) = &result {

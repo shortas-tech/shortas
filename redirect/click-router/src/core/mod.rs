@@ -1,5 +1,4 @@
 pub mod bot;
-pub mod challenge;
 pub mod client_address;
 pub mod conversion_events;
 pub mod conversion_publisher;

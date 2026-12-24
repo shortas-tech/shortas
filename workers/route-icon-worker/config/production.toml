@@ -9,7 +9,7 @@ reconnect_seconds = 5
 # same as the rabbitmq URI above pointing at the local "shortas-rabbitmq"
 # host), so it should keep default.toml's local MinIO endpoint/bucket/
 # credentials/path-style. Real AWS S3 settings (no endpoint, IAM role,
-# virtual-hosted-style addressing) belong in aws.toml / aws-dev.toml,
+# virtual-hosted-style addressing) belong in aws.toml,
 # which are already correct - don't duplicate them here.
 
 [worker]
