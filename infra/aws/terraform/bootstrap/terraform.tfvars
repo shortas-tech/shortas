@@ -1,1 +1,1 @@
-domains = ["dev.shortas.com"]
+domains    =   ["dev.shortas.com"]
