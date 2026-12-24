@@ -95,14 +95,6 @@ resource "aws_route53_record" "sign_in" {
   }
 }
 
-# An app without a style has no sign-in page at all.
-resource "aws_cognito_managed_login_branding" "app" {
-  for_each                    = aws_cognito_user_pool_client.app
-  user_pool_id                = aws_cognito_user_pool.this.id
-  client_id                   = each.value.id
-  use_cognito_provided_values = true
-}
-
 # One client per app, so that administrator sessions are apart. Who is an
 # administrator is decided by the group below.
 resource "aws_cognito_user_pool_client" "app" {

@@ -96,7 +96,17 @@ AWS launches with the same Safe Browsing lookup service as the other environment
 | Click Aggregator | one task | Not measured. |
 | ClickHouse | one instance, 500 GB for 30 days | Not measured. 5 billion rows a month probably need more disk. |
 
-Redirects and accepting clicks must keep up with the peak. Statistics may fall behind and catch up, because Kinesis keeps clicks for 7 days. This is a proposal until task 8.1 confirms it: the alternative is to size the readers and ClickHouse for the peak as well.
+Redirects and accepting clicks must keep up with the peak. Statistics may fall behind and catch up (decided 2026-12-24), because Kinesis keeps clicks for 7 days.
+
+Peaks last about two hours a day. Two hours at 40,000 are 288 million clicks, more than a whole day at 2,000 (173 million). A day with a full peak is therefore about 446 million clicks, or 5,200 per second on average, and 13 billion a month if every day has one. The readers and ClickHouse must be sized for that, not for 2,000:
+
+| Clicks stored per second | Behind after a two-hour peak | Caught up after |
+|---|---|---|
+| 5,000 | 252 million clicks | 23 hours: never, with a peak every day |
+| 10,000 | 216 million | 7.5 hours |
+| 20,000 | 144 million | 2.2 hours |
+
+The target is 10,000 per second, with 20,000 reached by adding tasks.
 
 ## Risks / Trade-offs
 

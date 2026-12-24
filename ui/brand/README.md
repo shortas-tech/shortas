@@ -25,6 +25,9 @@ the mark changes:
 - `infra/custom/keycloak/keycloak-theme-account/resources/img/shortas-logo.svg`
   and the identical `keycloak-theme-admin` copy (console mastheads: mark plus
   the "shortas." wordmark)
+- `infra/aws/terraform/modules/platform/sign-in/*.svg` (Cognito sign-in pages:
+  mark, wordmark as outlines of Inter ExtraBold, and the line above them; the
+  favicon is a copy of the source)
 
 The two components and the sign-in template add a faint white ring inside the
 tile so its edge shows on dark backgrounds. The icon files and the light
