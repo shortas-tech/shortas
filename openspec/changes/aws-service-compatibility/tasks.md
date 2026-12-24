@@ -23,8 +23,8 @@
 
 ## 4. AWS settings
 
-- [ ] 4.1 Write one environment-neutral `aws.toml` for all 13 backend services, delete the `aws-dev.toml` files, and make the MongoDB and Fluvio sections optional. Verify that no AWS profile contains an environment name, and that every service loads it with only its documented variables set.
-- [ ] 4.2 Check required settings at startup in AWS modes. Verify with a test per service that leaving out each required setting stops it with an error naming that setting.
+- [x] 4.1 Write one environment-neutral `aws.toml` for all 13 backend services, delete the `aws-dev.toml` files, and make the MongoDB and Fluvio sections optional. Verify that no AWS profile contains an environment name, and that every service loads it with only its documented variables set.
+- [x] 4.2 Check required settings at startup in AWS modes. Verify with a test per service that leaving out each required setting stops it with an error naming that setting.
 - [ ] 4.3 List every service's AWS environment variables in `docs/deployment/aws-settings.md`, including Cert Bot's `CERTBOT__` prefix and the empty `LOKI_URL` that turns Loki off. Verify by starting each service from the list alone.
 
 ## 5. DynamoDB and search

@@ -9,6 +9,7 @@ homepage.workspace = true
 documentation.workspace = true
 
 [dependencies]
+shortas-common.workspace = true
 # Workspace dependencies
 tracing-subscriber.workspace = true
 tracing-loki.workspace = true
@@ -37,4 +38,5 @@ aws-sdk-s3.workspace = true
 scraper.workspace = true
 
 [dev-dependencies]
+shortas-common = { workspace = true, features = ["testing"] }
 wiremock.workspace = true

@@ -333,10 +333,10 @@ async fn main() {
         .with_event_stream()
         .await;
 
-    // AWS run modes (aws, aws-dev) use DynamoDB; everything else (local dev,
+    // On AWS, services use DynamoDB; everything else (local dev,
     // docker-compose "production") uses MongoDB. See AppBuilder::with_dynamo/
     // with_mongodb - both populate the same cache fields, so exactly one must run.
-    let app_builder = if args.run_mode.starts_with("aws") {
+    let app_builder = if shortas_common::aws::is_aws(&args.run_mode) {
         app_builder.with_dynamo().await
     } else {
         app_builder.with_mongodb().await

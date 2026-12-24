@@ -40,6 +40,7 @@ tracing-subscriber.workspace = true
 handlebars.workspace = true
 
 [dev-dependencies]
+shortas-common = { workspace = true, features = ["testing"] }
 # Pulls in `api`'s MockNotificationRepository/MockUserRepository/
 # MockEmailSender (gated behind its own "mocks" feature) so this crate's
 # tests can mock the same trait definitions instead of redeclaring them.

@@ -1,0 +1,12 @@
+# On AWS this is the only file read, and it is the same in every environment.
+# What differs between them comes from environment variables, and the service
+# stops when one is missing: see docs/deployment/aws-settings.md.
+
+[clickhouse]
+database = "shortas"
+
+[server]
+threads = 16
+listen_os_signals = true
+exit = true
+port = 5820

@@ -29,6 +29,7 @@ tracing-loki.workspace = true
 url.workspace = true
 
 [dev-dependencies]
+shortas-common = { workspace = true, features = ["testing"] }
 api = { path = "../../api", features = ["mocks"] }
 mockall.workspace = true
 uuid.workspace = true

@@ -133,10 +133,11 @@ impl AppBuilder {
     }
 
     pub async fn with_mongodb(&mut self) -> &mut Self {
-        match Client::with_uri_str(&self.settings.mongodb.connection_string).await {
+        let mongodb = self.settings.mongodb.as_ref().expect("missing [mongodb] settings");
+        match Client::with_uri_str(&mongodb.connection_string).await {
             Ok(client) => {
-                let database = client.database(&self.settings.mongodb.database_name);
-                let store = MongodbDomainStore::new(&database, &self.settings.mongodb.collection);
+                let database = client.database(&mongodb.database_name);
+                let store = MongodbDomainStore::new(&database, &mongodb.collection);
                 self.domain_store = Some(Box::new(store));
                 info!("MongoDB connected successfully");
             }

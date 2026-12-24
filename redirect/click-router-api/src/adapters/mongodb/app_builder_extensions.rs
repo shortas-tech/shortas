@@ -12,31 +12,32 @@ use crate::{
 impl AppBuilder {
     pub async fn with_mongodb(&mut self) -> &mut Self {
         info!("{}", "WITH MONGODB PROVIDERS");
+        let mongodb = self.settings.mongodb.as_ref().expect("missing [mongodb] settings");
 
-        let client = Client::with_uri_str(&self.settings.mongodb.connection_string)
+        let client = Client::with_uri_str(&mongodb.connection_string)
             .await
             .expect("Failed to connect to MongoDB");
 
-        let database = client.database(&self.settings.mongodb.database_name);
+        let database = client.database(&mongodb.database_name);
 
         let routes_store = Some(Box::new(MongodbRoutesStore::new(
             &database,
-            &self.settings.mongodb.routes_collection,
+            &mongodb.routes_collection,
         )) as Box<_>);
 
         let crypto_store = Some(Box::new(MongodbCryptoStore::new(
             &database,
-            &self.settings.mongodb.crypto_collection,
+            &mongodb.crypto_collection,
         )) as Box<_>);
 
         let user_settings_store = Some(Box::new(MongodbUserSettingsStore::new(
             &database,
-            &self.settings.mongodb.user_settings_collection,
+            &mongodb.user_settings_collection,
         )) as Box<_>);
 
         self.conversion_store = Some(Box::new(MongodbConversionStore::new(
             &database,
-            &self.settings.mongodb.conversions_collection,
+            &mongodb.conversions_collection,
         )));
         self.routes_store = routes_store;
         self.crypto_store = crypto_store;

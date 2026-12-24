@@ -79,7 +79,8 @@ pub struct WorkerSettings {
 #[derive(Debug, Deserialize, Clone)]
 pub struct Settings {
     pub server: Server,
-    pub mongodb: Mongodb,
+    /// Needed in every run mode but the AWS ones.
+    pub mongodb: Option<Mongodb>,
     #[serde(default)]
     pub aws: AwsSettings,
     pub rabbitmq: Option<RabbitMqSettings>,
@@ -89,11 +90,21 @@ pub struct Settings {
 
 const DEV_RUN_MODE: &str = "development";
 
+/// Must be set on AWS.
+const REQUIRED_ON_AWS: &[&str] = &[
+    "aws.dynamo.domains_table",
+    "rabbitmq.uri",
+    "dns.allowed_ipv4",
+];
+
 impl Settings {
     pub fn new(run_mode: Option<&str>, path: Option<&str>) -> Result<Self, ConfigError> {
         let run_mode = run_mode.unwrap_or(DEV_RUN_MODE);
         let path = path.expect("No configuration folder specified.");
 
+        if shortas_common::aws::is_aws(run_mode) {
+            return shortas_common::aws::load(path, run_mode, "APP", REQUIRED_ON_AWS)?.try_deserialize();
+        }
         let s = Config::builder()
             .add_source(File::with_name(&format!("{}/default", path)))
             .add_source(File::with_name(&format!("{}/{}", path, run_mode)).required(false))
@@ -129,9 +140,10 @@ mod tests {
     #[test]
     fn test_settings_mongodb_fields() {
         let settings = Settings::new(Some("development"), Some("./config")).unwrap();
-        assert!(!settings.mongodb.connection_string.is_empty());
-        assert!(!settings.mongodb.database_name.is_empty());
-        assert!(!settings.mongodb.collection.is_empty());
+        let mongodb = settings.mongodb.unwrap();
+        assert!(!mongodb.connection_string.is_empty());
+        assert!(!mongodb.database_name.is_empty());
+        assert!(!mongodb.collection.is_empty());
     }
 
     #[test]
@@ -213,5 +225,13 @@ mod tests {
     fn test_settings_invalid_path_fails() {
         let settings = Settings::new(Some("development"), Some("/nonexistent/path"));
         assert!(settings.is_err());
+    }
+
+    #[test]
+    fn the_aws_profile_needs_only_its_required_settings() {
+        let config = concat!(env!("CARGO_MANIFEST_DIR"), "/config");
+        shortas_common::aws::testing::check_profile(config, "APP", REQUIRED_ON_AWS, |c| {
+            c.try_deserialize::<Settings>()
+        });
     }
 }

@@ -27,6 +27,15 @@ const DEV_RUN_MODE: &'static str = "development";
 /// The name positions are committed under on Kinesis.
 const KINESIS_CONSUMER: &str = "click_aggs";
 
+/// Must be set on AWS.
+const REQUIRED_ON_AWS: &[&str] = &[
+    "event_stream.kinesis.click_stream",
+    "event_stream.kinesis.positions_table",
+    "clickhouse.click_stream_store.url",
+    "clickhouse.click_stream_store.user",
+    "clickhouse.click_stream_store.password",
+];
+
 impl Settings {
     /// The stream of enriched clicks.
     pub fn click_stream(&self) -> anyhow::Result<StreamConfig> {
@@ -51,6 +60,9 @@ impl Settings {
 
         let path = path.expect("No configuration folder specified.");
 
+        if shortas_common::aws::is_aws(run_mode) {
+            return shortas_common::aws::load(path, run_mode, "APP", REQUIRED_ON_AWS)?.try_deserialize();
+        }
         let s = Config::builder()
             // Start off by merging in the "default" configuration file
             .add_source(File::with_name(&format!("{}/default", path)))
@@ -90,5 +102,13 @@ mod tests {
             let stream = Settings::new(Some(mode), Some(CONFIG)).unwrap().click_stream().unwrap();
             assert!(matches!(stream, StreamConfig::Fluvio(_)), "{mode}: {stream:?}");
         }
+    }
+
+    #[test]
+    fn the_aws_profile_needs_only_its_required_settings() {
+        let config = concat!(env!("CARGO_MANIFEST_DIR"), "/config");
+        shortas_common::aws::testing::check_profile(config, "APP", REQUIRED_ON_AWS, |c| {
+            c.try_deserialize::<Settings>()
+        });
     }
 }

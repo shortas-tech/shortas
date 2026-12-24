@@ -9,6 +9,7 @@ homepage.workspace = true
 documentation.workspace = true
 
 [dependencies]
+shortas-common.workspace = true
 # Workspace dependencies
 salvo.workspace = true
 
@@ -42,3 +43,6 @@ futures.workspace = true
 
 # DNS resolution
 hickory-resolver.workspace = true
+
+[dev-dependencies]
+shortas-common = { workspace = true, features = ["testing"] }

@@ -9,6 +9,7 @@ homepage.workspace = true
 documentation.workspace = true
 
 [dependencies]
+shortas-common.workspace = true
 anyhow.workspace = true
 async-trait.workspace = true
 shortas-stream.workspace = true
@@ -29,3 +30,6 @@ tracing-loki.workspace = true
 tracing-subscriber.workspace = true
 ulid.workspace = true
 url.workspace = true
+
+[dev-dependencies]
+shortas-common = { workspace = true, features = ["testing"] }

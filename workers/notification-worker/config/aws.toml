@@ -1,0 +1,18 @@
+# On AWS this is the only file read, and it is the same in every environment.
+# What differs between them comes from environment variables, and the service
+# stops when one is missing: see docs/deployment/aws-settings.md.
+
+[database]
+port = 5432
+max_connections = 5
+
+[minio]
+region = "us-east-1"
+
+[rabbitmq]
+domain_verification_queue = "domain-verification"
+route_status_queue = "route-status"
+
+[email]
+provider = "ses"
+ses_region = "us-east-1"

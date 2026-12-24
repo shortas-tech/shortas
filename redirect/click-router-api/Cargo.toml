@@ -11,8 +11,8 @@ documentation.workspace = true
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [dependencies]
+shortas-common = { workspace = true, features = ["types"] }
 # Local crates
-shortas-common.workspace = true
 
 # Workspace dependencies
 uuid.workspace = true
@@ -55,3 +55,6 @@ base64.workspace = true
 lapin.workspace = true
 x509-parser.workspace = true
 futures.workspace = true
+
+[dev-dependencies]
+shortas-common = { workspace = true, features = ["testing"] }

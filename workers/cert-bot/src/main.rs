@@ -9,6 +9,7 @@
 //! - Integration with click-router for challenge serving
 //! - RabbitMQ event-driven domain verification listening
 
+use anyhow::Context;
 use clap::Parser;
 use std::sync::Arc;
 use tracing::{error, info};
@@ -102,11 +103,11 @@ async fn main() -> anyhow::Result<()> {
 
     let settings = Settings::new(Some(&args.run_mode), Some(&args.config_path))?;
 
-    // Create shared dependencies. AWS run modes (aws, aws-dev) use DynamoDB;
+    // Create shared dependencies. On AWS, services use DynamoDB;
     // everything else uses MongoDB. OrderStoreType is Clone (cheap - just
     // wraps a DB client handle), so each worker gets its own owned copy
     // instead of sharing one behind an Arc<dyn OrderStore>.
-    let order_store: OrderStoreType = if args.run_mode.starts_with("aws") {
+    let order_store: OrderStoreType = if shortas_common::aws::is_aws(&args.run_mode) {
         let dynamo_settings = settings
             .aws
             .dynamo
@@ -115,7 +116,7 @@ async fn main() -> anyhow::Result<()> {
         let aws_config = load_aws_config(&settings.aws).await;
         OrderStoreType::Dynamo(DynamoOrderStore::new(&aws_config, dynamo_settings.orders_table))
     } else {
-        OrderStoreType::Mongodb(MongodbOrderStore::new(&settings.mongodb).await?)
+        OrderStoreType::Mongodb(MongodbOrderStore::new(settings.mongodb.as_ref().context("missing [mongodb] settings")?).await?)
     };
     let api_client = Arc::new(ClickRouterApiClient::new(&settings.click_router_api)?);
 

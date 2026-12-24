@@ -8,10 +8,17 @@ repository.workspace = true
 homepage.workspace = true
 documentation.workspace = true
 
+[features]
+# Types shared by the Management API and the redirect services
+types = ["dep:serde", "dep:serde_json", "dep:thiserror", "dep:uuid", "dep:chrono", "dep:salvo"]
+# Checks of a service's AWS settings, for its tests
+testing = []
+
 [dependencies]
-serde.workspace = true
-serde_json.workspace = true
-thiserror.workspace = true
-uuid.workspace = true
-chrono.workspace = true
-salvo = { workspace = true, features = ["oapi"] }
+config.workspace = true
+serde = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
+thiserror = { workspace = true, optional = true }
+uuid = { workspace = true, optional = true }
+chrono = { workspace = true, optional = true }
+salvo = { workspace = true, features = ["oapi"], optional = true }

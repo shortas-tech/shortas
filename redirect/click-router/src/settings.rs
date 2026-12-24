@@ -149,6 +149,21 @@ pub struct Settings {
 }
 const DEV_RUN_MODE: &'static str = "development";
 
+/// Must be set on AWS.
+const REQUIRED_ON_AWS: &[&str] = &[
+    "aws.dynamo.encryption_table",
+    "aws.dynamo.routes_table",
+    "aws.dynamo.user_settings_table",
+    "aws.dynamo.conversions_table",
+    "event_stream.kinesis.hit_stream",
+    "event_stream.kinesis.conversion_stream",
+    "rabbitmq.uri",
+    "redirect.not_found_url",
+    "redirect.index_url",
+    "redirect.blocked_url",
+    "redirect.qr_images_base_url",
+];
+
 impl Settings {
     pub fn new(run_mode: Option<&str>, path: Option<&str>) -> Result<Self, ConfigError> {
         // Settings from the environment, with a prefix of APP,
@@ -165,6 +180,9 @@ impl Settings {
 
         let path = path.expect("No configuration folder specified.");
 
+        if shortas_common::aws::is_aws(run_mode) {
+            return shortas_common::aws::load(path, run_mode, "APP", REQUIRED_ON_AWS)?.try_deserialize();
+        }
         let s = Config::builder()
             // Start off by merging in the "default" configuration file
             .add_source(File::with_name(&format!("{}/default", path)))
@@ -212,10 +230,7 @@ mod tests {
     }
 
     #[test]
-    fn each_run_mode_trusts_its_own_proxies() {
-        for mode in ["aws", "aws-dev"] {
-            assert_eq!(load(mode, &[]).network.trusted_proxies, ["10.1.0.0/16"], "{mode}");
-        }
+    fn no_run_mode_trusts_a_proxy() {
         for mode in ["development", "production", "test"] {
             assert!(load(mode, &[]).network.trusted_proxies.is_empty(), "{mode}");
         }
@@ -228,5 +243,16 @@ mod tests {
             assert!(!settings.event_stream.is_kinesis(), "{mode}");
             assert!(settings.fluvio.is_some(), "{mode}");
         }
+    }
+
+    #[test]
+    fn the_aws_profile_needs_only_its_required_settings() {
+        let config = concat!(env!("CARGO_MANIFEST_DIR"), "/config");
+        shortas_common::aws::testing::check_profile(config, "APP", REQUIRED_ON_AWS, |c| {
+            let settings = c.try_deserialize::<Settings>()?;
+            // Visitors connect directly, so nothing they claim is believed.
+            assert!(settings.network.trusted_proxies.is_empty());
+            Ok(settings)
+        });
     }
 }

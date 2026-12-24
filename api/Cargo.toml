@@ -16,6 +16,7 @@ path = "src/main.rs"
 path = "src/lib.rs"
 
 [dependencies]
+shortas-common.workspace = true
 # Core async runtime and utilities
 tokio.workspace = true
 tokio-util.workspace = true
@@ -91,6 +92,7 @@ hex.workspace = true
 mockall.workspace = true
 
 [dev-dependencies]
+shortas-common = { workspace = true, features = ["testing"] }
 wiremock.workspace = true
 salvo = { workspace = true, features = ["test"] }
 

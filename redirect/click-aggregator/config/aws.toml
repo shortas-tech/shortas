@@ -1,0 +1,11 @@
+# On AWS this is the only file read, and it is the same in every environment.
+# What differs between them comes from environment variables, and the service
+# stops when one is missing: see docs/deployment/aws-settings.md.
+
+[event_stream]
+provider = "kinesis"
+
+[clickhouse]
+[clickhouse.click_stream_store]
+database = "shortas"
+table = "click_stream"

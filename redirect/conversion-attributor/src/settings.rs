@@ -50,6 +50,15 @@ pub struct Settings {
 /// The name positions are committed under on Kinesis.
 const KINESIS_CONSUMER: &str = "conversions";
 
+/// Must be set on AWS.
+const REQUIRED_ON_AWS: &[&str] = &[
+    "event_stream.kinesis.conversion_stream",
+    "event_stream.kinesis.positions_table",
+    "clickhouse.url",
+    "clickhouse.user",
+    "clickhouse.password",
+];
+
 impl Settings {
     pub fn conversion_stream(&self) -> anyhow::Result<StreamConfig> {
         let kinesis = &self.event_stream.kinesis;
@@ -71,6 +80,9 @@ impl Settings {
     /// Reads `default`, then `{run_mode}` and `local` when present, then
     /// `APP__` environment variables, e.g. `APP__CLICKHOUSE__PASSWORD`.
     pub fn new(run_mode: &str, path: &str) -> Result<Self, ConfigError> {
+        if shortas_common::aws::is_aws(run_mode) {
+            return shortas_common::aws::load(path, run_mode, "APP", REQUIRED_ON_AWS)?.try_deserialize();
+        }
         Config::builder()
             .add_source(File::with_name(&format!("{path}/default")))
             .add_source(File::with_name(&format!("{path}/{run_mode}")).required(false))
@@ -111,5 +123,13 @@ mod tests {
             let stream = Settings::new(mode, CONFIG).unwrap().conversion_stream().unwrap();
             assert!(matches!(stream, StreamConfig::Fluvio(_)), "{mode}: {stream:?}");
         }
+    }
+
+    #[test]
+    fn the_aws_profile_needs_only_its_required_settings() {
+        let config = concat!(env!("CARGO_MANIFEST_DIR"), "/config");
+        shortas_common::aws::testing::check_profile(config, "APP", REQUIRED_ON_AWS, |c| {
+            c.try_deserialize::<Settings>()
+        });
     }
 }

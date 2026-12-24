@@ -83,8 +83,8 @@ async fn init_user_settings_cache_for_rabbitmq(
 ) -> Option<UserSettingsCacheType> {
     let _rmq = settings.rabbitmq.as_ref()?;
 
-    // AWS run modes (aws, aws-dev) use DynamoDB; everything else uses MongoDB.
-    let store_type = if run_mode.starts_with("aws") {
+    // On AWS, services use DynamoDB; everything else uses MongoDB.
+    let store_type = if shortas_common::aws::is_aws(run_mode) {
         let aws_config = load_aws_config(&settings.aws).await;
         let store = DynamoUserSettingsStore::new(&aws_config, settings.aws.dynamo.user_settings_table.clone());
         click_tracker::adapters::UserSettingsStoreType::Dynamo(store)
