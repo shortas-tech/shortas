@@ -74,7 +74,7 @@ module "platform" {
     database_min_capacity = 1
     database_max_capacity = 32
     cache_node            = "cache.r7g.large"
-    broker_instance       = "mq.m5.large"
+    broker_instance       = "mq.m7g.large"
     search_instance       = "r7g.large.search"
     search_volume_gb      = 50
     clickhouse_instance   = "r7i.xlarge"

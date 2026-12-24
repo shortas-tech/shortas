@@ -52,11 +52,11 @@ PrivateLink connections start only in the front and reach only what is published
 | Target | How it is published | Port |
 |---|---|---|
 | Internal APIs | One internal NLB with four listeners, one endpoint service | 5810, 5820, 5830, 5831 |
-| Aurora | Resource endpoint for the cluster's ARN | 5432 |
+| Aurora | Resource endpoint for the cluster's writer name | 5432 |
 | Amazon MQ | Resource endpoint for the broker's name | 5671 |
 | OpenSearch | Resource endpoint for the domain's name | 443 |
 
-Resource endpoints avoid load balancers whose targets would have to follow the databases' changing addresses. AWS documents this for RDS by ARN and shows it for Amazon MQ by name. OpenSearch by name is not documented as an example, so task 1.2 tries all three before anything depends on them. The fallback is a listener on the internal NLB with registered addresses.
+Resource endpoints avoid load balancers whose targets would have to follow the databases' changing addresses. Task 1.2 tried all three on AWS and each works, with its original name and certificate, so no fallback is needed. The database is linked by name and not by ARN: with an ARN, AWS also publishes the read-only endpoint and lists it first.
 
 Clients must keep using each store's original name, or its certificate will not match. The front VPC gets private DNS records for exactly those names, pointing to the endpoints.
 

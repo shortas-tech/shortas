@@ -154,7 +154,7 @@ run "platform" {
   variables {
     billing_enabled = true
     sizes = {
-      database_min_capacity = 0.5, database_max_capacity = 1, cache_node = "cache.t4g.micro", broker_instance = "mq.t3.micro"
+      database_min_capacity = 0.5, database_max_capacity = 1, cache_node = "cache.t4g.micro", broker_instance = "mq.m7g.medium"
       search_instance       = "t3.small.search", search_volume_gb = 10, clickhouse_instance = "r7i.large", clickhouse_volume_gb = 50
     }
   }

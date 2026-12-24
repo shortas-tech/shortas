@@ -83,10 +83,12 @@ resource "aws_route53_record" "internal_apis" {
 # match, so the front resolves exactly that name to the link.
 
 locals {
+  # The database by its writer's name. Linked by ARN, AWS also publishes the
+  # read-only name, and lists it first.
   linked_stores = {
-    database = { host = aws_rds_cluster.this.endpoint, port = 5432, arn = aws_rds_cluster.this.arn }
-    broker   = { host = local.broker_host, port = 5671, arn = null }
-    search   = { host = aws_opensearch_domain.this.endpoint, port = 443, arn = null }
+    database = { host = aws_rds_cluster.this.endpoint, port = 5432 }
+    broker   = { host = local.broker_host, port = 5671 }
+    search   = { host = aws_opensearch_domain.this.endpoint, port = 443 }
   }
 }
 
@@ -98,29 +100,20 @@ resource "aws_vpclattice_resource_gateway" "stores" {
 }
 
 resource "aws_vpclattice_resource_configuration" "store" {
-  for_each                    = { database = "ARN", broker = "SINGLE", search = "SINGLE" }
+  for_each                    = toset(["database", "broker", "search"])
   name                        = "${local.prefix}-${each.key}"
-  type                        = each.value
+  type                        = "SINGLE"
+  protocol                    = "TCP"
+  port_ranges                 = [tostring(local.linked_stores[each.key].port)]
   resource_gateway_identifier = aws_vpclattice_resource_gateway.stores.id
-  protocol                    = each.value == "ARN" ? null : "TCP"
-  port_ranges                 = each.value == "ARN" ? null : [tostring(local.linked_stores[each.key].port)]
 
   # The front may use it, but it can't be passed on to other networks.
   allow_association_to_shareable_service_network = false
 
   resource_configuration_definition {
-    dynamic "arn_resource" {
-      for_each = each.value == "ARN" ? [1] : []
-      content {
-        arn = local.linked_stores[each.key].arn
-      }
-    }
-    dynamic "dns_resource" {
-      for_each = each.value == "ARN" ? [] : [1]
-      content {
-        domain_name     = local.linked_stores[each.key].host
-        ip_address_type = "IPV4"
-      }
+    dns_resource {
+      domain_name     = local.linked_stores[each.key].host
+      ip_address_type = "IPV4"
     }
   }
 
@@ -143,7 +136,7 @@ data "aws_vpc_endpoint_associations" "store" {
 }
 
 resource "aws_route53_zone" "store" {
-  for_each = { database = 1, broker = 1, search = 1 }
+  for_each = toset(["database", "broker", "search"])
   name     = local.linked_stores[each.key].host
   vpc {
     vpc_id = module.front.vpc_id
@@ -151,7 +144,7 @@ resource "aws_route53_zone" "store" {
 }
 
 resource "aws_route53_record" "store" {
-  for_each = { database = 1, broker = 1, search = 1 }
+  for_each = toset(["database", "broker", "search"])
   zone_id  = aws_route53_zone.store[each.key].zone_id
   name     = local.linked_stores[each.key].host
   type     = "A"

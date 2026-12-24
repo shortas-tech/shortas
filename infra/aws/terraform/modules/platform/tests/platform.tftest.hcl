@@ -138,7 +138,7 @@ variables {
   backend_cidr     = "10.2.0.0/16"
   highly_available = false
   sizes = {
-    database_min_capacity = 0.5, database_max_capacity = 1, cache_node = "cache.t4g.micro", broker_instance = "mq.t3.micro"
+    database_min_capacity = 0.5, database_max_capacity = 1, cache_node = "cache.t4g.micro", broker_instance = "mq.m7g.medium"
     search_instance       = "t3.small.search", search_volume_gb = 10, clickhouse_instance = "r7i.large", clickhouse_volume_gb = 50
   }
 }
@@ -283,6 +283,17 @@ run "access" {
   assert {
     condition     = alltrue([for group in aws_lb_target_group.router : group.preserve_client_ip == "true" && group.health_check[0].port == "9092" && group.health_check[0].path == "/health"])
     error_message = "Click Router needs visitors' addresses, and its health is on the metrics port."
+  }
+}
+
+# Linking the database by ARN would send writes to a replica.
+run "stores_are_linked_by_name" {
+  command = plan
+  assert {
+    condition = alltrue([for name, store in aws_vpclattice_resource_configuration.store :
+      store.type == "SINGLE" && store.resource_configuration_definition[0].dns_resource[0].domain_name == local.linked_stores[name].host
+    ]) && local.linked_stores.database.host == aws_rds_cluster.this.endpoint
+    error_message = "Each store must be linked by the one name its clients use."
   }
 }
 

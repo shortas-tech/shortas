@@ -5,7 +5,10 @@
 - [x] 1.1 Check the AWS account and any state files for resources created by the old Terraform, using read-only commands. Verify that the result is noted here, and that the maintainer approves before anything found is changed or removed.
   - 2026-12-24: no Terraform state or plan files in the repository, its history, or `~/dev`. In the AWS account, every enabled region was listed with read-only commands: nothing of Shortas exists, and `us-east-1` is empty. `eu-central-1` has a separate quiz bot and an ECS cluster made in the console, which must be left alone. The maintainer approved removing the old Terraform files; removed the same day.
   - Found on the way: the account has no Route 53 hosted zone, email sending (SES) is still in the sandbox, and the limit of 5 Elastic IPs in `us-east-1` is enough for `dev` (4) but not for `prod` (9 more).
-- [ ] 1.2 In a temporary setup, connect from one VPC to Aurora, Amazon MQ and OpenSearch in another through resource endpoints, using their original names over TLS. Verify that a client connects to each and record which need the fallback. Destroy the setup afterwards.
+- [x] 1.2 In a temporary setup, connect from one VPC to Aurora, Amazon MQ and OpenSearch in another through resource endpoints, using their original names over TLS. Verify that a client connects to each and record which need the fallback. Destroy the setup afterwards.
+  - 2026-12-24, in `us-east-1`: Aurora 15, RabbitMQ 3.13 and OpenSearch 2.19 were all reached from another VPC by their original names, with certificates that matched. The database and broker answered their own protocols, and OpenSearch stored and found a document. No fallback is needed. The backend's own addresses and other ports were unreachable.
+  - Linked by ARN, the database gets two names, and the first is read-only. It is linked by its writer's name instead.
+  - Amazon MQ no longer offers `mq.t3.micro` for RabbitMQ, so `dev` uses `mq.m7g.medium`, the smallest.
 - [ ] 1.3 Add the `bootstrap` root for the state bucket, and pin a provider version that supports resource endpoints. Verify that state is stored and locked by running two plans at once.
 
 ## 2. Networks
@@ -46,7 +49,7 @@
 
     | | dev | prod |
     |---|---|---|
-    | Message broker | 20 | 630 (three nodes) |
+    | Message broker | 100 | 600 (three nodes) |
     | ECS tasks | 85 | 425 |
     | Redis | 12 | 320 |
     | NAT gateways | 65 | 195 |
@@ -57,7 +60,7 @@
     | Kinesis | 75 | 100 |
     | Load balancers, public addresses, firewall | 85 | 110 |
     | Logs, secrets, S3 | 20 | 80 |
-    | **Total** | **about 650** | **about 2,850** |
+    | **Total** | **about 730** | **about 2,800** |
 
 ## 7. Whole environment
 
