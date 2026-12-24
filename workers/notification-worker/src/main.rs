@@ -90,7 +90,7 @@ async fn main() -> Result<()> {
         let worker = worker.clone();
         tokio::spawn(async move {
             if let Err(e) = worker.run(shutdown_rx).await {
-                tracing::error!("Notification worker stopped with error: {}", e);
+                tracing::error!("Notification worker stopped with error: {:#}", e);
             }
         })
     };
