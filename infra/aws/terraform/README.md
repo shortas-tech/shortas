@@ -297,6 +297,7 @@ aws ecs execute-command --cluster shortas-dev --task <task> --container api --in
 
 - **Secrets:** Terraform's state contains generated passwords. Only operators should be able to read the state bucket.
 - **Settings:** [`docs/deployment/aws-settings.md`](../../../docs/deployment/aws-settings.md) lists every service's variables. A test compares them with `modules/services`.
+- **Scaling:** in `prod`, Click Router, the Management API, Click Router API and Click Aggregator API add tasks when their average CPU use passes 60%, between the `count_min` and `count_max` in `environments/prod/services/main.tf`. The other services have a fixed number of tasks, and Click Tracker, Click Aggregator, Conversion Attributor and Cert Bot must never run more than one. PostgreSQL scales between its minimum and maximum size, and DynamoDB and `prod`'s Kinesis streams by themselves. Redis, the broker, OpenSearch and ClickHouse don't scale: change their size in `environments/<env>/platform/main.tf`. `dev` doesn't scale its services.
 - **Firewall:** managed rules only count matches at first, because links can look like attacks. After reviewing the counts, set `waf_blocks = true`. The rate limit always blocks.
 - **Protected resources:** Terraform refuses to delete Click Router's addresses, ClickHouse's data volume and the key for domains' TXT values. See [Delete an environment](#delete-an-environment).
 - **ClickHouse backups** run every night at 03:15 UTC. To restore a table:
@@ -307,6 +308,73 @@ aws ecs execute-command --cluster shortas-dev --task <task> --container api --in
     FROM S3('https://<backup bucket>.s3.us-east-1.amazonaws.com/clickhouse/<week>/<backup>')
     SETTINGS allow_different_table_def = 1"
   ```
+
+## Maintain ClickHouse
+
+ClickHouse runs on one EC2 instance. Its data is on a separate disk, so the instance can be replaced without losing anything. While ClickHouse is down, links keep redirecting, clicks wait in Kinesis for up to 7 days and are stored afterwards, and statistics don't load.
+
+Set the variables from [Create an environment](#create-an-environment) first, then:
+
+```bash
+cd environments/$ENVIRONMENT/platform
+export INSTANCE=$(terraform output -raw clickhouse_instance_id)
+aws ssm start-session --target $INSTANCE       # a shell on the instance; needs the Session Manager plugin
+```
+
+**Before any of the changes below,** make a backup and look at its result. In the shell on the instance:
+
+```bash
+sudo /usr/local/bin/clickhouse-backup; sudo tail -3 /var/log/clickhouse-backup.log
+```
+
+### Renew the instance
+
+Do this to get the newest Amazon Linux image with its security updates, or when the instance is broken. It takes a few minutes.
+
+```bash
+terraform plan -replace='module.platform.module.clickhouse.aws_instance.this' -out=tfplan
+terraform apply tfplan && rm tfplan
+```
+
+The plan must replace only the instance and its `aws_volume_attachment`. **Stop if it wants to delete or replace `aws_ebs_volume`:** that is the data.
+
+The new instance installs ClickHouse, takes over the disk and gets the old name. Services reconnect by themselves. Check it with the new `clickhouse_instance_id`:
+
+```bash
+sudo systemctl is-active clickhouse-server
+df -h /var/lib/clickhouse
+sudo tail -5 /var/log/cloud-init-output.log     # if something is wrong
+```
+
+A click stored at the moment of the change can be stored twice.
+
+### Update ClickHouse or change the instance size
+
+- **Version:** change the default of `clickhouse_version` in `modules/clickhouse-server/main.tf`, then plan and apply. The instance is replaced as above. Read ClickHouse's release notes first, and try it in `dev`: data written by a newer version may not be readable by an older one, so going back can mean restoring the backup.
+- **Size:** change `clickhouse_instance` in `environments/<env>/platform/main.tf`, then plan and apply. The instance is stopped and started again with the same data. It must be an Intel or AMD type (not `r7g`, for example), because the image is for x86.
+
+### Make the disk larger
+
+This needs no downtime. A disk can't be made smaller again.
+
+1. Raise `clickhouse_volume_gb` in `environments/<env>/platform/main.tf`, then plan and apply. The plan must show `aws_ebs_volume` as **updated in-place**.
+2. Wait until AWS reports `optimizing` or `completed`:
+
+   ```bash
+   aws ec2 describe-volumes-modifications --filters Name=modification-state,Values=modifying,optimizing,completed \
+     --query 'VolumesModifications[].[VolumeId,ModificationState,TargetSize]' --output table
+   ```
+
+3. Let the file system use the new space, in the shell on the instance:
+
+   ```bash
+   sudo xfs_growfs /var/lib/clickhouse
+   df -h /var/lib/clickhouse
+   ```
+
+AWS allows the next change to the same disk only after about 6 hours, so choose the size generously.
+
+Clicks older than 30 days move to S3 by themselves, so the disk holds mostly the last month and the statistics tables.
 
 ## Check changes
 

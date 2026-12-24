@@ -39,3 +39,18 @@
 
 - [ ] 6.1 Write the checklist in the AWS runbook: SES out of its sandbox, Let's Encrypt's production directory, AWS quotas for fixed addresses and tasks, verified email required for custom domains, alarm recipients confirmed, and restores tested. List the later move to Web Risk as a known follow-up, not a condition. Verify that each item names how it is checked.
 - [ ] 6.2 Create `prod`, release the commit tested in `dev`, and go through the checklist. Verify that the maintainer has signed off every item here before public DNS is changed.
+
+## 7. Sign-in design
+
+- [ ] 7.1 Agree on the design of the Cognito sign-in pages with the maintainer: whether they follow the Keycloak themes in `infra/custom/keycloak`, whether the admin panel looks different, and whether they move from the `amazoncognito.com` address to `auth.<domain>`.
+- [ ] 7.2 Move the user pool domain to Cognito's managed login pages, and add their branding for the dashboard and the admin panel to Terraform. Verify in `dev` signing up, signing in, a wrong password, resetting a password and MFA, on desktop and mobile widths.
+- [ ] 7.3 Give the emails Cognito sends (verification code, password reset) the look of our other emails, sent from our own address through SES. Verify that each arrives and reads correctly.
+
+## 8. Scaling
+
+Today only four services scale, on CPU, and only in `prod`: see "Operate" in the AWS runbook.
+
+- [ ] 8.1 Agree on the load `prod` must handle and on the highest number of tasks, which also caps the cost.
+- [ ] 8.2 Scale Click Router on connections as well as CPU, and the Management API on requests per task. Scale out fast and in slowly. Verify in `dev` with a load test that tasks are added before redirects slow down, and removed afterwards without dropped connections.
+- [ ] 8.3 Decide what scales the single-task services when they fall behind: a larger task, or sharing Kinesis shards between several readers, which needs code. Verify the highest click rate one Click Tracker and one Click Aggregator keep up with.
+- [ ] 8.4 Add alarms for what does not scale by itself: Redis, the broker, OpenSearch and ClickHouse close to their limits, and services at their highest number of tasks. Verify each by lowering its threshold.
