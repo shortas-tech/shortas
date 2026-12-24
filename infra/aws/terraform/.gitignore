@@ -5,6 +5,8 @@
 # provider versions) except at environment roots, where `terraform init` runs directly
 # and regenerates them locally during development:
 environments/*/.terraform.lock.hcl
+# and in modules, where init runs only for tests:
+modules/**/.terraform.lock.hcl
 
 # State files - these contain plaintext secrets (DB passwords, etc.) and must
 # never be committed. Use the S3 backend (see each environment's backend.tf).

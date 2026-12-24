@@ -1,92 +1,138 @@
 # AWS deployment
 
-Terraform for running Shortas on AWS. All services run on ECS Fargate. The self-hosted stores are replaced by managed ones where AWS has an equivalent.
+Terraform for running Shortas on AWS, in `us-east-1`. Services run on ECS Fargate, and self-hosted stores are replaced by managed ones where AWS has an equivalent.
 
-| Local | AWS |
+| Elsewhere | AWS |
 |---|---|
 | MongoDB | DynamoDB |
-| PostgreSQL | RDS Aurora PostgreSQL (Serverless v2) |
+| PostgreSQL | Aurora PostgreSQL (Serverless v2) |
 | Redis | ElastiCache |
 | RabbitMQ | Amazon MQ |
+| Elasticsearch | OpenSearch |
+| Fluvio | Kinesis |
 | MinIO | S3 |
-| Keycloak | Cognito ([module notes](modules/cognito/README.md)) |
-| ClickHouse | EC2 (self-managed) |
-| Fluvio, all services | ECS Fargate |
+| Keycloak | Cognito |
+| Dashboard, admin and landing containers | S3 and CloudFront |
+| ClickHouse | ClickHouse on EC2, with old data and backups in S3 |
+
+> **Being replaced:** `environments/budget`, the files directly in `environments/dev` and `environments/prod`, the `.tf` files next to this README, and the modules only they use describe the previous single-VPC setup. So do the scripts in `infra/aws/scripts`. Don't apply them.
+
+## Networks
+
+Each environment has two VPCs. Click Router, `pages` and the Management API are in the **front**. Everything else is in the **backend**, which has no public entry.
 
 ```
- Internet -> ALB (public subnets)
-               -> ECS Fargate services, ClickHouse EC2, Fluvio (private subnets)
-                    -> RDS, ElastiCache, Amazon MQ (database subnets, no internet)
-            DynamoDB, S3, Cognito, CloudWatch, Secrets Manager (managed)
+                         Internet
+     |                      |                       |
+ CloudFront            NLB, fixed IPs          ALB + WAF
+ S3 sites, images      TCP 80 / 443            HTTPS 443
+                            |                       |
+ +--------------------------|--- FRONT VPC ---------|-----------+
+ |  pages <------------ Click Router         Management API     |
+ +--------------------------|-----------------------|-----------+
+                            | 5671   PrivateLink    | 7 ports
+ +--------------------------v--- BACKEND VPC -------v-----------+
+ |  data stores, internal APIs, workers                         |
+ +--------------------------------------------------------------+
 ```
+
+The front reaches the backend on seven ports, and the backend can't open connections to the front:
+
+| Port | To | Open to |
+|---|---|---|
+| 5671 | Message broker | Click Router, Management API |
+| 5432 | PostgreSQL | Management API |
+| 443 | OpenSearch | Management API |
+| 5810 | Click Router API | Management API |
+| 5820 | Click Aggregator API | Management API |
+| 5830 | Domain Verifier | Management API |
+| 5831 | Route Verifier | Management API |
+
+Every allowed connection is listed in [`modules/platform/connections.tf`](modules/platform/connections.tf). Security group rules are generated from it, so a new connection is one line there.
 
 ## Layout
 
-```
-terraform/
-  environments/dev       development (Spot, single NAT)
-  environments/prod      production (Multi-AZ, replicas)
-  environments/budget    minimal demo environment, spin up and tear down
-  modules/               vpc, ecs, alb, rds, elasticache, dynamodb, s3,
-                         amazon-mq, cognito, ecr, iam, acm, route53,
-                         cloudwatch, secrets-manager, clickhouse, ...
-infra/aws/scripts/       deploy-infra, setup-secrets, build-push-images,
-                         deploy-services
-```
+| Directory | Contents |
+|---|---|
+| `bootstrap` | The bucket for Terraform's state. Once per AWS account. |
+| `environments/<env>/platform` | Networks, stores, load balancers, sites, roles and secrets |
+| `environments/<env>/services` | ECS services. A release changes only these. |
+| `modules/platform`, `modules/services` | What both environments share. The environments hold only values. |
 
-## Prerequisites
+`dev` has single instances and one NAT gateway per VPC, and runs workers on spare capacity. `prod` has replicas, one NAT gateway per zone and protection against deletion.
 
-- AWS CLI with credentials
-- Terraform ≥ 1.5, and `jq`
-- Docker, for building images
-- Optional: a Route 53 hosted zone for your domain
+## Create an environment
 
-## Deploy
+You need Terraform 1.11 or later, the AWS CLI with credentials, and a Route 53 hosted zone for the domain.
 
-1. Set your values in `environments/<env>/terraform.tfvars`: `region`, `domain_name`, `route53_zone_id` / `create_route53_records`, `alarm_email_endpoints`, `image_tag`. To keep state remotely, uncomment `backend.tf` after creating its S3 bucket.
-2. Run the scripts from `infra/aws/scripts`. They accept `dev` or `prod`:
+1. Create the state bucket, once per account. Keep `bootstrap/terraform.tfstate` somewhere safe.
 
    ```bash
-   ./deploy-infra.sh dev plan
-   ./deploy-infra.sh dev apply
-   ./build-push-images.sh dev              # optionally: list services
-   ./deploy-services.sh dev                # optionally: [image_tag] [services…]
+   cd bootstrap && terraform init && terraform apply
    ```
 
-   `./setup-secrets.sh dev` creates any missing Secrets Manager entries (RDS, Redis, RabbitMQ, ClickHouse, Keycloak) and keeps existing values. The `domain_txt_secret` key of `shortas/<env>/api`, which keys custom domains' TXT challenge values, comes from Terraform (`random_password.domain_txt_secret`); the script keeps it and never generates one. Never taint or replace that resource: a new value means new TXT records for every domain added afterwards. `deploy-services.sh` also syncs `workers/notification-templates/` to S3 whenever it deploys `notification-worker`.
+   If the account already has the OpenSearch service-linked role, add `-var create_opensearch_role=false`.
 
-The `budget` environment isn't handled by the scripts. Apply it directly:
+2. Create the platform. It takes about 40 minutes.
 
-```bash
-cd environments/budget
-terraform init
-terraform apply
-```
+   ```bash
+   cd environments/dev/platform
+   cp terraform.tfvars.example terraform.tfvars    # fill in
+   terraform init -backend-config=bucket=<state bucket>
+   terraform apply
+   ```
 
-After applying, `terraform output` prints the Cognito pool and client IDs, the hosted UI URL, the ALB DNS name and the ECR repository URLs.
+3. Fill in the secrets that come from outside, as JSON:
 
-## Environments
+   | Secret | Keys |
+   |---|---|
+   | `shortas/<env>/external/safe-browsing` | `GSB_API_KEY` |
+   | `shortas/<env>/external/polar`, for paid plans only | `APP__BILLING__POLAR__ACCESS_TOKEN`, `APP__BILLING__POLAR__WEBHOOK_SECRET`, `APP__BILLING__POLAR__PRODUCTS__PRO` |
 
-| | dev | prod |
-|---|---|---|
-| NAT gateway | single | per AZ |
-| RDS instances | 1 | 2+ (Multi-AZ) |
-| Redis nodes | 1 | 3 |
-| Fargate Spot | yes | no |
-| Container Insights | no | yes |
-| Cognito MFA | optional | required |
-| Password policy | 8 chars | 12 chars + symbols |
-| Backup retention | 3 days | 14 days |
+4. Prepare what Terraform can't reach:
+   - Push the images to the `shortas/<env>/<service>` repositories. `safe-browsing` is a copy of `mlsecproject/gglsbl-rest`, tagged `1`.
+   - Create the PostgreSQL users `shortas_api` (owner of the database `shortas`), `shortas_notifications` and `shortas_billing`. Their passwords are in the services' secrets, and the administrator's is in the `database_admin_secret_arn` output. Connect from a one-off task in the Management API's security group and private subnets.
+   - Apply `redirect/click-aggregator-api/migrations` on the ClickHouse instance (`aws ssm start-session --target <clickhouse_instance_id>`).
+   - Upload the built sites to the `site_buckets`, without `env.js`, which Terraform writes. Upload `workers/notification-templates/` to the `templates_bucket`.
+
+5. Create the services:
+
+   ```bash
+   cd environments/dev/services
+   terraform init -backend-config=bucket=<state bucket>
+   terraform apply -var state_bucket=<state bucket> -var image_tag=<tag>
+   ```
+
+6. Point each link domain's A records at the `router_addresses`. Customers' own domains use the same addresses. They never change.
+
+Administrators are members of the Cognito group `admin`: see [Admin panel](../../../docs/deployment/admin-panel.md#aws).
 
 ## Operate
 
-CloudWatch collects all service logs, and alarms notify through SNS.
+```bash
+aws logs tail /shortas/dev/click-router --follow
+
+# A shell in a task, in dev only
+aws ecs execute-command --cluster shortas-dev --task <task> --container api --interactive --command /bin/sh
+```
+
+- **Secrets:** Terraform's state contains generated passwords. Only operators should be able to read the state bucket.
+- **Settings:** [`docs/deployment/aws-settings.md`](../../../docs/deployment/aws-settings.md) lists every service's variables. A test compares them with `modules/services`.
+- **Firewall:** managed rules only count matches at first, because links can look like attacks. After reviewing the counts, set `waf_blocks = true`. The rate limit always blocks.
+- **Protected resources:** Terraform refuses to delete Click Router's addresses, ClickHouse's data volume and the key for domains' TXT values. To remove an environment, first take them out of the state with `terraform state rm`.
+- **ClickHouse backups** run every night at 03:15 UTC. To restore a table:
+
+  ```bash
+  clickhouse-client --password --s3_allow_server_credentials_in_user_queries 1 --query "
+    RESTORE TABLE shortas.click_stream AS shortas.restored
+    FROM S3('https://<backup bucket>.s3.us-east-1.amazonaws.com/clickhouse/<week>/<backup>')
+    SETTINGS allow_different_table_def = 1"
+  ```
+
+## Check changes
 
 ```bash
-aws logs tail /ecs/dev-shortas-click-router --follow
-
-aws ecs describe-services --cluster dev-shortas-cluster --services click-router
-
-aws ecs execute-command --cluster dev-shortas-cluster --task <task-id> \
-  --container click-router --interactive --command "/bin/sh"
+terraform fmt -recursive
+./check.sh validate
+./check.sh test       # against a mocked AWS: needs no account
 ```

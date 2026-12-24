@@ -127,7 +127,7 @@ Click Router terminates TLS itself. It looks up the certificate for the requeste
 
 Click Router API announces stored, replaced and deleted certificates on the RabbitMQ exchange `cache.invalidation.certificates`, and routers drop their cached copy. Set `tls.sni_enabled = false` to serve only the fallback.
 
-On AWS the load balancer terminates TLS with its own certificate, so this does not apply to custom domains there.
+On AWS the load balancer in front of Click Router passes TCP through, so this works the same way there.
 
 ## Notifications
 

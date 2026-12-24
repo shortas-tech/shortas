@@ -12,7 +12,7 @@ Shortas runs as a set of Docker containers. There are four ways to run it, from 
 | Local | 1 (your machine) | in containers | no | free | [Getting Started](/getting-started/) |
 | Hetzner budget | 1 VM | in containers | no | ~€20 / month | [`infra/hetzner-budget`][hb] |
 | Hetzner | 4 VMs + 2 load balancers | in containers on a data node | app tier | ~€220–250 / month | [`infra/hetzner`][h] |
-| AWS | ECS Fargate | managed (RDS, DynamoDB, ElastiCache, Amazon MQ) | yes (prod) | varies | [`infra/aws/terraform`][aws] |
+| AWS | ECS Fargate | managed, except ClickHouse on EC2 | yes (prod), except analytics | see the [runbook][aws] | [`infra/aws/terraform`][aws] |
 
 [hb]: https://github.com/FlyingCow/shortas/tree/main/infra/hetzner-budget
 [h]: https://github.com/FlyingCow/shortas/tree/main/infra/hetzner
@@ -38,13 +38,14 @@ System administrators use a separate web app, served at `ADMIN_HOSTNAME` on both
 
 ## AWS
 
-Terraform provisions a VPC, ECS Fargate services and managed data stores. MongoDB is replaced by DynamoDB and Keycloak by Cognito. The `dev` and `prod` environments differ mainly in redundancy: NAT per AZ, Multi-AZ RDS, Redis replicas, no Spot in prod. Deployment uses three scripts:
+Terraform creates two networks for each environment. Click Router, the `pages` service and the Management API are in the front network. Everything else is in the backend network, which can't be reached from the internet. The front reaches the backend only through AWS PrivateLink, on seven ports.
 
-```bash
-infra/aws/scripts/deploy-infra.sh dev apply
-infra/aws/scripts/build-push-images.sh dev
-infra/aws/scripts/deploy-services.sh dev
-```
+- **Click Router** has fixed public addresses and handles TLS itself, so custom domains work as on Hetzner.
+- **The Management API** is behind a separate load balancer with a web application firewall.
+- **The dashboard, admin panel and landing page** are static files on S3 and CloudFront.
+- **Data stores:** DynamoDB replaces MongoDB, Kinesis replaces Fluvio, and Cognito replaces Keycloak. ClickHouse runs on one EC2 instance.
+
+There are two environments. `dev` has single instances. `prod` has replicas in several zones, except for ClickHouse. The [runbook][aws] has the steps, the network rules and the operating notes.
 
 Sign-in goes through Cognito. Terraform sets it up for every part of the service:
 

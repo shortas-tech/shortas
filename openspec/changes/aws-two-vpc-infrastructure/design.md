@@ -67,7 +67,7 @@ Each endpoint has its own security group. The broker's allows Click Router and t
 ### 3. Two public load balancers
 
 - **NLB for Click Router.** It passes TCP through, so the router presents each domain's certificate and answers ACME challenges on port 80. It has one Elastic IP per zone, client address preservation and cross-zone balancing. The addresses are given to Domain Verifier as `APP__DNS__ALLOWED_IPV4` and protected from deletion. The health check uses the router's metrics server (9092, `/health`), because port 5800 treats every path as a link.
-- **ALB for the Management API.** It forwards every path on the API host, including Polar webhooks, and carries AWS WAF with managed rules and a rate limit. Rules start in count mode, because routes contain arbitrary URLs that managed rules can mistake for attacks.
+- **ALB for the Management API.** It forwards every path on the API host, including Polar webhooks, and carries AWS WAF with managed rules and a rate limit. Its health check is `/health/live`, because `/health` fails while search or storage is down. Managed rules start in count mode, because routes contain arbitrary URLs that managed rules can mistake for attacks.
 
 Click Router's trusted proxy list stays empty: clients reach it directly.
 
@@ -75,7 +75,7 @@ Click Router's trusted proxy list stays empty: clients reach it directly.
 
 Backend and API subnets use NAT. Click Router and `pages` have no route out: they need only AWS services and each other. Click Router loads QR images from S3 through the front's S3 endpoint, and the bucket policy allows reads from that endpoint. Domain Verifier queries public DNS servers directly, so its rules allow port 53 out.
 
-`dev` has one NAT gateway per VPC; `prod` has one per zone.
+`dev` has one NAT gateway per VPC, and endpoints in one zone; `prod` has both in every zone.
 
 ### 5. Sites on CloudFront
 
@@ -94,7 +94,7 @@ One module per service creates the task, role, security group, log group and sec
 
 ### 7. ClickHouse on EC2
 
-One instance in one zone, on a separate encrypted data volume that Terraform will not delete. It gets a pinned image, automatic recovery, access through Session Manager instead of SSH, and its password from Secrets Manager at boot. The `cold` volume becomes an S3 disk. Backups read cold data too, so a restore does not depend on that bucket.
+One instance in one zone, on a separate encrypted data volume that Terraform will not delete. It gets a pinned image, automatic recovery, access through Session Manager instead of SSH, and its password from Secrets Manager at boot. The `cold` volume becomes an S3 disk. Backups read cold data too, so a restore does not depend on that bucket. ClickHouse 26.8 refuses to use the server's role in queries, so the backup allows it for its own session.
 
 ### 8. Database users
 
@@ -109,7 +109,7 @@ Three streams: raw clicks, enriched clicks, conversions, with seven days of rete
 - `platform`: networks, data stores, load balancers, sites, roles, secrets.
 - `services`: ECS services and task definitions, with the image tag as input.
 
-A release then touches only `services` and cannot change a database. Both call shared modules with an environment's values. State is in S3 with locking, in a bucket created by a small `bootstrap` root.
+Roles, security groups, log groups and secrets are in `platform`, because rules and access policies refer to them; decision 6's module takes them as input. A release then touches only `services` and cannot change a database. Both call shared modules with an environment's values. State is in S3 with its native locking, which needs Terraform 1.11 or later, in a bucket created by a small `bootstrap` root.
 
 ## Risks / Trade-offs
 
