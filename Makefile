@@ -124,6 +124,18 @@ logs:
 ps:
 	$(COMPOSE) ps
 
+# ── AWS emulators ─────────────────────────────────────────
+
+AWS_COMPOSE := docker compose -f infra/custom/docker-compose.aws.yml
+
+.PHONY: aws-up aws-down
+aws-up:
+	$(AWS_COMPOSE) up -d --wait dynamodb kinesis opensearch redis
+	$(AWS_COMPOSE) cp redis:/tls/ca.crt infra/custom/aws-local-ca.crt
+
+aws-down:
+	$(AWS_COMPOSE) down -v
+
 # ── Clean ─────────────────────────────────────────────────
 
 .PHONY: clean

@@ -1,0 +1,83 @@
+# Local stand-ins for the AWS services Shortas uses, to run and test services
+# in the `aws` run mode without an AWS account. Independent of the main local
+# stack: nothing here shares its containers, volumes or ports.
+#
+#   make aws-up      start, and copy the CA that signed Redis's certificate
+#   make aws-down    stop, and delete the data
+
+name: shortas-aws
+
+services:
+  dynamodb:
+    image: amazon/dynamodb-local:3.1.0
+    command: -jar DynamoDBLocal.jar -sharedDb -inMemory
+    ports:
+      - "127.0.0.1:8400:8000"
+    healthcheck:
+      # Any answer will do: an unsigned request gets a 400.
+      test: ["CMD-SHELL", "curl -s http://localhost:8000 >/dev/null"]
+      interval: 2s
+      retries: 30
+
+  kinesis:
+    image: ghcr.io/etspaceman/kinesis-mock:0.6.2
+    environment:
+      SHARD_LIMIT: 100
+      LOG_LEVEL: WARN
+    ports:
+      - "127.0.0.1:4568:4568"
+
+  opensearch:
+    image: opensearchproject/opensearch:2.19.1
+    environment:
+      discovery.type: single-node
+      DISABLE_SECURITY_PLUGIN: "true"
+      DISABLE_INSTALL_DEMO_CONFIG: "true"
+      OPENSEARCH_JAVA_OPTS: -Xms384m -Xmx384m
+    mem_limit: 1g
+    ports:
+      - "127.0.0.1:9210:9200"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:9200/_cluster/health"]
+      interval: 3s
+      retries: 40
+
+  # A CA and a certificate for Redis, made once and kept in a volume.
+  tls:
+    image: alpine/openssl:3.5.4
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        cd /tls
+        [ -f redis.crt ] && exit 0
+        openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj "/CN=Shortas local CA" \
+          -addext "basicConstraints=critical,CA:TRUE" -keyout ca.key -out ca.crt
+        openssl req -newkey rsa:2048 -nodes -subj "/CN=localhost" -keyout redis.key -out redis.csr
+        printf 'subjectAltName=DNS:localhost,DNS:redis,IP:127.0.0.1' > san
+        openssl x509 -req -in redis.csr -CA ca.crt -CAkey ca.key -CAcreateserial -days 3650 \
+          -extfile san -out redis.crt
+        chmod 644 redis.key ca.crt redis.crt
+    volumes:
+      - tls:/tls
+
+  redis:
+    image: redis:7.4-alpine
+    depends_on:
+      tls:
+        condition: service_completed_successfully
+    # TLS only, with a password, as ElastiCache is set up.
+    command: >
+      redis-server --port 0 --tls-port 6379 --requirepass local
+      --tls-cert-file /tls/redis.crt --tls-key-file /tls/redis.key
+      --tls-ca-cert-file /tls/ca.crt --tls-auth-clients no --save ""
+    ports:
+      - "127.0.0.1:6390:6379"
+    volumes:
+      - tls:/tls:ro
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli --tls --cacert /tls/ca.crt -a local ping 2>/dev/null | grep -q PONG"]
+      interval: 2s
+      retries: 30
+
+volumes:
+  tls:

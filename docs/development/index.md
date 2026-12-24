@@ -93,6 +93,23 @@ To put a service back on the GeoLite2 country file, which its image also include
 
 `make up` / `make down` / `make logs` start and stop only the redirect stack (`redirect/docker-compose.yml`).
 
+## AWS emulators
+
+Services in the `aws` run mode use DynamoDB, Kinesis and OpenSearch, and Redis over TLS. To run and test that mode without an AWS account, start local stand-ins for them. They need about 1.5 GB of memory and don't touch the main local stack:
+
+```bash
+make aws-up      # make aws-down stops them and deletes their data
+```
+
+| Service | Address |
+|---|---|
+| DynamoDB | `http://localhost:8400` |
+| Kinesis | `http://localhost:4568` |
+| OpenSearch | `http://localhost:9210` |
+| Redis | `rediss://:local@localhost:6390` |
+
+The AWS SDK needs a region and some credentials, whatever their values: `AWS_REGION=us-east-1 AWS_ACCESS_KEY_ID=local AWS_SECRET_ACCESS_KEY=local`. Redis's certificate is signed by a CA made for you, which `make aws-up` copies to `infra/custom/aws-local-ca.crt`. Set `SSL_CERT_FILE` to its path to trust it.
+
 ## Trying the MCP server locally
 
 The local stack serves the MCP server at `http://localhost:8090/mcp`, with sign-in through the local Keycloak. Claude.ai can't reach `localhost`, so connect with a client on your machine: Claude Code, Cursor, VS Code or the MCP Inspector.

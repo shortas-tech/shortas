@@ -22,3 +22,6 @@ infra/custom/fs/**
 # Python bytecode (e.g. from infra/custom seed scripts)
 __pycache__/
 *.pyc
+
+# CA of the local AWS emulators (make aws-up)
+infra/custom/aws-local-ca.crt
