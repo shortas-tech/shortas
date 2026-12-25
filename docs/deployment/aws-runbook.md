@@ -180,7 +180,7 @@ sudo clickhouse-backup; sudo tail -3 /var/log/clickhouse-backup.log
 
 ## Restore data
 
-Restore beside the live data, compare, and then copy back what is missing. That way a wrong restore harms nothing. The steps for PostgreSQL and DynamoDB haven't been tried on AWS yet.
+Restore beside the live data, compare, and then copy back what is missing. That way a wrong restore harms nothing. All three were tried in `dev` on 2026-12-25, with very little data: ClickHouse took 7 seconds, DynamoDB about 4 minutes and PostgreSQL about 9. More data takes longer.
 
 ### ClickHouse
 
@@ -216,10 +216,11 @@ aws rds restore-db-cluster-to-point-in-time --source-db-cluster-identifier $SOUR
 aws rds create-db-instance --db-instance-identifier $COPY-1 --db-cluster-identifier $COPY \
   --engine aurora-postgresql --db-instance-class db.serverless
 aws rds wait db-instance-available --db-instance-identifier $COPY-1
-aws rds modify-db-cluster --db-cluster-identifier $COPY --manage-master-user-password --enable-http-endpoint --apply-immediately
+aws rds modify-db-cluster --db-cluster-identifier $COPY --manage-master-user-password --apply-immediately
+aws rds enable-http-endpoint --resource-arn $(aws rds describe-db-clusters --db-cluster-identifier $COPY --query 'DBClusters[0].DBClusterArn' --output text)
 ```
 
-Read the lost rows with `aws rds-data execute-statement`, or in the RDS console's query editor, and insert them into the live cluster the same way. Then delete the copy, which costs money as long as it exists:
+The new password and the endpoint take a minute or two. Read the lost rows with `aws rds-data execute-statement`, or in the RDS console's query editor, and insert them into the live cluster the same way. Then delete the copy, which costs money as long as it exists:
 
 ```bash
 aws rds delete-db-instance --db-instance-identifier $COPY-1

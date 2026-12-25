@@ -4,19 +4,19 @@
 
 - [x] 1.1 Add the `db-setup` image to `.github/images.json`, with the ClickHouse migrations and the Postgres user script. Verify against local databases that running it twice changes nothing the second time, and that a broken migration exits with an error.
   - 2026-12-25: verified with PostgreSQL 15 as a non-superuser and the API's real schema, and ClickHouse 26.8. Billing Sync's user had no rights in the previous runbook; it now has those its statements need.
-- [ ] 1.2 Define its one-off task and role. Verify in `dev` that it succeeds and that no service role can read the administrator's secret.
-  - 2026-12-25: written, and tested with AWS mocked. Open: the check in `dev`.
+- [x] 1.2 Define its one-off task and role. Verify in `dev` that it succeeds and that no service role can read the administrator's secret.
+  - 2026-12-25: verified in `dev`. Only the role that starts the setup task can read the administrator's secret.
 
 ## 2. Releases
 
-- [ ] 2.1 Copy a commit's images from GHCR to ECR, with fixed tags. Verify that image digests match, and that a commit without images stops the release before any change.
-  - 2026-12-25: written. A copy between two registries keeps its digest, and a missing image stops the release before any change. Open: the check against ECR in `dev`.
+- [x] 2.1 Copy a commit's images from GHCR to ECR, with fixed tags. Verify that image digests match, and that a commit without images stops the release before any change.
+  - 2026-12-25: written. A copy between two registries keeps its digest, and a missing image stops the release before any change. In `dev`, the digests of all 15 images of ours are the published ones.
 - [ ] 2.2 Write the site publishing step. Verify in `dev` the cache headers, that a tab opened before a release still loads its files, and that `env.js` is untouched.
-  - 2026-12-25: written. Tried with the real dashboard images against MinIO: first release, repeat, going back, and removal after 30 days. Open: CloudFront in `dev`.
+  - 2026-12-25: written. Tried with the real dashboard images against MinIO: first release, repeat, going back, and removal after 30 days. In `dev`, the pages, `env.js` and versioned files have the right cache headers. Open: an old tab after a second release.
 - [ ] 2.3 Write `release.sh` with the steps in the design. Verify in `dev` a release, a repeated release that changes nothing, and a return to the previous commit.
-  - 2026-12-25: written, with tests against stand-ins for AWS that also run in CI. Open: the releases in `dev`.
+  - 2026-12-25: written, with tests against stand-ins for AWS that also run in CI. The first release to `dev` succeeded. Open: a repeated one, and going back.
 - [ ] 2.4 Test failures in `dev`: a broken migration, and a Management API image that does not become healthy. Verify that the previous versions keep serving and that the release reports the cause.
-  - 2026-12-25: both failures are covered by the tests against stand-ins. Open: the real ones in `dev`.
+  - 2026-12-25: both failures are covered by the tests against stand-ins. In `dev`, ECS put back the working version of Route Icon Worker after three failed starts, in two and a half minutes; the old one kept running. Open: both failures through a real release.
 - [ ] 2.5 Add the GitHub workflow with one role per environment and approval for `prod`. Verify a release to `dev` from GitHub, and that the role cannot change the `platform` resources.
   - 2026-12-25: workflow and roles written, and tested with AWS mocked. Open: the GitHub environments, `bootstrap` and a release to `dev`.
 - [ ] 2.6 Remove the four replaced scripts, and update the deployment and admin panel docs. Verify by releasing to `dev` from the docs alone.
@@ -25,24 +25,24 @@
 ## 3. Logs, metrics and alarms
 
 - [ ] 3.1 Set log retention, and check the logs of all services for secret values. Verify that a stopped task's logs can be searched.
-  - 2026-12-25: 14 days in `dev`, 90 in `prod`; colour codes turned off. Reading the code found no log line with a password, key or token of ours. Open: searching `dev`'s logs for the real secret values, and a stopped task's logs.
+  - 2026-12-25: 14 days in `dev`, 90 in `prod`; colour codes turned off. Reading the code found no log line with a password, key or token of ours. None of the 10 secret values compared were in `dev`'s logs. Open: a stopped task's logs.
 - [ ] 3.2 Add the metrics container and the list of metrics. Verify that each listed metric appears in CloudWatch and that no per-link label does.
-  - 2026-12-25: written. The agent was run locally with the container settings from Terraform against a stand-in for CloudWatch Logs: listed metrics arrive with the service as their only dimension, others don't, and counters arrive as increases. 33 MB of memory. Open: CloudWatch in `dev`.
+  - 2026-12-25: written. The agent was run locally with the container settings from Terraform against a stand-in for CloudWatch Logs: listed metrics arrive with the service as their only dimension, others don't, and counters arrive as increases. 33 MB of memory. In `dev`, metrics arrive with the service as their only dimension. Click Router counted requests twice (#54). Open: comparing the whole list.
 - [ ] 3.3 Add the alarms and the SNS topic. Verify by triggering each one in `dev`, or for limits by lowering its threshold, and by confirming that it notifies and returns to normal.
-  - 2026-12-25: written, except the backup alarm (4.2). Tested with AWS mocked only. Open: every alarm in `dev`. Look closely at the metric names and dimensions of RabbitMQ, OpenSearch and Container Insights.
+  - 2026-12-25: written, except the backup alarm (4.2). Tested with AWS mocked only. Open: every alarm in `dev`. Stopping Conversion Attributor in `dev` set off both of its alarms after 6 minutes. Look closely at the metric names and dimensions of RabbitMQ, OpenSearch and Container Insights.
 - [ ] 3.4 Add the CloudWatch dashboard and a runbook entry for every alarm. Verify that each alarm's description links to its entry.
-  - 2026-12-25: written, and a test checks that every alarm has an entry. Open: the dashboard and the links in `dev`.
+  - 2026-12-25: written, and a test checks that every alarm has an entry. In `dev`, all links are right; only the automatic recovery of ClickHouse has none. Open: the dashboard.
 
 ## 4. Backups and restores
 
-- [ ] 4.1 Let the ClickHouse backup and restore scripts use a role, use them on the instance, and remove the Glacier rule. Verify that they still work with access keys as Hetzner uses them.
-  - 2026-12-25: done and tested locally with ClickHouse 26.8 and S3-compatible storage, using the instance's start script as Terraform renders it: full and incremental backups with a role and with keys, restores, cleaning up, and backups that were cut off. The Glacier rule was already gone. Open: the role on the instance in `dev`.
+- [x] 4.1 Let the ClickHouse backup and restore scripts use a role, use them on the instance, and remove the Glacier rule. Verify that they still work with access keys as Hetzner uses them.
+  - 2026-12-25: done and tested locally with ClickHouse 26.8 and S3-compatible storage, using the instance's start script as Terraform renders it: full and incremental backups with a role and with keys, restores, cleaning up, and backups that were cut off. The Glacier rule was already gone. In `dev`, a backup and a restore with the role succeeded.
 - [ ] 4.2 Report backup success and add the overdue alarm. Verify by disabling the backup in `dev`.
   - 2026-12-25: written; a failed backup leaves the reported age alone. Open: the alarm in `dev`.
 - [ ] 4.3 Restore the newest and the oldest ClickHouse backup in `dev`, including rows from the cold volume. Verify that row counts match and record the time taken in the runbook.
-  - 2026-12-25: steps are in the runbook. Locally, a restore had the same row counts, with rows from the cold volume. Open: `dev`.
+  - 2026-12-25: steps are in the runbook. Locally, a restore had the same row counts, with rows from the cold volume. In `dev`, the first backup was restored in 7 seconds with equal row counts (30,003 clicks). Open: the oldest of several, and cold rows.
 - [ ] 4.4 Restore Aurora and one DynamoDB table to a point in time in `dev`. Verify that a deleted row is back, and write the steps into the runbook.
-  - 2026-12-25: steps are in the runbook, not tried yet. Open: `dev`, and replacing a whole lost PostgreSQL cluster.
+  - 2026-12-25: steps are in the runbook. In `dev`, copies of PostgreSQL and the routes table from 10 minutes earlier were equal to the live data. Open: bringing back a deleted row, and replacing a whole lost PostgreSQL cluster.
 
 ## 5. Whole system on AWS
 
