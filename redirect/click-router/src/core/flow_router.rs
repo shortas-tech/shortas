@@ -1193,29 +1193,13 @@ impl FlowRouter {
         req: &'a RequestType<'a>,
         res: &'a ResponseType<'a>,
     ) -> Result<FlowRouterResult> {
-        let request_timer = Timer::new();
-        self.metrics.requests_total.inc();
-        self.metrics.active_requests.inc();
-
+        // Requests, errors, active requests and durations are counted by the
+        // caller, which also sees those that time out.
         let result = async {
             let context = self.start(req, res).await?;
             Ok(context.result.unwrap())
         }
         .await;
-
-        self.metrics.active_requests.dec();
-
-        match &result {
-            Ok(_) => {
-                self.metrics.requests_success.inc();
-            }
-            Err(_) => {
-                self.metrics.requests_error.inc();
-            }
-        }
-
-        // Record total request processing time
-        request_timer.observe_duration_seconds(&self.metrics.request_duration);
 
         // Estimate memory allocations (rough approximation)
         // This is a simplified metric - in production you might use more sophisticated memory tracking
