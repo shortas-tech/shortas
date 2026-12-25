@@ -19,7 +19,7 @@ pub mod subscription;
 pub mod user;
 
 // Re-export condition types
-pub use condition::{Condition, DefaultOperator, NumericCondition, StringCondition};
+pub use condition::{Condition, DateCondition, DefaultOperator, NumericCondition, StringCondition};
 
 // Re-export conversion types
 pub use conversion::*;

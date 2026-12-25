@@ -25,14 +25,14 @@ interface ConditionsEditorProps {
 }
 
 const COUNTRIES = [
-  'US', 'UK', 'CA', 'AU', 'DE', 'FR', 'IT', 'ES', 'NL', 'BE', 'CH', 'AT', 'SE', 'NO', 'DK', 'FI',
+  'US', 'GB', 'CA', 'AU', 'DE', 'FR', 'IT', 'ES', 'NL', 'BE', 'CH', 'AT', 'SE', 'NO', 'DK', 'FI',
   'JP', 'CN', 'KR', 'IN', 'BR', 'MX', 'AR', 'CL', 'CO', 'PE', 'RU', 'PL', 'CZ', 'HU', 'GR', 'PT',
   'IE', 'NZ', 'SG', 'MY', 'TH', 'ID', 'PH', 'VN', 'ZA', 'EG', 'NG', 'KE', 'IL', 'SA', 'AE', 'TR'
 ];
 
-const BROWSERS = ['Chrome', 'Firefox', 'Safari', 'Edge', 'Opera', 'Brave', 'Chromium'];
+const BROWSERS = ['Chrome', 'Firefox', 'Safari', 'Edge', 'Opera', 'Chromium'];
 const OPERATING_SYSTEMS = ['Windows', 'macOS', 'Linux', 'iOS', 'Android', 'ChromeOS'];
-const DEVICES = ['Desktop', 'Mobile', 'Tablet', 'Smartphone'];
+const DEVICES = ['Desktop', 'Mobile', 'Tablet'];
 const LANGUAGES = ['en', 'es', 'fr', 'de', 'it', 'pt', 'ru', 'ja', 'zh', 'ko', 'ar'];
 const DAYS_OF_WEEK = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -70,6 +70,11 @@ const computeConditionErrors = (conditions: ConditionRouteDto[]): Record<string,
     if (destError) errors[`${index}.dest`] = destError;
 
     const condition = cond.condition || {};
+    // A condition without rules never matches, so its destination would never be used.
+    if (Object.keys(condition).every((field) => field === 'default_operator')) {
+      errors[`${index}.rules`] = 'Add at least one rule';
+    }
+
     (Object.keys(condition) as (keyof Expression)[]).forEach((field) => {
       if (field === 'default_operator') return;
       const key = `${index}.${field}`;
@@ -299,7 +304,9 @@ export const ConditionsEditor = forwardRef<ConditionsEditorHandle, ConditionsEdi
 
               {expandedConditions.has(index) && (
                 <div className="ce-block-body">
-                  <div className="field-label">When (all must match)</div>
+                  <div className="field-label">
+                    {cond.condition.default_operator === 'Or' ? 'When (any can match)' : 'When (all must match)'}
+                  </div>
                   <ConditionRulesEditor
                     condition={cond.condition}
                     onChange={c => updateCondition(index, { ...cond, condition: c })}
@@ -354,8 +361,11 @@ const ConditionRulesEditor: React.FC<ConditionRulesEditorProps> = ({ condition, 
       case 'day_of_week':
       case 'day_of_month':
       case 'month':
-      case 'rnd':
         next[type] = { eq: 0 };
+        break;
+      case 'rnd':
+        // "Less than 50" is half of the visitors; "equals" is one in a hundred.
+        next.rnd = { lt: 50 };
         break;
       case 'date':
         next.date = { eq: '' };
@@ -417,7 +427,9 @@ const ConditionRulesEditor: React.FC<ConditionRulesEditorProps> = ({ condition, 
   const renderStringRule = (field: keyof Expression, label: string) => {
     const cond = condition[field] as StringCondition | undefined;
     if (!cond) return null;
-    const options = getOptionsForField(field);
+    // Keep showing a saved value that is no longer offered.
+    const offered = getOptionsForField(field);
+    const options = cond.eq && offered.length > 0 && !offered.includes(cond.eq) ? [cond.eq, ...offered] : offered;
     const hasOptions = options.length > 0;
     const op = cond.eq !== undefined ? 'eq' : cond.in !== undefined ? 'in' : cond.starts !== undefined ? 'starts' : 'ends';
     const errorKey = `${blockIndex}.${field}`;
@@ -690,7 +702,11 @@ const ConditionRulesEditor: React.FC<ConditionRulesEditorProps> = ({ condition, 
         {condition.rnd && renderNumericRule('rnd', CONDITION_TYPE_LABELS.rnd)}
         {condition.date && renderDateRule()}
       </div>
-      {Object.keys(condition).length === 0 && <p className="field-hint">No rules. Add one below.</p>}
+      {Object.keys(condition).length === 0 && (
+        touched.has(`${blockIndex}.rules`)
+          ? <span className="field-error">{errors[`${blockIndex}.rules`]}</span>
+          : <p className="field-hint">No rules. Add one below.</p>
+      )}
       <div className="ce-add-rule-wrap">
         <Dropdown
           label="Rule"

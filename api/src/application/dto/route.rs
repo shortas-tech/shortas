@@ -1,12 +1,12 @@
 //! Route DTOs for API requests and responses.
 
 use salvo::oapi::ToSchema;
-use serde::{Deserialize, Serialize};
+use serde::{de::Error as _, Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 use uuid::Uuid;
 
 use crate::domain::entities::{
-    BlockedReason, ChallengeRouting, ConditionalRouting, DestinationFormat, FileRouting,
+    BlockedReason, ChallengeRouting, Condition, ConditionalRouting, DestinationFormat, FileRouting,
     QrSettings, Route, RouteDomain, RouteProperties, RouteStatus, RoutingPolicy, RoutingTerminal,
 };
 
@@ -323,6 +323,7 @@ impl RoutingPolicyDto {
 pub struct ConditionalRoutingDto {
     #[serde(default)]
     pub key: Option<String>,
+    #[serde(deserialize_with = "readable_condition")]
     pub condition: Value,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub dest: Option<String>,
@@ -346,6 +347,15 @@ impl ConditionalRoutingDto {
     }
 }
 
+/// Refuses a condition the API cannot read. Stored without its unreadable
+/// part, it would send visitors elsewhere than its author asked.
+fn readable_condition<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Value, D::Error> {
+    let value = Value::deserialize(deserializer)?;
+    serde_json::from_value::<Condition>(value.clone())
+        .map_err(|e| D::Error::custom(format!("invalid condition: {e}")))?;
+    Ok(value)
+}
+
 /// Shorthand condition-destination for API input.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
@@ -353,6 +363,7 @@ pub struct ConditionDestinationDto {
     /// Optional key for condition branch (auto-generated if not provided)
     #[serde(default)]
     pub key: Option<String>,
+    #[serde(deserialize_with = "readable_condition")]
     pub condition: Value,
     pub dest: String,
 }
@@ -703,6 +714,31 @@ mod tests {
                 assert_eq!(conditions[1].dest, Some("https://example.com".to_string()));
             }
             other => panic!("expected conditional policy, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn conditions_that_cannot_be_read_are_refused() {
+        let read = |condition: Value| {
+            let shorthand = serde_json::from_value::<ConditionDestinationDto>(
+                serde_json::json!({ "condition": condition, "dest": "https://example.com" }),
+            );
+            let policy = serde_json::from_value::<ConditionalRoutingDto>(serde_json::json!({ "condition": condition }));
+            assert_eq!(shorthand.is_ok(), policy.is_ok());
+            shorthand.map(|dto| dto.to_entity(0).condition)
+        };
+
+        for condition in [
+            serde_json::json!({ "os": { "eq": "iOS" }, "date": { "gt": "2026-12-24" } }),
+            serde_json::json!({ "date": { "lt": "2026-12-24" }, "month": { "eq": 12 } }),
+        ] {
+            assert_eq!(serde_json::to_value(read(condition.clone()).unwrap()).unwrap(), condition);
+        }
+        for condition in [
+            serde_json::json!({ "os": { "contains": "iOS" } }),
+            serde_json::json!({ "rnd": { "lt": "half" } }),
+        ] {
+            assert!(read(condition).unwrap_err().to_string().contains("invalid condition"));
         }
     }
 

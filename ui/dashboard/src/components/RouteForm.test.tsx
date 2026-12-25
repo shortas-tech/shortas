@@ -308,12 +308,50 @@ describe('form sections', () => {
   });
 });
 
+const addRule = (condition: number, rule: string) => {
+  const block = within(screen.getByRole('group', { name: `Condition ${condition}` }));
+  fireEvent.click(block.getByRole('button', { name: /^Rule: / }));
+  fireEvent.click(screen.getByRole('button', { name: rule }));
+};
+
+describe('rules of a condition', () => {
+  const addCondition = () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Add condition' }));
+    fireEvent.change(screen.getByLabelText('Destination URL of condition 1'), { target: { value: 'https://a.example' } });
+  };
+
+  it('are required', () => {
+    const onSave = open({ workspaceId: 'w1' });
+    addCondition();
+    fireEvent.click(screen.getByRole('button', { name: 'Update Route' }));
+    expect(screen.getByText('Add at least one rule')).toBeInTheDocument();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it('start a random split at half', async () => {
+    const onSave = open({ workspaceId: 'w1' });
+    addCondition();
+    addRule(1, 'Random (A/B)');
+    fireEvent.click(screen.getByRole('button', { name: 'Update Route' }));
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(onSave.mock.calls[0][0].conditions[0].condition).toEqual({ rnd: { lt: 50 } });
+  });
+
+  it('keep showing a saved value that is no longer offered', () => {
+    const conditions = [{ dest: 'https://a.example', condition: { country: { eq: 'UK' } } }];
+    render(<RouteForm route={{ ...route({ workspaceId: 'w1' }), conditions } as any} domains={domains} onSave={jest.fn()} onCancel={jest.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Expand' }));
+    expect(screen.getByRole('button', { name: 'Country: UK' })).toBeInTheDocument();
+  });
+});
+
 describe('order of conditions', () => {
   it('can be changed with buttons', async () => {
     const onSave = open({ workspaceId: 'w1' });
     ['https://a.example', 'https://b.example'].forEach((dest, i) => {
       fireEvent.click(screen.getByRole('button', { name: 'Add condition' }));
       fireEvent.change(screen.getByLabelText(`Destination URL of condition ${i + 1}`), { target: { value: dest } });
+      addRule(i + 1, 'Random (A/B)');
     });
     expect(screen.getByRole('button', { name: 'Move condition 1 up' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Move condition 2 down' })).toBeDisabled();
@@ -349,6 +387,7 @@ describe('two conditions', () => {
     ['https://example.com/a', 'https://example.com/b'].forEach((dest, i) => {
       fireEvent.click(screen.getByRole('button', { name: 'Add condition' }));
       fireEvent.change(at(i + 1).getByLabelText(`Destination URL of condition ${i + 1}`), { target: { value: dest } });
+      addRule(i + 1, 'Random (A/B)');
     });
     fireEvent.click(screen.getByRole('button', { name: 'Update Route' }));
     await waitFor(() => expect(onSave).toHaveBeenCalled());
