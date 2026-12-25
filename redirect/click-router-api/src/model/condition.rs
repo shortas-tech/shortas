@@ -140,6 +140,10 @@ pub enum Lang {
 pub enum Date {
     #[serde(alias="eq", alias="EQ")]
     EQ(String),
+    #[serde(alias="gt", alias="GT")]
+    GT(String),
+    #[serde(alias="lt", alias="LT")]
+    LT(String),
     #[serde(alias="in", alias="IN")]
     IN(Vec<String>)
 }

@@ -119,10 +119,12 @@ fn convert_string_condition<T: StringConditionLike>(cond: &T) -> common::StringC
     cond.to_common()
 }
 
-fn convert_date_condition(cond: &crate::model::condition::Date) -> common::StringCondition {
+fn convert_date_condition(cond: &crate::model::condition::Date) -> common::DateCondition {
     match cond {
-        crate::model::condition::Date::EQ(v) => common::StringCondition::Eq(v.clone()),
-        crate::model::condition::Date::IN(v) => common::StringCondition::In(v.clone()),
+        crate::model::condition::Date::EQ(v) => common::DateCondition::Eq(v.clone()),
+        crate::model::condition::Date::GT(v) => common::DateCondition::Gt(v.clone()),
+        crate::model::condition::Date::LT(v) => common::DateCondition::Lt(v.clone()),
+        crate::model::condition::Date::IN(v) => common::DateCondition::In(v.clone()),
     }
 }
 
@@ -408,13 +410,12 @@ fn convert_to_internal_os(cond: &common::StringCondition) -> crate::model::condi
     }
 }
 
-fn convert_to_internal_date(cond: &common::StringCondition) -> crate::model::condition::Date {
+fn convert_to_internal_date(cond: &common::DateCondition) -> crate::model::condition::Date {
     match cond {
-        common::StringCondition::Eq(v) => crate::model::condition::Date::EQ(v.clone()),
-        common::StringCondition::In(v) => crate::model::condition::Date::IN(v.clone()),
-        // Date doesn't support Starts/Ends, fallback to Eq
-        common::StringCondition::Starts(v) => crate::model::condition::Date::EQ(v.clone()),
-        common::StringCondition::Ends(v) => crate::model::condition::Date::EQ(v.clone()),
+        common::DateCondition::Eq(v) => crate::model::condition::Date::EQ(v.clone()),
+        common::DateCondition::Gt(v) => crate::model::condition::Date::GT(v.clone()),
+        common::DateCondition::Lt(v) => crate::model::condition::Date::LT(v.clone()),
+        common::DateCondition::In(v) => crate::model::condition::Date::IN(v.clone()),
     }
 }
 
@@ -576,6 +577,20 @@ mod tests {
     }
 
     #[test]
+    fn dates_round_trip_with_every_comparison() {
+        for date in [
+            icond::Date::EQ("2026-12-24".into()),
+            icond::Date::GT("2026-12-24".into()),
+            icond::Date::LT("2026-12-24".into()),
+            icond::Date::IN(vec!["2026-12-24".into()]),
+        ] {
+            let condition = icond::Condition { date: Some(date), ..Default::default() };
+            let common: common::Condition = (&condition).into();
+            assert_eq!(icond::Condition::from(&common), condition);
+        }
+    }
+
+    #[test]
     fn test_challenge_policy_round_trip_and_unknown_fallback() {
         let mut route = internal_route();
         route.policy = internal::RoutingPolicy::Challenge(internal::ChallengeRouting {
@@ -621,13 +636,11 @@ mod tests {
     }
 
     #[test]
-    fn test_date_condition_starts_ends_fallback_to_eq_on_reverse_conversion() {
-        // common::Date doesn't exist as a separate type; StringCondition::Starts has
-        // no Starts/Ends equivalent on the internal Date type, so the reverse
-        // conversion collapses it to Eq.
-        let starts = common::StringCondition::Starts("Chr".to_string());
-        let internal_date = convert_to_internal_date(&starts);
-        assert!(matches!(internal_date, icond::Date::EQ(ref v) if v == "Chr"));
+    fn dates_once_stored_with_starts_or_ends_are_read_as_eq() {
+        for stored in [r#"{"starts":"2026-12-24"}"#, r#"{"ends":"2026-12-24"}"#] {
+            let date: common::DateCondition = serde_json::from_str(stored).unwrap();
+            assert_eq!(convert_to_internal_date(&date), icond::Date::EQ("2026-12-24".to_string()));
+        }
     }
 
     #[test]

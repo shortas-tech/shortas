@@ -5,12 +5,11 @@
 //! to the link's own destination.
 //!
 //! Tools never take the router's condition expressions directly. Those have
-//! traps an agent would fall into: several criteria in one condition match when
-//! *any* of them does unless the operator is set, `gt: 30` means "the value is
-//! below 30", dates are `YYYYMMDD`, and `month` and nested `and`/`or` are
-//! accepted but ignored by the click router. A [`LinkRule`] lists plain
-//! criteria that must all match, and is translated here into exactly the
-//! expression the router evaluates that way.
+//! traps an agent would fall into: a share of clicks is `rnd: { lt: 30 }`, days
+//! of the week are numbers, and nested `and`/`or` are accepted but ignored by
+//! the click router. A [`LinkRule`] lists plain criteria that must all match,
+//! and is translated here into exactly the expression the router evaluates that
+//! way.
 
 use chrono::NaiveDate;
 use rmcp::schemars::{self, JsonSchema};
@@ -18,7 +17,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::domain::entities::{
-    ApiError, Condition, ConditionalRouting, DefaultOperator, NumericCondition, RoutingPolicy, StringCondition,
+    ApiError, Condition, ConditionalRouting, DateCondition, DefaultOperator, NumericCondition, RoutingPolicy, StringCondition,
 };
 
 /// Most rules on one link.
@@ -75,17 +74,16 @@ pub struct LinkRule {
     /// The visitor's preferred browser language as ISO 639-1 codes, e.g. ["en", "de"].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub languages: Option<Vec<String>>,
-    /// Operating systems as detected, e.g. "iOS", "Android", "Windows", "Mac OS X", "Linux", "Chrome OS".
-    /// Matched exactly, ignoring case. Target phones by "iOS" and "Android".
+    /// Operating systems, e.g. "iOS", "Android", "Windows", "macOS", "Linux", "ChromeOS", ignoring case.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub operating_systems: Option<Vec<String>>,
-    /// Browsers as detected, e.g. "Chrome", "Chrome Mobile", "Safari", "Mobile Safari", "Firefox", "Edge",
-    /// "Samsung Internet". Matched exactly, ignoring case.
+    /// Browsers, ignoring case. "Chrome", "Safari", "Firefox", "Edge" and "Opera" match on phones, tablets and
+    /// computers; "Chrome Mobile" and "Mobile Safari" only their mobile versions. Any other browser is matched by
+    /// its detected name, e.g. "Samsung Internet".
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub browsers: Option<Vec<String>>,
-    /// Device models as detected, e.g. "iPhone", "iPad", "Mac". Matched exactly, ignoring case. There is no
-    /// "mobile" or "desktop" value: use operating_systems for that. get_link_stats lists the devices a link's
-    /// visitors use.
+    /// Kinds of device: "Desktop", "Mobile" or "Tablet"; or device models as detected, e.g. "iPhone", "iPad",
+    /// "Mac". Ignoring case. get_link_stats lists the models a link's visitors use.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub devices: Option<Vec<String>>,
     /// Days of the week, in UTC.
@@ -142,8 +140,7 @@ impl LinkRule {
         let destination = check_destination(&self.destination).map_err(|e| invalid(index, e.message))?;
         let in_list = |v: Vec<String>| StringCondition::In(v);
         let mut condition = Condition {
-            // Every criterion given must match. Without this the router
-            // matches when any one of them does.
+            // Every criterion given must match.
             default_operator: Some(DefaultOperator::And),
             country: codes(index, "countries", &self.countries, true)?.map(in_list),
             lang: codes(index, "languages", &self.languages, false)?.map(in_list),
@@ -173,14 +170,14 @@ impl LinkRule {
                         .map_err(|_| invalid(index, format!("'{d}' in dates is not a YYYY-MM-DD date")))
                 })
                 .collect::<Result<Vec<_>, _>>()?;
-            condition.date = Some(StringCondition::In(dates));
+            condition.date = Some(DateCondition::In(dates));
         }
         if let Some(percent) = self.percent {
             if !(1..=99).contains(&percent) {
                 return Err(invalid(index, "percent must be from 1 to 99"));
             }
-            // The router draws 0..100 and matches `gt: n` when n > draw: n percent.
-            condition.rnd = Some(NumericCondition::Gt(i32::from(percent)));
+            // The router draws 0 to 99, so below n is n percent.
+            condition.rnd = Some(NumericCondition::Lt(i32::from(percent)));
         }
         if criteria_count(&condition) == 0 {
             return Err(invalid(
@@ -199,8 +196,8 @@ impl LinkRule {
         if c.and.is_some() || c.or.is_some() || c.month.is_some() {
             return None;
         }
-        // Several criteria only all have to match under And.
-        if criteria_count(c) > 1 && c.default_operator != Some(DefaultOperator::And) {
+        // Under Or, any one of several criteria is enough.
+        if criteria_count(c) > 1 && c.default_operator == Some(DefaultOperator::Or) {
             return None;
         }
         fn list(c: &Option<StringCondition>) -> Result<Option<Vec<String>>, ()> {
@@ -233,17 +230,27 @@ impl LinkRule {
         let days_of_month = all(numbers(&c.day_of_month)
             .ok()?
             .map(|days| days.into_iter().map(|d| u8::try_from(d).ok().filter(|d| (1..=31).contains(d))).collect::<Option<Vec<_>>>()))?;
-        let dates = all(list(&c.date)
-            .ok()?
-            .map(|dates| {
-                dates
-                    .iter()
-                    .map(|d| NaiveDate::parse_from_str(d, ROUTER_DATE).ok().map(|d| d.format("%Y-%m-%d").to_string()))
-                    .collect::<Option<Vec<_>>>()
-            }))?;
+        let dates = match &c.date {
+            None => None,
+            Some(DateCondition::Eq(date)) => Some(vec![date.clone()]),
+            Some(DateCondition::In(dates)) => Some(dates.clone()),
+            Some(_) => return None,
+        };
+        let dates = all(dates.map(|dates| {
+            // The dashboard stores YYYY-MM-DD.
+            dates
+                .iter()
+                .map(|d| {
+                    NaiveDate::parse_from_str(d, ROUTER_DATE)
+                        .or_else(|_| NaiveDate::parse_from_str(d, "%Y-%m-%d"))
+                        .ok()
+                        .map(|d| d.format("%Y-%m-%d").to_string())
+                })
+                .collect::<Option<Vec<_>>>()
+        }))?;
         let percent = match &c.rnd {
             None => None,
-            Some(NumericCondition::Gt(n)) => Some(u8::try_from(*n).ok().filter(|n| (1..=99).contains(n))?),
+            Some(NumericCondition::Lt(n)) => Some(u8::try_from(*n).ok().filter(|n| (1..=99).contains(n))?),
             Some(_) => return None,
         };
         let rule = LinkRule {
@@ -361,7 +368,7 @@ mod tests {
                 "day_of_week": { "in": [0, 6] },
                 "day_of_month": { "in": [1, 31] },
                 "date": { "in": ["20261224"] },
-                "rnd": { "gt": 30 },
+                "rnd": { "lt": 30 },
             })
         );
         assert_eq!(LinkRule::from_routing(&routing), Some(LinkRule {
@@ -412,11 +419,22 @@ mod tests {
             rule_views(&stored(json!({ "os": { "eq": "Android" } }))),
             vec![json!({ "destination": "https://m.example.com", "operating_systems": ["Android"] })]
         );
+        // Rules set in the dashboard all have to match, and use its date form.
+        assert_eq!(
+            rule_views(&stored(json!({ "os": { "eq": "Android" }, "date": { "eq": "2026-12-24" }, "rnd": { "lt": 30 } }))),
+            vec![json!({
+                "destination": "https://m.example.com",
+                "operating_systems": ["Android"],
+                "dates": ["2026-12-24"],
+                "percent": 30,
+            })]
+        );
         for condition in [
-            json!({ "os": { "eq": "Android" }, "country": { "eq": "US" } }), // any-of
+            json!({ "default_operator": "Or", "os": { "eq": "Android" }, "country": { "eq": "US" } }),
+            json!({ "date": { "gt": "2026-12-24" } }),
             json!({ "os": { "starts": "Win" } }),
             json!({ "month": { "eq": 12 } }),
-            json!({ "rnd": { "lt": 30 } }),
+            json!({ "rnd": { "gt": 30 } }),
             json!({ "default_operator": "And", "and": [{ "os": { "eq": "iOS" } }] }),
         ] {
             let views = rule_views(&stored(condition.clone()));

@@ -347,7 +347,7 @@ fn branch(key: &str, condition: Expression, dest: &str) -> (ConditionalRouting, 
 async fn random_split_records_the_branch_that_served_each_click() {
     // Each rnd condition draws its own number in 0..100, so a 50/50 split is
     // one branch taking half the draws and the route's own destination.
-    let half = Expression { rnd: Some(RND::GT(50)), ..Default::default() };
+    let half = Expression { rnd: Some(RND::LT(50)), ..Default::default() };
     let (b, route_b) = branch("cond-0", half, "https://b.example/");
     let mut split = route("test", "https://a.example/");
     split.policy = RoutingPolicy::Conditional(vec![b]);
@@ -479,4 +479,56 @@ async fn debug_address_counts_only_on_debug_routes() {
     assert_eq!(hit.unwrap()["ip"], GERMAN);
     let (_, hit) = debug(true).open().await;
     assert_eq!(hit.unwrap()["ip"], JAPANESE);
+}
+
+const IPHONE: &str = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1";
+const MAC: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15";
+
+/// Whether a stored condition sends this visitor to its destination.
+async fn matches(condition: Value, setup: Setup) -> bool {
+    let (rule, target) = branch("cond-0", serde_json::from_value(condition).unwrap(), "https://b.com/");
+    let mut conditional = route("test", "https://default.com/");
+    conditional.policy = RoutingPolicy::Conditional(vec![rule]);
+    let (location, _) = Setup { route: conditional, extra: vec![target], ..setup }.open().await;
+    location.starts_with("https://b.com/")
+}
+
+#[tokio::test]
+async fn a_device_rule_alone_knows_the_kind_of_device() {
+    // The kind also needs the system and browser, which only this rule loads.
+    let mobile = serde_json::json!({ "device": { "eq": "Mobile" } });
+    assert!(matches(mobile.clone(), Setup { user_agent: IPHONE, ..Default::default() }).await);
+    assert!(!matches(mobile, Setup { user_agent: MAC, ..Default::default() }).await);
+}
+
+#[tokio::test]
+async fn every_rule_of_a_condition_must_match() {
+    let language = |value| Setup { headers: vec![("accept-language", value)], ..Default::default() };
+    let both = serde_json::json!({ "os": { "eq": "Linux" }, "lang": { "eq": "de" } });
+    assert!(matches(both.clone(), language("de-AT,en;q=0.5")).await);
+    assert!(!matches(both, language("en")).await);
+
+    let any = serde_json::json!({ "default_operator": "Or", "os": { "eq": "Linux" }, "lang": { "eq": "de" } });
+    assert!(matches(any.clone(), language("en")).await);
+    assert!(!matches(any, Setup { user_agent: MAC, ..language("en") }).await);
+
+    // Emptied conditions are stored; they must not catch everyone.
+    for empty in ["{}", r#"{"default_operator":"And"}"#, r#"{"default_operator":"Or"}"#] {
+        assert!(!matches(serde_json::from_str(empty).unwrap(), Setup::default()).await, "{empty}");
+    }
+}
+
+#[tokio::test]
+async fn odd_languages_and_values_do_not_stop_a_redirect() {
+    for value in ["x", "*", "", ";q=", "d"] {
+        let setup = Setup { headers: vec![("accept-language", value)], ..Default::default() };
+        assert!(!matches(serde_json::json!({ "lang": { "eq": "de" } }), setup).await, "{value}");
+    }
+    for condition in [
+        serde_json::json!({ "ua": { "starts": "Ж" } }),
+        serde_json::json!({ "ua": { "ends": "a much longer name than any browser has" } }),
+        serde_json::json!({ "date": { "eq": "soon" } }),
+    ] {
+        assert!(!matches(condition, Setup::default()).await);
+    }
 }

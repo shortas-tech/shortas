@@ -23,19 +23,25 @@ Conditions are checked from top to bottom, and the first that matches decides. P
 
 ## What you can use
 
-| Rule | How to set it |
+| Rule | What it looks at |
 |---|---|
-| Country | **equals** or **is one of**. |
-| Language | **equals** or **is one of**. The language set in the visitor's browser. |
-| Operating System | **equals** Windows, Linux, iOS or Android. For Apple computers use **starts with** `Mac`. |
-| User Agent (Browser) | **starts with** `Chrome`, `Firefox`, `Edge` or `Opera`, which includes phones. For Safari, use **ends with** `Safari`. |
-| Device Type | **starts with** `iPhone` or `iPad`. |
-| Day of Week, Day of Month | **equals** or **is one of**. Days change at midnight UTC. |
-| Random (A/B) | **greater than** `50` sends about half of the visitors to this destination. |
+| Country | The country of the visitor's network. |
+| Language | The first language set in the visitor's browser. |
+| Operating System | Windows, macOS, Linux, iOS, Android or ChromeOS. |
+| User Agent (Browser) | Chrome, Firefox, Safari, Edge, Opera or Chromium, on phones, tablets and computers. |
+| Device Type | Desktop, Mobile or Tablet. With **starts with** you can enter a model, such as `iPhone`. |
+| Day of Week, Day of Month, Month, Date | The moment of the click. Days change at midnight UTC. |
+| Random (A/B) | Chance. **less than** `50` sends half of the visitors to this destination, **less than** `20` a fifth. |
 
-:::caution[Known limits]
-Use one rule per condition: with several, a visitor who matches any of them is sent to the destination. Month and Date rules, and comparisons with **greater than** or **less than** other than the one above, don't work as their names suggest yet.
-:::
+A condition can have several rules. It matches only when **all** of them match: with Country Germany and Operating System iOS, a visitor from Germany on Android isn't sent there.
+
+**greater than**, **less than**, **after** and **before** don't include the value itself. For days of the week, count from Sunday, which is 0, to Saturday, which is 6.
+
+### Split visitors between pages
+
+For two equal halves, add one condition with Random **less than** `50`. The other half goes to the link's own destination.
+
+With more pages, each condition only sees the visitors the ones above it left over. For three equal parts, use **less than** `33` in the first condition and **less than** `50` in the second.
 
 ## Compare the results
 
@@ -45,6 +51,6 @@ The statistics of a link with conditions have a **Variants** section. It lists e
 
 | What you see | What to do |
 |---|---|
-| Everyone gets the link's own destination | Check the comparison and value against the table. A visitor's country comes from their network, so a VPN changes it. |
+| Everyone gets the link's own destination | Every rule of a condition has to match, so try it with one rule first. A visitor's country comes from their network, so a VPN changes it. |
 | Everyone gets the first condition | It matches too much. Move the more specific one above it. |
 | You always see the same page yourself | Your browser may remember a permanent redirect. Use code 302, and try a private window. |

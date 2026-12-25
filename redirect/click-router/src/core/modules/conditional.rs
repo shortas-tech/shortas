@@ -60,6 +60,9 @@ impl FlowModule for ConditionalModule {
                 .any(|routing| routing.condition.needs_device())
             {
                 router.load_device(context);
+                // The kind of device is told from all three.
+                router.load_os(context);
+                router.load_ua(context);
             }
             if conditions
                 .iter()

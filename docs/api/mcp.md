@@ -131,9 +131,9 @@ A link can send some of its clicks somewhere else than its destination. Each rul
 |---|---|
 | Countries | Two-letter country codes, such as `US`, `GB` or `DE` |
 | Languages | The visitor's preferred browser language, as a two-letter code such as `en` or `de` |
-| Operating systems | As Shortas detects them, such as `iOS`, `Android`, `Windows`, `Mac OS X` or `Linux` |
-| Browsers | Such as `Chrome`, `Chrome Mobile`, `Safari`, `Mobile Safari`, `Firefox` or `Edge` |
-| Devices | Device models such as `iPhone`, `iPad` or `Mac`; a link's stats list the ones its visitors use |
+| Operating systems | Such as `iOS`, `Android`, `Windows`, `macOS`, `Linux` or `ChromeOS` |
+| Browsers | Such as `Chrome`, `Safari`, `Firefox` or `Edge`, on phones, tablets and computers. `Chrome Mobile` and `Mobile Safari` match only their mobile versions |
+| Devices | `Desktop`, `Mobile` or `Tablet`, or models such as `iPhone`, `iPad` or `Mac`; a link's stats list the models its visitors use |
 | Days of the week, days of the month, dates | In UTC |
 | Percent | A share of the clicks that reach the rule, for A/B tests |
 

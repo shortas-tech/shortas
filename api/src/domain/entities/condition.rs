@@ -38,7 +38,7 @@ pub struct Condition {
     #[serde(default)]
     #[serde(alias = "date", alias = "DATE")]
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub date: Option<StringCondition>,
+    pub date: Option<DateCondition>,
 
     #[serde(default)]
     #[serde(alias = "rnd", alias = "RND")]
@@ -90,6 +90,21 @@ pub enum StringCondition {
     Starts(String),
     #[serde(alias = "ends", alias = "ENDS")]
     Ends(String),
+    #[serde(rename = "in", alias = "IN")]
+    In(Vec<String>),
+}
+
+/// Date condition operators. `starts` and `ends` were once accepted and
+/// compared like `eq`; they are still read so that stored rules keep parsing.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "snake_case")]
+pub enum DateCondition {
+    #[serde(alias = "eq", alias = "EQ", alias = "starts", alias = "ends")]
+    Eq(String),
+    #[serde(alias = "gt", alias = "GT")]
+    Gt(String),
+    #[serde(alias = "lt", alias = "LT")]
+    Lt(String),
     #[serde(rename = "in", alias = "IN")]
     In(Vec<String>),
 }
