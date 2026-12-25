@@ -39,11 +39,15 @@ An operator SHALL be able to release an earlier commit in the same way. The runb
 - **THEN** services and sites run that commit's version
 
 ### Requirement: Production needs approval
-A release or an infrastructure change to `prod` SHALL need a person's approval after the planned changes are shown. Releases from GitHub SHALL NOT use stored AWS keys.
+A release or an infrastructure change to `prod` SHALL need a person's approval after the planned changes are shown. Releases from GitHub SHALL NOT use stored AWS keys. GitHub SHALL NOT apply Terraform or release to AWS unless a person starts it.
 
 #### Scenario: Unapproved release
 - **WHEN** a release to `prod` is started and not approved
 - **THEN** nothing in `prod` changes
+
+#### Scenario: Terraform change is merged
+- **WHEN** a Terraform change is merged into `main`
+- **THEN** GitHub only validates it, and nothing on AWS changes
 
 ### Requirement: Problems raise alarms
 Operators SHALL be notified within ten minutes when clicks are dropped, a stream reader falls behind or stops, a public address fails, a service cannot keep running, or a data store nears its limits.
