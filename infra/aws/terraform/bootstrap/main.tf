@@ -1,7 +1,6 @@
 # What the environments need before they can be created: the bucket for
-# Terraform's own state, the domains' DNS zones, and a role that exists once
-# per AWS account. Applied
-# once per account, by hand. Its own small state stays on the operator's
+# Terraform's own state, the domains' DNS zones, and what exists once per AWS
+# account. Applied once per account, by hand. Its own small state stays on the operator's
 # machine: see the README.
 
 terraform {
@@ -91,6 +90,13 @@ resource "aws_s3_bucket_policy" "state" {
 resource "aws_iam_service_linked_role" "opensearch" {
   count            = var.create_opensearch_role ? 1 : 0
   aws_service_name = "opensearchservice.amazonaws.com"
+}
+
+# Lets GitHub's workflows prove which repository they run for. By itself it
+# gives no access: that is in modules/platform/releases.tf.
+resource "aws_iam_openid_connect_provider" "github" {
+  url            = "https://token.actions.githubusercontent.com"
+  client_id_list = ["sts.amazonaws.com"]
 }
 
 resource "aws_route53_zone" "environment" {

@@ -33,23 +33,25 @@ variable "image_tag" {
   type = string
 }
 
-data "terraform_remote_state" "platform" {
-  backend = "s3"
-  config = {
-    bucket = var.state_bucket
-    key    = "prod/platform.tfstate"
-    region = "us-east-1"
-  }
+# Written by the platform. Not its state, which has all passwords: releases
+# from GitHub can't read that.
+data "aws_s3_object" "platform" {
+  bucket = var.state_bucket
+  key    = "prod/platform.json"
+}
+
+locals {
+  platform = jsondecode(data.aws_s3_object.platform.body)
 }
 
 module "services" {
   source            = "../../../modules/services"
-  platform          = data.terraform_remote_state.platform.outputs.platform
+  platform          = local.platform
   image_tag         = var.image_tag
   safe_browsing_tag = "1"
 
   acme_directory = "https://acme-v02.api.letsencrypt.org/directory"
-  acme_email     = "admin@${data.terraform_remote_state.platform.outputs.platform.domain}"
+  acme_email     = "admin@${local.platform.domain}"
 
   sizes = {
     "click-router"         = { cpu = 1024, memory = 2048, count_min = 3, count_max = 20 }
@@ -60,4 +62,8 @@ module "services" {
     "click-tracker"        = { cpu = 1024, memory = 2048 }
     "click-aggregator"     = { cpu = 1024, memory = 2048 }
   }
+}
+
+output "task_definitions" {
+  value = module.services.task_definitions
 }

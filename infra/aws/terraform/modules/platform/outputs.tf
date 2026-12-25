@@ -1,12 +1,17 @@
 # What modules/services needs, and what operators look up.
 
-output "platform" {
-  description = "Input of modules/services."
-  value = {
+locals {
+  for_releases = {
     environment = var.environment
     region      = local.region
     domain      = var.domain
+    publish_dns = var.publish_dns
     allow_exec  = var.allow_exec
+
+    cluster_arn = aws_ecs_cluster.this.arn
+    namespaces  = { for name, namespace in aws_service_discovery_private_dns_namespace.this : name => namespace.id }
+    db_setup    = local.db_setup
+    sites       = { for name, site in module.site : name => { bucket = site.bucket, distribution = site.distribution_id } }
 
     front_vpc_id            = module.front.vpc_id
     front_private_subnets   = module.front.private_subnet_ids
@@ -53,6 +58,11 @@ output "platform" {
 
     acme_account = { file_system_id = aws_efs_file_system.acme_account.id, access_point_id = aws_efs_access_point.acme_account.id }
   }
+}
+
+output "platform" {
+  description = "Input of modules/services."
+  value       = local.for_releases
 }
 
 output "router_addresses" {

@@ -82,6 +82,12 @@ variable "billing_enabled" {
   default     = false
 }
 
+variable "github_subject" {
+  description = "How GitHub names the repository that may release here: `sub_claim_prefix` of `gh api repos/<owner>/<repository>/actions/oidc/customization/sub`. Empty for none."
+  type        = string
+  default     = ""
+}
+
 variable "allow_exec" {
   description = "Allow opening a shell in tasks, for checks in dev."
   type        = bool

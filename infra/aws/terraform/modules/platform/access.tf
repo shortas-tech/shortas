@@ -60,6 +60,7 @@ locals {
     ]
     "billing-sync"  = []
     "safe-browsing" = []
+    "db-setup"      = []
   }
 
   # RabbitMQ brokers have one endpoint name for all their nodes.
@@ -158,5 +159,6 @@ module "identity" {
   secret_arns = concat(
     [for service, secret in aws_secretsmanager_secret.service : secret.arn if service == each.key],
     [for name, secret in local.external_secrets : aws_secretsmanager_secret.external[name].arn if contains(secret.used_by, each.key)],
+    each.key == "db-setup" ? local.db_setup_secrets : [],
   )
 }

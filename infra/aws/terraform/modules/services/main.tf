@@ -213,32 +213,13 @@ locals {
   running = { for name, service in local.services : name => service if name != "billing-sync" || local.p.billing_enabled }
 }
 
-resource "aws_ecs_cluster" "this" {
-  name = "shortas-${local.p.environment}"
-  setting {
-    name  = "containerInsights"
-    value = "enabled"
-  }
-}
-
-resource "aws_ecs_cluster_capacity_providers" "this" {
-  cluster_name       = aws_ecs_cluster.this.name
-  capacity_providers = ["FARGATE", "FARGATE_SPOT"]
-}
-
-resource "aws_service_discovery_private_dns_namespace" "this" {
-  for_each = { front = local.p.front_vpc_id, backend = local.p.backend_vpc_id }
-  name     = "${each.key}.internal"
-  vpc      = each.value
-}
-
 module "service" {
   for_each    = local.running
   source      = "../service"
   name        = each.key
   environment = local.p.environment
   region      = local.p.region
-  cluster_arn = aws_ecs_cluster.this.arn
+  cluster_arn = local.p.cluster_arn
   image       = "${local.p.repositories[each.key]}:${each.key == "safe-browsing" ? var.safe_browsing_tag : var.image_tag}"
   identity    = local.p.identities[each.key]
   external_secrets = [
@@ -265,13 +246,16 @@ module "service" {
   spot           = var.spot_workers && !contains(local.front, each.key)
   allow_exec     = local.p.allow_exec
   volume         = try(each.value.volume, null)
-  namespace      = try(each.value.discover, false) ? { id = aws_service_discovery_private_dns_namespace.this[contains(local.front, each.key) ? "front" : "backend"].id } : null
+  namespace      = try(each.value.discover, false) ? { id = local.p.namespaces[contains(local.front, each.key) ? "front" : "backend"] } : null
   target_groups = merge(
     try(each.value.targets, {}),
     { for name, arn in local.p.internal_api_target_groups : tostring(local.services[name].ports[0]) => arn if name == each.key },
   )
+}
 
-  depends_on = [aws_ecs_cluster_capacity_providers.this]
+output "task_definitions" {
+  description = "What each service must run after a release."
+  value       = { for name, service in module.service : name => service.task_definition }
 }
 
 output "variables" {

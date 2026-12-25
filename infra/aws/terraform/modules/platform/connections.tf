@@ -64,6 +64,10 @@ locals {
     "click-aggregator-api > clickhouse:8123"  = 8123
     "conversion-attributor > clickhouse:8123" = 8123
     "cert-bot > acme-account:2049"            = 2049
+
+    # Preparing the databases during a release
+    "db-setup > database:5432"   = 5432
+    "db-setup > clickhouse:8123" = 8123
   }
 
   # To the internet, through NAT.
@@ -88,7 +92,7 @@ locals {
   backend_services = [
     "click-router-api", "click-tracker", "click-aggregator", "click-aggregator-api", "conversion-attributor",
     "cert-bot", "domain-verifier", "route-verifier", "route-icon-worker", "notification-worker", "billing-sync",
-    "safe-browsing",
+    "safe-browsing", "db-setup",
   ]
   services = concat(local.front_services, local.backend_services)
 

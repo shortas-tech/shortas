@@ -27,7 +27,7 @@ mock_provider "aws" {
     defaults = { arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:x" }
   }
   mock_resource "aws_ecr_repository" {
-    defaults = { repository_url = "123456789012.dkr.ecr.us-east-1.amazonaws.com/x" }
+    defaults = { repository_url = "123456789012.dkr.ecr.us-east-1.amazonaws.com/x", arn = "arn:aws:ecr:us-east-1:123456789012:repository/shortas/test/notification-worker" }
   }
   mock_resource "aws_efs_file_system" {
     defaults = { id = "fs-1", arn = "arn:aws:elasticfilesystem:us-east-1:123456789012:file-system/fs-1" }
@@ -88,7 +88,7 @@ mock_provider "aws" {
     defaults = { dkim_signing_attributes = { tokens = ["a", "b", "c"] } }
   }
   mock_resource "aws_iam_role" {
-    defaults = { arn = "arn:aws:iam::123456789012:role/mock" }
+    defaults = { arn = "arn:aws:iam::123456789012:role/shortas-test-conversion-attributor-start" }
   }
   mock_resource "aws_lb" {
     defaults = { arn = "arn:aws:elasticloadbalancing:us-east-1:123456789012:loadbalancer/net/x/1" }
@@ -117,6 +117,9 @@ mock_provider "aws" {
   mock_resource "aws_ecs_task_definition" {
     defaults = { arn = "arn:aws:ecs:us-east-1:123456789012:task-definition/t:1" }
   }
+  mock_resource "aws_service_discovery_private_dns_namespace" {
+    defaults = { id = "ns-1", arn = "arn:aws:servicediscovery:us-east-1:123456789012:namespace/ns-1" }
+  }
   mock_resource "aws_service_discovery_service" {
     defaults = { arn = "arn:aws:servicediscovery:us-east-1:123456789012:service/s" }
   }
@@ -124,6 +127,9 @@ mock_provider "aws" {
 
 mock_provider "random" {
   override_during = plan
+  mock_resource "random_password" {
+    defaults = { result = "generated-password" }
+  }
 }
 
 variables {
@@ -264,7 +270,7 @@ run "access" {
   }
 
   assert {
-    condition     = toset(keys(module.identity)) == toset(concat(local.front_services, local.backend_services)) && length(module.identity) == 15
+    condition     = toset(keys(module.identity)) == toset(concat(local.front_services, local.backend_services)) && length(module.identity) == 16
     error_message = "Every service needs its own identity."
   }
 
@@ -283,6 +289,70 @@ run "access" {
   assert {
     condition     = alltrue([for group in aws_lb_target_group.router : group.preserve_client_ip == "true" && group.health_check[0].port == "9092" && group.health_check[0].path == "/health"])
     error_message = "Click Router needs visitors' addresses, and its health is on the metrics port."
+  }
+}
+
+run "releases" {
+  command = plan
+  variables {
+    github_subject = "repo:owner@1/name@2"
+  }
+
+  assert {
+    condition = { for role, resource in aws_iam_role.github : role => jsondecode(resource.assume_role_policy).Statement[0].Condition.StringEquals } == {
+      plan    = { "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com", "token.actions.githubusercontent.com:sub" = "repo:owner@1/name@2:environment:test-plan" }
+      release = { "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com", "token.actions.githubusercontent.com:sub" = "repo:owner@1/name@2:environment:test" }
+    }
+    error_message = "A role must be limited to one repository and one GitHub environment."
+  }
+
+  assert {
+    condition = alltrue([for action in flatten([for statement in jsondecode(local.github_policies["plan"]).Statement : statement.Action]) :
+      can(regex(":(Get|Describe|List)", action))
+    ])
+    error_message = "Planning may only look."
+  }
+
+  # The platform's state has every password.
+  assert {
+    condition = alltrue([for policy in values(local.github_policies) :
+      !strcontains(policy, "platform.tfstate") && !strcontains(policy, "secretsmanager") && !strcontains(policy, "arn:aws:s3:::${local.state_bucket}/*")
+    ])
+    error_message = "GitHub must not read the platform's state or secrets."
+  }
+
+  # Everything a release may change. None of it creates, changes or deletes a
+  # store, network, load balancer, key or user.
+  assert {
+    condition = toset([for action in flatten([for statement in jsondecode(local.github_policies["release"]).Statement : statement.Action if statement.Effect == "Allow"]) :
+      split(":", action)[0] if !can(regex(":(Get|Describe|List|Filter|Batch)", action))
+      ]) == toset(["application-autoscaling", "cloudfront", "cloudwatch", "ecr", "ecs", "iam", "s3", "servicediscovery"]) && (
+      toset([for action in flatten([for statement in jsondecode(local.github_policies["release"]).Statement : statement.Action]) : action if startswith(action, "iam:")]) == toset(["iam:PassRole", "iam:CreateServiceLinkedRole"])
+    )
+    error_message = "A release may change more than services, images and files."
+  }
+
+  assert {
+    condition     = alltrue([for policy in values(local.github_policies) : length(policy) < 10240])
+    error_message = "AWS accepts at most 10,240 characters."
+  }
+
+  assert {
+    condition     = strcontains(aws_iam_role_policy.db_setup_administrator.policy, "secret:admin") && !anytrue([for name, statements in local.policies : strcontains(jsonencode(statements), "secret")])
+    error_message = "Only the database setup may read the administrator's password."
+  }
+
+  assert {
+    condition     = random_password.clickhouse.result == "generated-password" && !strcontains(aws_s3_object.for_releases.content, "generated-password")
+    error_message = "What releases read must not contain passwords."
+  }
+}
+
+run "no_releases_from_github" {
+  command = plan
+  assert {
+    condition     = length(aws_iam_role.github) == 0
+    error_message = "Without a repository there must be no roles for it."
   }
 }
 

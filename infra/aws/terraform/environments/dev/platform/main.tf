@@ -51,6 +51,9 @@ module "platform" {
   email_from     = "no-reply@${var.domain}"
   publish_dns    = true
 
+  # "Release to AWS" in GitHub Actions. Starts by hand only.
+  github_subject = "repo:shortas-tech@367052129/shortas@1490158019"
+
   zones            = ["us-east-1a", "us-east-1b"]
   front_cidr       = "10.30.0.0/16"
   backend_cidr     = "10.40.0.0/16"

@@ -117,6 +117,9 @@ mock_provider "aws" {
   mock_resource "aws_ecs_task_definition" {
     defaults = { arn = "arn:aws:ecs:us-east-1:123456789012:task-definition/t:1" }
   }
+  mock_resource "aws_service_discovery_private_dns_namespace" {
+    defaults = { id = "ns-1" }
+  }
   mock_resource "aws_service_discovery_service" {
     defaults = { arn = "arn:aws:servicediscovery:us-east-1:123456789012:service/s" }
   }
@@ -208,7 +211,7 @@ run "services" {
   }
 
   assert {
-    condition     = toset(keys(aws_service_discovery_private_dns_namespace.this)) == toset(["front", "backend"]) && !contains(keys(local.settings["click-router"]), "APP__NETWORK__TRUSTED_PROXIES")
+    condition     = !contains(keys(local.settings["click-router"]), "APP__NETWORK__TRUSTED_PROXIES")
     error_message = "Click Router must not trust any proxy."
   }
 }
