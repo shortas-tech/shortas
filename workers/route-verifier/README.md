@@ -1,6 +1,6 @@
 # route-verifier
 
-Periodically checks route destinations against a local Google Safe Browsing mirror (`gglsbl-rest`) and blocks routes that point somewhere unsafe. See [Architecture → Background workers](../../docs/architecture/index.md#background-workers).
+Periodically checks route destinations against a local Google Safe Browsing mirror (`gglsbl-rest`) and blocks routes that point somewhere unsafe. See [Architecture → Background workers](../../docs/develop/architecture.md#background-workers).
 
 ## How it works
 
@@ -12,8 +12,6 @@ A check that can't be completed never counts as a pass:
 - **A lookup fails.** The route keeps its status and is checked again after `retry_interval_minutes`.
 
 To check one route now, call `POST /v1/routes/{id}/verify`. It returns 503 when the check can't be completed.
-
-The AWS setups in `infra/aws` don't run a Safe Browsing service, so there the worker logs the error above and checks nothing.
 
 The result of every completed check is published to the `route.status.changed` fanout exchange:
 

@@ -19,7 +19,7 @@ Terraform for running Shortas on AWS, in `us-east-1`. Services run on ECS Fargat
 
 Each environment has two VPCs. Click Router, `pages` and the Management API are in the **front**. Everything else is in the **backend**, which has no public entry.
 
-![Shortas on AWS: visitors and customers enter through load balancers and CloudFront, the front VPC reaches the backend VPC over seven PrivateLink ports, and clicks flow through Kinesis to ClickHouse](../../../docs/deployment/aws-architecture.svg)
+![Shortas on AWS: visitors and customers enter through load balancers and CloudFront, the front VPC reaches the backend VPC over seven PrivateLink ports, and clicks flow through Kinesis to ClickHouse](../../../docs/images/aws.svg)
 
 The numbers follow a click: the redirect (1), its way through Kinesis to ClickHouse (2 to 4), and the statistics in the dashboard (5).
 
@@ -178,7 +178,7 @@ Link domains below the environment's own domain, such as `go.dev.example.com`, a
 
 Point each link domain's A records at the `router_addresses` output of the platform. Customers' own domains use the same addresses. They stay the same until the environment is deleted.
 
-Administrators are members of the Cognito group `admin`: see [Admin panel](../../../docs/deployment/admin-panel.md#aws).
+Administrators are members of the Cognito group `admin`: see [Admin panel](../../../docs/operate/admin-panel.md#aws).
 
 ### 6. Alarms
 
@@ -316,7 +316,7 @@ What stays on purpose:
 
 ## Operate
 
-**When an alarm goes off,** see the [runbook](../../../docs/deployment/aws-runbook.md). The CloudWatch dashboard `shortas-<env>` shows everything on one page.
+**When an alarm goes off,** see the [runbook](../../../docs/operate/aws-runbook.md). The CloudWatch dashboard `shortas-<env>` shows everything on one page.
 
 ```bash
 aws logs tail /shortas/dev/click-router --follow
@@ -326,14 +326,14 @@ aws ecs execute-command --cluster shortas-dev --task <task> --container api --in
 ```
 
 - **Secrets:** Terraform's state contains generated passwords. Only operators should be able to read the state bucket.
-- **Settings:** [`docs/deployment/aws-settings.md`](../../../docs/deployment/aws-settings.md) lists every service's variables. A test compares them with `modules/services`.
+- **Settings:** [`docs/operate/aws-settings.md`](../../../docs/operate/aws-settings.md) lists every service's variables. A test compares them with `modules/services`.
 - **Logs** are kept for 14 days in `dev` and 90 in `prod`: `log_retention_days` in `environments/<env>/platform/main.tf`.
 - **Metrics:** each metric is billed, so services send only those listed in `modules/services/alarms.tf`, through a container named `metrics` beside them. Alarms are in the same file and in `modules/platform/monitoring.tf`. A new alarm needs an entry in the runbook: a test checks it.
 - **Copied images:** `safe-browsing` and `cloudwatch-agent` are fixed versions of public images. To update one, change its version and tag in `release.sh`, and the tag in `environments/<env>/services/main.tf`.
 - **Scaling:** in `prod`, Click Router, the Management API, Click Router API and Click Aggregator API add tasks when their average CPU use passes 60%, between the `count_min` and `count_max` in `environments/prod/services/main.tf`. The other services have a fixed number of tasks, and Click Tracker, Click Aggregator, Conversion Attributor and Cert Bot must never run more than one. PostgreSQL scales between its minimum and maximum size, and DynamoDB and `prod`'s Kinesis streams by themselves. Redis, the broker, OpenSearch and ClickHouse don't scale: change their size in `environments/<env>/platform/main.tf`. `dev` doesn't scale its services.
 - **Firewall:** managed rules only count matches at first, because links can look like attacks. After reviewing the counts, set `waf_blocks = true`. The rate limit always blocks.
 - **Protected resources:** Terraform refuses to delete Click Router's addresses, ClickHouse's data volume and the key for domains' TXT values. See [Delete an environment](#delete-an-environment).
-- **Backups:** the runbook says [how to restore](../../../docs/deployment/aws-runbook.md#restore-data) each of them.
+- **Backups:** the runbook says [how to restore](../../../docs/operate/aws-runbook.md#restore-data) each of them.
 
   | Data | Backup | Kept |
   |---|---|---|

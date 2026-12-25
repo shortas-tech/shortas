@@ -1,0 +1,299 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 984" width="860" height="984" role="img" aria-labelledby="diagram-title diagram-desc">
+  <title id="diagram-title">Shortas on Hetzner</title>
+  <desc id="diagram-desc">Operator deployment diagram of Shortas on Hetzner across four servers on one private network and Hetzner Object Storage outside the servers. From the Internet at the top, there are three ways in: Load balancer "click" for short links routes along the main cobalt path to Click Router on both app-node-1 and app-node-2; Load balancer "app" for dashboard, API, and landing page routes to Caddy on both app-node-1 and app-node-2; and DNS routes directly to Caddy on platform-node for sign-in and Grafana. Inside the private network, platform-node runs Caddy, Keycloak (sign-in), Prometheus, Loki, and Grafana. Both app-node-1 and app-node-2 run the same services: Click Router, Caddy, pages, Dashboard, admin panel, landing page, Click Router API, Click Aggregator API, Management API, Domain Verifier, Route Verifier, Route Icon Worker, Notification Worker, and Billing Sync. In addition, app-node-1 runs the group marked "only here" that must run only once: Click Tracker, Click Aggregator, Conversion Attributor, and Cert Bot. Both app nodes and platform-node connect over the private network to data-node (with a volume), which runs MongoDB, PostgreSQL (two: Shortas and Keycloak), ClickHouse, Redis, Elasticsearch, RabbitMQ, Fluvio, and Safe Browsing. Outside the servers, Hetzner Object Storage holds route images, notification templates, logs of Loki, ClickHouse's cold data and backups.</desc>
+
+  <defs>
+    <marker id="arrow-cobalt" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto">
+      <path d="M 0 1.2 L 9.5 5 L 0 8.8 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arrow-slate" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9.5" markerHeight="9.5" markerUnits="userSpaceOnUse" orient="auto">
+      <path d="M 0 1.2 L 9.5 5 L 0 8.8 z" fill="#475569"/>
+    </marker>
+  </defs>
+
+  <style>
+    text {
+      font-family: Inter, 'Helvetica Neue', Arial, sans-serif;
+    }
+    .title {
+      font-size: 22px;
+      font-weight: 700;
+      fill: #0f172a;
+    }
+    .section-head {
+      font-size: 16px;
+      font-weight: 700;
+      fill: #475569;
+      letter-spacing: 0.04em;
+    }
+    .badge-head {
+      font-size: 16px;
+      font-weight: 700;
+      fill: #ffffff;
+    }
+    .panel-title {
+      font-size: 16px;
+      font-weight: 700;
+      fill: #0f172a;
+    }
+    .item-bold {
+      font-size: 14px;
+      font-weight: 700;
+      fill: #0f172a;
+    }
+    .item {
+      font-size: 14px;
+      font-weight: 400;
+      fill: #0f172a;
+    }
+    .muted {
+      font-size: 14px;
+      font-weight: 400;
+      fill: #475569;
+    }
+    .amber-label {
+      font-size: 14px;
+      font-weight: 700;
+      fill: #b45309;
+    }
+    .legend-text {
+      font-size: 14px;
+      font-weight: 400;
+      fill: #0f172a;
+    }
+  </style>
+
+  <!-- Opaque white background over the whole viewBox -->
+  <rect x="0" y="0" width="860" height="984" fill="#ffffff"/>
+
+  <!-- ===================================================================== -->
+  <!-- HEADER + INLINE LEGEND                                                -->
+  <!-- ===================================================================== -->
+  <g id="header">
+    <!-- Shortas icon geometry copied inline from context/shortas-icon.svg -->
+    <g transform="translate(24, 20)">
+      <rect width="32" height="32" rx="7" fill="#0f172a"/>
+      <path d="M18.5 13.2c-.8-1.2-2.1-1.8-3.6-1.8-2 0-3.5 1-3.5 2.6 0 3.6 7.3 2 7.3 5.9 0 1.7-1.6 2.8-3.8 2.8-1.7 0-3.1-.7-3.8-1.9" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="23" cy="21.5" r="2.6" fill="#f59e0b"/>
+    </g>
+    <text x="68" y="44" class="title">Shortas on Hetzner</text>
+
+    <!-- Compact legend -->
+    <g id="legend">
+      <line x1="372" y1="38" x2="404" y2="38" stroke="#2563eb" stroke-width="2.5" marker-end="url(#arrow-cobalt)"/>
+      <text x="412" y="43" class="legend-text">Short links</text>
+
+      <line x1="520" y1="38" x2="552" y2="38" stroke="#475569" stroke-width="1.75" marker-end="url(#arrow-slate)"/>
+      <text x="560" y="43" class="legend-text">Other connections</text>
+
+      <circle cx="724" cy="38" r="4.5" fill="#f59e0b"/>
+      <text x="736" y="43" class="amber-label">only here</text>
+    </g>
+
+    <line x1="24" y1="64" x2="836" y2="64" stroke="#0f172a" stroke-width="2"/>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- INTERNET (THREE WAYS IN)                                              -->
+  <!-- ===================================================================== -->
+  <g id="internet">
+    <text x="24" y="90" class="section-head">INTERNET</text>
+
+    <!-- DNS directly -> Caddy on platform-node -->
+    <rect x="40" y="122" width="204" height="82" rx="4" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <text x="54" y="146" class="panel-title">DNS</text>
+    <text x="54" y="168" class="muted">directly</text>
+    <text x="54" y="188" class="muted">sign-in, Grafana</text>
+
+    <!-- Load balancer "click" (short links) -->
+    <rect x="390" y="96" width="300" height="50" rx="4" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+    <rect x="390" y="96" width="4" height="50" rx="2" fill="#2563eb"/>
+    <text x="408" y="118" class="panel-title">Load balancer "click"</text>
+    <text x="408" y="138" class="muted">short links</text>
+
+    <!-- Load balancer "app" (dashboard, API, landing page) -->
+    <rect x="390" y="154" width="300" height="50" rx="4" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <text x="408" y="176" class="panel-title">Load balancer "app"</text>
+    <text x="408" y="196" class="muted">dashboard, API, landing page</text>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- PRIVATE NETWORK (FOUR SERVERS)                                        -->
+  <!-- ===================================================================== -->
+  <g id="private-network">
+    <rect x="24" y="228" width="812" height="640" rx="4" fill="#f8fafc" stroke="#0f172a" stroke-width="2"/>
+    <rect x="24" y="228" width="168" height="32" rx="4" fill="#0f172a"/>
+    <text x="38" y="250" class="badge-head">Private network</text>
+
+    <!-- PLATFORM NODE -->
+    <g id="platform-node">
+      <rect x="40" y="274" width="204" height="206" rx="4" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+      <line x1="40" y1="274" x2="244" y2="274" stroke="#0f172a" stroke-width="2"/>
+      <text x="54" y="300" class="panel-title">platform-node</text>
+
+      <!-- Caddy entry box -->
+      <rect x="52" y="314" width="180" height="34" rx="3" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.4"/>
+      <text x="64" y="336" class="item-bold">Caddy</text>
+
+      <line x1="52" y1="360" x2="232" y2="360" stroke="#e2e8f0" stroke-width="1"/>
+      <text x="54" y="382" class="item">Keycloak <tspan class="muted">(sign-in)</tspan></text>
+
+      <line x1="52" y1="396" x2="232" y2="396" stroke="#e2e8f0" stroke-width="1"/>
+      <text x="54" y="418" class="item">Prometheus</text>
+      <text x="54" y="440" class="item">Loki</text>
+      <text x="54" y="462" class="item">Grafana</text>
+    </g>
+
+    <!-- APP NODE 1 -->
+    <g id="app-node-1">
+      <rect x="260" y="274" width="272" height="444" rx="4" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+      <line x1="260" y1="274" x2="532" y2="274" stroke="#0f172a" stroke-width="2"/>
+      <text x="396" y="300" class="panel-title" text-anchor="middle">app-node-1</text>
+
+      <!-- Entry services -->
+      <rect x="272" y="314" width="128" height="34" rx="3" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+      <text x="336" y="336" class="item-bold" text-anchor="middle">Click Router</text>
+
+      <rect x="412" y="314" width="108" height="34" rx="3" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.4"/>
+      <text x="466" y="336" class="item-bold" text-anchor="middle">Caddy</text>
+
+      <!-- Pages and web -->
+      <text x="274" y="370" class="item">pages</text>
+      <text x="274" y="390" class="item">Dashboard, admin panel,</text>
+      <text x="274" y="407" class="item">landing page</text>
+
+      <line x1="272" y1="419" x2="520" y2="419" stroke="#e2e8f0" stroke-width="1"/>
+
+      <!-- APIs -->
+      <text x="274" y="437" class="item">Click Router API</text>
+      <text x="274" y="457" class="item">Click Aggregator API</text>
+      <text x="274" y="477" class="item">Management API</text>
+
+      <line x1="272" y1="489" x2="520" y2="489" stroke="#e2e8f0" stroke-width="1"/>
+
+      <!-- Workers and verifiers -->
+      <text x="274" y="507" class="item">Domain Verifier</text>
+      <text x="274" y="527" class="item">Route Verifier</text>
+      <text x="274" y="547" class="item">Route Icon Worker</text>
+      <text x="274" y="567" class="item">Notification Worker</text>
+      <text x="274" y="587" class="item">Billing Sync</text>
+
+      <!-- Only-once group highlighted with small amber mark -->
+      <rect x="272" y="600" width="248" height="108" rx="3" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+      <rect x="272" y="600" width="3" height="108" rx="1.5" fill="#f59e0b"/>
+      <circle cx="288" cy="617" r="4" fill="#f59e0b"/>
+      <text x="299" y="622" class="amber-label">only here</text>
+
+      <text x="284" y="642" class="item">Click Tracker</text>
+      <text x="284" y="661" class="item">Click Aggregator</text>
+      <text x="284" y="680" class="item">Conversion Attributor</text>
+      <text x="284" y="699" class="item">Cert Bot</text>
+    </g>
+
+    <!-- APP NODE 2 -->
+    <g id="app-node-2">
+      <rect x="548" y="274" width="272" height="328" rx="4" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+      <line x1="548" y1="274" x2="820" y2="274" stroke="#0f172a" stroke-width="2"/>
+      <text x="684" y="300" class="panel-title" text-anchor="middle">app-node-2</text>
+
+      <!-- Entry services -->
+      <rect x="560" y="314" width="108" height="34" rx="3" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.4"/>
+      <text x="614" y="336" class="item-bold" text-anchor="middle">Caddy</text>
+
+      <rect x="680" y="314" width="128" height="34" rx="3" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+      <text x="744" y="336" class="item-bold" text-anchor="middle">Click Router</text>
+
+      <!-- Pages and web -->
+      <text x="562" y="370" class="item">pages</text>
+      <text x="562" y="390" class="item">Dashboard, admin panel,</text>
+      <text x="562" y="407" class="item">landing page</text>
+
+      <line x1="560" y1="419" x2="808" y2="419" stroke="#e2e8f0" stroke-width="1"/>
+
+      <!-- APIs -->
+      <text x="562" y="437" class="item">Click Router API</text>
+      <text x="562" y="457" class="item">Click Aggregator API</text>
+      <text x="562" y="477" class="item">Management API</text>
+
+      <line x1="560" y1="489" x2="808" y2="489" stroke="#e2e8f0" stroke-width="1"/>
+
+      <!-- Workers and verifiers -->
+      <text x="562" y="507" class="item">Domain Verifier</text>
+      <text x="562" y="527" class="item">Route Verifier</text>
+      <text x="562" y="547" class="item">Route Icon Worker</text>
+      <text x="562" y="567" class="item">Notification Worker</text>
+      <text x="562" y="587" class="item">Billing Sync</text>
+    </g>
+
+    <!-- DATA NODE (WITH A VOLUME) -->
+    <g id="data-node">
+      <rect x="40" y="750" width="780" height="104" rx="4" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+      <line x1="40" y1="750" x2="820" y2="750" stroke="#0f172a" stroke-width="2"/>
+      <text x="54" y="776" class="panel-title">data-node</text>
+      <text x="148" y="776" class="muted">with a volume</text>
+
+      <line x1="54" y1="788" x2="806" y2="788" stroke="#e2e8f0" stroke-width="1"/>
+
+      <!-- Column 1 -->
+      <text x="54" y="812" class="item">MongoDB</text>
+      <text x="54" y="838" class="item">Elasticsearch</text>
+
+      <line x1="188" y1="796" x2="188" y2="844" stroke="#e2e8f0" stroke-width="1"/>
+
+      <!-- Column 2 -->
+      <text x="200" y="812" class="item">PostgreSQL <tspan class="muted">(two: Shortas and Keycloak)</tspan></text>
+      <text x="200" y="838" class="item">RabbitMQ</text>
+
+      <line x1="552" y1="796" x2="552" y2="844" stroke="#e2e8f0" stroke-width="1"/>
+
+      <!-- Column 3 -->
+      <text x="564" y="812" class="item">ClickHouse</text>
+      <text x="564" y="838" class="item">Fluvio</text>
+
+      <line x1="678" y1="796" x2="678" y2="844" stroke="#e2e8f0" stroke-width="1"/>
+
+      <!-- Column 4 -->
+      <text x="690" y="812" class="item">Redis</text>
+      <text x="690" y="838" class="item">Safe Browsing</text>
+    </g>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- OUTSIDE THE SERVERS: HETZNER OBJECT STORAGE                           -->
+  <!-- ===================================================================== -->
+  <g id="object-storage">
+    <rect x="24" y="900" width="812" height="66" rx="4" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+    <line x1="24" y1="900" x2="836" y2="900" stroke="#0f172a" stroke-width="2"/>
+    <text x="40" y="926" class="panel-title">Hetzner Object Storage</text>
+    <text x="820" y="926" class="muted" text-anchor="end">outside the servers</text>
+    <text x="40" y="950" class="muted">route images, notification templates, logs of Loki, ClickHouse's cold data and backups</text>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- ARROWS (ZERO CROSSINGS)                                               -->
+  <!-- ===================================================================== -->
+  <g id="arrows" fill="none">
+    <!-- Main path: Load balancer "click" -> Click Router on both app nodes -->
+    <path d="M 390 121 L 324 121 L 324 314" stroke="#2563eb" stroke-width="2.5" marker-end="url(#arrow-cobalt)"/>
+    <path d="M 690 121 L 756 121 L 756 314" stroke="#2563eb" stroke-width="2.5" marker-end="url(#arrow-cobalt)"/>
+
+    <!-- Load balancer "app" -> Caddy on both app nodes -->
+    <path d="M 468 204 L 468 314" stroke="#475569" stroke-width="1.75" marker-end="url(#arrow-slate)"/>
+    <path d="M 612 204 L 612 314" stroke="#475569" stroke-width="1.75" marker-end="url(#arrow-slate)"/>
+
+    <!-- DNS directly -> Caddy on platform-node -->
+    <path d="M 216 204 L 216 314" stroke="#475569" stroke-width="1.75" marker-end="url(#arrow-slate)"/>
+
+    <!-- App nodes and platform-node -> data-node over the private network -->
+    <path d="M 142 480 L 142 750" stroke="#475569" stroke-width="1.75" marker-end="url(#arrow-slate)"/>
+    <path d="M 396 718 L 396 750" stroke="#475569" stroke-width="1.75" marker-end="url(#arrow-slate)"/>
+    <path d="M 684 602 L 684 750" stroke="#475569" stroke-width="1.75" marker-end="url(#arrow-slate)"/>
+
+    <!-- Servers on private network -> Hetzner Object Storage -->
+    <path d="M 430 868 L 430 900" stroke="#475569" stroke-width="1.75" marker-end="url(#arrow-slate)"/>
+  </g>
+
+  <g id="arrow-labels">
+    <text x="696" y="680" class="muted">private network</text>
+  </g>
+</svg>

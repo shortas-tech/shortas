@@ -340,7 +340,7 @@ services:
       - shortas-net
 
   # System administration, for users with the `admin` realm role. See
-  # docs/deployment/admin-panel.md.
+  # docs/operate/admin-panel.md.
   admin:
     image: ${IMAGE_REGISTRY}/admin:${IMAGE_TAG}
     container_name: shortas-admin

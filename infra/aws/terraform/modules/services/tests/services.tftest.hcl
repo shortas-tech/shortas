@@ -190,7 +190,7 @@ run "services" {
     platform = run.platform.platform
   }
 
-  # docs/deployment/aws-settings.md lists what each service refuses to start
+  # docs/operate/aws-settings.md lists what each service refuses to start
   # without.
   assert {
     condition = alltrue([for name, required in run.documented.required :
@@ -248,8 +248,8 @@ run "monitoring" {
   }
 
   assert {
-    condition     = alltrue([for entry in module.alarms.runbook_entries : strcontains(file("../../../../../docs/deployment/aws-runbook.md"), "\n## ${entry}\n")])
-    error_message = "An alarm has no entry in docs/deployment/aws-runbook.md."
+    condition     = alltrue([for entry in module.alarms.runbook_entries : strcontains(file("../../../../../docs/operate/aws-runbook.md"), "\n## ${entry}\n")])
+    error_message = "An alarm has no entry in docs/operate/aws-runbook.md."
   }
 
   assert {

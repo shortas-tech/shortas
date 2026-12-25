@@ -1,6 +1,6 @@
 # The ECS services. A release changes only this: the image tag.
 #
-# Settings are the ones in docs/deployment/aws-settings.md. Secret ones are in
+# Settings are the ones in docs/operate/aws-settings.md. Secret ones are in
 # each service's identity: see modules/platform/access.tf.
 
 variable "platform" {

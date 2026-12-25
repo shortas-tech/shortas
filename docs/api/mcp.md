@@ -1,8 +1,3 @@
----
-layout: professional-theme
-title: Use Shortas from AI assistants (MCP)
----
-
 # Use Shortas from AI assistants (MCP)
 
 Shortas has a remote [MCP](https://modelcontextprotocol.io) server, so AI assistants such as Claude, Cursor and VS Code can create, update, search and analyze your short links for you.

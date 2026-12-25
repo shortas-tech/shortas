@@ -1,7 +1,7 @@
-# The variables docs/deployment/aws-settings.md lists as required, by service.
+# The variables docs/operate/aws-settings.md lists as required, by service.
 
 locals {
-  text     = file("${path.module}/../../../../../../../docs/deployment/aws-settings.md")
+  text     = file("${path.module}/../../../../../../../docs/operate/aws-settings.md")
   names    = { "Management API" = "api" }
   sections = { for part in slice(split("\n## ", local.text), 1, length(split("\n## ", local.text))) : split("\n", part)[0] => part }
 }

@@ -1,0 +1,248 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 772" width="860" height="772" role="img" aria-labelledby="diagram-title diagram-desc">
+  <title id="diagram-title">How a notification is delivered</title>
+  <desc id="diagram-desc">Flow of a notification for Notification Worker developers. On the main path from top to bottom, the Management API publishes an event to the exchange notifications, which routes it to the queue notifications. Notification Worker takes the message from the queue, renders the templates, and delivers it in the dashboard and by email. When delivered, the message is done. If delivery fails, the message goes to the queue notifications.retry, waits there, and returns to the exchange notifications in a solid slate loop. If it is still failing after the last retry or is unreadable, Notification Worker puts it into the queue notifications.dead along a dashed slate path, where someone has to look at it.</desc>
+
+  <defs>
+    <!-- Cobalt arrowhead (main delivery path) -->
+    <marker id="arrow-cobalt" markerUnits="userSpaceOnUse" viewBox="0 0 10 10" refX="9.2" refY="5" markerWidth="12" markerHeight="12" orient="auto">
+      <path d="M 0 1.2 L 9.5 5 L 0 8.8 z" fill="#2563eb"/>
+    </marker>
+    <!-- Slate arrowhead (retry loop and dead queue path) -->
+    <marker id="arrow-slate" markerUnits="userSpaceOnUse" viewBox="0 0 10 10" refX="9.2" refY="5" markerWidth="10" markerHeight="10" orient="auto">
+      <path d="M 0 1.2 L 9.5 5 L 0 8.8 z" fill="#475569"/>
+    </marker>
+  </defs>
+
+  <style>
+    text {
+      font-family: Inter, 'Helvetica Neue', Arial, sans-serif;
+    }
+    .title {
+      font-size: 20px;
+      font-weight: 700;
+      fill: #0f172a;
+    }
+    .subtitle {
+      font-size: 14px;
+      font-weight: 400;
+      fill: #475569;
+    }
+    .section-head {
+      font-size: 16px;
+      font-weight: 700;
+      fill: #0f172a;
+      letter-spacing: 0.04em;
+    }
+    .box-title {
+      font-size: 16px;
+      font-weight: 700;
+      fill: #0f172a;
+    }
+    .box-body {
+      font-size: 14px;
+      font-weight: 400;
+      fill: #475569;
+    }
+    .kind-cobalt {
+      font-size: 14px;
+      font-weight: 700;
+      fill: #1d4ed8;
+    }
+    .kind-slate {
+      font-size: 14px;
+      font-weight: 700;
+      fill: #475569;
+    }
+    .mono-name {
+      font-family: 'JetBrains Mono', Menlo, Consolas, monospace;
+      font-size: 16px;
+      font-weight: 700;
+      fill: #0f172a;
+    }
+    .edge-label {
+      font-size: 14px;
+      font-weight: 400;
+      fill: #475569;
+    }
+    .edge-label-cobalt {
+      font-size: 14px;
+      font-weight: 700;
+      fill: #1d4ed8;
+    }
+    .edge-label-slate {
+      font-size: 14px;
+      font-weight: 700;
+      fill: #475569;
+    }
+    .legend-item {
+      font-size: 14px;
+      font-weight: 400;
+      fill: #0f172a;
+    }
+  </style>
+
+  <!-- Opaque white background -->
+  <rect x="0" y="0" width="860" height="772" fill="#ffffff"/>
+
+  <!-- ===================================================================== -->
+  <!-- HEADER                                                                -->
+  <!-- ===================================================================== -->
+  <g id="header">
+    <!-- Shortas icon geometry from context/shortas-icon.svg -->
+    <g transform="translate(24, 20)">
+      <rect width="32" height="32" rx="7" fill="#0f172a"/>
+      <path d="M18.5 13.2c-.8-1.2-2.1-1.8-3.6-1.8-2 0-3.5 1-3.5 2.6 0 3.6 7.3 2 7.3 5.9 0 1.7-1.6 2.8-3.8 2.8-1.7 0-3.1-.7-3.8-1.9" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="23" cy="21.5" r="2.6" fill="#f59e0b"/>
+    </g>
+    <text x="68" y="43" class="title">How a notification is delivered</text>
+    <text x="836" y="42" class="subtitle" text-anchor="end">Main path and retry loop</text>
+    <line x1="24" y1="68" x2="836" y2="68" stroke="#0f172a" stroke-width="2"/>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- TOP RIGHT: LEGEND                                                     -->
+  <!-- ===================================================================== -->
+  <g id="legend">
+    <rect x="500" y="92" width="336" height="128" rx="4" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+    <line x1="500" y1="92" x2="836" y2="92" stroke="#0f172a" stroke-width="2"/>
+    <text x="516" y="118" class="section-head">LEGEND</text>
+    <line x1="516" y1="128" x2="820" y2="128" stroke="#e2e8f0" stroke-width="1"/>
+
+    <!-- Row 1: Main path -->
+    <line x1="516" y1="149" x2="562" y2="149" stroke="#2563eb" stroke-width="2.5" marker-end="url(#arrow-cobalt)"/>
+    <text x="576" y="154" class="legend-item">Main path</text>
+
+    <!-- Row 2: Retry loop -->
+    <line x1="516" y1="176" x2="562" y2="176" stroke="#475569" stroke-width="1.75" marker-end="url(#arrow-slate)"/>
+    <text x="576" y="181" class="legend-item">Retry loop</text>
+
+    <!-- Row 3: Dead queue path -->
+    <line x1="516" y1="203" x2="562" y2="203" stroke="#475569" stroke-width="1.75" stroke-dasharray="6 4" marker-end="url(#arrow-slate)"/>
+    <text x="576" y="208" class="legend-item">After last retry or unreadable</text>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- MAIN PATH (TOP TO BOTTOM)                                             -->
+  <!-- ===================================================================== -->
+
+  <!-- Service: Management API -->
+  <g id="service-management-api">
+    <rect x="24" y="92" width="352" height="60" rx="4" fill="#ffffff" stroke="#0f172a" stroke-width="1.5"/>
+    <rect x="24" y="92" width="4" height="60" rx="2" fill="#2563eb"/>
+    <text x="44" y="128" class="box-title">Management API</text>
+  </g>
+
+  <!-- Exchange: notifications (beveled hexagon, distinct from services and queues) -->
+  <g id="exchange-notifications">
+    <polygon points="44,216 356,216 376,252 356,288 44,288 24,252" fill="#eff6ff" stroke="#2563eb" stroke-width="1.6"/>
+    <circle cx="60" cy="238" r="3.5" fill="#f59e0b"/>
+    <text x="72" y="243" class="kind-cobalt">exchange</text>
+    <text x="56" y="271" class="mono-name">notifications</text>
+  </g>
+
+  <!-- Queue: notifications (segmented slot container, distinct from services and exchange) -->
+  <g id="queue-notifications">
+    <rect x="24" y="344" width="352" height="72" rx="2" fill="#f8fafc"/>
+    <rect x="25" y="345" width="11" height="70" fill="#dbeafe"/>
+    <rect x="36" y="345" width="12" height="70" fill="#eff6ff"/>
+    <rect x="48" y="345" width="12" height="70" fill="#ffffff"/>
+    <line x1="36" y1="344" x2="36" y2="416" stroke="#93c5fd" stroke-width="1"/>
+    <line x1="48" y1="344" x2="48" y2="416" stroke="#93c5fd" stroke-width="1"/>
+    <line x1="60" y1="344" x2="60" y2="416" stroke="#2563eb" stroke-width="1.2"/>
+    <rect x="24" y="344" width="352" height="72" rx="2" fill="none" stroke="#2563eb" stroke-width="1.6"/>
+    <text x="76" y="370" class="kind-cobalt">queue</text>
+    <text x="76" y="398" class="mono-name">notifications</text>
+  </g>
+
+  <!-- Service: Notification Worker -->
+  <g id="service-notification-worker">
+    <rect x="24" y="472" width="352" height="104" rx="4" fill="#ffffff" stroke="#0f172a" stroke-width="1.5"/>
+    <rect x="24" y="472" width="4" height="104" rx="2" fill="#2563eb"/>
+    <text x="44" y="502" class="box-title">Notification Worker</text>
+    <line x1="44" y1="514" x2="358" y2="514" stroke="#e2e8f0" stroke-width="1"/>
+    <text x="44" y="538" class="box-body">renders templates</text>
+    <text x="44" y="560" class="box-body">delivers in dashboard and by email</text>
+  </g>
+
+  <!-- Terminal state: Message is done -->
+  <g id="outcome-done">
+    <rect x="24" y="664" width="352" height="64" rx="4" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.5"/>
+    <circle cx="56" cy="696" r="12" fill="#2563eb"/>
+    <path d="M50.5 696 L54.2 699.8 L61.8 692" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="80" y="702" class="box-title">Message is done</text>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- SECONDARY QUEUES: RETRY AND DEAD                                      -->
+  <!-- ===================================================================== -->
+
+  <!-- Queue: notifications.retry -->
+  <g id="queue-notifications-retry">
+    <rect x="500" y="472" width="336" height="96" rx="2" fill="#f8fafc"/>
+    <rect x="501" y="473" width="11" height="94" fill="#cbd5e1"/>
+    <rect x="512" y="473" width="12" height="94" fill="#e2e8f0"/>
+    <rect x="524" y="473" width="12" height="94" fill="#f1f5f9"/>
+    <line x1="512" y1="472" x2="512" y2="568" stroke="#94a3b8" stroke-width="1"/>
+    <line x1="524" y1="472" x2="524" y2="568" stroke="#94a3b8" stroke-width="1"/>
+    <line x1="536" y1="472" x2="536" y2="568" stroke="#475569" stroke-width="1.2"/>
+    <rect x="500" y="472" width="336" height="96" rx="2" fill="none" stroke="#475569" stroke-width="1.6"/>
+    <text x="550" y="498" class="kind-slate">queue</text>
+    <text x="550" y="525" class="mono-name">notifications.retry</text>
+    <text x="550" y="551" class="box-body">waits here</text>
+  </g>
+
+  <!-- Queue: notifications.dead -->
+  <g id="queue-notifications-dead">
+    <rect x="500" y="648" width="336" height="96" rx="2" fill="#f8fafc"/>
+    <rect x="501" y="649" width="11" height="94" fill="#e2e8f0"/>
+    <rect x="512" y="649" width="12" height="94" fill="#f1f5f9"/>
+    <rect x="524" y="649" width="12" height="94" fill="#ffffff"/>
+    <line x1="512" y1="648" x2="512" y2="744" stroke="#94a3b8" stroke-width="1"/>
+    <line x1="524" y1="648" x2="524" y2="744" stroke="#94a3b8" stroke-width="1"/>
+    <line x1="536" y1="648" x2="536" y2="744" stroke="#94a3b8" stroke-width="1"/>
+    <rect x="500" y="648" width="336" height="96" rx="2" fill="none" stroke="#475569" stroke-width="1.6" stroke-dasharray="6 4"/>
+    <text x="550" y="674" class="kind-slate">queue</text>
+    <text x="550" y="701" class="mono-name">notifications.dead</text>
+    <text x="550" y="727" class="box-body">someone has to look at it</text>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- ARROWS                                                                -->
+  <!-- ===================================================================== -->
+  <g id="arrows" fill="none">
+    <!-- Main path: Management API -> exchange notifications -->
+    <path d="M 200 152 L 200 216" stroke="#2563eb" stroke-width="2.5" marker-end="url(#arrow-cobalt)"/>
+
+    <!-- Main path: exchange notifications -> queue notifications -->
+    <path d="M 200 288 L 200 344" stroke="#2563eb" stroke-width="2.5" marker-end="url(#arrow-cobalt)"/>
+
+    <!-- Main path: queue notifications -> Notification Worker -->
+    <path d="M 200 416 L 200 472" stroke="#2563eb" stroke-width="2.5" marker-end="url(#arrow-cobalt)"/>
+
+    <!-- Main path: Notification Worker -> Message is done -->
+    <path d="M 200 576 L 200 664" stroke="#2563eb" stroke-width="2.5" marker-end="url(#arrow-cobalt)"/>
+
+    <!-- Retry path: Notification Worker -> queue notifications.retry -->
+    <path d="M 376 508 L 500 508" stroke="#475569" stroke-width="1.75" marker-end="url(#arrow-slate)"/>
+
+    <!-- Retry loop: queue notifications.retry -> exchange notifications -->
+    <path d="M 668 472 L 668 252 L 376 252" stroke="#475569" stroke-width="1.75" marker-end="url(#arrow-slate)"/>
+
+    <!-- Dead queue path: Notification Worker -> queue notifications.dead (slate, dashed) -->
+    <path d="M 376 556 L 412 556 L 412 696 L 500 696" stroke="#475569" stroke-width="1.75" stroke-dasharray="6 4" marker-end="url(#arrow-slate)"/>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- ARROW LABELS                                                          -->
+  <!-- ===================================================================== -->
+  <g id="arrow-labels">
+    <text x="214" y="189" class="edge-label">publishes event</text>
+    <text x="214" y="321" class="edge-label">routes</text>
+    <text x="214" y="449" class="edge-label">takes message</text>
+    <text x="214" y="625" class="edge-label-cobalt">Delivered</text>
+    <text x="438" y="496" class="edge-label-slate" text-anchor="middle">Failed</text>
+    <text x="522" y="274" class="edge-label" text-anchor="middle">returns to exchange</text>
+    <text x="426" y="604" class="edge-label">Still failing after the last retry,</text>
+    <text x="426" y="624" class="edge-label">or unreadable</text>
+  </g>
+</svg>

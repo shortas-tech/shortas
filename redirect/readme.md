@@ -1,6 +1,6 @@
 # redirect
 
-The Rust workspace for the click path. Background workers live in [`workers/`](../workers). See [Architecture](../docs/architecture/index.md) for how the services fit together.
+The Rust workspace for the click path. Background workers live in [`workers/`](../workers). See [Architecture](../docs/develop/architecture.md) for how the services fit together.
 
 | Crate | Role |
 |---|---|
@@ -10,6 +10,7 @@ The Rust workspace for the click path. Background workers live in [`workers/`](.
 | `click-aggregator` | Writes enriched events to ClickHouse |
 | `click-aggregator-api` | Internal analytics query API (ClickHouse) |
 | `conversion-attributor` | Stores conversion events and attributes them to clicks (ClickHouse); runs apart from `click-aggregator` |
+| `shortas-stream` | Library that reads and writes the event streams, Fluvio or Kinesis |
 | `shortas-common` | Types shared with `api` (a member of the root workspace) |
 
 `infra/pages/` is the nginx container for branded not-found and blocked pages. `monitoring/` holds the Prometheus, Grafana and Loki stack.
@@ -25,7 +26,7 @@ make clippy fmt
 make up               # start this directory's docker-compose.yml (click path + workers)
 ```
 
-`make up` starts only this workspace's services and their databases. For the full stack, use `infra/custom` (see [Getting Started](../docs/getting-started/index.md)).
+`make up` starts only this workspace's services and their databases. For the full stack, use `infra/custom` (see [Local setup](../docs/develop/setup.md)).
 
 ## Config
 

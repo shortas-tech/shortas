@@ -4,7 +4,7 @@ ARG DEBIAN_VERSION=trixie
 
 # The geolocation database, from our copy of OpenGeoIP's image. OpenGeoIP
 # deletes old versions, so a new one is copied first: see "Geolocation
-# databases" in docs/development.
+# databases" in docs/develop/contributing.md.
 ARG GEOIP_PREFIX=ghcr.io/shortas-tech/shortas/opengeoip-
 ARG GEOIP_VERSION=2026.12.23@sha256:722fd8b2617db251e038171f0b3206ab39066d9314c37369756f6233761907a8
 

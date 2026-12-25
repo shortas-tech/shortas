@@ -1,0 +1,284 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 772" width="860" height="772" role="img" aria-labelledby="diagram-title diagram-desc" font-family="Inter, 'Helvetica Neue', Arial, sans-serif">
+  <title id="diagram-title">Shortas at a glance</title>
+  <desc id="diagram-desc">High-level architecture of Shortas showing two halves that share two databases. On the left, the Click path: a Visitor opens a short link to Click Router, which reads links from MongoDB and immediately returns a redirect arrow back to the Visitor. Click Router sends raw clicks (event stream) to Click Tracker, which adds place, device, session and sends enriched clicks (event stream) to Click Aggregator, which writes to ClickHouse (clicks and statistics). On the right, the Management path: a User uses Dashboard, which calls Management API. Management API calls Click Router API to manage MongoDB (links), calls PostgreSQL (accounts, workspaces, domains), and calls Click Aggregator API, which reads from ClickHouse.</desc>
+
+  <defs>
+    <!-- Solid cobalt arrowhead (Click path, 2.5px stroke) -->
+    <marker id="arrow-cobalt" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9.5 5 L 0 8.8 z" fill="#2563eb"/>
+    </marker>
+    <!-- Solid slate arrowhead (Management path, 1.75px stroke) -->
+    <marker id="arrow-slate" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9.5" markerHeight="9.5" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9.5 5 L 0 8.8 z" fill="#475569"/>
+    </marker>
+  </defs>
+
+  <style>
+    text {
+      font-family: Inter, 'Helvetica Neue', Arial, sans-serif;
+    }
+    .title {
+      font-size: 22px;
+      font-weight: 700;
+      fill: #0f172a;
+    }
+    .subtitle {
+      font-size: 15px;
+      font-weight: 400;
+      fill: #475569;
+    }
+    .col-heading-cobalt {
+      font-size: 16px;
+      font-weight: 700;
+      fill: #1d4ed8;
+    }
+    .col-heading {
+      font-size: 16px;
+      font-weight: 700;
+      fill: #0f172a;
+    }
+    .box-title {
+      font-size: 16px;
+      font-weight: 700;
+      fill: #0f172a;
+    }
+    .box-body {
+      font-size: 14px;
+      font-weight: 400;
+      fill: #475569;
+    }
+    .edge-label {
+      font-size: 14px;
+      font-weight: 400;
+      fill: #475569;
+    }
+    .edge-label-cobalt {
+      font-size: 14px;
+      font-weight: 600;
+      fill: #1d4ed8;
+    }
+    .stream-name {
+      font-family: 'JetBrains Mono', Menlo, Consolas, monospace;
+      font-size: 14px;
+      font-weight: 600;
+      fill: #0f172a;
+    }
+    .legend-text {
+      font-size: 14px;
+      font-weight: 400;
+      fill: #0f172a;
+    }
+  </style>
+
+  <!-- Opaque white background over the whole viewBox -->
+  <rect x="0" y="0" width="860" height="772" fill="#ffffff"/>
+
+  <!-- ===================================================================== -->
+  <!-- HEADER                                                                -->
+  <!-- ===================================================================== -->
+  <g id="header">
+    <!-- Exact Shortas icon geometry from context/shortas-icon.svg -->
+    <g transform="translate(24, 20)">
+      <rect width="32" height="32" rx="7" fill="#0f172a"/>
+      <path d="M18.5 13.2c-.8-1.2-2.1-1.8-3.6-1.8-2 0-3.5 1-3.5 2.6 0 3.6 7.3 2 7.3 5.9 0 1.7-1.6 2.8-3.8 2.8-1.7 0-3.1-.7-3.8-1.9" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="23" cy="21.5" r="2.6" fill="#f59e0b"/>
+    </g>
+    <text x="68" y="43" class="title">Shortas at a glance</text>
+    <text x="836" y="43" class="subtitle" text-anchor="end">Two halves that share two databases</text>
+    <line x1="24" y1="66" x2="836" y2="66" stroke="#0f172a" stroke-width="2"/>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- LEFT COLUMN: CLICK PATH (MAIN PATH, COBALT)                           -->
+  <!-- ===================================================================== -->
+  <g id="click-path">
+    <rect x="24" y="84" width="238" height="594" rx="4" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+    <line x1="24" y1="84" x2="262" y2="84" stroke="#2563eb" stroke-width="2.5"/>
+    <text x="38" y="110" class="col-heading-cobalt">Click path</text>
+    <line x1="38" y1="120" x2="248" y2="120" stroke="#e2e8f0" stroke-width="1"/>
+
+    <!-- Visitor -->
+    <rect x="38" y="136" width="210" height="46" rx="4" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.5"/>
+    <rect x="38" y="136" width="4" height="46" rx="2" fill="#2563eb"/>
+    <text x="143" y="165" class="box-title" text-anchor="middle">Visitor</text>
+
+    <!-- Click Router -->
+    <rect x="38" y="286" width="210" height="56" rx="4" fill="#ffffff" stroke="#2563eb" stroke-width="1.5"/>
+    <rect x="38" y="286" width="4" height="56" rx="2" fill="#2563eb"/>
+    <text x="143" y="320" class="box-title" text-anchor="middle">Click Router</text>
+
+    <!-- Click Tracker -->
+    <rect x="38" y="420" width="210" height="82" rx="4" fill="#ffffff" stroke="#2563eb" stroke-width="1.5"/>
+    <rect x="38" y="420" width="4" height="82" rx="2" fill="#2563eb"/>
+    <text x="143" y="447" class="box-title" text-anchor="middle">Click Tracker</text>
+    <text x="143" y="469" class="box-body" text-anchor="middle">adds place,</text>
+    <text x="143" y="488" class="box-body" text-anchor="middle">device, session</text>
+
+    <!-- Click Aggregator -->
+    <rect x="38" y="584" width="210" height="56" rx="4" fill="#ffffff" stroke="#2563eb" stroke-width="1.5"/>
+    <rect x="38" y="584" width="4" height="56" rx="2" fill="#2563eb"/>
+    <text x="143" y="618" class="box-title" text-anchor="middle">Click Aggregator</text>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- CENTER: SHARED STORES (BOTH HALVES MEET ONLY HERE)                    -->
+  <!-- ===================================================================== -->
+  <g id="shared-stores">
+    <circle cx="354" cy="105" r="4" fill="#f59e0b"/>
+    <text x="366" y="110" class="col-heading">Shared stores</text>
+    <line x1="348" y1="120" x2="488" y2="120" stroke="#e2e8f0" stroke-width="1"/>
+
+    <!-- MongoDB (cylinder store) -->
+    <g id="store-mongodb">
+      <path d="M 338 286 L 338 342 A 80 10 0 0 0 498 342 L 498 286 Z" fill="#f8fafc" stroke="#475569" stroke-width="1.5"/>
+      <ellipse cx="418" cy="286" rx="80" ry="10" fill="#e2e8f0" stroke="#475569" stroke-width="1.5"/>
+      <text x="418" y="319" class="box-title" text-anchor="middle">MongoDB</text>
+      <text x="418" y="339" class="box-body" text-anchor="middle">links</text>
+    </g>
+
+    <!-- ClickHouse (cylinder store) -->
+    <g id="store-clickhouse">
+      <path d="M 338 576 L 338 648 A 80 10 0 0 0 498 648 L 498 576 Z" fill="#f8fafc" stroke="#475569" stroke-width="1.5"/>
+      <ellipse cx="418" cy="576" rx="80" ry="10" fill="#e2e8f0" stroke="#475569" stroke-width="1.5"/>
+      <text x="418" y="609" class="box-title" text-anchor="middle">ClickHouse</text>
+      <text x="418" y="629" class="box-body" text-anchor="middle">clicks and</text>
+      <text x="418" y="646" class="box-body" text-anchor="middle">statistics</text>
+    </g>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- RIGHT COLUMN: MANAGEMENT PATH (SLATE)                                 -->
+  <!-- ===================================================================== -->
+  <g id="management-path">
+    <rect x="572" y="84" width="264" height="594" rx="4" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+    <line x1="572" y1="84" x2="836" y2="84" stroke="#475569" stroke-width="2.5"/>
+    <text x="586" y="110" class="col-heading">Management path</text>
+    <line x1="586" y1="120" x2="822" y2="120" stroke="#e2e8f0" stroke-width="1"/>
+
+    <!-- User -->
+    <rect x="584" y="136" width="68" height="46" rx="4" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"/>
+    <text x="618" y="165" class="box-title" text-anchor="middle">User</text>
+
+    <!-- Dashboard -->
+    <rect x="682" y="136" width="114" height="46" rx="4" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <text x="739" y="165" class="box-title" text-anchor="middle">Dashboard</text>
+
+    <!-- Management API -->
+    <rect x="584" y="210" width="212" height="46" rx="4" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <text x="690" y="239" class="box-title" text-anchor="middle">Management API</text>
+
+    <!-- Click Router API -->
+    <rect x="584" y="286" width="212" height="56" rx="4" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <text x="690" y="320" class="box-title" text-anchor="middle">Click Router API</text>
+
+    <!-- PostgreSQL (cylinder store, used only by Management API) -->
+    <g id="store-postgresql">
+      <path d="M 584 422 L 584 494 A 106 10 0 0 0 796 494 L 796 422 Z" fill="#f8fafc" stroke="#475569" stroke-width="1.5"/>
+      <ellipse cx="690" cy="422" rx="106" ry="10" fill="#e2e8f0" stroke="#475569" stroke-width="1.5"/>
+      <text x="690" y="455" class="box-title" text-anchor="middle">PostgreSQL</text>
+      <text x="690" y="475" class="box-body" text-anchor="middle">accounts, workspaces,</text>
+      <text x="690" y="492" class="box-body" text-anchor="middle">domains</text>
+    </g>
+
+    <!-- Click Aggregator API -->
+    <rect x="584" y="584" width="212" height="56" rx="4" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <text x="690" y="618" class="box-title" text-anchor="middle">Click Aggregator API</text>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- ARROWS                                                                -->
+  <!-- ===================================================================== -->
+  <g id="arrows" fill="none">
+    <!-- CLICK PATH (COBALT, 2.5px, SOLID) -->
+    <!-- Visitor -> Click Router -->
+    <path d="M 114 182 L 114 286" stroke="#2563eb" stroke-width="2.5" marker-end="url(#arrow-cobalt)"/>
+
+    <!-- Click Router -> Visitor (redirect) -->
+    <path d="M 180 286 L 180 182" stroke="#2563eb" stroke-width="2.5" marker-end="url(#arrow-cobalt)"/>
+
+    <!-- Click Router -> MongoDB (reads links) -->
+    <path d="M 248 314 L 338 314" stroke="#2563eb" stroke-width="2.5" marker-end="url(#arrow-cobalt)"/>
+
+    <!-- Click Router -> Click Tracker (raw clicks) -->
+    <path d="M 72 342 L 72 420" stroke="#2563eb" stroke-width="2.5" marker-end="url(#arrow-cobalt)"/>
+
+    <!-- Click Tracker -> Click Aggregator (enriched clicks) -->
+    <path d="M 72 502 L 72 584" stroke="#2563eb" stroke-width="2.5" marker-end="url(#arrow-cobalt)"/>
+
+    <!-- Click Aggregator -> ClickHouse -->
+    <path d="M 248 612 L 338 612" stroke="#2563eb" stroke-width="2.5" marker-end="url(#arrow-cobalt)"/>
+
+    <!-- MANAGEMENT PATH (SLATE, 1.75px, SOLID) -->
+    <!-- User -> Dashboard -->
+    <path d="M 652 159 L 682 159" stroke="#475569" stroke-width="1.75" marker-end="url(#arrow-slate)"/>
+
+    <!-- Dashboard -> Management API -->
+    <path d="M 739 182 L 739 210" stroke="#475569" stroke-width="1.75" marker-end="url(#arrow-slate)"/>
+
+    <!-- Management API -> Click Router API -->
+    <path d="M 690 256 L 690 286" stroke="#475569" stroke-width="1.75" marker-end="url(#arrow-slate)"/>
+
+    <!-- Click Router API -> MongoDB -->
+    <path d="M 584 314 L 498 314" stroke="#475569" stroke-width="1.75" marker-end="url(#arrow-slate)"/>
+
+    <!-- Management API -> PostgreSQL -->
+    <path d="M 796 240 L 810 240 L 810 382 L 690 382 L 690 412" stroke="#475569" stroke-width="1.75" marker-end="url(#arrow-slate)"/>
+
+    <!-- Management API -> Click Aggregator API -->
+    <path d="M 796 226 L 824 226 L 824 554 L 690 554 L 690 584" stroke="#475569" stroke-width="1.75" marker-end="url(#arrow-slate)"/>
+
+    <!-- Click Aggregator API -> ClickHouse (reads) -->
+    <path d="M 584 612 L 498 612" stroke="#475569" stroke-width="1.75" marker-end="url(#arrow-slate)"/>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- EDGE LABELS                                                           -->
+  <!-- ===================================================================== -->
+  <g id="edge-labels">
+    <!-- Visitor -> Click Router -->
+    <text x="104" y="228" class="edge-label" text-anchor="end">opens a</text>
+    <text x="104" y="247" class="edge-label" text-anchor="end">short link</text>
+
+    <!-- Click Router -> Visitor -->
+    <text x="190" y="238" class="edge-label-cobalt">redirect</text>
+
+    <!-- Click Router -> MongoDB -->
+    <text x="300" y="286" class="edge-label-cobalt" text-anchor="middle">reads</text>
+    <text x="300" y="303" class="edge-label-cobalt" text-anchor="middle">links</text>
+
+    <!-- Click Router -> Click Tracker -->
+    <text x="84" y="376" class="stream-name">raw clicks</text>
+    <text x="84" y="395" class="edge-label">(event stream)</text>
+
+    <!-- Click Tracker -> Click Aggregator -->
+    <text x="84" y="538" class="stream-name">enriched clicks</text>
+    <text x="84" y="557" class="edge-label">(event stream)</text>
+
+    <!-- Click Aggregator API -> ClickHouse -->
+    <text x="535" y="601" class="edge-label" text-anchor="middle">reads</text>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- LEGEND                                                                -->
+  <!-- ===================================================================== -->
+  <g id="legend">
+    <rect x="24" y="702" width="812" height="46" rx="4" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+
+    <!-- Click path -->
+    <line x1="100" y1="725" x2="140" y2="725" stroke="#2563eb" stroke-width="2.5" marker-end="url(#arrow-cobalt)"/>
+    <text x="152" y="730" class="legend-text">Click path</text>
+
+    <!-- Management path -->
+    <line x1="286" y1="725" x2="326" y2="725" stroke="#475569" stroke-width="1.75" marker-end="url(#arrow-slate)"/>
+    <text x="338" y="730" class="legend-text">Management path</text>
+
+    <!-- Service -->
+    <rect x="524" y="714" width="28" height="22" rx="3" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <text x="564" y="730" class="legend-text">Service</text>
+
+    <!-- Store -->
+    <path d="M 680 718 L 680 732 A 14 4 0 0 0 708 732 L 708 718 Z" fill="#f8fafc" stroke="#475569" stroke-width="1.5"/>
+    <ellipse cx="694" cy="718" rx="14" ry="4" fill="#e2e8f0" stroke="#475569" stroke-width="1.5"/>
+    <text x="720" y="730" class="legend-text">Store</text>
+  </g>
+</svg>
