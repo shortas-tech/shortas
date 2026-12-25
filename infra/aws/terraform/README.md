@@ -117,7 +117,13 @@ Terraform generates all passwords itself. Only these values come from other prov
 | `shortas/<env>/external/safe-browsing` | `GSB_API_KEY`: an API key for Google's Safe Browsing API | always |
 | `shortas/<env>/external/polar` | `APP__BILLING__POLAR__ACCESS_TOKEN`, `APP__BILLING__POLAR__WEBHOOK_SECRET`, `APP__BILLING__POLAR__PRODUCTS__PRO` (the Pro product's ID) | for paid plans |
 
-Enter them in your terminal, with the variables from the start of this section set. `read -rs` waits for you to paste a value and press Enter. It shows nothing and keeps the value out of the shell's history.
+Enter them in your terminal. A new terminal needs the variables again:
+
+```bash
+export ENVIRONMENT=dev AWS_REGION=us-east-1      # or prod; and AWS_PROFILE, if you use one
+```
+
+`read -rs` waits for you to paste a value and press Enter. It shows nothing and keeps the value out of the shell's history. Run each `read` line by itself: if you paste a whole block, it takes the next line as the value.
 
 **Safe Browsing:**
 
@@ -140,11 +146,11 @@ printf '{"APP__BILLING__POLAR__ACCESS_TOKEN":"%s","APP__BILLING__POLAR__WEBHOOK_
 unset TOKEN WEBHOOK PRODUCT
 ```
 
-**Check** that the keys are there, without showing the values (needs `jq`):
+**Check** that the keys are there. This shows the length of each value, not the value (needs `jq`):
 
 ```bash
 aws secretsmanager get-secret-value --secret-id shortas/$ENVIRONMENT/external/safe-browsing \
-  --query SecretString --output text | jq keys
+  --query SecretString --output text | jq 'map_values(length)'
 ```
 
 An error that the secret can't be found means that no value was entered yet, or that `$ENVIRONMENT` or the region is wrong.
