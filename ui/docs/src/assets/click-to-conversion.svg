@@ -1,0 +1,127 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 746" width="400" height="746" role="img" aria-labelledby="diagram-title diagram-desc">
+  <title id="diagram-title">From click to conversion</title>
+  <desc id="diagram-desc">Four steps from a link click to a conversion, arranged top to bottom. First, on Shortas, a visitor clicks your short link and Shortas adds a click ID to the destination's address: ?shortas_cid=…. Second, on your site, your site opens and the script from Shortas remembers the click ID in a cookie of your site. Third, on your site, the visitor buys something and your site reports it, together with the click ID. Fourth, on Shortas, Shortas connects the purchase to the click and shows it under that link, with its revenue.</desc>
+
+  <defs>
+    <!-- Cobalt arrowhead (main path) -->
+    <marker id="arrow-cobalt" markerUnits="userSpaceOnUse" viewBox="0 0 10 10" refX="9.2" refY="5" markerWidth="12" markerHeight="12" orient="auto">
+      <path d="M 0 1.2 L 9.5 5 L 0 8.8 z" fill="#2563eb"/>
+    </marker>
+  </defs>
+
+  <style>
+    text {
+      font-family: Inter, 'Helvetica Neue', Arial, sans-serif;
+    }
+    .owner-shortas {
+      font-size: 14px;
+      font-weight: 700;
+      fill: #1d4ed8;
+    }
+    .owner-site {
+      font-size: 14px;
+      font-weight: 700;
+      fill: #475569;
+    }
+    .box-title {
+      font-size: 16px;
+      font-weight: 700;
+      fill: #0f172a;
+    }
+    .box-body {
+      font-size: 14px;
+      font-weight: 400;
+      fill: #475569;
+    }
+    .mono-code {
+      font-family: 'JetBrains Mono', Menlo, Consolas, monospace;
+      font-size: 14px;
+      font-weight: 400;
+      fill: #0f172a;
+    }
+    .edge-label {
+      font-size: 14px;
+      font-weight: 400;
+      fill: #475569;
+    }
+  </style>
+
+  <!-- Opaque white background -->
+  <rect x="0" y="0" width="400" height="746" fill="#ffffff"/>
+
+  <!-- ===================================================================== -->
+  <!-- STEP 1: SHORTAS                                                       -->
+  <!-- ===================================================================== -->
+  <g id="step-click">
+    <rect x="20" y="20" width="360" height="158" rx="4" fill="#ffffff" stroke="#0f172a" stroke-width="1.5"/>
+    <rect x="20" y="20" width="4" height="158" rx="2" fill="#2563eb"/>
+    <circle cx="42" cy="41" r="3.5" fill="#f59e0b"/>
+    <text x="54" y="46" class="owner-shortas">Shortas</text>
+    <text x="38" y="70" class="box-title">Visitor clicks your short link</text>
+    <line x1="38" y1="82" x2="362" y2="82" stroke="#e2e8f0" stroke-width="1"/>
+    <text x="38" y="104" class="box-body">Shortas adds a click ID to the</text>
+    <text x="38" y="124" class="box-body">destination's address:</text>
+    <rect x="38" y="134" width="156" height="28" rx="3" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+    <text x="116" y="153" class="mono-code" text-anchor="middle">?shortas_cid=…</text>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- STEP 2: YOUR SITE                                                     -->
+  <!-- ===================================================================== -->
+  <g id="step-site-opens">
+    <rect x="20" y="234" width="360" height="120" rx="4" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+    <rect x="20" y="234" width="4" height="120" rx="2" fill="#475569"/>
+    <text x="38" y="260" class="owner-site">Your site</text>
+    <text x="38" y="284" class="box-title">Your site opens</text>
+    <line x1="38" y1="296" x2="362" y2="296" stroke="#e2e8f0" stroke-width="1"/>
+    <text x="38" y="318" class="box-body">The script from Shortas remembers</text>
+    <text x="38" y="338" class="box-body">the click ID in a cookie of your site.</text>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- STEP 3: YOUR SITE                                                     -->
+  <!-- ===================================================================== -->
+  <g id="step-purchase">
+    <rect x="20" y="410" width="360" height="120" rx="4" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+    <rect x="20" y="410" width="4" height="120" rx="2" fill="#475569"/>
+    <text x="38" y="436" class="owner-site">Your site</text>
+    <text x="38" y="460" class="box-title">Visitor buys something</text>
+    <line x1="38" y1="472" x2="362" y2="472" stroke="#e2e8f0" stroke-width="1"/>
+    <text x="38" y="494" class="box-body">Your site reports it,</text>
+    <text x="38" y="514" class="box-body">together with the click ID.</text>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- STEP 4: SHORTAS                                                       -->
+  <!-- ===================================================================== -->
+  <g id="step-connected">
+    <rect x="20" y="586" width="360" height="140" rx="4" fill="#ffffff" stroke="#0f172a" stroke-width="1.5"/>
+    <rect x="20" y="586" width="4" height="140" rx="2" fill="#2563eb"/>
+    <circle cx="42" cy="607" r="3.5" fill="#f59e0b"/>
+    <text x="54" y="612" class="owner-shortas">Shortas</text>
+    <text x="38" y="636" class="box-title">Connected to the click</text>
+    <line x1="38" y1="648" x2="362" y2="648" stroke="#e2e8f0" stroke-width="1"/>
+    <text x="38" y="670" class="box-body">Shortas connects the purchase to</text>
+    <text x="38" y="690" class="box-body">the click, and shows it under</text>
+    <text x="38" y="710" class="box-body">that link, with its revenue.</text>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- MAIN PATH ARROWS                                                      -->
+  <!-- ===================================================================== -->
+  <g id="arrows" fill="none">
+    <path d="M 200 178 L 200 234" stroke="#2563eb" stroke-width="2.5" marker-end="url(#arrow-cobalt)"/>
+    <path d="M 200 354 L 200 410" stroke="#2563eb" stroke-width="2.5" marker-end="url(#arrow-cobalt)"/>
+    <path d="M 200 530 L 200 586" stroke="#2563eb" stroke-width="2.5" marker-end="url(#arrow-cobalt)"/>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- ARROW LABELS                                                          -->
+  <!-- ===================================================================== -->
+  <g id="arrow-labels">
+    <text x="214" y="211" class="edge-label">with click ID</text>
+    <text x="214" y="387" class="edge-label">click ID in cookie</text>
+    <text x="214" y="553" class="edge-label">reports purchase</text>
+    <text x="214" y="571" class="edge-label">with click ID</text>
+  </g>
+</svg>

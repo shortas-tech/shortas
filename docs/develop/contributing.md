@@ -25,6 +25,7 @@ Start the local stack first: see [Local setup](setup.md).
 | `workers/route-icon-worker` | Fetches icons of destinations | root |
 | `workers/route-verifier` | Checks links with Safe Browsing | root |
 | `ui/dashboard`, `ui/admin`, `ui/landing` | Web apps: dashboard, admin panel, landing page | npm |
+| `ui/docs` | [Customer guide](../../ui/docs/README.md), released with the product | npm, Node 22 |
 | `ui/brand` | The logo and the icons made from it | |
 | `infra` | Local stack (`custom`), Hetzner and AWS | |
 | `docs` | [Documentation](../README.md) | |

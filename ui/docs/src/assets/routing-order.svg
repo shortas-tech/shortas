@@ -1,0 +1,162 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 604" width="400" height="604" role="img" aria-labelledby="diagram-title diagram-desc">
+  <title id="diagram-title">Which destination a visitor gets</title>
+  <desc id="diagram-desc">Example of a link with two conditions showing which destination a visitor gets. A click arrives and checks Condition 1: Country is Germany? If Yes, the visitor goes to destination example.com/de. If No, it moves to Condition 2: System is iOS? If Yes, the visitor goes to destination example.com/app. If No, no condition matched, and the visitor goes to the link's own destination, example.com. The first condition that matches decides.</desc>
+
+  <defs>
+    <!-- Cobalt arrowhead (main path: entry and condition matches) -->
+    <marker id="arrow-cobalt" markerUnits="userSpaceOnUse" viewBox="0 0 10 10" refX="9.2" refY="5" markerWidth="12" markerHeight="12" orient="auto">
+      <path d="M 0 1.2 L 9.5 5 L 0 8.8 z" fill="#2563eb"/>
+    </marker>
+    <!-- Slate arrowhead (other paths: no match, move to next) -->
+    <marker id="arrow-slate" markerUnits="userSpaceOnUse" viewBox="0 0 10 10" refX="9.2" refY="5" markerWidth="10" markerHeight="10" orient="auto">
+      <path d="M 0 1.2 L 9.5 5 L 0 8.8 z" fill="#475569"/>
+    </marker>
+  </defs>
+
+  <style>
+    text {
+      font-family: Inter, 'Helvetica Neue', Arial, sans-serif;
+    }
+    .box-title {
+      font-size: 16px;
+      font-weight: 700;
+      fill: #0f172a;
+    }
+    .box-body {
+      font-size: 14px;
+      font-weight: 400;
+      fill: #475569;
+    }
+    .kind-cobalt {
+      font-size: 14px;
+      font-weight: 700;
+      fill: #1d4ed8;
+    }
+    .badge-text {
+      font-size: 14px;
+      font-weight: 700;
+      fill: #475569;
+    }
+    .mono-address {
+      font-family: 'JetBrains Mono', Menlo, Consolas, monospace;
+      font-size: 14px;
+      font-weight: 700;
+      fill: #0f172a;
+    }
+    .edge-label-cobalt {
+      font-size: 14px;
+      font-weight: 700;
+      fill: #1d4ed8;
+    }
+    .edge-label-slate {
+      font-size: 14px;
+      font-weight: 700;
+      fill: #475569;
+    }
+    .note-text {
+      font-size: 14px;
+      font-weight: 400;
+      fill: #0f172a;
+    }
+  </style>
+
+  <!-- Opaque white background -->
+  <rect x="0" y="0" width="400" height="604" fill="#ffffff"/>
+
+  <!-- ===================================================================== -->
+  <!-- TOP ROW: START AND EXAMPLE LABEL                                      -->
+  <!-- ===================================================================== -->
+  <g id="click-arrives">
+    <rect x="14" y="20" width="190" height="50" rx="4" fill="#ffffff" stroke="#0f172a" stroke-width="1.5"/>
+    <rect x="14" y="20" width="4" height="50" rx="2" fill="#2563eb"/>
+    <text x="32" y="51" class="box-title">A click arrives</text>
+  </g>
+
+  <g id="example-label">
+    <rect x="276" y="29" width="110" height="32" rx="4" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.25"/>
+    <circle cx="291" cy="45" r="3.5" fill="#f59e0b"/>
+    <text x="303" y="50" class="badge-text">Example</text>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- RULE 1 AND DESTINATION                                                -->
+  <!-- ===================================================================== -->
+  <g id="condition-1">
+    <rect x="14" y="122" width="152" height="104" rx="4" fill="#ffffff" stroke="#0f172a" stroke-width="1.5"/>
+    <text x="28" y="150" class="box-title">Condition 1</text>
+    <line x1="28" y1="161" x2="152" y2="161" stroke="#e2e8f0" stroke-width="1"/>
+    <text x="28" y="185" class="box-body">Country is</text>
+    <text x="28" y="207" class="box-body">Germany?</text>
+  </g>
+
+  <g id="destination-de">
+    <rect x="210" y="136" width="176" height="76" rx="4" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+    <text x="222" y="164" class="kind-cobalt">Destination</text>
+    <text x="222" y="192" class="mono-address">example.com/de</text>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- RULE 2 AND DESTINATION                                                -->
+  <!-- ===================================================================== -->
+  <g id="condition-2">
+    <rect x="14" y="282" width="152" height="84" rx="4" fill="#ffffff" stroke="#0f172a" stroke-width="1.5"/>
+    <text x="28" y="310" class="box-title">Condition 2</text>
+    <line x1="28" y1="321" x2="152" y2="321" stroke="#e2e8f0" stroke-width="1"/>
+    <text x="28" y="345" class="box-body">System is iOS?</text>
+  </g>
+
+  <g id="destination-app">
+    <rect x="210" y="286" width="176" height="76" rx="4" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+    <text x="222" y="314" class="kind-cobalt">Destination</text>
+    <text x="222" y="342" class="mono-address">example.com/app</text>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- NO RULE MATCHED: LINK'S OWN DESTINATION                               -->
+  <!-- ===================================================================== -->
+  <g id="destination-default">
+    <rect x="14" y="422" width="372" height="108" rx="4" fill="#f8fafc" stroke="#475569" stroke-width="1.5"/>
+    <text x="28" y="450" class="box-title">No condition matched</text>
+    <line x1="28" y1="462" x2="372" y2="462" stroke="#e2e8f0" stroke-width="1"/>
+    <text x="28" y="486" class="box-body">The link's own destination</text>
+    <text x="28" y="511" class="mono-address">example.com</text>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- ARROWS                                                                -->
+  <!-- ===================================================================== -->
+  <g id="arrows" fill="none">
+    <!-- A click arrives -> Condition 1 -->
+    <path d="M 90 70 L 90 122" stroke="#2563eb" stroke-width="2.5" marker-end="url(#arrow-cobalt)"/>
+
+    <!-- Condition 1 -> Yes -> example.com/de -->
+    <path d="M 166 174 L 210 174" stroke="#2563eb" stroke-width="2.5" marker-end="url(#arrow-cobalt)"/>
+
+    <!-- Condition 1 -> No -> Condition 2 -->
+    <path d="M 90 226 L 90 282" stroke="#475569" stroke-width="1.75" marker-end="url(#arrow-slate)"/>
+
+    <!-- Condition 2 -> Yes -> example.com/app -->
+    <path d="M 166 324 L 210 324" stroke="#2563eb" stroke-width="2.5" marker-end="url(#arrow-cobalt)"/>
+
+    <!-- Condition 2 -> No -> No condition matched -->
+    <path d="M 90 366 L 90 422" stroke="#475569" stroke-width="1.75" marker-end="url(#arrow-slate)"/>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- ARROW LABELS                                                          -->
+  <!-- ===================================================================== -->
+  <g id="arrow-labels">
+    <text x="188" y="162" class="edge-label-cobalt" text-anchor="middle">Yes</text>
+    <text x="102" y="259" class="edge-label-slate">No</text>
+    <text x="188" y="312" class="edge-label-cobalt" text-anchor="middle">Yes</text>
+    <text x="102" y="399" class="edge-label-slate">No</text>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- BOTTOM NOTE                                                           -->
+  <!-- ===================================================================== -->
+  <g id="bottom-note">
+    <line x1="14" y1="554" x2="386" y2="554" stroke="#cbd5e1" stroke-width="1"/>
+    <text x="14" y="580" class="note-text">The first condition that matches decides.</text>
+  </g>
+</svg>

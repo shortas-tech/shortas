@@ -26,21 +26,21 @@ Groups 1 to 3 are the internal docs and can be merged without the rest. Groups 4
 
 ## 4. Guide site
 
-- [ ] 4.1 Create `ui/docs` with Starlight, the brand's colours, type and logo, a 404 page and the link validator, and add the surface to `ui/DESIGN.md`. Verify the build, that a broken link fails it, contrast in light and dark, keyboard use, and 360px width.
-- [ ] 4.2 Add the dashboard and API reference links from `env.js`. Verify with tests that they show the configured addresses and are absent without them.
-- [ ] 4.3 Build its image with nginx, and add it to `.github/images.json` and the local stack. Verify that `/domains/` opens its page, an unknown address answers 404 with the 404 page, and pages are readable without JavaScript.
+- [x] 4.1 Create `ui/docs` with Starlight, the brand's colours, type and logo, a 404 page and the link validator, and add the surface to `ui/DESIGN.md`. Verify the build, that a broken link fails it, contrast in light and dark, keyboard use, and 360px width.
+- [x] 4.2 Add the dashboard and API reference links from `env.js`. Verify with tests that they show the configured addresses and are absent without them.
+- [x] 4.3 Build its image with nginx, and add it to `.github/images.json` and the local stack. Verify that `/domains/` opens its page, an unknown address answers 404 with the 404 page, and pages are readable without JavaScript.
 - [ ] 4.4 Build the guide in CI when `ui/docs` changes. Verify on a pull request.
 
 ## 5. Guide pages
 
 Check every page against the running dashboard: names of buttons and fields, plan labels, and that the steps work.
 
-- [ ] 5.1 Draw the guide's images with agy: how a link works, the DNS records of a domain, the order of routing rules, and from click to conversion. Verify each against the specs, with a text alternative, in light and dark and at 360px.
-- [ ] 5.2 Take screenshots of the local dashboard with example data for the pages that need them. Verify that they show no real address, email or key, and write down how to retake them.
-- [ ] 5.3 Write the start page, links with QR codes and previews, and blocked links. Verify by creating, sharing and blocking a link along the pages.
-- [ ] 5.4 Write the page about own domains. Verify every status and DNS problem it names against the `custom-domain-verification` spec and the dashboard.
-- [ ] 5.5 Write routing rules and statistics. Verify the order in which rules apply, and that each figure means what `click-analytics-views` says.
-- [ ] 5.6 Write workspaces and roles, and plans and limits. Verify roles against the API's checks, and plans against `plan-enforcement` and `billing`.
+- [x] 5.1 Draw the guide's images with agy: how a link works, the DNS records of a domain, the order of routing rules, and from click to conversion. Verify each against the specs, with a text alternative, in light and dark and at 360px.
+- [x] 5.2 Take screenshots of the local dashboard with example data for the pages that need them. Verify that they show no real address, email or key, and write down how to retake them.
+- [x] 5.3 Write the start page, links with QR codes and previews, and blocked links. Verify by creating, sharing and blocking a link along the pages.
+- [x] 5.4 Write the page about own domains. Verify every status and DNS problem it names against the `custom-domain-verification` spec and the dashboard.
+- [x] 5.5 Write routing rules and statistics. Verify the order in which rules apply, and that each figure means what `click-analytics-views` says.
+- [x] 5.6 Write workspaces and roles, and plans and limits. Verify roles against the API's checks, and plans against `plan-enforcement` and `billing`.
 - [ ] 5.7 Write conversion tracking. Verify by installing the snippet on a test page and seeing the conversion.
 - [ ] 5.8 Write AI assistants, if remote MCP is available in the hosted service; otherwise leave it out and note that the landing page offers it. Verify by connecting one client.
 - [ ] 5.9 Write the API page. Verify each example with a real request.

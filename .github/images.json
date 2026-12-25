@@ -90,6 +90,11 @@
     "context": "ui/landing"
   },
   {
+    "service": "docs",
+    "dockerfile": "ui/docs/Dockerfile",
+    "context": "ui/docs"
+  },
+  {
     "service": "fluvio-cli",
     "dockerfile": "redirect/Dockerfile",
     "context": ".",

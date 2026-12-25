@@ -69,5 +69,26 @@ services:
       retries: 3
       start_period: 10s
 
+  # The customer guide.
+  docs:
+    build:
+      context: ./docs
+      dockerfile: Dockerfile
+    container_name: shortas-docs
+    ports:
+      - "3004:80"
+    environment:
+      REACT_APP_DASHBOARD_URL: ${REACT_APP_DASHBOARD_URL:-http://localhost:3000}
+      REACT_APP_PROXY_API_URL: ${REACT_APP_PROXY_API_URL:-http://localhost:8090}
+    networks:
+      - shortas-net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:80"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
 networks:
   shortas-net:

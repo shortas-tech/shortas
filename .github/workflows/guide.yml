@@ -1,0 +1,29 @@
+name: Guide
+
+# The customer guide. Its build fails on broken links between pages.
+on:
+  push:
+    branches: ["main"]
+    paths: ["ui/docs/**", ".github/workflows/guide.yml"]
+  pull_request:
+    paths: ["ui/docs/**", ".github/workflows/guide.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ui/docs
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ui/docs/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: npm test

@@ -14,7 +14,7 @@ For people who develop or operate Shortas. Read it here on GitHub or in your che
 
 Steps for one deployment target are next to its files: [Hetzner on one server](../infra/hetzner-budget/README.md), [Hetzner on four servers](../infra/hetzner/README.md) and [AWS](../infra/aws/terraform/README.md).
 
-For customers, until they get a guide of their own: [API](api/index.md), [conversion tracking](api/conversion-tracking.md) and [AI assistants](api/mcp.md).
+Customers have [a guide of their own](../ui/docs/README.md). Until it covers them too, these stay here: [API](api/index.md), [conversion tracking](api/conversion-tracking.md) and [AI assistants](api/mcp.md).
 
 ## Where text belongs
 
