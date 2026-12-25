@@ -6,7 +6,7 @@
   "scripts": {
     "start": "astro dev --port 3004",
     "build": "astro build",
-    "test": "node --test test/"
+    "test": "node --test"
   },
   "dependencies": {
     "@astrojs/starlight": "0.43.4",
