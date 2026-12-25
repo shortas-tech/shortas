@@ -10,7 +10,8 @@ on:
 permissions:
   contents: read
 
-# AWS is mocked in the tests, so no job needs credentials.
+# Only validates, and never applies anything. AWS is mocked in the tests, so no
+# job needs credentials.
 jobs:
   check:
     runs-on: ubuntu-latest
