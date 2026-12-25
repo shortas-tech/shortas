@@ -22,7 +22,9 @@ variable "alarms" {
       periods     how many periods in a row, 1 by default
       of          or how many of this many
       silence     when nothing is measured: `ok` (default), `problem`, or
-                  `unknown`, which notifies nobody
+                  `unknown`, which notifies nobody. `problem` alone is late:
+                  CloudWatch waits until older, good values are out of its
+                  sight. So also fill the gaps in the expression.
   TEXT
   type = map(object({
     about      = string

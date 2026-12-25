@@ -463,6 +463,11 @@ run "alarms" {
     condition     = length(aws_cloudwatch_dashboard.this.dashboard_body) > 1000
     error_message = "The dashboard is empty."
   }
+
+  assert {
+    condition     = alltrue([for alarm in values(local.alarms) : strcontains(try(alarm.expression, ""), "FILL(") if try(alarm.silence, "ok") == "problem"])
+    error_message = "An alarm for silence would be late: fill the gaps."
+  }
 }
 
 run "no_alarms_for_names_that_are_not_public" {

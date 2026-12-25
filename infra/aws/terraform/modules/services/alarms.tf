@@ -33,14 +33,15 @@ locals {
         wanted  = { namespace = "ECS/ContainerInsights", name = "DesiredTaskCount", dimensions = { ClusterName = local.cluster, ServiceName = name }, stat = "Minimum" }
         running = { namespace = "ECS/ContainerInsights", name = "RunningTaskCount", dimensions = { ClusterName = local.cluster, ServiceName = name }, stat = "Maximum" }
       }
-      expression = "wanted-running"
+      expression = "FILL(wanted,1)-FILL(running,0)"
       above      = 0, periods = 5, silence = "problem"
     } },
     { for name, prefix in local.readers : "${name}-stopped" => {
-      about   = "${name} hasn't read its stream for 5 minutes. What arrives is kept for 7 days."
-      runbook = "Reader stopped"
-      metrics = { m = { namespace = local.p.metrics_namespace, name = "${prefix}_stream_active", dimensions = { Service = name }, stat = "Maximum" } }
-      below   = 1, periods = 5, silence = "problem"
+      about      = "${name} hasn't read its stream for 5 minutes. What arrives is kept for 7 days."
+      runbook    = "Reader stopped"
+      metrics    = { m = { namespace = local.p.metrics_namespace, name = "${prefix}_stream_active", dimensions = { Service = name }, stat = "Maximum" } }
+      expression = "FILL(m,0)"
+      below      = 1, periods = 5, silence = "problem"
     } },
     { for name, prefix in local.readers : "${name}-behind" => {
       about   = "${name} is more than 5 minutes behind its stream, so statistics are old."

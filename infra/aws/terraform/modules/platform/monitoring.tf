@@ -166,10 +166,11 @@ locals {
         above   = 0, periods = 5
       }
       "clickhouse-down" = {
-        about   = "ClickHouse's instance fails AWS's checks, or doesn't run. Clicks wait in Kinesis."
-        runbook = "ClickHouse down"
-        metrics = { m = { namespace = "AWS/EC2", name = "StatusCheckFailed", dimensions = local.clickhouse, stat = "Maximum" } }
-        above   = 0, periods = 5, silence = "problem"
+        about      = "ClickHouse's instance fails AWS's checks, or doesn't run. Clicks wait in Kinesis."
+        runbook    = "ClickHouse down"
+        metrics    = { m = { namespace = "AWS/EC2", name = "StatusCheckFailed", dimensions = local.clickhouse, stat = "Maximum" } }
+        expression = "FILL(m,1)"
+        above      = 0, periods = 5, silence = "problem"
       }
       "clickhouse-disk" = {
         about   = "ClickHouse's disk is more than 80% full. When it is full, clicks can't be stored."

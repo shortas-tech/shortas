@@ -269,4 +269,9 @@ run "monitoring" {
     ]]))
     error_message = "An alarm uses a metric that isn't sent."
   }
+
+  assert {
+    condition     = alltrue([for alarm in values(local.alarms) : strcontains(try(alarm.expression, ""), "FILL(") if try(alarm.silence, "ok") == "problem"])
+    error_message = "An alarm for silence would be late: fill the gaps."
+  }
 }
