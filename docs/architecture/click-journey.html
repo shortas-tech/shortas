@@ -1,0 +1,2682 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="How a Shortas click travels from the short link to the dashboard charts.">
+  <title>The journey of a click — Shortas</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    /* ===== Shortas Dashboard Design System Tokens (Light Theme) ===== */
+    :root {
+      --theme-bg-primary: #f5f7fa;
+      --theme-bg-secondary: #ffffff;
+      --theme-bg-tertiary: #f1f4f8;
+      --theme-bg-elevated: #ffffff;
+
+      --theme-text-primary: #0f172a;
+      --theme-text-secondary: #334155;
+      --theme-text-tertiary: #475569;
+      --theme-text-muted: #56657b;
+      --theme-text-inverse: #ffffff;
+
+      --theme-border-primary: #e2e8f0;
+      --theme-border-secondary: #cbd5e1;
+      --theme-border-subtle: #eef2f6;
+
+      --primary-50: #eff6ff;
+      --primary-100: #dbeafe;
+      --primary-200: #bfdbfe;
+      --primary-300: #93c5fd;
+      --primary-400: #60a5fa;
+      --primary-500: #3b82f6;
+      --primary-600: #2563eb;
+      --primary-700: #1d4ed8;
+      --primary-800: #1e40af;
+
+      --warning-50: #fffbeb;
+      --warning-100: #fef3c7;
+      --warning-200: #fde68a;
+      --warning-500: #f59e0b;
+      --warning-700: #b45309;
+      --warning-800: #92400e;
+
+      --bg-primary: var(--theme-bg-primary);
+      --bg-secondary: var(--theme-bg-secondary);
+      --bg-tertiary: var(--theme-bg-tertiary);
+
+      --text-primary: var(--theme-text-primary);
+      --text-secondary: var(--theme-text-secondary);
+      --text-tertiary: var(--theme-text-tertiary);
+      --text-muted: var(--theme-text-muted);
+
+      --border-primary: var(--theme-border-primary);
+      --border-secondary: var(--theme-border-secondary);
+      --rule-ink: #0f172a;
+
+      --ink-accent: var(--primary-700);
+      --ink-warning: var(--warning-700);
+      --bar-fill: var(--primary-600);
+      --bar-track: #eef2f6;
+
+      --space-2xs: 2px;
+      --space-xs: 4px;
+      --space-sm: 8px;
+      --space-ms: 12px;
+      --space-md: 16px;
+      --space-lg: 24px;
+      --space-xl: 32px;
+      --space-2xl: 48px;
+
+      --radius-sm: 3px;
+      --radius-md: 4px;
+
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-mono: 'JetBrains Mono', 'Fira Code', Monaco, Menlo, monospace;
+
+      --transition-fast: 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      font-size: 16px;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      margin: 0;
+      background-color: var(--bg-secondary);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.45;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--primary-600);
+      outline-offset: 2px;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* ===== Page Shell ===== */
+    .page {
+      max-width: 1408px;
+      margin: 0 auto;
+      padding: var(--space-md) var(--space-lg) var(--space-lg);
+    }
+
+    /* ===== Page Header (Ledger Style) ===== */
+    .page-header {
+      border-top: 2px solid var(--rule-ink);
+      padding-top: var(--space-ms);
+      margin-bottom: var(--space-md);
+    }
+
+    .header-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: var(--space-ms) var(--space-lg);
+    }
+
+    .brand-title-group {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+      min-width: 0;
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: var(--space-sm);
+    }
+
+    .brand-mark {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      text-decoration: none;
+      color: var(--text-primary);
+    }
+
+    .brand-icon {
+      width: 22px;
+      height: 22px;
+      flex-shrink: 0;
+      display: block;
+    }
+
+    .brand-wordmark {
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: -0.025em;
+      line-height: 1;
+      color: var(--text-primary);
+    }
+
+    .brand-dot {
+      color: var(--warning-500);
+    }
+
+    .brand-divider {
+      color: var(--border-secondary);
+      user-select: none;
+    }
+
+    .brand-context {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-tertiary);
+    }
+
+    h1.page-title {
+      margin: 0;
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      line-height: 1.2;
+      color: var(--text-primary);
+    }
+
+    .page-subtitle {
+      margin: 0;
+      font-size: 14px;
+      color: var(--text-secondary);
+      max-width: 78ch;
+    }
+
+    /* ===== Controls & View Switch ===== */
+    .header-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-sm);
+      padding-top: 2px;
+    }
+
+    .view-switch {
+      display: inline-flex;
+      border: 1px solid var(--border-secondary);
+      border-radius: var(--radius-md);
+      background-color: var(--bg-primary);
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .option-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 500;
+      line-height: 1;
+      padding: 6px 10px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
+    }
+
+    .option-btn:hover {
+      color: var(--text-primary);
+    }
+
+    .option-btn[aria-pressed="true"] {
+      background-color: var(--bg-secondary);
+      color: var(--text-primary);
+      border-color: var(--border-secondary);
+      font-weight: 600;
+    }
+
+    .motion-btn {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid var(--border-secondary);
+      background-color: var(--bg-secondary);
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 500;
+      line-height: 1;
+      padding: 7px 10px;
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      transition: border-color var(--transition-fast), color var(--transition-fast);
+    }
+
+    .motion-btn:hover {
+      border-color: var(--text-primary);
+      color: var(--text-primary);
+    }
+
+    /* ===== Legend + Transformation Strip ===== */
+    .ledger-meta-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm) var(--space-lg);
+      margin-top: var(--space-ms);
+      padding: var(--space-sm) 0;
+      border-top: 1px solid var(--border-primary);
+      border-bottom: 1px solid var(--border-secondary);
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-sm) var(--space-md);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .legend-swatch {
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .stage-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-tertiary);
+    }
+
+    .stage-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 6px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-primary);
+      background-color: var(--bg-primary);
+      color: var(--text-primary);
+      font-weight: 500;
+    }
+
+    .stage-pill--start {
+      border-color: var(--warning-200);
+      background-color: var(--warning-50);
+      color: var(--warning-800);
+    }
+
+    .stage-pill--end {
+      border-color: var(--primary-200);
+      background-color: var(--primary-50);
+      color: var(--primary-800);
+    }
+
+    .stage-sep {
+      color: var(--text-tertiary);
+      user-select: none;
+    }
+
+    /* ===== Diagram Canvas ===== */
+    .diagram-canvas {
+      position: relative;
+      padding-left: 52px; /* Left corridor: solid cobalt write spine at x=12, dashed read rail at x=26 & x=36 */
+    }
+
+    .flow-overlay {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 5;
+      overflow: visible;
+    }
+
+    /* ===== Section Headings inside Diagram ===== */
+    .band-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--space-xs) var(--space-md);
+      border-top: 2px solid var(--rule-ink);
+      padding-top: 6px;
+      margin-bottom: var(--space-ms);
+      position: relative;
+      z-index: 2;
+    }
+
+    .band-header--subtle {
+      border-top: 1px solid var(--border-secondary);
+      padding-top: 8px;
+    }
+
+    .band-title {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+      color: var(--text-primary);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .band-tag {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 500;
+      text-transform: none;
+      letter-spacing: 0;
+      padding: 1px 6px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-secondary);
+      background-color: var(--bg-primary);
+      color: var(--text-secondary);
+    }
+
+    .band-tag--write {
+      border-color: var(--primary-200);
+      background-color: var(--primary-50);
+      color: var(--primary-700);
+    }
+
+    .band-tag--read {
+      border-style: dashed;
+      border-color: var(--text-secondary);
+      background-color: var(--bg-primary);
+      color: var(--text-primary);
+    }
+
+    .band-note {
+      margin: 0;
+      font-size: 12px;
+      color: var(--text-tertiary);
+    }
+
+    /* ===== Flow Node Boxes ===== */
+    .node {
+      position: relative;
+      z-index: 2;
+      background-color: var(--bg-secondary);
+      border: 1px solid var(--border-secondary);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+      transition: opacity var(--transition-fast), border-color var(--transition-fast), background-color var(--transition-fast);
+    }
+
+    .node--write {
+      border-top: 3px solid var(--primary-600);
+    }
+
+    .node--origin {
+      border-top: 3px solid var(--warning-500);
+      background-color: var(--bg-primary);
+    }
+
+    .node--redirect {
+      border: 1px solid var(--rule-ink);
+      border-left: 3px solid var(--rule-ink);
+      background-color: var(--bg-primary);
+      padding: 8px 12px;
+    }
+
+    .node--stream {
+      border-top: 3px solid var(--primary-600);
+      background-color: var(--primary-50);
+      border-color: var(--primary-200);
+    }
+
+    .node--db {
+      border-top: 3px solid var(--primary-700);
+      background-color: var(--bg-primary);
+    }
+
+    .node--read {
+      border: 1px dashed var(--text-secondary);
+      border-top: 2px dashed var(--rule-ink);
+      background-color: var(--bg-secondary);
+    }
+
+    .node--dashboard {
+      border: 1px dashed var(--rule-ink);
+      border-top: 3px solid var(--rule-ink);
+      background-color: var(--bg-primary);
+    }
+
+    .node-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .node-title-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .step-num {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-tertiary);
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+
+    .node-icon {
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
+      color: var(--text-secondary);
+    }
+
+    .node-title {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-primary);
+      line-height: 1.25;
+    }
+
+    .shape-badge {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 500;
+      line-height: 1.2;
+      padding: 2px 6px;
+      border-radius: var(--radius-sm);
+      background-color: var(--bg-secondary);
+      border: 1px solid var(--border-primary);
+      color: var(--primary-700);
+      white-space: nowrap;
+    }
+
+    .shape-badge--click {
+      background-color: var(--warning-50);
+      border-color: var(--warning-200);
+      color: var(--warning-800);
+    }
+
+    .shape-badge--redirect {
+      background-color: var(--bg-secondary);
+      border-color: var(--border-secondary);
+      color: var(--text-primary);
+    }
+
+    .shape-badge--read {
+      background-color: var(--bg-primary);
+      border-color: var(--border-secondary);
+      color: var(--text-secondary);
+    }
+
+    .node-desc {
+      margin: 0;
+      font-size: 12px;
+      line-height: 1.45;
+      color: var(--text-secondary);
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-primary);
+      word-break: break-word;
+    }
+
+    .code-token {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 1px 5px;
+      border-radius: var(--radius-sm);
+      background-color: var(--bg-tertiary);
+      border: 1px solid var(--border-primary);
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    .node--stream .code-token {
+      background-color: var(--bg-secondary);
+      border-color: var(--primary-200);
+      color: var(--primary-800);
+    }
+
+    /* Ordered enrichment list inside Click Tracker */
+    .enrich-list {
+      margin: 2px 0 0;
+      padding: 0;
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .enrich-list li {
+      font-size: 12px;
+      line-height: 1.4;
+      color: var(--text-secondary);
+      padding-top: 4px;
+      border-top: 1px solid var(--border-primary);
+      display: flex;
+      gap: 6px;
+      align-items: baseline;
+    }
+
+    .enrich-idx {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--primary-700);
+      flex-shrink: 0;
+    }
+
+    .meta-line {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 6px;
+      padding-top: 4px;
+      border-top: 1px solid var(--border-primary);
+      font-size: 12px;
+      color: var(--text-tertiary);
+    }
+
+    .sub-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 12px;
+      padding: 1px 6px;
+      border-radius: var(--radius-sm);
+      background-color: var(--bg-primary);
+      border: 1px solid var(--border-primary);
+      color: var(--text-secondary);
+    }
+
+    .node--db .sub-pill,
+    .node--origin .sub-pill,
+    .node--dashboard .sub-pill {
+      background-color: var(--bg-secondary);
+    }
+
+    .distinct-note {
+      font-size: 12px;
+      color: var(--text-tertiary);
+      padding-top: 4px;
+      border-top: 1px solid var(--border-primary);
+    }
+
+    /* ===== Desktop Grid Layout (>= 1160px) ===== */
+    .write-grid {
+      display: grid;
+      grid-template-columns: 176px 1.12fr 0.88fr 1.28fr;
+      grid-template-rows: auto auto auto;
+      column-gap: 36px;
+      row-gap: 34px;
+      align-items: start;
+      margin-bottom: 26px;
+    }
+
+    /* Row 0: Instant Redirect branch directly above Click Router (spans col 2-3) */
+    #node-destination {
+      grid-column: 2 / 4;
+      grid-row: 1;
+      align-self: end;
+    }
+
+    /* Row 1: Write Path L -> R */
+    #node-visitor { grid-column: 1; grid-row: 2; align-self: stretch; }
+    #node-router { grid-column: 2; grid-row: 2; align-self: stretch; }
+    #node-stream-raw { grid-column: 3; grid-row: 2; align-self: stretch; }
+    #node-tracker { grid-column: 4; grid-row: 2; align-self: stretch; }
+
+    /* Row 2: Write Path serpentine return R -> L (DOM order stays chronological!) */
+    #node-stream-enriched { grid-column: 4; grid-row: 3; align-self: stretch; }
+    #node-aggregator { grid-column: 3; grid-row: 3; align-self: stretch; }
+    #node-clickhouse { grid-column: 1 / 3; grid-row: 3; align-self: stretch; }
+
+    /* ===== Read Path Bar (Desktop) ===== */
+    .read-band {
+      margin-bottom: 26px;
+    }
+
+    .read-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.15fr 0.9fr;
+      column-gap: 56px;
+      row-gap: 24px;
+      align-items: stretch;
+    }
+
+    /* DOM order is chronological (Dashboard -> Management API -> Click Aggregator API),
+       visually ordered L -> R on desktop so Click Aggregator API sits directly under ClickHouse
+       and Dashboard (React) sits directly over the Dashboard charts! */
+    #node-agg-api { grid-column: 1; grid-row: 1; }
+    #node-mgmt-api { grid-column: 2; grid-row: 1; }
+    #node-dashboard { grid-column: 3; grid-row: 1; }
+
+    /* ===== Summary Tables -> Dashboard Charts Payoff ===== */
+    .payoff-band {
+      position: relative;
+    }
+
+    .payoff-band .band-header {
+      margin-bottom: 0;
+    }
+
+    /* Shared dashed query rail representing all 8 ClickHouse summary tables on the Read Path */
+    .summary-read-bus {
+      position: relative;
+      z-index: 2;
+      margin-top: 30px; /* Unobstructed space below band-header for dashed request/answer entry */
+      padding: 8px 12px;
+      border: 1.5px dashed var(--text-secondary);
+      border-radius: var(--radius-md);
+      background-color: var(--bg-primary);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px 14px;
+      transition: opacity var(--transition-fast), border-color var(--transition-fast);
+    }
+
+    .summary-read-bus.is-highlighted {
+      border-color: var(--primary-700);
+    }
+
+    .bus-title-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .bus-chips {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px 6px;
+    }
+
+    .bus-chip {
+      appearance: none;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.25;
+      padding: 2px 6px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-secondary);
+      background-color: var(--bg-secondary);
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: border-color var(--transition-fast), color var(--transition-fast), background-color var(--transition-fast);
+    }
+
+    .bus-chip:hover,
+    .bus-chip.is-highlighted {
+      border-color: var(--primary-600);
+      background-color: var(--primary-50);
+      color: var(--primary-800);
+    }
+
+    .payoff-rows {
+      display: flex;
+      flex-direction: column;
+      gap: 28px; /* Unobstructed inter-row gutters for cobalt write branches */
+      padding-top: 20px;
+    }
+
+    /* Row 1: clicks_daily -> Clicks over time + Top Performing Routes */
+    .pair-row-featured {
+      display: grid;
+      grid-template-columns: 210px minmax(0, 1.35fr) minmax(0, 1fr);
+      column-gap: 32px;
+      align-items: stretch;
+      padding-top: 18px; /* Clean top rail above chart 1 for fork line into chart 2 */
+    }
+
+    /* Row 2 & Row 3: 2 paired columns */
+    .pair-row-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: 28px;
+      row-gap: 28px;
+      align-items: stretch;
+    }
+
+    /* Row 4: 3 compact paired columns on wide desktop (>= 1320px) */
+    .pair-row-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      column-gap: 22px;
+      row-gap: 28px;
+      align-items: stretch;
+    }
+
+    .table-chart-pair {
+      display: grid;
+      grid-template-columns: 210px minmax(0, 1fr);
+      column-gap: 28px;
+      align-items: stretch;
+      min-width: 0;
+    }
+
+    .pair-row-3 .table-chart-pair {
+      grid-template-columns: 176px minmax(0, 1fr);
+      column-gap: 22px;
+    }
+
+    /* Summary Table Box */
+    .summary-table-box {
+      position: relative;
+      z-index: 2;
+      background-color: var(--bg-primary);
+      border: 1px solid var(--border-secondary);
+      border-left: 3px solid var(--primary-600);
+      border-radius: var(--radius-md);
+      padding: 10px 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 4px;
+      min-width: 0;
+      cursor: pointer;
+      transition: border-color var(--transition-fast), background-color var(--transition-fast), opacity var(--transition-fast);
+    }
+
+    .summary-table-box:hover,
+    .summary-table-box.is-highlighted {
+      border-color: var(--primary-600);
+      background-color: var(--primary-50);
+    }
+
+    .tbl-kicker {
+      font-size: 12px;
+      color: var(--text-tertiary);
+      line-height: 1.2;
+    }
+
+    .tbl-name {
+      margin: 0;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-primary);
+      line-height: 1.3;
+      word-break: break-word;
+    }
+
+    .tbl-feeds {
+      margin: 0;
+      font-size: 12px;
+      color: var(--text-tertiary);
+      line-height: 1.3;
+    }
+
+    /* Dashboard Mini Chart Box */
+    .chart-card {
+      position: relative;
+      z-index: 2;
+      background-color: var(--bg-secondary);
+      border: 1px solid var(--border-secondary);
+      border-top: 2px solid var(--rule-ink);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 0;
+      cursor: pointer;
+      transition: border-color var(--transition-fast), background-color var(--transition-fast), opacity var(--transition-fast);
+    }
+
+    .chart-card:hover,
+    .chart-card.is-highlighted {
+      border-color: var(--primary-600);
+      border-top-color: var(--primary-600);
+    }
+
+    .chart-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 5px;
+      border-bottom: 1px solid var(--border-primary);
+    }
+
+    .chart-title {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+      line-height: 1.25;
+    }
+
+    .example-label {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-tertiary);
+      background-color: var(--bg-primary);
+      border: 1px solid var(--border-primary);
+      border-radius: var(--radius-sm);
+      padding: 0 5px;
+      line-height: 1.4;
+      flex-shrink: 0;
+    }
+
+    /* Mini Chart Content: Figures + Line Chart */
+    .chart-figures {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 4px 16px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .fig-item {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--text-tertiary);
+    }
+
+    .fig-val {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .fig-swatch {
+      display: inline-block;
+      width: 10px;
+      height: 2px;
+      vertical-align: middle;
+      background-color: var(--primary-600);
+    }
+
+    .fig-swatch--dashed {
+      background: transparent;
+      border-top: 2px dashed var(--primary-400);
+    }
+
+    /* Line Chart with guaranteed 12px HTML axes */
+    .line-chart-layout {
+      display: grid;
+      grid-template-columns: 26px minmax(0, 1fr);
+      column-gap: 8px;
+      align-items: stretch;
+    }
+
+    .lc-y-axis {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: flex-end;
+      padding-bottom: 18px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1;
+      color: var(--text-tertiary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .lc-plot {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .lc-svg-wrap {
+      position: relative;
+      height: 68px;
+      width: 100%;
+    }
+
+    .line-chart-svg {
+      width: 100%;
+      height: 68px;
+      display: block;
+    }
+
+    .lc-peak-dot {
+      position: absolute;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background-color: var(--warning-500);
+      border: 1.5px solid #ffffff;
+      left: 83.33%;
+      top: 22.06%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+
+    .lc-x-axis {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      line-height: 1.2;
+      color: var(--text-tertiary);
+    }
+
+    /* Ledger Bar List (no row lines per DESIGN.md: "Bar lists have no lines: the bars guide the eye.") */
+    .bar-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .bar-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 2px 10px;
+      align-items: center;
+    }
+
+    .bar-label {
+      font-size: 12px;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 1.25;
+    }
+
+    .bar-label.mono {
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+
+    .bar-val {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+      line-height: 1.25;
+    }
+
+    .bar-track {
+      grid-column: 1 / -1;
+      height: 5px;
+      background-color: var(--bar-track);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      background-color: var(--bar-fill);
+      border-radius: 2px;
+    }
+
+    .bar-fill--secondary {
+      background-color: var(--primary-400);
+    }
+
+    /* Weekday x Hour Heatmap */
+    .heatmap-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .heatmap-grid {
+      display: grid;
+      grid-template-columns: 32px repeat(12, minmax(0, 1fr));
+      gap: 2px;
+      align-items: center;
+    }
+
+    .hm-day {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-tertiary);
+      line-height: 1;
+    }
+
+    .hm-cell {
+      height: 12px;
+      border-radius: 2px;
+      background-color: #f1f4f8;
+    }
+
+    .hm-1 { background-color: #dbeafe; }
+    .hm-2 { background-color: #93c5fd; }
+    .hm-3 { background-color: #3b82f6; }
+    .hm-4 { background-color: #1d4ed8; }
+
+    .heatmap-axis {
+      display: grid;
+      grid-template-columns: 32px repeat(12, minmax(0, 1fr));
+      gap: 2px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.2;
+      color: var(--text-tertiary);
+      margin-top: 2px;
+    }
+
+    .hm-tick-0  { grid-column: 2 / 5; }
+    .hm-tick-6  { grid-column: 5 / 8; }
+    .hm-tick-12 { grid-column: 8 / 11; }
+    .hm-tick-18 { grid-column: 11 / 14; }
+
+    .heatmap-legend {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 4px;
+      font-size: 12px;
+      line-height: 1.2;
+      color: var(--text-tertiary);
+      margin-top: 2px;
+    }
+
+    .hm-swatch {
+      width: 9px;
+      height: 9px;
+      border-radius: 2px;
+      display: inline-block;
+    }
+
+    /* ===== Filter States (Write / Read focus) ===== */
+    .diagram-canvas[data-filter="write"] [data-path="read"] {
+      opacity: 0.28;
+    }
+
+    .diagram-canvas[data-filter="read"] [data-path="write"]:not(.summary-table-box),
+    .diagram-canvas[data-filter="read"] [data-path="redirect"] {
+      opacity: 0.28;
+    }
+
+    /* ===== Footer ===== */
+    .page-footer {
+      margin-top: var(--space-lg);
+      padding-top: var(--space-ms);
+      border-top: 1px solid var(--border-primary);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      font-size: 12px;
+      color: var(--text-tertiary);
+    }
+
+    /* ===== Mid-Desktop (1160px - 1319px): keep Row 4 spacious at 2 cols ===== */
+    @media (max-width: 1319px) and (min-width: 1160px) {
+      .pair-row-3 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        column-gap: 28px;
+      }
+
+      .pair-row-3 .table-chart-pair {
+        grid-template-columns: 210px minmax(0, 1fr);
+        column-gap: 28px;
+      }
+    }
+
+    /* ===== Tablet Breakpoint (768px - 1159px) ===== */
+    @media (max-width: 1159px) {
+      .write-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        column-gap: 40px;
+        row-gap: 32px;
+      }
+
+      /* 2-col serpentine on tablet */
+      #node-destination { grid-column: 2; grid-row: 1; }
+      #node-visitor { grid-column: 1; grid-row: 2; }
+      #node-router { grid-column: 2; grid-row: 2; }
+      #node-stream-raw { grid-column: 2; grid-row: 3; }
+      #node-tracker { grid-column: 1; grid-row: 3; }
+      #node-stream-enriched { grid-column: 1; grid-row: 4; }
+      #node-aggregator { grid-column: 2; grid-row: 4; }
+      #node-clickhouse { grid-column: 1 / 3; grid-row: 5; }
+
+      .read-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        column-gap: 34px;
+      }
+
+      .pair-row-featured {
+        grid-template-columns: 212px minmax(0, 1fr);
+        column-gap: 32px;
+        row-gap: 20px;
+        padding-top: 0;
+      }
+
+      #tbl-daily { grid-column: 1; grid-row: 1 / 3; align-self: center; }
+      #chart-clicks-time { grid-column: 2; grid-row: 1; }
+      #chart-top-routes { grid-column: 2; grid-row: 2; }
+
+      .pair-row-2,
+      .pair-row-3 {
+        grid-template-columns: 1fr;
+        row-gap: 24px;
+      }
+
+      .table-chart-pair,
+      .pair-row-3 .table-chart-pair {
+        grid-template-columns: 212px minmax(0, 1fr);
+        column-gap: 32px;
+      }
+    }
+
+    /* ===== Phone Breakpoint (<= 767px, readable at 360px) ===== */
+    @media (max-width: 767px) {
+      .page {
+        padding: var(--space-ms) 10px var(--space-lg);
+      }
+
+      h1.page-title {
+        font-size: 20px;
+      }
+
+      .diagram-canvas {
+        padding-left: 36px; /* Left corridor: solid cobalt write spine at x=8, dashed read rail at x=19 & x=27 */
+      }
+
+      .write-grid {
+        grid-template-columns: 1fr;
+        row-gap: 28px;
+      }
+
+      /* Vertical flow matching DOM order on phone */
+      #node-visitor { grid-column: 1; grid-row: 1; }
+      #node-router { grid-column: 1; grid-row: 2; }
+      #node-destination {
+        grid-column: 1;
+        grid-row: 3;
+        margin-left: 30px; /* Leaves unobstructed corridor for main cobalt write line */
+      }
+      #node-stream-raw { grid-column: 1; grid-row: 4; }
+      #node-tracker { grid-column: 1; grid-row: 5; }
+      #node-stream-enriched { grid-column: 1; grid-row: 6; }
+      #node-aggregator { grid-column: 1; grid-row: 7; }
+      #node-clickhouse { grid-column: 1; grid-row: 8; }
+
+      .read-grid {
+        grid-template-columns: 1fr;
+        row-gap: 28px;
+      }
+
+      #node-dashboard { grid-column: 1; grid-row: 1; }
+      #node-mgmt-api { grid-column: 1; grid-row: 2; }
+      #node-agg-api { grid-column: 1; grid-row: 3; }
+
+      .summary-read-bus {
+        margin-top: 26px;
+        padding: 8px 10px;
+      }
+
+      .payoff-rows {
+        padding-top: 16px;
+        gap: 24px;
+      }
+
+      .pair-row-featured {
+        grid-template-columns: 1fr;
+        row-gap: 24px;
+        padding-top: 0;
+      }
+
+      #tbl-daily { grid-column: 1; grid-row: 1; }
+      #chart-clicks-time { grid-column: 1; grid-row: 2; margin-left: 16px; }
+      #chart-top-routes { grid-column: 1; grid-row: 3; margin-left: 16px; }
+
+      .table-chart-pair,
+      .pair-row-3 .table-chart-pair {
+        grid-template-columns: 1fr;
+        row-gap: 22px;
+      }
+
+      .pair-row-2,
+      .pair-row-3 {
+        row-gap: 24px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header class="page-header">
+      <div class="header-top">
+        <div class="brand-title-group">
+          <div class="brand-row">
+            <span class="brand-mark">
+              <!-- Same geometry as ui/brand/shortas-icon.svg -->
+              <svg class="brand-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" aria-hidden="true">
+                <rect id="tile" width="32" height="32" rx="7" fill="#0f172a"/>
+                <g id="glyph">
+                  <path d="M18.5 13.2c-.8-1.2-2.1-1.8-3.6-1.8-2 0-3.5 1-3.5 2.6 0 3.6 7.3 2 7.3 5.9 0 1.7-1.6 2.8-3.8 2.8-1.7 0-3.1-.7-3.8-1.9" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+                  <circle cx="23" cy="21.5" r="2.6" fill="#f59e0b"/>
+                </g>
+              </svg>
+              <span class="brand-wordmark">shortas<span class="brand-dot">.</span></span>
+            </span>
+            <span class="brand-divider" aria-hidden="true">/</span>
+            <a class="brand-context" href="/architecture/">Architecture docs</a>
+          </div>
+          <h1 class="page-title">The journey of a click</h1>
+          <p class="page-subtitle">How a short-link click redirects immediately while its event flows asynchronously into ClickHouse and powers the dashboard charts.</p>
+        </div>
+
+        <div class="header-controls">
+          <div class="view-switch" role="group" aria-label="Highlight data path">
+            <button type="button" class="option-btn" data-filter-btn="all" aria-pressed="true">Full flow</button>
+            <button type="button" class="option-btn" data-filter-btn="write" aria-pressed="false">Write path</button>
+            <button type="button" class="option-btn" data-filter-btn="read" aria-pressed="false">Read path</button>
+          </div>
+          <button type="button" class="motion-btn" id="motion-toggle" aria-pressed="false">
+            <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+              <circle cx="6" cy="6" r="4" fill="#f59e0b"/>
+            </svg>
+            <span id="motion-label">Pause click</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="ledger-meta-bar">
+        <ul class="legend" aria-label="Diagram legend">
+          <li class="legend-item">
+            <svg class="legend-swatch" width="28" height="10" viewBox="0 0 28 10" aria-hidden="true">
+              <line x1="1" y1="5" x2="22" y2="5" stroke="#2563eb" stroke-width="2.5"/>
+              <polygon points="21,2 27,5 21,8" fill="#2563eb"/>
+            </svg>
+            <span>Write path (solid cobalt)</span>
+          </li>
+          <li class="legend-item">
+            <svg class="legend-swatch" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+              <circle cx="6" cy="6" r="4.5" fill="#f59e0b"/>
+            </svg>
+            <span>The click</span>
+          </li>
+          <li class="legend-item">
+            <svg class="legend-swatch" width="28" height="10" viewBox="0 0 28 10" aria-hidden="true">
+              <line x1="1" y1="5" x2="22" y2="5" stroke="#0f172a" stroke-width="2"/>
+              <polygon points="21,2 27,5 21,8" fill="#0f172a"/>
+            </svg>
+            <span>Instant redirect (no wait)</span>
+          </li>
+          <li class="legend-item">
+            <svg class="legend-swatch" width="28" height="10" viewBox="0 0 28 10" aria-hidden="true">
+              <line x1="1" y1="5" x2="22" y2="5" stroke="#334155" stroke-width="2" stroke-dasharray="5 3"/>
+              <polygon points="21,2 27,5 21,8" fill="#334155"/>
+            </svg>
+            <span>Read path (dashed)</span>
+          </li>
+        </ul>
+
+        <div class="stage-strip" aria-label="Data transformation sequence">
+          <span class="stage-pill stage-pill--start">one click</span>
+          <span class="stage-sep" aria-hidden="true">-&gt;</span>
+          <span class="stage-pill">raw event</span>
+          <span class="stage-sep" aria-hidden="true">-&gt;</span>
+          <span class="stage-pill">enriched event</span>
+          <span class="stage-sep" aria-hidden="true">-&gt;</span>
+          <span class="stage-pill">stored row</span>
+          <span class="stage-sep" aria-hidden="true">-&gt;</span>
+          <span class="stage-pill">summary tables</span>
+          <span class="stage-sep" aria-hidden="true">-&gt;</span>
+          <span class="stage-pill stage-pill--end">charts</span>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <div class="diagram-canvas" id="diagram-canvas" data-filter="all">
+        <!-- Dynamic SVG overlay: exact edge-to-edge paths computed from live DOM geometry -->
+        <svg class="flow-overlay" id="flow-overlay" aria-hidden="true"></svg>
+
+        <!-- ===== WRITE PATH ===== -->
+        <section class="write-band" aria-labelledby="heading-write">
+          <div class="band-header">
+            <h2 class="band-title" id="heading-write">
+              <span>Write path</span>
+              <span class="band-tag band-tag--write">Click -&gt; ClickHouse</span>
+            </h2>
+            <p class="band-note">Redirect answers first; analytics stream runs asynchronously.</p>
+          </div>
+
+          <div class="write-grid">
+            <!-- 1. Visitor -->
+            <article class="node node--origin" id="node-visitor" data-path="write">
+              <div class="node-head">
+                <div class="node-title-wrap">
+                  <span class="step-num">01</span>
+                  <svg class="node-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                    <path d="M3 2.5l9.5 4.2-4.2 1.6-1.6 4.2L3 2.5z" stroke-linejoin="round"/>
+                  </svg>
+                  <h3 class="node-title">Visitor</h3>
+                </div>
+                <span class="shape-badge shape-badge--click">one click</span>
+              </div>
+              <p class="node-desc">Clicks a short link in a browser or app.</p>
+              <div class="meta-line">
+                <span class="code-token">go.example/launch</span>
+              </div>
+            </article>
+
+            <!-- 2. Click Router -->
+            <article class="node node--write" id="node-router" data-path="write">
+              <div class="node-head">
+                <div class="node-title-wrap">
+                  <span class="step-num">02</span>
+                  <svg class="node-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                    <path d="M2 8h5l3-4h4M10 4l2.5 0L10 1.5M7 8l3 4h4" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                  <h3 class="node-title">Click Router</h3>
+                </div>
+                <span class="shape-badge">route lookup</span>
+              </div>
+              <p class="node-desc">Looks up the route in an <strong>in-memory cache</strong> in front of <strong>MongoDB</strong>, applies conditional rules, answers with a redirect, and publishes a raw click event.</p>
+              <div class="meta-line">
+                <span class="sub-pill">Cache -&gt; MongoDB</span>
+                <span class="sub-pill">Rules: country, device, browser, OS, language</span>
+              </div>
+            </article>
+
+            <!-- Instant Redirect Branch -->
+            <aside class="node node--redirect" id="node-destination" data-path="redirect" aria-label="Instant redirect destination">
+              <div class="node-head">
+                <div class="node-title-wrap">
+                  <svg class="node-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                    <path d="M4 12L12 4M6 4h6v6" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                  <h3 class="node-title">Destination (instant redirect)</h3>
+                </div>
+                <span class="shape-badge shape-badge--redirect">never waits for stream</span>
+              </div>
+              <p class="node-desc">Click Router answers the visitor with the destination redirect immediately, without waiting for the event stream.</p>
+            </aside>
+
+            <!-- 3. Stream topic: hit-stream-main -->
+            <article class="node node--stream" id="node-stream-raw" data-path="write">
+              <div class="node-head">
+                <div class="node-title-wrap">
+                  <span class="step-num">03</span>
+                  <svg class="node-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                    <path d="M2 5h12M2 8h12M2 11h12" stroke-linecap="round"/>
+                  </svg>
+                  <h3 class="node-title">Event stream</h3>
+                </div>
+                <span class="shape-badge">raw event</span>
+              </div>
+              <p class="node-desc">Topic <span class="code-token">hit-stream-main</span> receives each raw click event published by Click Router.</p>
+              <div class="meta-line">
+                <span class="sub-pill">Fluvio, or Kinesis on AWS</span>
+              </div>
+            </article>
+
+            <!-- 4. Click Tracker -->
+            <article class="node node--write" id="node-tracker" data-path="write">
+              <div class="node-head">
+                <div class="node-title-wrap">
+                  <span class="step-num">04</span>
+                  <svg class="node-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                    <path d="M3 4h10M3 8h7M3 12h5" stroke-linecap="round"/>
+                    <circle cx="12.5" cy="11" r="2"/>
+                  </svg>
+                  <h3 class="node-title">Click Tracker</h3>
+                </div>
+                <span class="shape-badge">enriched event</span>
+              </div>
+              <p class="node-desc">Reads raw events and enriches each, in order:</p>
+              <ol class="enrich-list">
+                <li><span class="enrich-idx">1.</span><span><strong>Location</strong> — country and city, from <strong>OpenGeoIP</strong>.</span></li>
+                <li><span class="enrich-idx">2.</span><span><strong>Session</strong> — <strong>Redis</strong> tracks repeat clicks from the same IP on the same link until <strong>30 minutes</strong> pass without one; the first click of a session counts as <strong>unique</strong>.</span></li>
+                <li><span class="enrich-idx">3.</span><span><strong>User agent</strong> — browser, OS, device, bot or not.</span></li>
+              </ol>
+            </article>
+
+            <!-- Enriched Stream topic: click-aggs-main -->
+            <article class="node node--stream" id="node-stream-enriched" data-path="write">
+              <div class="node-head">
+                <div class="node-title-wrap">
+                  <svg class="node-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                    <path d="M2 5h12M2 8h12M2 11h12" stroke-linecap="round"/>
+                  </svg>
+                  <h3 class="node-title">Enriched stream</h3>
+                </div>
+                <span class="shape-badge">enriched event</span>
+              </div>
+              <p class="node-desc">Click Tracker publishes each enriched event to topic <span class="code-token">click-aggs-main</span>.</p>
+              <div class="meta-line">
+                <span class="sub-pill">Fluvio, or Kinesis on AWS</span>
+              </div>
+            </article>
+
+            <!-- 5. Click Aggregator (writes) -->
+            <article class="node node--write" id="node-aggregator" data-path="write">
+              <div class="node-head">
+                <div class="node-title-wrap">
+                  <span class="step-num">05</span>
+                  <svg class="node-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                    <rect x="2.5" y="3" width="11" height="3.5" rx="1"/>
+                    <rect x="2.5" y="9.5" width="11" height="3.5" rx="1"/>
+                  </svg>
+                  <h3 class="node-title">Click Aggregator</h3>
+                </div>
+                <span class="shape-badge">write service</span>
+              </div>
+              <p class="node-desc">Reads enriched events from <span class="code-token">click-aggs-main</span> and inserts them into <strong>ClickHouse</strong> in batches.</p>
+              <div class="distinct-note">Write-only service; separate from Click Aggregator API (reads).</div>
+            </article>
+
+            <!-- 6. ClickHouse -->
+            <article class="node node--db" id="node-clickhouse" data-path="write">
+              <div class="node-head">
+                <div class="node-title-wrap">
+                  <span class="step-num">06</span>
+                  <svg class="node-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                    <ellipse cx="8" cy="3.5" rx="5.5" ry="2"/>
+                    <path d="M2.5 3.5v9c0 1.1 2.5 2 5.5 2s5.5-.9 5.5-2v-9"/>
+                    <path d="M2.5 8c0 1.1 2.5 2 5.5 2s5.5-.9 5.5-2"/>
+                  </svg>
+                  <h3 class="node-title">ClickHouse</h3>
+                </div>
+                <span class="shape-badge">stored row -&gt; summary tables</span>
+              </div>
+              <p class="node-desc">Stores one row per click in <span class="code-token">click_stream</span>. <strong>Materialized views</strong> automatically fill the 8 summary tables below as rows are inserted.</p>
+              <div class="meta-line">
+                <span class="sub-pill">Base table: <span class="mono">click_stream</span></span>
+                <span class="sub-pill">Materialized views -&gt; 8 summary tables</span>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <!-- ===== READ PATH ===== -->
+        <section class="read-band" aria-labelledby="heading-read">
+          <div class="band-header band-header--subtle">
+            <h2 class="band-title" id="heading-read">
+              <span>Read path</span>
+              <span class="band-tag band-tag--read">Dashboard &lt;-&gt; ClickHouse</span>
+            </h2>
+            <p class="band-note">Dashed lines show dashboard requests and database answers.</p>
+          </div>
+
+          <div class="read-grid">
+            <!-- Chronological DOM order: Dashboard -> Management API -> Click Aggregator API -->
+            <article class="node node--dashboard" id="node-dashboard" data-path="read">
+              <div class="node-head">
+                <div class="node-title-wrap">
+                  <svg class="node-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                    <rect x="2" y="2.5" width="12" height="11" rx="1.5"/>
+                    <path d="M2 6h12M6 6v7.5"/>
+                  </svg>
+                  <h3 class="node-title">Dashboard (React)</h3>
+                </div>
+                <span class="shape-badge shape-badge--read">charts UI</span>
+              </div>
+              <p class="node-desc">Asks the Management API for analytics and draws the charts below from the returned numbers.</p>
+            </article>
+
+            <article class="node node--read" id="node-mgmt-api" data-path="read">
+              <div class="node-head">
+                <div class="node-title-wrap">
+                  <span class="step-num">07</span>
+                  <svg class="node-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                    <path d="M8 2l5 2v4c0 3-2 5-5 6-3-1-5-3-5-6V4l5-2z" stroke-linejoin="round"/>
+                  </svg>
+                  <h3 class="node-title">Management API</h3>
+                </div>
+                <span class="shape-badge shape-badge--read">auth + plan gate</span>
+              </div>
+              <p class="node-desc">The only backend the dashboard talks to. Checks that the user has access and that the plan's monthly click limit allows analytics, then asks Click Aggregator API.</p>
+            </article>
+
+            <article class="node node--read" id="node-agg-api" data-path="read">
+              <div class="node-head">
+                <div class="node-title-wrap">
+                  <span class="step-num">08</span>
+                  <svg class="node-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                    <circle cx="7" cy="7" r="4.5"/>
+                    <path d="M10.5 10.5L14 14" stroke-linecap="round"/>
+                  </svg>
+                  <h3 class="node-title">Click Aggregator API</h3>
+                </div>
+                <span class="shape-badge shape-badge--read">read service</span>
+              </div>
+              <p class="node-desc">Queries the ClickHouse summary tables and returns the numbers that the dashboard charts draw.</p>
+              <div class="distinct-note">Read-only service; separate from Click Aggregator (writes).</div>
+            </article>
+          </div>
+        </section>
+
+        <!-- ===== SUMMARY TABLES -> DASHBOARD CHARTS PAYOFF ===== -->
+        <section class="payoff-band" aria-labelledby="heading-payoff">
+          <div class="band-header">
+            <h2 class="band-title" id="heading-payoff">
+              <span>Summary tables to dashboard charts</span>
+              <span class="band-tag">8 ClickHouse tables -&gt; 9 charts</span>
+            </h2>
+            <p class="band-note">Materialized views fill each table (solid). The dashed arrow shows which chart it feeds; the numbers travel through the two APIs above.</p>
+          </div>
+
+          <div class="summary-read-bus" id="summary-read-bus" data-path="read" role="region" aria-label="ClickHouse summary tables queried by Click Aggregator API">
+            <div class="bus-title-group">
+              <svg class="node-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                <ellipse cx="8" cy="3.5" rx="5.5" ry="2"/>
+                <path d="M2.5 3.5v9c0 1.1 2.5 2 5.5 2s5.5-.9 5.5-2v-9"/>
+                <path d="M2.5 8c0 1.1 2.5 2 5.5 2s5.5-.9 5.5-2"/>
+              </svg>
+              <span>ClickHouse summary tables</span>
+            </div>
+            <div class="bus-chips" role="group" aria-label="All 8 ClickHouse summary tables">
+              <button type="button" class="bus-chip" data-bus-table="clicks_daily">clicks_daily</button>
+              <button type="button" class="bus-chip" data-bus-table="clicks_hourly">clicks_hourly</button>
+              <button type="button" class="bus-chip" data-bus-table="clicks_variants_daily">clicks_variants_daily</button>
+              <button type="button" class="bus-chip" data-bus-table="clicks_sources_daily">clicks_sources_daily</button>
+              <button type="button" class="bus-chip" data-bus-table="clicks_destinations_daily">clicks_destinations_daily</button>
+              <button type="button" class="bus-chip" data-bus-table="clicks_geo_daily">clicks_geo_daily</button>
+              <button type="button" class="bus-chip" data-bus-table="clicks_device_daily">clicks_device_daily</button>
+              <button type="button" class="bus-chip" data-bus-table="clicks_browser_daily">clicks_browser_daily</button>
+            </div>
+          </div>
+
+          <div class="payoff-rows">
+            <!-- Row 1: clicks_daily -> Clicks over time + Top Performing Routes -->
+            <div class="pair-row-featured" data-pair-row="1">
+              <div class="summary-table-box" id="tbl-daily" data-path="write" data-table="clicks_daily" tabindex="0" role="group" aria-label="Summary table clicks_daily feeds Clicks over time and Top Performing Routes">
+                <span class="tbl-kicker">Summary table</span>
+                <h3 class="tbl-name">clicks_daily</h3>
+                <p class="tbl-feeds">Feeds 2 charts</p>
+              </div>
+
+              <article class="chart-card" id="chart-clicks-time" data-path="read" data-source-table="clicks_daily" tabindex="0">
+                <div class="chart-head">
+                  <h3 class="chart-title">Clicks over time</h3>
+                  <span class="example-label">Example</span>
+                </div>
+                <div class="chart-figures">
+                  <span class="fig-item"><span class="fig-swatch" aria-hidden="true"></span>Clicks <span class="fig-val">16,000</span></span>
+                  <span class="fig-item"><span class="fig-swatch fig-swatch--dashed" aria-hidden="true"></span>Sessions <span class="fig-val">10,800</span></span>
+                </div>
+                <div class="line-chart-layout" role="img" aria-label="Example line chart: Clicks (16,000 total: Mon 1,400, Tue 1,800, Wed 1,600, Thu 2,800, Fri 2,400, Sat 3,400, Sun 2,600) and Sessions (10,800 total: Mon 900, Tue 1,200, Wed 1,100, Thu 1,900, Fri 1,600, Sat 2,300, Sun 1,800)">
+                  <div class="lc-y-axis" aria-hidden="true">
+                    <span>4k</span>
+                    <span>2k</span>
+                    <span>0</span>
+                  </div>
+                  <div class="lc-plot">
+                    <div class="lc-svg-wrap">
+                      <svg class="line-chart-svg" viewBox="0 0 300 68" preserveAspectRatio="none" aria-hidden="true">
+                        <line x1="0" y1="6" x2="300" y2="6" stroke="#e2e8f0" stroke-width="1" vector-effect="non-scaling-stroke"/>
+                        <line x1="0" y1="36" x2="300" y2="36" stroke="#e2e8f0" stroke-width="1" vector-effect="non-scaling-stroke"/>
+                        <line x1="0" y1="66" x2="300" y2="66" stroke="#cbd5e1" stroke-width="1" vector-effect="non-scaling-stroke"/>
+                        <!-- Clicks (1400, 1800, 1600, 2800, 2400, 3400, 2600 = 16,000) -->
+                        <polyline fill="none" stroke="#2563eb" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke" points="0,45 50,39 100,42 150,24 200,30 250,15 300,27"/>
+                        <!-- Sessions (900, 1200, 1100, 1900, 1600, 2300, 1800 = 10,800) -->
+                        <polyline fill="none" stroke="#60a5fa" stroke-width="1.75" stroke-dasharray="4 3" stroke-linejoin="round" vector-effect="non-scaling-stroke" points="0,52.5 50,48 100,49.5 150,37.5 200,42 250,31.5 300,39"/>
+                      </svg>
+                      <span class="lc-peak-dot" aria-hidden="true"></span>
+                    </div>
+                    <div class="lc-x-axis" aria-hidden="true">
+                      <span>Mon</span>
+                      <span>Wed</span>
+                      <span>Fri</span>
+                      <span>Sun</span>
+                    </div>
+                  </div>
+                </div>
+              </article>
+
+              <article class="chart-card" id="chart-top-routes" data-path="read" data-source-table="clicks_daily" tabindex="0">
+                <div class="chart-head">
+                  <h3 class="chart-title">Top Performing Routes</h3>
+                  <span class="example-label">Example</span>
+                </div>
+                <ul class="bar-list">
+                  <li class="bar-row">
+                    <span class="bar-label mono">go.example/launch</span>
+                    <span class="bar-val">5,410</span>
+                    <div class="bar-track"><div class="bar-fill" style="width: 100%;"></div></div>
+                  </li>
+                  <li class="bar-row">
+                    <span class="bar-label mono">go.example/docs</span>
+                    <span class="bar-val">3,890</span>
+                    <div class="bar-track"><div class="bar-fill" style="width: 72%;"></div></div>
+                  </li>
+                  <li class="bar-row">
+                    <span class="bar-label mono">go.example/pricing</span>
+                    <span class="bar-val">2,640</span>
+                    <div class="bar-track"><div class="bar-fill" style="width: 49%;"></div></div>
+                  </li>
+                  <li class="bar-row">
+                    <span class="bar-label mono">go.example/notes</span>
+                    <span class="bar-val">1,490</span>
+                    <div class="bar-track"><div class="bar-fill" style="width: 28%;"></div></div>
+                  </li>
+                </ul>
+              </article>
+            </div>
+
+            <!-- Row 2: clicks_hourly -> Activity heatmap | clicks_variants_daily -> Variants -->
+            <div class="pair-row-2" data-pair-row="2">
+              <div class="table-chart-pair">
+                <div class="summary-table-box" id="tbl-hourly" data-path="write" data-table="clicks_hourly" tabindex="0" role="group" aria-label="Summary table clicks_hourly feeds Activity weekday by hour heatmap">
+                  <span class="tbl-kicker">Summary table</span>
+                  <h3 class="tbl-name">clicks_hourly</h3>
+                  <p class="tbl-feeds">Weekday by hour</p>
+                </div>
+
+                <article class="chart-card" id="chart-activity" data-path="read" data-source-table="clicks_hourly" tabindex="0">
+                  <div class="chart-head">
+                    <h3 class="chart-title">Activity (weekday by hour)</h3>
+                    <span class="example-label">Example</span>
+                  </div>
+                  <div class="heatmap-wrap" role="img" aria-label="Example weekday by hour click intensity heatmap">
+                    <div class="heatmap-grid">
+                      <span class="hm-day">Mon</span>
+                      <span class="hm-cell"></span><span class="hm-cell"></span><span class="hm-cell hm-1"></span><span class="hm-cell hm-2"></span><span class="hm-cell hm-3"></span><span class="hm-cell hm-3"></span><span class="hm-cell hm-4"></span><span class="hm-cell hm-3"></span><span class="hm-cell hm-2"></span><span class="hm-cell hm-2"></span><span class="hm-cell hm-1"></span><span class="hm-cell"></span>
+
+                      <span class="hm-day">Tue</span>
+                      <span class="hm-cell"></span><span class="hm-cell"></span><span class="hm-cell hm-1"></span><span class="hm-cell hm-2"></span><span class="hm-cell hm-4"></span><span class="hm-cell hm-4"></span><span class="hm-cell hm-3"></span><span class="hm-cell hm-3"></span><span class="hm-cell hm-2"></span><span class="hm-cell hm-1"></span><span class="hm-cell hm-1"></span><span class="hm-cell"></span>
+
+                      <span class="hm-day">Wed</span>
+                      <span class="hm-cell"></span><span class="hm-cell"></span><span class="hm-cell hm-1"></span><span class="hm-cell hm-3"></span><span class="hm-cell hm-4"></span><span class="hm-cell hm-3"></span><span class="hm-cell hm-3"></span><span class="hm-cell hm-4"></span><span class="hm-cell hm-2"></span><span class="hm-cell hm-1"></span><span class="hm-cell"></span><span class="hm-cell"></span>
+
+                      <span class="hm-day">Thu</span>
+                      <span class="hm-cell"></span><span class="hm-cell"></span><span class="hm-cell hm-1"></span><span class="hm-cell hm-2"></span><span class="hm-cell hm-3"></span><span class="hm-cell hm-4"></span><span class="hm-cell hm-4"></span><span class="hm-cell hm-3"></span><span class="hm-cell hm-2"></span><span class="hm-cell hm-1"></span><span class="hm-cell hm-1"></span><span class="hm-cell"></span>
+
+                      <span class="hm-day">Fri</span>
+                      <span class="hm-cell"></span><span class="hm-cell"></span><span class="hm-cell hm-1"></span><span class="hm-cell hm-2"></span><span class="hm-cell hm-3"></span><span class="hm-cell hm-3"></span><span class="hm-cell hm-2"></span><span class="hm-cell hm-2"></span><span class="hm-cell hm-1"></span><span class="hm-cell hm-1"></span><span class="hm-cell"></span><span class="hm-cell"></span>
+
+                      <span class="hm-day">Sat</span>
+                      <span class="hm-cell"></span><span class="hm-cell"></span><span class="hm-cell"></span><span class="hm-cell hm-1"></span><span class="hm-cell hm-1"></span><span class="hm-cell hm-2"></span><span class="hm-cell hm-2"></span><span class="hm-cell hm-1"></span><span class="hm-cell hm-1"></span><span class="hm-cell"></span><span class="hm-cell"></span><span class="hm-cell"></span>
+
+                      <span class="hm-day">Sun</span>
+                      <span class="hm-cell"></span><span class="hm-cell"></span><span class="hm-cell"></span><span class="hm-cell hm-1"></span><span class="hm-cell hm-1"></span><span class="hm-cell hm-2"></span><span class="hm-cell hm-1"></span><span class="hm-cell hm-1"></span><span class="hm-cell hm-1"></span><span class="hm-cell"></span><span class="hm-cell"></span><span class="hm-cell"></span>
+                    </div>
+                    <div class="heatmap-axis" aria-hidden="true">
+                      <span class="hm-tick-0">00h</span>
+                      <span class="hm-tick-6">06h</span>
+                      <span class="hm-tick-12">12h</span>
+                      <span class="hm-tick-18">18h</span>
+                    </div>
+                    <div class="heatmap-legend" aria-hidden="true">
+                      <span>Less</span>
+                      <span class="hm-swatch" style="background:#f1f4f8"></span>
+                      <span class="hm-swatch hm-1"></span>
+                      <span class="hm-swatch hm-2"></span>
+                      <span class="hm-swatch hm-3"></span>
+                      <span class="hm-swatch hm-4"></span>
+                      <span>More</span>
+                    </div>
+                  </div>
+                </article>
+              </div>
+
+              <div class="table-chart-pair">
+                <div class="summary-table-box" id="tbl-variants" data-path="write" data-table="clicks_variants_daily" tabindex="0" role="group" aria-label="Summary table clicks_variants_daily feeds Variants">
+                  <span class="tbl-kicker">Summary table</span>
+                  <h3 class="tbl-name">clicks_variants_daily</h3>
+                  <p class="tbl-feeds">Which conditional rule sent the click</p>
+                </div>
+
+                <article class="chart-card" id="chart-variants" data-path="read" data-source-table="clicks_variants_daily" tabindex="0">
+                  <div class="chart-head">
+                    <h3 class="chart-title">Variants</h3>
+                    <span class="example-label">Example</span>
+                  </div>
+                  <ul class="bar-list">
+                    <li class="bar-row">
+                      <span class="bar-label mono">example.com/en</span>
+                      <span class="bar-val">4,420</span>
+                      <div class="bar-track"><div class="bar-fill" style="width: 100%;"></div></div>
+                    </li>
+                    <li class="bar-row">
+                      <span class="bar-label mono">example.com/mobile</span>
+                      <span class="bar-val">3,890</span>
+                      <div class="bar-track"><div class="bar-fill" style="width: 88%;"></div></div>
+                    </li>
+                    <li class="bar-row">
+                      <span class="bar-label">Default · <span class="mono">example.com/launch</span></span>
+                      <span class="bar-val">3,360</span>
+                      <div class="bar-track"><div class="bar-fill bar-fill--secondary" style="width: 76%;"></div></div>
+                    </li>
+                    <li class="bar-row">
+                      <span class="bar-label mono">example.com/de</span>
+                      <span class="bar-val">2,610</span>
+                      <div class="bar-track"><div class="bar-fill" style="width: 59%;"></div></div>
+                    </li>
+                  </ul>
+                </article>
+              </div>
+            </div>
+
+            <!-- Row 3: clicks_sources_daily -> Traffic Sources | clicks_destinations_daily -> Top Destinations -->
+            <div class="pair-row-2" data-pair-row="3">
+              <div class="table-chart-pair">
+                <div class="summary-table-box" id="tbl-sources" data-path="write" data-table="clicks_sources_daily" tabindex="0" role="group" aria-label="Summary table clicks_sources_daily feeds Traffic Sources">
+                  <span class="tbl-kicker">Summary table</span>
+                  <h3 class="tbl-name">clicks_sources_daily</h3>
+                  <p class="tbl-feeds">Referrers</p>
+                </div>
+
+                <article class="chart-card" id="chart-sources" data-path="read" data-source-table="clicks_sources_daily" tabindex="0">
+                  <div class="chart-head">
+                    <h3 class="chart-title">Traffic Sources</h3>
+                    <span class="example-label">Example</span>
+                  </div>
+                  <ul class="bar-list">
+                    <li class="bar-row">
+                      <span class="bar-label">Direct / unknown</span>
+                      <span class="bar-val">4,180</span>
+                      <div class="bar-track"><div class="bar-fill" style="width: 100%;"></div></div>
+                    </li>
+                    <li class="bar-row">
+                      <span class="bar-label">Instagram</span>
+                      <span class="bar-val">3,240</span>
+                      <div class="bar-track"><div class="bar-fill" style="width: 78%;"></div></div>
+                    </li>
+                    <li class="bar-row">
+                      <span class="bar-label mono">google.com</span>
+                      <span class="bar-val">2,190</span>
+                      <div class="bar-track"><div class="bar-fill" style="width: 52%;"></div></div>
+                    </li>
+                  </ul>
+                </article>
+              </div>
+
+              <div class="table-chart-pair">
+                <div class="summary-table-box" id="tbl-destinations" data-path="write" data-table="clicks_destinations_daily" tabindex="0" role="group" aria-label="Summary table clicks_destinations_daily feeds Top Destinations">
+                  <span class="tbl-kicker">Summary table</span>
+                  <h3 class="tbl-name">clicks_destinations_daily</h3>
+                  <p class="tbl-feeds">Target URLs</p>
+                </div>
+
+                <article class="chart-card" id="chart-destinations" data-path="read" data-source-table="clicks_destinations_daily" tabindex="0">
+                  <div class="chart-head">
+                    <h3 class="chart-title">Top Destinations</h3>
+                    <span class="example-label">Example</span>
+                  </div>
+                  <ul class="bar-list">
+                    <li class="bar-row">
+                      <span class="bar-label mono">example.com/launch</span>
+                      <span class="bar-val">5,410</span>
+                      <div class="bar-track"><div class="bar-fill" style="width: 100%;"></div></div>
+                    </li>
+                    <li class="bar-row">
+                      <span class="bar-label mono">example.com/pricing</span>
+                      <span class="bar-val">3,120</span>
+                      <div class="bar-track"><div class="bar-fill" style="width: 58%;"></div></div>
+                    </li>
+                    <li class="bar-row">
+                      <span class="bar-label mono">example.com/guide</span>
+                      <span class="bar-val">2,480</span>
+                      <div class="bar-track"><div class="bar-fill" style="width: 46%;"></div></div>
+                    </li>
+                  </ul>
+                </article>
+              </div>
+            </div>
+
+            <!-- Row 4: clicks_geo_daily -> Top Countries | clicks_device_daily -> Devices | clicks_browser_daily -> Browsers -->
+            <div class="pair-row-3" data-pair-row="4">
+              <div class="table-chart-pair">
+                <div class="summary-table-box" id="tbl-geo" data-path="write" data-table="clicks_geo_daily" tabindex="0" role="group" aria-label="Summary table clicks_geo_daily feeds Top Countries">
+                  <span class="tbl-kicker">Summary table</span>
+                  <h3 class="tbl-name">clicks_geo_daily</h3>
+                  <p class="tbl-feeds">Geography</p>
+                </div>
+
+                <article class="chart-card" id="chart-countries" data-path="read" data-source-table="clicks_geo_daily" tabindex="0">
+                  <div class="chart-head">
+                    <h3 class="chart-title">Top Countries</h3>
+                    <span class="example-label">Example</span>
+                  </div>
+                  <ul class="bar-list">
+                    <li class="bar-row">
+                      <span class="bar-label">United States</span>
+                      <span class="bar-val">4,920</span>
+                      <div class="bar-track"><div class="bar-fill" style="width: 100%;"></div></div>
+                    </li>
+                    <li class="bar-row">
+                      <span class="bar-label">Germany</span>
+                      <span class="bar-val">2,610</span>
+                      <div class="bar-track"><div class="bar-fill" style="width: 53%;"></div></div>
+                    </li>
+                    <li class="bar-row">
+                      <span class="bar-label">United Kingdom</span>
+                      <span class="bar-val">1,980</span>
+                      <div class="bar-track"><div class="bar-fill" style="width: 40%;"></div></div>
+                    </li>
+                  </ul>
+                </article>
+              </div>
+
+              <div class="table-chart-pair">
+                <div class="summary-table-box" id="tbl-device" data-path="write" data-table="clicks_device_daily" tabindex="0" role="group" aria-label="Summary table clicks_device_daily feeds Devices">
+                  <span class="tbl-kicker">Summary table</span>
+                  <h3 class="tbl-name">clicks_device_daily</h3>
+                  <p class="tbl-feeds">Device type</p>
+                </div>
+
+                <article class="chart-card" id="chart-devices" data-path="read" data-source-table="clicks_device_daily" tabindex="0">
+                  <div class="chart-head">
+                    <h3 class="chart-title">Devices</h3>
+                    <span class="example-label">Example</span>
+                  </div>
+                  <ul class="bar-list">
+                    <li class="bar-row">
+                      <span class="bar-label">Desktop</span>
+                      <span class="bar-val">58%</span>
+                      <div class="bar-track"><div class="bar-fill" style="width: 58%;"></div></div>
+                    </li>
+                    <li class="bar-row">
+                      <span class="bar-label">Mobile</span>
+                      <span class="bar-val">37%</span>
+                      <div class="bar-track"><div class="bar-fill" style="width: 37%;"></div></div>
+                    </li>
+                    <li class="bar-row">
+                      <span class="bar-label">Tablet</span>
+                      <span class="bar-val">5%</span>
+                      <div class="bar-track"><div class="bar-fill bar-fill--secondary" style="width: 10%;"></div></div>
+                    </li>
+                  </ul>
+                </article>
+              </div>
+
+              <div class="table-chart-pair">
+                <div class="summary-table-box" id="tbl-browser" data-path="write" data-table="clicks_browser_daily" tabindex="0" role="group" aria-label="Summary table clicks_browser_daily feeds Browsers">
+                  <span class="tbl-kicker">Summary table</span>
+                  <h3 class="tbl-name">clicks_browser_daily</h3>
+                  <p class="tbl-feeds">User agent</p>
+                </div>
+
+                <article class="chart-card" id="chart-browsers" data-path="read" data-source-table="clicks_browser_daily" tabindex="0">
+                  <div class="chart-head">
+                    <h3 class="chart-title">Browsers</h3>
+                    <span class="example-label">Example</span>
+                  </div>
+                  <ul class="bar-list">
+                    <li class="bar-row">
+                      <span class="bar-label">Chrome</span>
+                      <span class="bar-val">54%</span>
+                      <div class="bar-track"><div class="bar-fill" style="width: 54%;"></div></div>
+                    </li>
+                    <li class="bar-row">
+                      <span class="bar-label">Safari</span>
+                      <span class="bar-val">27%</span>
+                      <div class="bar-track"><div class="bar-fill" style="width: 27%;"></div></div>
+                    </li>
+                    <li class="bar-row">
+                      <span class="bar-label">Firefox</span>
+                      <span class="bar-val">12%</span>
+                      <div class="bar-track"><div class="bar-fill bar-fill--secondary" style="width: 12%;"></div></div>
+                    </li>
+                  </ul>
+                </article>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <footer class="page-footer">
+      <span>Shortas architecture explainer · Hover or focus any summary table or chart to trace its connection.</span>
+      <span>All chart numbers are Example figures.</span>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      const SVG_NS = 'http://www.w3.org/2000/svg';
+      const canvas = document.getElementById('diagram-canvas');
+      const svg = document.getElementById('flow-overlay');
+      const motionBtn = document.getElementById('motion-toggle');
+      const motionLabel = document.getElementById('motion-label');
+      const filterBtns = document.querySelectorAll('[data-filter-btn]');
+
+      const reduceMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+      let userPaused = false;
+      let animFrameId = null;
+      let activeHighlightTable = null;
+
+      // Stored path elements for animation
+      let writeMotionPathEl = null;
+      let redirectMotionPathEl = null;
+      let writeDotEl = null;
+      let redirectDotEl = null;
+      let redirectTriggerRatio = 0.2;
+
+      function el(tag, attrs) {
+        const node = document.createElementNS(SVG_NS, tag);
+        for (const [k, v] of Object.entries(attrs)) {
+          node.setAttribute(k, String(v));
+        }
+        return node;
+      }
+
+      function rectOf(id) {
+        const node = document.getElementById(id);
+        if (!node) return null;
+        const cRect = canvas.getBoundingClientRect();
+        const r = node.getBoundingClientRect();
+        return {
+          left: r.left - cRect.left,
+          right: r.right - cRect.left,
+          top: r.top - cRect.top,
+          bottom: r.bottom - cRect.top,
+          width: r.width,
+          height: r.height,
+          cx: r.left - cRect.left + r.width / 2,
+          cy: r.top - cRect.top + r.height / 2
+        };
+      }
+
+      function createMarkers(defs) {
+        const markerSpecs = [
+          { id: 'arrow-write', color: '#2563eb', size: 8 },
+          { id: 'arrow-redirect', color: '#0f172a', size: 8 },
+          { id: 'arrow-read', color: '#334155', size: 7.5 },
+          { id: 'arrow-highlight', color: '#1d4ed8', size: 8 }
+        ];
+        markerSpecs.forEach(({ id, color, size }) => {
+          const m = el('marker', {
+            id,
+            viewBox: '0 0 10 10',
+            refX: '9.5',
+            refY: '5',
+            markerWidth: size,
+            markerHeight: size,
+            orient: 'auto',
+            markerUnits: 'userSpaceOnUse'
+          });
+          m.appendChild(el('path', { d: 'M 0 1.5 L 10 5 L 0 8.5 z', fill: color }));
+          defs.appendChild(m);
+        });
+      }
+
+      function addPath(group, d, opts) {
+        const attrs = {
+          d,
+          fill: 'none',
+          stroke: opts.stroke || '#2563eb',
+          'stroke-width': opts.width || 2.5,
+          'stroke-linecap': 'butt',
+          'stroke-linejoin': 'round'
+        };
+        if (opts.dash) attrs['stroke-dasharray'] = opts.dash;
+        if (opts.markerEnd) attrs['marker-end'] = `url(#${opts.markerEnd})`;
+        if (opts.pathType) attrs['data-wire-path'] = opts.pathType;
+        if (opts.table) attrs['data-wire-table'] = opts.table;
+        if (opts.opacity !== undefined) attrs['opacity'] = opts.opacity;
+        const p = el('path', attrs);
+        group.appendChild(p);
+        return p;
+      }
+
+      function addPillLabel(group, x, y, text, opts = {}) {
+        const g = el('g', {
+          'data-wire-path': opts.pathType || 'write',
+          opacity: opts.opacity !== undefined ? opts.opacity : 1
+        });
+        const padX = 7;
+        const h = 20;
+        const approxW = Math.max(40, text.length * 6.8 + padX * 2);
+        const rx = x - approxW / 2;
+        const ry = y - h / 2;
+
+        g.appendChild(el('rect', {
+          x: rx,
+          y: ry,
+          width: approxW,
+          height: h,
+          rx: 3,
+          fill: opts.bg || '#ffffff',
+          stroke: opts.border || '#cbd5e1',
+          'stroke-width': 1
+        }));
+        const t = el('text', {
+          x,
+          y: y + 4,
+          'text-anchor': 'middle',
+          'font-family': 'Inter, sans-serif',
+          'font-size': '12',
+          'font-weight': '600',
+          fill: opts.color || '#0f172a'
+        });
+        t.textContent = text;
+        g.appendChild(t);
+        group.appendChild(g);
+      }
+
+      // Connects two boxes A -> B cleanly based on their actual rendered geometry
+      function connectAdaptive(a, b, offsetY = 0) {
+        // B strictly to the right of A
+        if (b.left > a.right + 6) {
+          const yA = clamp(a.cy + offsetY, a.top + 12, a.bottom - 12);
+          const yB = clamp(b.cy + offsetY, b.top + 12, b.bottom - 12);
+          if (Math.abs(yA - yB) < 4) {
+            const y = (yA + yB) / 2;
+            return `M ${a.right} ${y} L ${b.left} ${y}`;
+          }
+          const midX = (a.right + b.left) / 2;
+          return `M ${a.right} ${yA} L ${midX} ${yA} L ${midX} ${yB} L ${b.left} ${yB}`;
+        }
+        // B strictly to the left of A
+        if (a.left > b.right + 6) {
+          const yA = clamp(a.cy + offsetY, a.top + 12, a.bottom - 12);
+          const yB = clamp(b.cy + offsetY, b.top + 12, b.bottom - 12);
+          if (Math.abs(yA - yB) < 4) {
+            const y = (yA + yB) / 2;
+            return `M ${a.left} ${y} L ${b.right} ${y}`;
+          }
+          const midX = (b.right + a.left) / 2;
+          return `M ${a.left} ${yA} L ${midX} ${yA} L ${midX} ${yB} L ${b.right} ${yB}`;
+        }
+        // B below A
+        if (b.top > a.bottom + 4) {
+          const xA = clamp(a.cx + offsetY, a.left + 16, a.right - 16);
+          const xB = clamp(b.cx + offsetY, b.left + 16, b.right - 16);
+          if (Math.abs(xA - xB) < 6) {
+            const x = (xA + xB) / 2;
+            return `M ${x} ${a.bottom} L ${x} ${b.top}`;
+          }
+          const midY = (a.bottom + b.top) / 2;
+          return `M ${xA} ${a.bottom} L ${xA} ${midY} L ${xB} ${midY} L ${xB} ${b.top}`;
+        }
+        // B above A
+        const xA = clamp(a.cx + offsetY, a.left + 16, a.right - 16);
+        const xB = clamp(b.cx + offsetY, b.left + 16, b.right - 16);
+        const x = Math.abs(xA - xB) < 8 ? (xA + xB) / 2 : xA;
+        if (x >= b.left + 12 && x <= b.right - 12) {
+          return `M ${x} ${a.top} L ${x} ${b.bottom}`;
+        }
+        const midY = (b.bottom + a.top) / 2;
+        return `M ${xA} ${a.top} L ${xA} ${midY} L ${xB} ${midY} L ${xB} ${b.bottom}`;
+      }
+
+      function clamp(val, min, max) {
+        return Math.max(min, Math.min(max, val));
+      }
+
+      function drawDiagram() {
+        const width = canvas.offsetWidth;
+        const height = canvas.offsetHeight;
+        if (width <= 0 || height <= 0) return;
+
+        const isPhone = window.innerWidth <= 767;
+        const isDesktop = window.innerWidth >= 1160;
+        const filterMode = canvas.dataset.filter || 'all';
+
+        const opWrite = filterMode === 'read' ? 0.2 : 1;
+        const opRedirect = filterMode === 'read' ? 0.2 : 1;
+        const opRead = filterMode === 'write' ? 0.2 : 1;
+
+        svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+        svg.innerHTML = '';
+
+        const defs = el('defs', {});
+        createMarkers(defs);
+        svg.appendChild(defs);
+
+        const wireGroup = el('g', { id: 'wires' });
+        const labelGroup = el('g', { id: 'labels' });
+        const dotGroup = el('g', { id: 'dots' });
+        svg.appendChild(wireGroup);
+        svg.appendChild(labelGroup);
+        svg.appendChild(dotGroup);
+
+        // Fetch node rects
+        const rVisitor = rectOf('node-visitor');
+        const rRouter = rectOf('node-router');
+        const rDest = rectOf('node-destination');
+        const rStreamRaw = rectOf('node-stream-raw');
+        const rTracker = rectOf('node-tracker');
+        const rStreamEnr = rectOf('node-stream-enriched');
+        const rAgg = rectOf('node-aggregator');
+        const rCH = rectOf('node-clickhouse');
+
+        const rDash = rectOf('node-dashboard');
+        const rMgmt = rectOf('node-mgmt-api');
+        const rAggApi = rectOf('node-agg-api');
+        const rBus = rectOf('summary-read-bus');
+
+        const tables = [
+          { id: 'tbl-daily', key: 'clicks_daily', charts: ['chart-clicks-time', 'chart-top-routes'], row: 1 },
+          { id: 'tbl-hourly', key: 'clicks_hourly', charts: ['chart-activity'], row: 2 },
+          { id: 'tbl-variants', key: 'clicks_variants_daily', charts: ['chart-variants'], row: 2 },
+          { id: 'tbl-sources', key: 'clicks_sources_daily', charts: ['chart-sources'], row: 3 },
+          { id: 'tbl-destinations', key: 'clicks_destinations_daily', charts: ['chart-destinations'], row: 3 },
+          { id: 'tbl-geo', key: 'clicks_geo_daily', charts: ['chart-countries'], row: 4 },
+          { id: 'tbl-device', key: 'clicks_device_daily', charts: ['chart-devices'], row: 4 },
+          { id: 'tbl-browser', key: 'clicks_browser_daily', charts: ['chart-browsers'], row: 4 }
+        ];
+
+        // ===== 1. WRITE PATH MAIN CHAIN =====
+        // Continuous motion track coordinates for the amber click dot
+        let motionSegments = [];
+
+        // W1: Visitor -> Click Router
+        const dW1 = connectAdaptive(rVisitor, rRouter);
+        addPath(wireGroup, dW1, { stroke: '#2563eb', width: 2.5, markerEnd: 'arrow-write', pathType: 'write', opacity: opWrite });
+        motionSegments.push(dW1);
+
+        // Instant Redirect Branch: Click Router -> Destination
+        let dRedirect = '';
+        if (!isPhone) {
+          // Desktop & Tablet: Destination sits directly above Click Router
+          const rx = clamp(rRouter.cx, rDest.left + 28, rDest.right - 28);
+          dRedirect = `M ${rx} ${rRouter.top} L ${rx} ${rDest.bottom}`;
+          addPath(wireGroup, dRedirect, { stroke: '#0f172a', width: 2, markerEnd: 'arrow-redirect', pathType: 'redirect', opacity: opRedirect });
+          const labelX = rx + 62;
+          const labelY = (rDest.bottom + rRouter.top) / 2;
+          addPillLabel(labelGroup, labelX, labelY, 'Redirect', {
+            pathType: 'redirect',
+            opacity: opRedirect,
+            border: '#0f172a',
+            color: '#0f172a'
+          });
+        } else {
+          // Phone: Destination sits below Click Router, indented right by 34px.
+          // Redirect branches from Click Router bottom into Destination top.
+          const rx = rDest.left + 26;
+          dRedirect = `M ${rx} ${rRouter.bottom} L ${rx} ${rDest.top}`;
+          addPath(wireGroup, dRedirect, { stroke: '#0f172a', width: 2, markerEnd: 'arrow-redirect', pathType: 'redirect', opacity: opRedirect });
+          addPillLabel(labelGroup, rx + 58, (rRouter.bottom + rDest.top) / 2, 'Redirect', {
+            pathType: 'redirect',
+            opacity: opRedirect,
+            border: '#0f172a',
+            color: '#0f172a'
+          });
+        }
+
+        // W2: Click Router -> hit-stream-main
+        let dW2 = '';
+        if (!isPhone) {
+          dW2 = connectAdaptive(rRouter, rStreamRaw);
+        } else {
+          // Phone: Run solid cobalt line down unobstructed left corridor (x = 12) past indented Destination
+          const railX = Math.max(10, rRouter.left + 12);
+          const turnY = (rDest.bottom + rStreamRaw.top) / 2;
+          dW2 = `M ${railX} ${rRouter.bottom} L ${railX} ${turnY} L ${rStreamRaw.cx} ${turnY} L ${rStreamRaw.cx} ${rStreamRaw.top}`;
+        }
+        addPath(wireGroup, dW2, { stroke: '#2563eb', width: 2.5, markerEnd: 'arrow-write', pathType: 'write', opacity: opWrite });
+        motionSegments.push(dW2);
+
+        // W3: hit-stream-main -> Click Tracker
+        const dW3 = connectAdaptive(rStreamRaw, rTracker);
+        addPath(wireGroup, dW3, { stroke: '#2563eb', width: 2.5, markerEnd: 'arrow-write', pathType: 'write', opacity: opWrite });
+        motionSegments.push(dW3);
+
+        // W4: Click Tracker -> click-aggs-main
+        const dW4 = connectAdaptive(rTracker, rStreamEnr);
+        addPath(wireGroup, dW4, { stroke: '#2563eb', width: 2.5, markerEnd: 'arrow-write', pathType: 'write', opacity: opWrite });
+        motionSegments.push(dW4);
+
+        // W5: click-aggs-main -> Click Aggregator (writes)
+        const dW5 = connectAdaptive(rStreamEnr, rAgg);
+        addPath(wireGroup, dW5, { stroke: '#2563eb', width: 2.5, markerEnd: 'arrow-write', pathType: 'write', opacity: opWrite });
+        motionSegments.push(dW5);
+
+        // W6: Click Aggregator (writes) -> ClickHouse
+        let dW6 = '';
+        if (isDesktop || isPhone) {
+          dW6 = connectAdaptive(rAgg, rCH);
+        } else {
+          // Tablet: Aggregator is Col 2 Row 4, ClickHouse spans Col 1-2 Row 5
+          const x = rAgg.cx;
+          dW6 = `M ${x} ${rAgg.bottom} L ${x} ${rCH.top}`;
+        }
+        addPath(wireGroup, dW6, { stroke: '#2563eb', width: 2.5, markerEnd: 'arrow-write', pathType: 'write', opacity: opWrite });
+        motionSegments.push(dW6);
+
+        // ===== 2. CLICKHOUSE -> 8 SUMMARY TABLES (SOLID COBALT WRITE BUS AT ALL WIDTHS) =====
+        const tblRects = {};
+        tables.forEach(t => { tblRects[t.id] = rectOf(t.id); });
+
+        // Dedicated unobstructed left cobalt spine (x=12 on Desktop/Tablet, x=8 on Phone).
+        // All headings, Read Path boxes, and summary-read-bus start strictly to the right.
+        const spineX = isPhone ? 8 : 12;
+        const startY = rCH.cy;
+
+        // Group tables by visual top position (rows)
+        const rowGroups = [];
+        tables.forEach(t => {
+          const tr = tblRects[t.id];
+          let g = rowGroups.find(rg => Math.abs(rg.top - tr.top) < 28);
+          if (!g) {
+            g = { top: tr.top, items: [] };
+            rowGroups.push(g);
+          }
+          g.items.push({ ...t, rect: tr });
+        });
+        rowGroups.sort((a, b) => a.top - b.top);
+
+        // Main trunk from ClickHouse left edge to bottommost summary-table row
+        const lastGroup = rowGroups[rowGroups.length - 1];
+        const trunkEndY = lastGroup.items.length === 1
+          ? lastGroup.items[0].rect.cy
+          : (lastGroup.top - 13);
+        const dTrunk = `M ${rCH.left} ${startY} L ${spineX} ${startY} L ${spineX} ${trunkEndY}`;
+        addPath(wireGroup, dTrunk, { stroke: '#2563eb', width: 2.25, pathType: 'write', opacity: opWrite });
+
+        // Continue animated click dot down the left cobalt rail into clicks_daily at every width
+        const rDaily = tblRects['tbl-daily'];
+        motionSegments.push(`M ${rCH.left} ${startY} L ${spineX} ${startY} L ${spineX} ${rDaily.cy} L ${rDaily.left} ${rDaily.cy}`);
+
+        rowGroups.forEach((rg) => {
+          if (rg.items.length === 1) {
+            // Single table in row (Row 1, Tablet, Phone, or wrapped row): straight stub into left border
+            const item = rg.items[0];
+            const isHi = activeHighlightTable === item.key;
+            const d = `M ${spineX} ${item.rect.cy} L ${item.rect.left} ${item.rect.cy}`;
+            addPath(wireGroup, d, {
+              stroke: isHi ? '#1d4ed8' : '#2563eb',
+              width: isHi ? 3 : 2.25,
+              markerEnd: isHi ? 'arrow-highlight' : 'arrow-write',
+              pathType: 'write',
+              table: item.key,
+              opacity: opWrite
+            });
+          } else {
+            // Multi-table desktop row: horizontal branch along empty inter-row gutter, dropping into each table's top edge
+            const gutterY = rg.top - 13;
+            rg.items.forEach(item => {
+              const isHi = activeHighlightTable === item.key;
+              const dropX = item.rect.left + 22;
+              const d = `M ${spineX} ${gutterY} L ${dropX} ${gutterY} L ${dropX} ${item.rect.top}`;
+              addPath(wireGroup, d, {
+                stroke: isHi ? '#1d4ed8' : '#2563eb',
+                width: isHi ? 3 : 2.25,
+                markerEnd: isHi ? 'arrow-highlight' : 'arrow-write',
+                pathType: 'write',
+                table: item.key,
+                opacity: opWrite
+              });
+            });
+          }
+        });
+
+        // ===== 3. READ PATH (DASHED SLATE: REQUEST & RESPONSE TO SHARED SUMMARY TABLES RAIL) =====
+        if (!isPhone) {
+          // Horizontal bidirectional dashed pairs:
+          // Top arrow: request (Dashboard -> Management API -> Click Aggregator API)
+          // Bottom arrow: answer (Click Aggregator API -> Management API -> Dashboard)
+          const dReq1 = connectAdaptive(rDash, rMgmt, -9);
+          const dAns1 = connectAdaptive(rMgmt, rDash, 9);
+          const dReq2 = connectAdaptive(rMgmt, rAggApi, -9);
+          const dAns2 = connectAdaptive(rAggApi, rMgmt, 9);
+
+          [dReq1, dAns1, dReq2, dAns2].forEach(d => {
+            addPath(wireGroup, d, {
+              stroke: '#334155',
+              width: 1.8,
+              dash: '6 4',
+              markerEnd: 'arrow-read',
+              pathType: 'read',
+              opacity: opRead
+            });
+          });
+        } else {
+          // Phone vertical read path: Dashboard <-> Management API <-> Click Aggregator API
+          const dReq1 = connectAdaptive(rDash, rMgmt, -10);
+          const dAns1 = connectAdaptive(rMgmt, rDash, 10);
+          const dReq2 = connectAdaptive(rMgmt, rAggApi, -10);
+          const dAns2 = connectAdaptive(rAggApi, rMgmt, 10);
+          [dReq1, dAns1, dReq2, dAns2].forEach(d => {
+            addPath(wireGroup, d, {
+              stroke: '#334155', width: 1.8, dash: '6 4', markerEnd: 'arrow-read', pathType: 'read', opacity: opRead
+            });
+          });
+        }
+
+        // Click Aggregator API <-> Shared "ClickHouse summary tables" dashed rail (#summary-read-bus)
+        // Routed strictly between the solid cobalt spine (x=8/12) and the headings/boxes (x=36/52),
+        // terminating on the top border of #summary-read-bus ABOVE Row 1 -> zero crossings at every width!
+        if (rBus) {
+          const readOutX = isPhone ? 19 : 26;
+          const readInX = isPhone ? 27 : 36;
+          const turnOutY = rBus.top - (isPhone ? 9 : 10);
+          const turnInY = rBus.top - (isPhone ? 18 : 20);
+          const entryOutX = rBus.left + (isPhone ? 22 : 28);
+          const entryInX = rBus.left + (isPhone ? 40 : 50);
+
+          // Query down: Click Aggregator API -> ClickHouse summary tables rail
+          addPath(
+            wireGroup,
+            `M ${rAggApi.left} ${rAggApi.cy - 7} L ${readOutX} ${rAggApi.cy - 7} L ${readOutX} ${turnOutY} L ${entryOutX} ${turnOutY} L ${entryOutX} ${rBus.top}`,
+            { stroke: '#334155', width: 1.8, dash: '6 4', markerEnd: 'arrow-read', pathType: 'read', opacity: opRead }
+          );
+          // Answer up: ClickHouse summary tables rail -> Click Aggregator API
+          addPath(
+            wireGroup,
+            `M ${entryInX} ${rBus.top} L ${entryInX} ${turnInY} L ${readInX} ${turnInY} L ${readInX} ${rAggApi.cy + 7} L ${rAggApi.left} ${rAggApi.cy + 7}`,
+            { stroke: '#334155', width: 1.8, dash: '6 4', markerEnd: 'arrow-read', pathType: 'read', opacity: opRead }
+          );
+        }
+
+        // ===== 4. SUMMARY TABLES -> DASHBOARD CHARTS (EXACT EDGE-TO-EDGE) =====
+        tables.forEach(t => {
+          const tr = tblRects[t.id];
+          const isHi = activeHighlightTable === t.key;
+          const strokeColor = isHi ? '#1d4ed8' : '#334155';
+          const strokeWidth = isHi ? 2.5 : 1.75;
+          const marker = isHi ? 'arrow-highlight' : 'arrow-read';
+
+          if (t.charts.length === 2) {
+            // clicks_daily feeds Clicks over time + Top Performing Routes
+            const c1 = rectOf(t.charts[0]);
+            const c2 = rectOf(t.charts[1]);
+
+            if (isDesktop) {
+              // Chart 1 & Chart 2 are side-by-side to the right of tbl-daily
+              const midX = (tr.right + c1.left) / 2;
+              // Branch 1: straight across into Clicks over time
+              const y1 = clamp(tr.cy, c1.top + 18, c1.bottom - 18);
+              addPath(wireGroup, `M ${tr.right} ${y1} L ${c1.left} ${y1}`, {
+                stroke: strokeColor, width: strokeWidth, dash: isHi ? null : '5 3',
+                markerEnd: marker, pathType: 'read', table: t.key, opacity: opRead
+              });
+              // Branch 2: rises into dedicated empty top rail above Clicks over time, drops into Top Performing Routes
+              const railY = c1.top - 11;
+              const entryX2 = c2.left + 26;
+              const startY2 = tr.top + 16;
+              addPath(wireGroup, `M ${tr.right} ${startY2} L ${midX} ${startY2} L ${midX} ${railY} L ${entryX2} ${railY} L ${entryX2} ${c2.top}`, {
+                stroke: strokeColor, width: strokeWidth, dash: isHi ? null : '5 3',
+                markerEnd: marker, pathType: 'read', table: t.key, opacity: opRead
+              });
+            } else if (!isPhone) {
+              // Tablet: tbl-daily on left, c1 stacked above c2 on right
+              const midX = (tr.right + c1.left) / 2;
+              addPath(wireGroup, `M ${tr.right} ${tr.cy - 8} L ${midX} ${tr.cy - 8} L ${midX} ${c1.cy} L ${c1.left} ${c1.cy}`, {
+                stroke: strokeColor, width: strokeWidth, dash: isHi ? null : '5 3',
+                markerEnd: marker, pathType: 'read', table: t.key, opacity: opRead
+              });
+              addPath(wireGroup, `M ${tr.right} ${tr.cy + 8} L ${midX} ${tr.cy + 8} L ${midX} ${c2.cy} L ${c2.left} ${c2.cy}`, {
+                stroke: strokeColor, width: strokeWidth, dash: isHi ? null : '5 3',
+                markerEnd: marker, pathType: 'read', table: t.key, opacity: opRead
+              });
+            } else {
+              // Phone: tree fork down left margin of indented charts c1 & c2
+              const trunkX = tr.left + 8;
+              addPath(wireGroup, `M ${trunkX} ${tr.bottom} L ${trunkX} ${c1.cy} L ${c1.left} ${c1.cy}`, {
+                stroke: strokeColor, width: strokeWidth, dash: isHi ? null : '5 3',
+                markerEnd: marker, pathType: 'read', table: t.key, opacity: opRead
+              });
+              addPath(wireGroup, `M ${trunkX} ${tr.bottom} L ${trunkX} ${c2.cy} L ${c2.left} ${c2.cy}`, {
+                stroke: strokeColor, width: strokeWidth, dash: isHi ? null : '5 3',
+                markerEnd: marker, pathType: 'read', table: t.key, opacity: opRead
+              });
+            }
+          } else {
+            // Single chart pair
+            const c = rectOf(t.charts[0]);
+            const d = connectAdaptive(tr, c);
+            addPath(wireGroup, d, {
+              stroke: strokeColor, width: strokeWidth, dash: isHi ? null : '5 3',
+              markerEnd: marker, pathType: 'read', table: t.key, opacity: opRead
+            });
+          }
+        });
+
+        // ===== 5. HIDDEN CONTINUOUS PATHS FOR AMBER CLICK DOT ANIMATION =====
+        // Build one smooth continuous SVG path for the write journey
+        const writeTrackD = motionSegments.join(' ');
+        writeMotionPathEl = el('path', { d: writeTrackD, fill: 'none', stroke: 'none' });
+        defs.appendChild(writeMotionPathEl);
+
+        redirectMotionPathEl = el('path', { d: dRedirect, fill: 'none', stroke: 'none' });
+        defs.appendChild(redirectMotionPathEl);
+
+        // Compute at what ratio of the write path the click reaches Click Router (end of W1)
+        const tempW1 = el('path', { d: dW1, fill: 'none', stroke: 'none' });
+        defs.appendChild(tempW1);
+        const totalWriteLen = writeMotionPathEl.getTotalLength() || 1;
+        const w1Len = tempW1.getTotalLength() || 0;
+        redirectTriggerRatio = clamp(w1Len / totalWriteLen, 0.05, 0.35);
+
+        // Amber click dots (white halo for crisp contrast over cobalt line)
+        writeDotEl = el('circle', {
+          cx: rVisitor.right,
+          cy: rVisitor.cy,
+          r: 5.5,
+          fill: '#f59e0b',
+          stroke: '#ffffff',
+          'stroke-width': 2,
+          opacity: opWrite
+        });
+        dotGroup.appendChild(writeDotEl);
+
+        redirectDotEl = el('circle', {
+          cx: rRouter.cx,
+          cy: rRouter.top,
+          r: 4.5,
+          fill: '#f59e0b',
+          stroke: '#ffffff',
+          'stroke-width': 1.75,
+          opacity: 0
+        });
+        dotGroup.appendChild(redirectDotEl);
+
+        placeStaticDot();
+      }
+
+      function placeStaticDot() {
+        if (!writeMotionPathEl || !writeDotEl) return;
+        const pt = writeMotionPathEl.getPointAtLength(0);
+        writeDotEl.setAttribute('cx', pt.x);
+        writeDotEl.setAttribute('cy', pt.y);
+        if (redirectDotEl) redirectDotEl.setAttribute('opacity', '0');
+      }
+
+      function shouldAnimate() {
+        return !reduceMotionQuery.matches && !userPaused;
+      }
+
+      function syncMotionUI() {
+        if (reduceMotionQuery.matches) {
+          motionBtn.disabled = true;
+          motionBtn.setAttribute('aria-pressed', 'true');
+          motionLabel.textContent = 'Reduced motion';
+        } else {
+          motionBtn.disabled = false;
+          motionBtn.setAttribute('aria-pressed', String(userPaused));
+          motionLabel.textContent = userPaused ? 'Play click' : 'Pause click';
+        }
+      }
+
+      let animStart = null;
+      const CYCLE_MS = 13500;
+      const REDIRECT_MS = 850;
+
+      function tick(ts) {
+        if (!shouldAnimate()) {
+          animFrameId = null;
+          placeStaticDot();
+          return;
+        }
+        if (animStart === null) animStart = ts;
+        const elapsed = (ts - animStart) % CYCLE_MS;
+        const progress = elapsed / CYCLE_MS;
+
+        if (writeMotionPathEl && writeDotEl) {
+          const totalLen = writeMotionPathEl.getTotalLength();
+          const pt = writeMotionPathEl.getPointAtLength(progress * totalLen);
+          writeDotEl.setAttribute('cx', pt.x);
+          writeDotEl.setAttribute('cy', pt.y);
+          const filterMode = canvas.dataset.filter || 'all';
+          writeDotEl.setAttribute('opacity', filterMode === 'read' ? '0.25' : '1');
+        }
+
+        if (redirectMotionPathEl && redirectDotEl) {
+          const triggerMs = redirectTriggerRatio * CYCLE_MS;
+          const sinceTrigger = elapsed - triggerMs;
+          const filterMode = canvas.dataset.filter || 'all';
+          if (sinceTrigger >= 0 && sinceTrigger <= REDIRECT_MS && filterMode !== 'read') {
+            const rp = sinceTrigger / REDIRECT_MS;
+            const rLen = redirectMotionPathEl.getTotalLength();
+            const rPt = redirectMotionPathEl.getPointAtLength(rp * rLen);
+            redirectDotEl.setAttribute('cx', rPt.x);
+            redirectDotEl.setAttribute('cy', rPt.y);
+            const fade = rp > 0.78 ? (1 - (rp - 0.78) / 0.22) : 1;
+            redirectDotEl.setAttribute('opacity', String(Math.max(0, fade)));
+          } else {
+            redirectDotEl.setAttribute('opacity', '0');
+          }
+        }
+
+        animFrameId = requestAnimationFrame(tick);
+      }
+
+      function startAnimationIfAllowed() {
+        syncMotionUI();
+        if (shouldAnimate() && !animFrameId) {
+          animStart = null;
+          animFrameId = requestAnimationFrame(tick);
+        } else if (!shouldAnimate()) {
+          if (animFrameId) {
+            cancelAnimationFrame(animFrameId);
+            animFrameId = null;
+          }
+          placeStaticDot();
+        }
+      }
+
+      // Filter buttons (Full flow / Write path / Read path)
+      filterBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          const mode = btn.dataset.filterBtn;
+          canvas.dataset.filter = mode;
+          filterBtns.forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+          drawDiagram();
+        });
+      });
+
+      // Pause / Play click dot
+      motionBtn.addEventListener('click', () => {
+        if (reduceMotionQuery.matches) return;
+        userPaused = !userPaused;
+        startAnimationIfAllowed();
+      });
+
+      reduceMotionQuery.addEventListener('change', () => {
+        startAnimationIfAllowed();
+      });
+
+      // Interactive table <-> chart <-> summary-rail chip highlight tracing
+      function setHighlight(tableKey) {
+        if (activeHighlightTable === tableKey) return;
+        activeHighlightTable = tableKey;
+        const busEl = document.getElementById('summary-read-bus');
+        if (busEl) busEl.classList.toggle('is-highlighted', Boolean(tableKey));
+        document.querySelectorAll('.bus-chip').forEach(el => {
+          el.classList.toggle('is-highlighted', el.dataset.busTable === tableKey);
+        });
+        document.querySelectorAll('.summary-table-box').forEach(el => {
+          el.classList.toggle('is-highlighted', el.dataset.table === tableKey);
+        });
+        document.querySelectorAll('.chart-card').forEach(el => {
+          el.classList.toggle('is-highlighted', el.dataset.sourceTable === tableKey);
+        });
+        drawDiagram();
+      }
+
+      document.querySelectorAll('.bus-chip').forEach(chip => {
+        const key = chip.dataset.busTable;
+        chip.addEventListener('mouseenter', () => setHighlight(key));
+        chip.addEventListener('mouseleave', () => setHighlight(null));
+        chip.addEventListener('focus', () => setHighlight(key));
+        chip.addEventListener('blur', () => setHighlight(null));
+      });
+
+      document.querySelectorAll('.summary-table-box').forEach(box => {
+        const key = box.dataset.table;
+        box.addEventListener('mouseenter', () => setHighlight(key));
+        box.addEventListener('mouseleave', () => setHighlight(null));
+        box.addEventListener('focus', () => setHighlight(key));
+        box.addEventListener('blur', () => setHighlight(null));
+      });
+
+      document.querySelectorAll('.chart-card').forEach(card => {
+        const key = card.dataset.sourceTable;
+        card.addEventListener('mouseenter', () => setHighlight(key));
+        card.addEventListener('mouseleave', () => setHighlight(null));
+        card.addEventListener('focus', () => setHighlight(key));
+        card.addEventListener('blur', () => setHighlight(null));
+      });
+
+      // Redraw on resize & font load so lines always touch box edges precisely
+      let resizeTimer = null;
+      function scheduleRedraw() {
+        if (resizeTimer) cancelAnimationFrame(resizeTimer);
+        resizeTimer = requestAnimationFrame(() => {
+          drawDiagram();
+          startAnimationIfAllowed();
+        });
+      }
+
+      const ro = new ResizeObserver(scheduleRedraw);
+      ro.observe(canvas);
+      window.addEventListener('resize', scheduleRedraw);
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(scheduleRedraw);
+      }
+
+      drawDiagram();
+      startAnimationIfAllowed();
+    })();
+  </script>
+</body>
+</html>

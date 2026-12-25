@@ -35,6 +35,12 @@ Every backend service is Rust (Salvo / Tokio). The two frontends are React.
                                            Click Aggregator API
 ```
 
+## The journey of a click
+
+[![Diagram of a click's path from the short link, through the event streams and ClickHouse, to the dashboard charts](/architecture/click-journey.png){: style="max-width: 100%; height: auto"}](/architecture/click-journey.html)
+
+[Open the interactive diagram](/architecture/click-journey.html) to follow the write path or the read path, and to see which summary table feeds each chart. The rest of this page describes the steps in detail.
+
 ## Click path
 
 **Click Router** is the public entry point. For each request it:
