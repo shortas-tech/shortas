@@ -23,13 +23,13 @@ SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 MIGRATION_DIR="${SCRIPT_DIR}/../migrations"
 
 # Runs one statement. Pass a database name as $2 to run it in that database.
-# -f is required: ClickHouse returns errors as an HTTP error status with the
-# message in the body, and without -f curl would exit 0 anyway.
+# --fail-with-body is required: ClickHouse returns errors as an HTTP error status
+# with the message in the body, and without it curl would exit 0 anyway.
 execute_query() {
     local query="$1" database="${2:-}"
     local url="http://${CLICKHOUSE_HOST}:${CLICKHOUSE_PORT}/"
     [ -n "$database" ] && url="${url}?database=${database}"
-    curl -sSf "$url" \
+    curl -sS --fail-with-body "$url" \
         -H "X-ClickHouse-User: ${CLICKHOUSE_USER}" \
         -H "X-ClickHouse-Key: ${CLICKHOUSE_PASSWORD}" \
         --data-binary "$query"

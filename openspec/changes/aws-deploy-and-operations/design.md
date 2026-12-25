@@ -24,20 +24,20 @@
 `infra/aws/scripts/release.sh <env> <commit>`:
 
 1. Check that all images of the commit exist in GHCR.
-2. Copy them to ECR without rebuilding. ECR tags cannot be changed.
-3. Run the database setup task with the commit's version and wait for it.
-4. Apply the `services` Terraform root with the commit as image tag, after showing the plan.
-5. Wait until every service is stable. ECS restores the previous version of a service that is not.
+2. Show what the `services` Terraform root changes with the commit as image tag, and wait for a yes. Terraform and templates are the commit's, not the working copy's.
+3. Copy the images to ECR without rebuilding. ECR tags cannot be changed.
+4. Run the database setup task with the commit's version and wait for it.
+5. Apply the plan from step 2 and wait until every service runs its new version. ECS restores the previous version of a service that does not become healthy, so "stable" alone would hide a failure.
 6. Copy the notification templates, then publish the sites.
 7. Check the public addresses and print the versions.
 
-Sites come last, because a new dashboard may need the new API. If step 5 fails, services that were already updated stay on the new version; the runbook's answer is to release the previous commit.
+Sites come last, because a new dashboard may need the new API. The ECS cluster belongs to `platform`, because step 4 needs it before the services change. If step 5 fails, services that were already updated stay on the new version; the runbook's answer is to release the previous commit.
 
 *Alternative:* updating ECS directly with new image tags. Terraform would then report differences after every release.
 
 ### 2. One image for database setup
 
-`db-setup` holds the Postgres and ClickHouse clients, the ClickHouse migrations with their existing script, and an idempotent script that creates the Postgres users from their secrets. It runs as a one-off ECS task in the backend. Only this task and the operators' role can read the Postgres administrator's secret.
+`db-setup` holds the Postgres and ClickHouse clients, the ClickHouse migrations with their existing script, and an idempotent script that creates the Postgres users from their secrets. It runs as a one-off ECS task in the backend. Tables are created by the Management API, so rights on new ones are given in a second run after the services are healthy; the first run reports whether that is needed. Only this task and the operators' role can read the Postgres administrator's secret.
 
 Postgres migrations stay in the Management API.
 
@@ -47,7 +47,9 @@ Site files are taken from the commit's `dashboard`, `admin` and `landing` images
 
 ### 4. Access from GitHub
 
-The workflow signs in to AWS with GitHub's identity token, using one role per environment limited to this repository and that GitHub environment. `prod` requires a reviewer. `platform` changes are applied by an operator, not by the workflow, because they can touch databases.
+The workflow starts by hand only and signs in to AWS with GitHub's identity token. Each environment has two roles, each limited to this repository and one GitHub environment: `<env>-plan` can only look, and `<env>` releases. `prod` requires a reviewer, and the workflow refuses to run if none is set. After the approval the plan is made again, and the release stops if it is not the approved one.
+
+The repository is public, so workflow logs and artifacts are too. The plan is therefore never uploaded, changed settings are named without values, and services' output is not shown. Terraform's `platform` state holds every generated password, so the `services` root reads `<env>/platform.json` instead, which has none, and the GitHub roles cannot read that state. `platform` changes are applied by an operator, not by the workflow, because they can touch databases.
 
 ### 5. Metrics
 
@@ -113,7 +115,7 @@ The target is 10,000 per second, with 20,000 reached by adding tasks.
 - [A release fails halfway, leaving mixed versions] → Services must accept their neighbors' previous version, which rolling updates already require. The runbook releases the previous commit.
 - [Analytics migrations cannot be undone] → They add and do not remove. The runbook takes a backup before one that rewrites data.
 - [Too many alarms get ignored] → Every alarm runs in `dev` for a week before `prod`.
-- [The GitHub role is powerful] → Limited per environment, no `platform` access, `prod` behind approval.
+- [The GitHub role is powerful: it can run tasks as any service, and so reach their data] → Limited per environment, no `platform` access, `prod` behind approval.
 
 ## Migration Plan
 

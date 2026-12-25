@@ -15,8 +15,6 @@ Terraform for running Shortas on AWS, in `us-east-1`. Services run on ECS Fargat
 | Dashboard, admin and landing containers | S3 and CloudFront |
 | ClickHouse | ClickHouse on EC2, with old data and backups in S3 |
 
-> The scripts in `infra/aws/scripts`, except `grant-admins.sh`, are for a previous setup and don't work with this one.
-
 ## Networks
 
 Each environment has two VPCs. Click Router, `pages` and the Management API are in the **front**. Everything else is in the **backend**, which has no public entry.
@@ -56,7 +54,7 @@ Every allowed connection is listed in [`modules/platform/connections.tf`](module
 |---|---|
 | `bootstrap` | The bucket for Terraform's state and the domains' DNS zones. Once per AWS account. |
 | `environments/<env>/platform` | Networks, stores, load balancers, sites, roles and secrets |
-| `environments/<env>/services` | ECS services. A release changes only these. |
+| `environments/<env>/services` | ECS services. Only a release changes these. |
 | `modules/platform`, `modules/services` | What both environments share. The environments hold only values. |
 
 `dev` has single instances and one NAT gateway per VPC, and runs workers on spare capacity. `prod` has replicas, one NAT gateway per zone and protection against deletion (`protected`).
@@ -96,6 +94,7 @@ export STATE_BUCKET=$(terraform -chdir=bootstrap output -raw state_bucket)
 ```
 
 - If the account already has the OpenSearch service-linked role, add `-var create_opensearch_role=false`.
+- If it already lets GitHub sign in, take that over first: `terraform -chdir=bootstrap import aws_iam_openid_connect_provider.github arn:aws:iam::<account>:oidc-provider/token.actions.githubusercontent.com`.
 - `bootstrap/terraform.tfstate` is only on your machine. Keep a copy somewhere safe.
 
 Enter the zone's four name servers as NS records at the provider that manages the parent domain. For a domain that isn't a subdomain, replace its name servers instead, after copying its existing records to the new zone. Continue when this lists them:
@@ -170,40 +169,15 @@ aws ecs update-service --cluster shortas-$ENVIRONMENT --service safe-browsing \
 
 Don't change the other secrets under `shortas/<env>/` by hand: Terraform sets them, and would put its own values back.
 
-### 4. What Terraform can't reach
+### 4. First release
 
-- Push the images to the `shortas/<env>/<service>` repositories. `safe-browsing` is a copy of `mlsecproject/gglsbl-rest`, tagged `1`.
-- Create the PostgreSQL users `shortas_api`, `shortas_notifications` and `shortas_billing`, with the passwords in the secrets `shortas/<env>/<service>`. Run SQL from your machine through the database's Data API, as the administrator in the `database_admin_secret_arn` output (`aws rds-data execute-statement`):
-
-  ```sql
-  CREATE ROLE shortas_api LOGIN PASSWORD '...';               -- and the other two
-  GRANT shortas_api TO shortas_admin;
-  ALTER DATABASE shortas OWNER TO shortas_api;                -- the API creates the tables
-  GRANT USAGE ON SCHEMA public TO shortas_notifications, shortas_billing;
-  ```
-
-  Once the Management API has started and created its tables:
-
-  ```sql
-  GRANT SELECT, INSERT, UPDATE ON notifications TO shortas_notifications;
-  GRANT SELECT ON users TO shortas_notifications;
-  ```
-- Apply `redirect/click-aggregator-api/migrations` on the ClickHouse instance (`aws ssm start-session --target <clickhouse_instance_id>`).
-- Upload the built sites to the `site_buckets`, without `env.js`, which Terraform writes. Upload `workers/notification-templates/` to `notification-templates/` in the `templates_bucket`.
-
-### 5. Services
+This prepares the databases and starts the services and sites. It is the same as every later one: see [Release](#release).
 
 ```bash
-cd environments/$ENVIRONMENT/services
-terraform init -backend-config=bucket=$STATE_BUCKET
-terraform plan -var state_bucket=$STATE_BUCKET -var image_tag=<tag> -out=tfplan
-terraform apply tfplan && rm tfplan
-cd -
+../scripts/release.sh $ENVIRONMENT origin/main
 ```
 
-This is also how a new version is released: only `image_tag` changes.
-
-### 6. Link domains
+### 5. Link domains
 
 Link domains below the environment's own domain, such as `go.dev.example.com`, are set up by Terraform. For any other, do this:
 
@@ -216,8 +190,47 @@ Administrators are members of the Cognito group `admin`: see [Admin panel](../..
 - **Elastic IPs:** `prod` needs 9 and `dev` uses 4, but an account starts with a limit of 5. Ask for more under Service Quotas → Amazon EC2.
 - **Email:** ask AWS to take Amazon SES out of its sandbox. Until then it only sends to verified addresses.
 - **Cost:** `prod` costs several times as much as `dev`. The estimate is in the change `aws-two-vpc-infrastructure`, task 6.4.
-- **DNS:** `prod` starts without public names, so that it can be tested first. When it should go live, set `publish_dns = true` in its `terraform.tfvars`, and apply the platform and then the services. Sign-in then moves from Cognito's address to `auth.<domain>`, so everyone has to sign in again.
-- **Paid plans:** fill in the `polar` secret, then set `billing_enabled = true` in the platform's `terraform.tfvars`, and apply the platform and then the services.
+- **DNS:** `prod` starts without public names, so that it can be tested first. When it should go live, set `publish_dns = true` in its `terraform.tfvars`, and apply the platform and then release again. Sign-in then moves from Cognito's address to `auth.<domain>`, so everyone has to sign in again.
+- **Paid plans:** fill in the `polar` secret, then set `billing_enabled = true` in the platform's `terraform.tfvars`, and apply the platform and then release again.
+
+## Release
+
+Nothing is released by itself: merging only validates the Terraform and builds images. A person starts every release, from GitHub or from a terminal. Both run [`release.sh`](../scripts/release.sh), which
+
+1. checks that the commit's images are published
+2. shows what changes in the services, and waits for a yes
+3. copies the images to AWS, unchanged
+4. prepares the databases: PostgreSQL users and ClickHouse migrations. **If this fails, it stops, and the services stay as they were.**
+5. updates the services and waits until all of them are healthy. ECS puts back the previous version of a service that isn't, and the release fails.
+6. publishes the notification templates and the three sites
+7. checks the public addresses
+
+Networks, databases and everything else in `platform` is never part of a release. Apply that yourself, before the release that needs it.
+
+**From GitHub:** Actions → **Release to AWS** → **Run workflow**. Choose the environment, and a commit on `main` or nothing for the newest. `prod` shows the changes and then waits for an approval. If they are different by the time it is approved, it stops.
+
+**From a terminal**, signed in to AWS, with Docker running:
+
+```bash
+git fetch
+infra/aws/scripts/release.sh dev origin/main --plan      # only show the changes
+infra/aws/scripts/release.sh dev origin/main
+```
+
+**To go back,** release the previous commit in the same way. Database changes stay: they only add things, so the previous version still works with them. If a pull request says that its migration removes or rewrites something, restore the backup instead.
+
+**When a release fails,** it says which service, and why. The full output is in CloudWatch: `aws logs tail /shortas/<env>/<service>`. The repository is public, and so are its workflows' logs, so releases from GitHub don't show it.
+
+### Releases from GitHub
+
+Once per environment, after its platform exists:
+
+1. **Two GitHub environments:** under Settings → Environments, create `dev` and `dev-plan` (or `prod` and `prod-plan`). In each, allow only the branch `main` under *Deployment branches*, and add the secret `AWS_ACCOUNT_ID`: the account's number, which keeps it out of public logs. There are no AWS keys.
+2. **For `prod` only:** turn on *Required reviewers* in `prod`, not in `prod-plan`. The workflow refuses to run without them. If you are the only reviewer, leave *Prevent self-review* off.
+
+GitHub proves to AWS which repository and environment a job runs for, and gets one of two roles ([`releases.tf`](modules/platform/releases.tf)). The one for `prod-plan` can only look. The other can change services, sites and images, but not the platform. It can run tasks as any service though, and so reach the data: **whoever can approve a release to `prod` can get at everything in it.**
+
+If the repository is moved or renamed, change `github_subject` in `environments/<env>/platform/main.tf`.
 
 ## Delete an environment
 
@@ -384,4 +397,5 @@ Clicks older than 30 days move to S3 by themselves, so the disk holds mostly the
 terraform fmt -recursive
 ./check.sh validate
 ./check.sh test       # against a mocked AWS: needs no account
+../scripts/tests/release_test.sh
 ```

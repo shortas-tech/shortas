@@ -102,4 +102,4 @@ These apply to every target:
 
   Resend's free plan allows 100 emails a day and 3,000 a month, shared by both kinds of email.
 - **Safe Browsing**: use your own Google Safe Browsing API key.
-- **Notification templates**: the deploy syncs `workers/notification-templates/` to object storage. On AWS, `deploy-services.sh` does this whenever `notification-worker` is deployed.
+- **Notification templates**: the deploy syncs `workers/notification-templates/` to object storage. On AWS, every release does this.

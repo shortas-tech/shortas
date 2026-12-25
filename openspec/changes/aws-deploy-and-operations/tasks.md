@@ -2,17 +2,25 @@
 
 ## 1. Database setup
 
-- [ ] 1.1 Add the `db-setup` image to `.github/images.json`, with the ClickHouse migrations and the Postgres user script. Verify against local databases that running it twice changes nothing the second time, and that a broken migration exits with an error.
+- [x] 1.1 Add the `db-setup` image to `.github/images.json`, with the ClickHouse migrations and the Postgres user script. Verify against local databases that running it twice changes nothing the second time, and that a broken migration exits with an error.
+  - 2026-12-25: verified with PostgreSQL 15 as a non-superuser and the API's real schema, and ClickHouse 26.8. Billing Sync's user had no rights in the previous runbook; it now has those its statements need.
 - [ ] 1.2 Define its one-off task and role. Verify in `dev` that it succeeds and that no service role can read the administrator's secret.
+  - 2026-12-25: written, and tested with AWS mocked. Open: the check in `dev`.
 
 ## 2. Releases
 
 - [ ] 2.1 Copy a commit's images from GHCR to ECR, with fixed tags. Verify that image digests match, and that a commit without images stops the release before any change.
+  - 2026-12-25: written. A copy between two registries keeps its digest, and a missing image stops the release before any change. Open: the check against ECR in `dev`.
 - [ ] 2.2 Write the site publishing step. Verify in `dev` the cache headers, that a tab opened before a release still loads its files, and that `env.js` is untouched.
+  - 2026-12-25: written. Tried with the real dashboard images against MinIO: first release, repeat, going back, and removal after 30 days. Open: CloudFront in `dev`.
 - [ ] 2.3 Write `release.sh` with the steps in the design. Verify in `dev` a release, a repeated release that changes nothing, and a return to the previous commit.
+  - 2026-12-25: written, with tests against stand-ins for AWS that also run in CI. Open: the releases in `dev`.
 - [ ] 2.4 Test failures in `dev`: a broken migration, and a Management API image that does not become healthy. Verify that the previous versions keep serving and that the release reports the cause.
+  - 2026-12-25: both failures are covered by the tests against stand-ins. Open: the real ones in `dev`.
 - [ ] 2.5 Add the GitHub workflow with one role per environment and approval for `prod`. Verify a release to `dev` from GitHub, and that the role cannot change the `platform` resources.
+  - 2026-12-25: workflow and roles written, and tested with AWS mocked. Open: the GitHub environments, `bootstrap` and a release to `dev`.
 - [ ] 2.6 Remove the four replaced scripts, and update the deployment and admin panel docs. Verify by releasing to `dev` from the docs alone.
+  - 2026-12-25: scripts removed and docs updated. Open: releasing to `dev` from the docs alone.
 
 ## 3. Logs, metrics and alarms
 

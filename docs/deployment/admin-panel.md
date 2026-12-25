@@ -109,7 +109,7 @@ The AWS deployment signs users in with Cognito. There, a system administrator is
 
 1. Create the environment as the [runbook](https://github.com/FlyingCow/shortas/tree/main/infra/aws/terraform) describes. Terraform creates the panel's app client, bucket, CloudFront distribution and DNS record, and writes the sign-in settings to its `env.js`.
 
-2. Upload the built panel to its bucket, `admin` in the `site_buckets` output. Leave out `env.js`.
+2. Release a version, as the runbook describes. That publishes the panel.
 
 3. Have each administrator sign up in the dashboard, then add them to the group. The pool's ID is the `cognito_user_pool_id` output of `environments/<env>/platform`:
 

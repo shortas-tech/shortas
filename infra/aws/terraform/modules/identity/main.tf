@@ -109,6 +109,10 @@ output "task_role_arn" {
   value = aws_iam_role.task.arn
 }
 
+output "start_role_name" {
+  value = aws_iam_role.start.name
+}
+
 output "start_role_arn" {
   value = aws_iam_role.start.arn
 }

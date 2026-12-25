@@ -33,25 +33,31 @@ variable "image_tag" {
   type = string
 }
 
-data "terraform_remote_state" "platform" {
-  backend = "s3"
-  config = {
-    bucket = var.state_bucket
-    key    = "dev/platform.tfstate"
-    region = "us-east-1"
-  }
+# Written by the platform. Not its state, which has all passwords: releases
+# from GitHub can't read that.
+data "aws_s3_object" "platform" {
+  bucket = var.state_bucket
+  key    = "dev/platform.json"
+}
+
+locals {
+  platform = jsondecode(data.aws_s3_object.platform.body)
 }
 
 module "services" {
   source            = "../../../modules/services"
-  platform          = data.terraform_remote_state.platform.outputs.platform
+  platform          = local.platform
   image_tag         = var.image_tag
   safe_browsing_tag = "1"
   spot_workers      = true
 
   # Certificates that browsers don't trust, but without Let's Encrypt's limits.
   acme_directory = "https://acme-staging-v02.api.letsencrypt.org/directory"
-  acme_email     = "admin@${data.terraform_remote_state.platform.outputs.platform.domain}"
+  acme_email     = "admin@${local.platform.domain}"
 
   sizes = { for name in ["click-router", "pages", "api", "click-router-api", "click-aggregator-api"] : name => { count_min = 1 } }
+}
+
+output "task_definitions" {
+  value = module.services.task_definitions
 }

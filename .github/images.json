@@ -70,6 +70,11 @@
     "context": "."
   },
   {
+    "service": "db-setup",
+    "dockerfile": "infra/aws/db-setup/Dockerfile",
+    "context": "."
+  },
+  {
     "service": "dashboard",
     "dockerfile": "ui/dashboard/Dockerfile",
     "context": "ui/dashboard"
