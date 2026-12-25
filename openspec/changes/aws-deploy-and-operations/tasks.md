@@ -36,9 +36,13 @@
 ## 4. Backups and restores
 
 - [ ] 4.1 Let the ClickHouse backup and restore scripts use a role, use them on the instance, and remove the Glacier rule. Verify that they still work with access keys as Hetzner uses them.
+  - 2026-12-25: done and tested locally with ClickHouse 26.8 and S3-compatible storage, using the instance's start script as Terraform renders it: full and incremental backups with a role and with keys, restores, cleaning up, and backups that were cut off. The Glacier rule was already gone. Open: the role on the instance in `dev`.
 - [ ] 4.2 Report backup success and add the overdue alarm. Verify by disabling the backup in `dev`.
+  - 2026-12-25: written; a failed backup leaves the reported age alone. Open: the alarm in `dev`.
 - [ ] 4.3 Restore the newest and the oldest ClickHouse backup in `dev`, including rows from the cold volume. Verify that row counts match and record the time taken in the runbook.
+  - 2026-12-25: steps are in the runbook. Locally, a restore had the same row counts, with rows from the cold volume. Open: `dev`.
 - [ ] 4.4 Restore Aurora and one DynamoDB table to a point in time in `dev`. Verify that a deleted row is back, and write the steps into the runbook.
+  - 2026-12-25: steps are in the runbook, not tried yet. Open: `dev`, and replacing a whole lost PostgreSQL cluster.
 
 ## 5. Whole system on AWS
 

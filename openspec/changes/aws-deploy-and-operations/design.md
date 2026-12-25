@@ -73,16 +73,16 @@ The container writes to CloudWatch Logs, which makes the metrics. That needs no 
 | ClickHouse | instance check, disk, memory, inserts that keep failing |
 | Certificate failures | a failed order, or a certificate within 14 days of expiry |
 | Notifications stuck | messages in the dead-letter queue |
-| Backup overdue | no success reported in 26 hours |
+| Backup overdue | the last success is more than 26 hours old, or its age is not reported |
 
 All go to one SNS topic per environment. Recipients are subscribed by hand, because the repository is public. Alarms of services belong to the `services` root and start with `shortas-<env>-services-`, the only ones a release may change; the others belong to `platform`. Certificate alarms count two log lines of Cert Bot, which has no metrics. "Reader behind" uses lag, not Kinesis's own iterator age alone, because that also stays low when nothing reads.
 
 ### 7. Backups
 
-- **ClickHouse:** the instance runs the repository's script instead of its own copy. The script gains role-based access and reports success as a metric. The Glacier rule is removed; four weekly chains are kept, as on Hetzner.
+- **ClickHouse:** the instance runs the repository's script instead of its own copy. Without keys, the script uses the instance's role. The instance reports the age of the last successful backup every hour: CloudWatch would notice a missing daily signal late, because it keeps an alarm OK while an older good value is in its sight. A backup that was cut off is never built on; before, one made every following night fail until Sunday. There is no Glacier rule; four weekly chains are kept, as on Hetzner.
 - **Postgres:** Aurora's point-in-time recovery, 14 days in `prod` and 3 in `dev`.
 - **DynamoDB:** point-in-time recovery on every table except stream positions.
-- **Cert Bot's account key:** a daily AWS Backup of its volume.
+- **Cert Bot's account key:** a daily AWS Backup of its volume. No alarm: without the key Cert Bot makes a new account.
 
 ### 8. Safe Browsing for now
 

@@ -3,9 +3,9 @@ name: Terraform
 on:
   push:
     branches: ["main"]
-    paths: ["infra/aws/**", "docs/deployment/aws-settings.md", ".github/workflows/terraform.yml"]
+    paths: ["infra/aws/**", "docs/deployment/aws-*.md", "redirect/click-aggregator-api/scripts/**", "workers/cert-bot/src/worker/**", ".github/workflows/terraform.yml"]
   pull_request:
-    paths: ["infra/aws/**", "docs/deployment/aws-settings.md", ".github/workflows/terraform.yml"]
+    paths: ["infra/aws/**", "docs/deployment/aws-*.md", "redirect/click-aggregator-api/scripts/**", "workers/cert-bot/src/worker/**", ".github/workflows/terraform.yml"]
 
 permissions:
   contents: read

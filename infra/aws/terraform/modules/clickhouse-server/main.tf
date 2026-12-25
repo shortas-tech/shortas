@@ -55,7 +55,8 @@ data "aws_ami" "amazon_linux" {
 }
 
 locals {
-  tags = { Name = var.name }
+  tags    = { Name = var.name }
+  scripts = "${path.module}/../../../../../redirect/click-aggregator-api/scripts"
 }
 
 resource "aws_ebs_volume" "data" {
@@ -127,7 +128,9 @@ resource "aws_instance" "this" {
     cold_bucket   = var.cold_bucket
     backup_bucket = var.backup_bucket
     tuning        = file("${path.module}/tuning.xml")
-    backup        = file("${path.module}/backup.sh")
+    name          = var.name
+    backup        = file("${local.scripts}/backup_clickhouse.sh")
+    restore       = file("${local.scripts}/restore_clickhouse.sh")
   }))
   # The data volume moves to the new instance.
   user_data_replace_on_change = true

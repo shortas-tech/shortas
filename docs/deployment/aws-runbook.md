@@ -162,3 +162,76 @@ The waiting clicks are stored by themselves afterwards. See that [Reader behind]
 
   Most often the customer's domain doesn't point at us, or no longer does: then tell the customer. If many domains fail at once, the cause is ours: Let's Encrypt's [limits](https://letsencrypt.org/docs/rate-limits/) or [status](https://letsencrypt.status.io/), or Click Router doesn't serve the challenge.
 - **`certificate-expiring`:** renewing has failed for more than two weeks. Search for `"Certificate expires soon"` in the same way. A domain that the customer moved away keeps this alarm on until its certificate has expired or is removed. The alarm ends up to a day after the last such line.
+
+## Backup overdue
+
+ClickHouse's last successful backup is more than 26 hours old, or the server no longer reports the age. Open a shell on the instance (see [Maintain ClickHouse](https://github.com/shortas-tech/shortas/blob/main/infra/aws/terraform/README.md#maintain-clickhouse)) and look at the reason:
+
+```bash
+sudo tail -20 /var/log/clickhouse-backup.log
+sudo journalctl -t clickhouse-backup-age --since -4h      # if the age isn't reported
+```
+
+Solve it, then make a backup at once. The alarm ends within the hour.
+
+```bash
+sudo clickhouse-backup; sudo tail -3 /var/log/clickhouse-backup.log
+```
+
+## Restore data
+
+Restore beside the live data, compare, and then copy back what is missing. That way a wrong restore harms nothing. The steps for PostgreSQL and DynamoDB haven't been tried on AWS yet.
+
+### ClickHouse
+
+In a shell on the instance:
+
+```bash
+sudo clickhouse-restore                          # the newest backup, into the database shortas_restore_check
+sudo clickhouse-restore 20261213/full            # or a given one
+```
+
+It prints the number of rows of every table, restored and live. The live tables normally have a few more. The disk needs room for all restored data, old clicks included. Copy back what is missing, then remove the copy:
+
+```sql
+INSERT INTO shortas.click_stream SELECT * FROM shortas_restore_check.click_stream
+WHERE created >= '2026-12-01' AND id NOT IN (SELECT id FROM shortas.click_stream WHERE created >= '2026-12-01');
+DROP DATABASE shortas_restore_check SYNC;
+```
+
+Inserting clicks also adds them to the statistics tables. If those still have the clicks, copy into the raw table only: detach the views first.
+
+**After losing everything:** stop Click Aggregator and Conversion Attributor (`aws ecs update-service ... --desired-count 0`), remove the empty database that the release made with `DROP DATABASE shortas SYNC`, run `sudo RESTORE_DATABASE=shortas clickhouse-restore`, and start both again. They continue where they stopped, so clicks that arrived after the backup and were already stored then are missing.
+
+### PostgreSQL
+
+A restore always makes a new cluster. `<time>` is in UTC, such as `2026-12-25T10:00:00Z`.
+
+```bash
+export SOURCE=shortas-$ENVIRONMENT COPY=shortas-$ENVIRONMENT-restored
+aws rds restore-db-cluster-to-point-in-time --source-db-cluster-identifier $SOURCE --db-cluster-identifier $COPY \
+  --restore-to-time <time> --db-subnet-group-name $SOURCE \
+  --vpc-security-group-ids $(aws rds describe-db-clusters --db-cluster-identifier $SOURCE --query 'DBClusters[0].VpcSecurityGroups[].VpcSecurityGroupId' --output text) \
+  --serverless-v2-scaling-configuration MinCapacity=0.5,MaxCapacity=4
+aws rds create-db-instance --db-instance-identifier $COPY-1 --db-cluster-identifier $COPY \
+  --engine aurora-postgresql --db-instance-class db.serverless
+aws rds wait db-instance-available --db-instance-identifier $COPY-1
+aws rds modify-db-cluster --db-cluster-identifier $COPY --manage-master-user-password --enable-http-endpoint --apply-immediately
+```
+
+Read the lost rows with `aws rds-data execute-statement`, or in the RDS console's query editor, and insert them into the live cluster the same way. Then delete the copy, which costs money as long as it exists:
+
+```bash
+aws rds delete-db-instance --db-instance-identifier $COPY-1
+aws rds delete-db-cluster --db-cluster-identifier $COPY --skip-final-snapshot
+```
+
+### DynamoDB
+
+```bash
+aws dynamodb restore-table-to-point-in-time --source-table-name shortas-$ENVIRONMENT-routes \
+  --target-table-name shortas-$ENVIRONMENT-routes-restored --restore-date-time <time>
+aws dynamodb wait table-exists --table-name shortas-$ENVIRONMENT-routes-restored
+```
+
+Copy the lost items back with `get-item` and `put-item`, then delete the copy with `aws dynamodb delete-table`. Click Router remembers routes, so a restored link can take a few minutes to work.

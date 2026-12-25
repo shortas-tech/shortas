@@ -242,8 +242,9 @@ resource "aws_dynamodb_table" "this" {
     }
   }
 
+  # Restoring old positions of the readers would only store clicks twice.
   point_in_time_recovery {
-    enabled = true
+    enabled = each.key != "stream-positions"
   }
 
   server_side_encryption {
@@ -271,6 +272,15 @@ resource "aws_kinesis_stream" "this" {
 resource "aws_efs_file_system" "acme_account" {
   encrypted = true
   tags      = { Name = "${local.prefix}-acme-account" }
+}
+
+# Daily, kept for 35 days. Without the key, Cert Bot makes a new account, and
+# orders it had started are lost.
+resource "aws_efs_backup_policy" "acme_account" {
+  file_system_id = aws_efs_file_system.acme_account.id
+  backup_policy {
+    status = "ENABLED"
+  }
 }
 
 resource "aws_efs_mount_target" "acme_account" {

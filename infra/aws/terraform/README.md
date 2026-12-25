@@ -338,14 +338,14 @@ aws ecs execute-command --cluster shortas-dev --task <task> --container api --in
 - **Scaling:** in `prod`, Click Router, the Management API, Click Router API and Click Aggregator API add tasks when their average CPU use passes 60%, between the `count_min` and `count_max` in `environments/prod/services/main.tf`. The other services have a fixed number of tasks, and Click Tracker, Click Aggregator, Conversion Attributor and Cert Bot must never run more than one. PostgreSQL scales between its minimum and maximum size, and DynamoDB and `prod`'s Kinesis streams by themselves. Redis, the broker, OpenSearch and ClickHouse don't scale: change their size in `environments/<env>/platform/main.tf`. `dev` doesn't scale its services.
 - **Firewall:** managed rules only count matches at first, because links can look like attacks. After reviewing the counts, set `waf_blocks = true`. The rate limit always blocks.
 - **Protected resources:** Terraform refuses to delete Click Router's addresses, ClickHouse's data volume and the key for domains' TXT values. See [Delete an environment](#delete-an-environment).
-- **ClickHouse backups** run every night at 03:15 UTC. To restore a table:
+- **Backups:** the runbook says [how to restore](../../../docs/deployment/aws-runbook.md#restore-data) each of them.
 
-  ```bash
-  clickhouse-client --password --s3_allow_server_credentials_in_user_queries 1 --query "
-    RESTORE TABLE shortas.click_stream AS shortas.restored
-    FROM S3('https://<backup bucket>.s3.us-east-1.amazonaws.com/clickhouse/<week>/<backup>')
-    SETTINGS allow_different_table_def = 1"
-  ```
+  | Data | Backup | Kept |
+  |---|---|---|
+  | ClickHouse | every night at 03:15 UTC to S3: a full one on Sundays, only the changes on other days | 4 weeks |
+  | PostgreSQL | continuous | 14 days in `prod`, 3 in `dev` |
+  | DynamoDB, except the readers' positions | continuous | 35 days |
+  | Cert Bot's Let's Encrypt account key | every day, by AWS Backup | 35 days |
 
 ## Maintain ClickHouse
 
@@ -364,6 +364,8 @@ aws ssm start-session --target $INSTANCE       # a shell on the instance; needs 
 ```bash
 sudo /usr/local/bin/clickhouse-backup; sudo tail -3 /var/log/clickhouse-backup.log
 ```
+
+The server runs the backup scripts of `redirect/click-aggregator-api/scripts`, and gets them when it is created. So a change to one of them replaces the instance the next time the platform is applied: a few minutes without ClickHouse, as below.
 
 ### Renew the instance
 

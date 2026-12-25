@@ -75,7 +75,8 @@ cat > /etc/clickhouse-server/config.d/storage.xml <<'XML'
     </storage_configuration>
     <s3>
         <backups>
-            <endpoint>https://${backup_bucket}.s3.${region}.amazonaws.com/</endpoint>
+            <endpoint>https://s3.${region}.amazonaws.com/${backup_bucket}/</endpoint>
+            <region>${region}</region>
             <use_environment_credentials>1</use_environment_credentials>
         </backups>
     </s3>
@@ -107,17 +108,55 @@ systemctl daemon-reload
 systemctl enable --now clickhouse-server
 
 # ── Backups ──
-cat > /etc/clickhouse-backup.env <<'ENV'
-BUCKET="${backup_bucket}"
-REGION="${region}"
-SECRET_ID="${secret_id}"
-ENV
-cat > /usr/local/bin/clickhouse-backup <<'BACKUP'
+# The same scripts as on Hetzner, from redirect/click-aggregator-api/scripts,
+# with the instance's role instead of keys.
+install -d /opt/shortas
+cat > /opt/shortas/backup_clickhouse.sh <<'BACKUP'
 ${backup}
 BACKUP
-chmod 700 /usr/local/bin/clickhouse-backup
-echo "15 3 * * * root /usr/local/bin/clickhouse-backup" > /etc/cron.d/clickhouse-backup
+cat > /opt/shortas/restore_clickhouse.sh <<'RESTORE'
+${restore}
+RESTORE
+cat > /opt/shortas/env.sh <<'ENV'
+export AWS_DEFAULT_REGION="${region}" CH_BACKUP_REGION="${region}"
+export CH_BACKUP_ENDPOINT="https://s3.${region}.amazonaws.com" CH_BACKUP_BUCKET="${backup_bucket}"
+CLICKHOUSE_PASSWORD=$(aws secretsmanager get-secret-value --secret-id "${secret_id}" --query SecretString --output text)
+export CLICKHOUSE_PASSWORD
+# When the last backup succeeded. On the data volume, so that it survives a
+# new instance.
+last_backup=/var/lib/clickhouse/.last-backup
+ENV
+cat > /usr/local/bin/clickhouse-backup <<'RUN'
+#!/bin/bash
+set -euo pipefail
+exec >> /var/log/clickhouse-backup.log 2>&1
+source /opt/shortas/env.sh
+bash /opt/shortas/backup_clickhouse.sh
+touch "$last_backup"
+RUN
+cat > /usr/local/bin/clickhouse-restore <<'RUN'
+#!/bin/bash
+set -euo pipefail
+source /opt/shortas/env.sh
+exec bash /opt/shortas/restore_clickhouse.sh "$@"
+RUN
+# Reported every hour, because an alarm on a daily signal would be late.
+cat > /usr/local/bin/clickhouse-backup-age <<'RUN'
+#!/bin/bash
+set -euo pipefail
+hours=$(( ($(date +%s) - $(stat -c %Y /var/lib/clickhouse/.last-backup)) / 3600 ))
+aws cloudwatch put-metric-data --region "${region}" --namespace Shortas/ClickHouse \
+  --metric-name backup_age_hours --dimensions "Name=${name}" --value "$hours"
+RUN
+chmod 700 /usr/local/bin/clickhouse-*backup* /usr/local/bin/clickhouse-restore
+# A new environment has a day for its first backup.
+[ -e /var/lib/clickhouse/.last-backup ] || touch /var/lib/clickhouse/.last-backup
+cat > /etc/cron.d/clickhouse-backup <<'CRON'
+15 3 * * * root /usr/local/bin/clickhouse-backup
+5 * * * * root /usr/local/bin/clickhouse-backup-age 2>&1 | logger -t clickhouse-backup-age
+CRON
 systemctl enable --now crond
+/usr/local/bin/clickhouse-backup-age || true
 
 # ── Metrics ──
 cat > /opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json <<'JSON'
