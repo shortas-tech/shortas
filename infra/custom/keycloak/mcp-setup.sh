@@ -74,6 +74,15 @@ kc PUT /client-policies/profiles '{
   ] }' >/dev/null && echo "mcp: client profiles set"
 
 # 3. Apply them to anonymous registrations and later self-updates.
+#
+# Keycloak checks a policy on every request and skips the conditions that don't
+# apply to it. "client-updater-context" only applies to registrations, so when a
+# client signs in, "confidential" alone would decide, and shortas-api would be
+# refused. Its attribute shortas.own keeps it out of the policy.
+OWN=$(kc GET "/clients?clientId=shortas-api" | jq -c '.[0] // empty | .attributes["shortas.own"] = "true"')
+if [ -n "$OWN" ]; then
+  kc PUT "/clients/$(echo "$OWN" | jq -r .id)" "$OWN" >/dev/null && echo "mcp: shortas-api marked as our own client"
+fi
 kc PUT /client-policies/policies '{
   "policies": [
     { "name": "mcp-dcr", "description": "MCP clients registered without credentials", "enabled": true,
@@ -84,7 +93,9 @@ kc PUT /client-policies/policies '{
       "conditions": [
         { "condition": "client-updater-context",
           "configuration": { "update-client-source": ["ByAnonymous", "ByRegistrationAccessToken"] } },
-        { "condition": "client-access-type", "configuration": { "type": ["confidential"] } } ],
+        { "condition": "client-access-type", "configuration": { "type": ["confidential"] } },
+        { "condition": "client-attributes",
+          "configuration": { "attributes": "[{\"key\":\"shortas.own\",\"value\":\"true\"}]", "is-negative-logic": true } } ],
       "profiles": ["mcp-dcr-reject"] }
   ] }' >/dev/null && echo "mcp: client policies set"
 
