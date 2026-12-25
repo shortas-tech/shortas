@@ -1,0 +1,522 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 1160" width="1280" height="1160" role="img" aria-labelledby="diagram-title diagram-desc">
+  <title id="diagram-title">Shortas on AWS</title>
+  <desc id="diagram-desc">Network-layer architecture of Shortas on AWS: internet users, public entry (CloudFront + S3, ALB + WAF, Cognito, NLB), Front VPC on ECS Fargate (Management API, pages, Click Router), one-way PrivateLink band exposing seven ports from front to backend only, Backend VPC with no public entry (Internal APIs, Workers, Click pipeline, Aurora PostgreSQL, ElastiCache Redis, Amazon MQ RabbitMQ, OpenSearch, ClickHouse on EC2), AWS services reached via private endpoints (DynamoDB, S3, CloudWatch, Kinesis, Secrets Manager), and other AWS services (Route 53, SES, ECR). Numbered cobalt arrows show the click's way (steps 1 to 5) and dashed cobalt arrows show conversions.</desc>
+
+  <defs>
+    <!-- Solid cobalt arrowhead (main click flow) -->
+    <marker id="arrow-cobalt" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#2563eb"/>
+    </marker>
+    <!-- Dark cobalt arrowhead (conversions) -->
+    <marker id="arrow-conv" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#1d4ed8"/>
+    </marker>
+    <!-- Slate arrowhead (public entry & PrivateLink) -->
+    <marker id="arrow-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#475569"/>
+    </marker>
+  </defs>
+
+  <style>
+    text {
+      font-family: Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif;
+    }
+    .title {
+      font-size: 22px;
+      font-weight: 700;
+      fill: #0f172a;
+    }
+    .subtitle {
+      font-size: 15px;
+      font-weight: 400;
+      fill: #475569;
+    }
+    .eyebrow {
+      font-size: 15px;
+      font-weight: 700;
+      fill: #0f172a;
+      letter-spacing: 0.04em;
+    }
+    .eyebrow-muted {
+      font-size: 15px;
+      font-weight: 700;
+      fill: #475569;
+      letter-spacing: 0.04em;
+    }
+    .vpc-badge-text {
+      font-size: 15px;
+      font-weight: 700;
+      fill: #ffffff;
+      letter-spacing: 0.05em;
+    }
+    .box-title {
+      font-size: 16px;
+      font-weight: 700;
+      fill: #0f172a;
+    }
+    .box-title-sm {
+      font-size: 15px;
+      font-weight: 700;
+      fill: #0f172a;
+    }
+    .box-body {
+      font-size: 15px;
+      font-weight: 400;
+      fill: #475569;
+    }
+    .box-item {
+      font-size: 15px;
+      font-weight: 400;
+      fill: #0f172a;
+    }
+    .box-item-accent {
+      font-size: 15px;
+      font-weight: 700;
+      fill: #1d4ed8;
+    }
+    .amber-head {
+      font-size: 15px;
+      font-weight: 700;
+      fill: #92400e;
+      letter-spacing: 0.04em;
+    }
+    .amber-port {
+      font-size: 15px;
+      font-weight: 700;
+      fill: #92400e;
+    }
+    .amber-body {
+      font-size: 15px;
+      font-weight: 400;
+      fill: #78350f;
+    }
+    .step-text {
+      font-size: 15px;
+      font-weight: 700;
+      fill: #ffffff;
+      text-anchor: middle;
+    }
+    .conv-text {
+      font-size: 15px;
+      font-weight: 700;
+      fill: #1d4ed8;
+      text-anchor: middle;
+    }
+    .port-accent {
+      font-size: 15px;
+      font-weight: 700;
+      fill: #1d4ed8;
+    }
+    .edge-label {
+      font-size: 15px;
+      font-weight: 400;
+      fill: #475569;
+    }
+  </style>
+
+  <!-- Opaque light background for light & dark GitHub themes -->
+  <rect x="0" y="0" width="1280" height="1160" fill="#ffffff"/>
+
+  <!-- ===================================================================== -->
+  <!-- HEADER                                                                -->
+  <!-- ===================================================================== -->
+  <g id="header">
+    <!-- Exact Shortas icon geometry from context/shortas-icon.svg -->
+    <g transform="translate(24, 22)">
+      <rect width="32" height="32" rx="7" fill="#0f172a"/>
+      <path d="M18.5 13.2c-.8-1.2-2.1-1.8-3.6-1.8-2 0-3.5 1-3.5 2.6 0 3.6 7.3 2 7.3 5.9 0 1.7-1.6 2.8-3.8 2.8-1.7 0-3.1-.7-3.8-1.9" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="23" cy="21.5" r="2.6" fill="#f59e0b"/>
+    </g>
+    <text x="68" y="45" class="title">Shortas on AWS</text>
+    <text x="272" y="45" class="subtitle">Network layers, PrivateLink boundary, and the click's way</text>
+    <line x1="24" y1="68" x2="1256" y2="68" stroke="#0f172a" stroke-width="2"/>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- TOP RIGHT: LEGEND                                                     -->
+  <!-- ===================================================================== -->
+  <g id="legend">
+    <rect x="908" y="112" width="348" height="210" rx="4" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+    <line x1="908" y1="112" x2="1256" y2="112" stroke="#0f172a" stroke-width="2"/>
+    <text x="926" y="138" class="eyebrow">LEGEND</text>
+    <line x1="926" y1="148" x2="1238" y2="148" stroke="#e2e8f0" stroke-width="1"/>
+
+    <!-- Row 1: Main click flow -->
+    <line x1="926" y1="176" x2="960" y2="176" stroke="#2563eb" stroke-width="2.4" marker-end="url(#arrow-cobalt)"/>
+    <circle cx="978" cy="176" r="11" fill="#1d4ed8"/>
+    <text x="978" y="181" class="step-text">1</text>
+    <text x="1000" y="181" class="box-item">Click's way (steps 1–5)</text>
+
+    <!-- Row 2: Conversions -->
+    <line x1="926" y1="216" x2="960" y2="216" stroke="#1d4ed8" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arrow-conv)"/>
+    <rect x="967" y="205" width="22" height="22" rx="4" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.6"/>
+    <text x="978" y="221" class="conv-text">C</text>
+    <text x="1000" y="221" class="box-item">Conversions path</text>
+
+    <!-- Row 3: Public entry & PrivateLink -->
+    <line x1="926" y1="256" x2="988" y2="256" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow-slate)"/>
+    <text x="1000" y="261" class="box-item">Other connections</text>
+
+    <!-- Row 4: PrivateLink boundary -->
+    <rect x="926" y="286" width="62" height="20" rx="3" fill="#fffbeb" stroke="#b45309" stroke-width="1.5" stroke-dasharray="5 3"/>
+    <rect x="926" y="286" width="4" height="20" fill="#f59e0b"/>
+    <text x="1000" y="301" class="box-item">One-way VPC boundary</text>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- LAYER 1: INTERNET (OUTSIDE)                                           -->
+  <!-- ===================================================================== -->
+  <g id="layer-internet">
+    <text x="24" y="102" class="eyebrow-muted">INTERNET</text>
+
+    <!-- Customers and staff -->
+    <rect x="40" y="112" width="548" height="60" rx="4" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <text x="56" y="137" class="box-title">Customers and staff</text>
+    <text x="56" y="159" class="box-body">use the dashboard and admin panel</text>
+
+    <!-- Visitors -->
+    <rect x="616" y="112" width="212" height="60" rx="4" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.5"/>
+    <rect x="616" y="112" width="4" height="60" rx="2" fill="#2563eb"/>
+    <text x="632" y="137" class="box-title">Visitors</text>
+    <text x="632" y="159" class="box-body">open short links</text>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- LAYER 2: PUBLIC ENTRY (OUTSIDE BOTH VPCS)                             -->
+  <!-- ===================================================================== -->
+  <g id="layer-public-entry">
+    <rect x="24" y="204" width="820" height="118" rx="6" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+    <text x="40" y="226" class="eyebrow">PUBLIC ENTRY</text>
+
+    <!-- CloudFront + S3 -->
+    <rect x="40" y="236" width="238" height="74" rx="4" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.4"/>
+    <text x="52" y="258" class="box-title-sm">CloudFront + S3</text>
+    <text x="52" y="278" class="box-body">dashboard, admin panel,</text>
+    <text x="52" y="297" class="box-body">landing page, images</text>
+
+    <!-- ALB + WAF -->
+    <rect x="306" y="236" width="138" height="74" rx="4" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.4"/>
+    <text x="318" y="266" class="box-title-sm">ALB + WAF</text>
+    <text x="318" y="289" class="box-body">HTTPS 443</text>
+
+    <!-- Cognito -->
+    <rect x="462" y="236" width="126" height="74" rx="4" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.4"/>
+    <text x="474" y="266" class="box-title-sm">Cognito</text>
+    <text x="474" y="289" class="box-body">sign-in</text>
+
+    <!-- NLB -->
+    <rect x="616" y="236" width="212" height="74" rx="4" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.5"/>
+    <rect x="616" y="236" width="4" height="74" rx="2" fill="#2563eb"/>
+    <text x="630" y="258" class="box-title-sm">NLB</text>
+    <text x="630" y="278" class="box-body">fixed IP addresses</text>
+    <text x="630" y="297" class="port-accent">TCP 80 / 443</text>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- LAYER 3: FRONT VPC (STRONG SHAPE #1)                                  -->
+  <!-- ===================================================================== -->
+  <g id="layer-front-vpc">
+    <rect x="24" y="354" width="820" height="122" rx="6" fill="#f8fafc" stroke="#0f172a" stroke-width="2"/>
+    <!-- VPC label badge (top-left, clear of arrows) -->
+    <rect x="24" y="354" width="126" height="30" rx="4" fill="#0f172a"/>
+    <text x="38" y="375" class="vpc-badge-text">FRONT VPC</text>
+    <text x="162" y="375" class="box-body">ECS Fargate · 3 services</text>
+    <text x="830" y="375" class="box-body" text-anchor="end">public entry</text>
+
+    <!-- Management API -->
+    <rect x="40" y="398" width="352" height="66" rx="4" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.4"/>
+    <text x="56" y="436" class="box-title">Management API</text>
+
+    <!-- pages -->
+    <rect x="412" y="398" width="176" height="66" rx="4" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.4"/>
+    <text x="424" y="421" class="box-title-sm">pages</text>
+    <text x="424" y="441" class="box-body">"not found" and</text>
+    <text x="424" y="458" class="box-body">other pages</text>
+
+    <!-- Click Router -->
+    <rect x="616" y="398" width="212" height="66" rx="4" fill="#eff6ff" stroke="#2563eb" stroke-width="1.6"/>
+    <rect x="616" y="398" width="4" height="66" rx="2" fill="#2563eb"/>
+    <text x="632" y="426" class="box-title">Click Router</text>
+    <text x="632" y="449" class="box-body">redirects</text>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- LAYER 4: THIN PRIVATELINK BAND (ONE-WAY BOUNDARY)                     -->
+  <!-- ===================================================================== -->
+  <g id="layer-privatelink">
+    <rect x="24" y="504" width="820" height="108" rx="4" fill="#fffbeb" stroke="#b45309" stroke-width="1.6" stroke-dasharray="7 4"/>
+    <rect x="24" y="504" width="5" height="108" rx="2" fill="#f59e0b"/>
+
+    <text x="40" y="527" class="amber-head">PRIVATELINK</text>
+    <text x="164" y="527" class="amber-body">7 ports, front → backend only (backend cannot connect to front)</text>
+    <line x1="40" y1="538" x2="828" y2="538" stroke="#fcd34d" stroke-width="1"/>
+
+    <!-- Port list: 4 columns, all 7 ports with exact names -->
+    <!-- Column 1 -->
+    <text x="40" y="562"><tspan class="amber-port">5810</tspan><tspan class="amber-body"> Click Router API</tspan></text>
+    <text x="40" y="586"><tspan class="amber-port">5820</tspan><tspan class="amber-body"> Click Aggregator API</tspan></text>
+
+    <!-- Column 2 -->
+    <text x="266" y="562"><tspan class="amber-port">5830</tspan><tspan class="amber-body"> Domain Verifier</tspan></text>
+    <text x="266" y="586"><tspan class="amber-port">5831</tspan><tspan class="amber-body"> Route Verifier</tspan></text>
+
+    <!-- Column 3 -->
+    <text x="444" y="562"><tspan class="amber-port">5432</tspan><tspan class="amber-body"> Aurora PostgreSQL</tspan></text>
+    <text x="444" y="586"><tspan class="amber-port">443</tspan><tspan class="amber-body"> OpenSearch</tspan></text>
+
+    <!-- Vertical divider before shared port 5671 -->
+    <line x1="648" y1="545" x2="648" y2="600" stroke="#fcd34d" stroke-width="1"/>
+
+    <!-- Column 4 (under Click Router, shared with Management API) -->
+    <text x="660" y="562"><tspan class="amber-port">5671</tspan><tspan class="amber-body"> Amazon MQ</tspan></text>
+    <text x="660" y="586" class="amber-body">both services</text>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- LAYER 5: BACKEND VPC (STRONG SHAPE #2 — NO PUBLIC ENTRY)              -->
+  <!-- ===================================================================== -->
+  <g id="layer-backend-vpc">
+    <rect x="24" y="642" width="820" height="494" rx="6" fill="#f1f5f9" stroke="#0f172a" stroke-width="2"/>
+    <!-- VPC label badge -->
+    <rect x="24" y="642" width="146" height="30" rx="4" fill="#0f172a"/>
+    <text x="38" y="663" class="vpc-badge-text">BACKEND VPC</text>
+    <text x="224" y="663" class="box-title-sm">no public entry</text>
+    <text x="830" y="663" class="box-body" text-anchor="end">ECS Fargate + stores</text>
+
+    <!-- ROW A: COMPUTE (ECS Fargate) -->
+    <!-- Internal APIs -->
+    <rect x="40" y="686" width="240" height="200" rx="4" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.4"/>
+    <text x="54" y="710" class="box-title">Internal APIs</text>
+    <text x="54" y="730" class="box-body">ECS Fargate</text>
+    <line x1="54" y1="742" x2="266" y2="742" stroke="#e2e8f0" stroke-width="1"/>
+    <text x="54" y="768" class="box-item">Click Router API</text>
+    <text x="54" y="796" class="box-item-accent">Click Aggregator API</text>
+    <text x="54" y="824" class="box-item">Domain Verifier</text>
+    <text x="54" y="852" class="box-item">Route Verifier</text>
+
+    <!-- Workers -->
+    <rect x="300" y="686" width="212" height="200" rx="4" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.4"/>
+    <text x="314" y="710" class="box-title">Workers</text>
+    <text x="314" y="730" class="box-body">ECS Fargate</text>
+    <line x1="314" y1="742" x2="498" y2="742" stroke="#e2e8f0" stroke-width="1"/>
+    <text x="314" y="765" class="box-item">Cert Bot</text>
+    <text x="314" y="791" class="box-item">Route Icon Worker</text>
+    <text x="314" y="817" class="box-item">Notification Worker</text>
+    <text x="314" y="843" class="box-item">Billing Sync</text>
+    <text x="314" y="869" class="box-item">Safe Browsing</text>
+
+    <!-- Click pipeline -->
+    <rect x="572" y="686" width="256" height="200" rx="4" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.5"/>
+    <text x="584" y="709" class="box-title-sm">Click pipeline</text>
+    <text x="816" y="709" class="box-body" text-anchor="end">ECS Fargate</text>
+
+    <!-- Click Tracker -->
+    <rect x="582" y="724" width="236" height="44" rx="4" fill="#ffffff" stroke="#2563eb" stroke-width="1.4"/>
+    <text x="596" y="751" class="box-title-sm">Click Tracker</text>
+
+    <!-- Click Aggregator -->
+    <rect x="582" y="778" width="236" height="42" rx="4" fill="#ffffff" stroke="#2563eb" stroke-width="1.4"/>
+    <text x="596" y="804" class="box-title-sm">Click Aggregator</text>
+
+    <!-- Conversion Attributor -->
+    <rect x="582" y="830" width="236" height="42" rx="4" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.4" stroke-dasharray="5 3"/>
+    <text x="596" y="856" class="box-title-sm">Conversion Attributor</text>
+
+    <!-- ROW B: STORES -->
+    <text x="40" y="914" class="eyebrow-muted">STORES</text>
+
+    <!-- Aurora PostgreSQL -->
+    <rect x="40" y="926" width="284" height="78" rx="4" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.4"/>
+    <text x="54" y="954" class="box-title">Aurora PostgreSQL</text>
+    <text x="54" y="979" class="box-body">accounts, workspaces, billing</text>
+
+    <!-- ElastiCache Redis -->
+    <rect x="358" y="926" width="278" height="78" rx="4" fill="#ffffff" stroke="#93c5fd" stroke-width="1.5"/>
+    <rect x="358" y="926" width="4" height="78" rx="2" fill="#2563eb"/>
+    <text x="374" y="954" class="box-title">ElastiCache Redis</text>
+    <text x="374" y="979" class="box-body">visitor sessions</text>
+
+    <!-- Amazon MQ (RabbitMQ) -->
+    <rect x="40" y="1036" width="284" height="80" rx="4" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.4"/>
+    <text x="54" y="1066" class="box-title">Amazon MQ (RabbitMQ)</text>
+    <text x="54" y="1091" class="box-body">messages between services</text>
+
+    <!-- OpenSearch -->
+    <rect x="358" y="1036" width="278" height="80" rx="4" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.4"/>
+    <text x="374" y="1066" class="box-title">OpenSearch</text>
+    <text x="374" y="1091" class="box-body">route search</text>
+
+    <!-- ClickHouse on EC2 -->
+    <rect x="656" y="926" width="172" height="190" rx="4" fill="#eff6ff" stroke="#2563eb" stroke-width="1.6"/>
+    <rect x="656" y="926" width="4" height="190" rx="2" fill="#2563eb"/>
+    <text x="672" y="1002" class="box-title">ClickHouse</text>
+    <text x="672" y="1024" class="box-title">on EC2</text>
+    <text x="672" y="1054" class="box-body">click statistics</text>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- RIGHT COLUMN: AWS SERVICES OUTSIDE BOTH VPCS                          -->
+  <!-- ===================================================================== -->
+  <g id="aws-services-private">
+    <rect x="908" y="354" width="348" height="596" rx="6" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+    <text x="924" y="378" class="eyebrow">AWS SERVICES</text>
+    <text x="924" y="396" class="box-body">outside VPCs · via private endpoints</text>
+
+    <!-- DynamoDB -->
+    <rect x="924" y="406" width="316" height="64" rx="4" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.5"/>
+    <rect x="924" y="406" width="4" height="64" rx="2" fill="#2563eb"/>
+    <text x="938" y="432" class="box-title">DynamoDB</text>
+    <text x="938" y="454" class="box-body">routes, certificates, domains</text>
+
+    <!-- S3 -->
+    <rect x="924" y="482" width="316" height="86" rx="4" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.4"/>
+    <text x="938" y="506" class="box-title">S3</text>
+    <text x="938" y="528" class="box-body">old click data, ClickHouse backups,</text>
+    <text x="938" y="550" class="box-body">QR codes and logos, email templates</text>
+
+    <!-- CloudWatch -->
+    <rect x="924" y="580" width="316" height="62" rx="4" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.4"/>
+    <text x="938" y="606" class="box-title">CloudWatch</text>
+    <text x="938" y="628" class="box-body">logs, metrics, alarms</text>
+
+    <!-- Kinesis -->
+    <rect x="924" y="666" width="316" height="212" rx="4" fill="#eff6ff" stroke="#2563eb" stroke-width="1.6"/>
+    <text x="938" y="692" class="box-title">Kinesis</text>
+    <text x="1008" y="692" class="box-body">streams</text>
+
+    <!-- Kinesis stream: raw clicks -->
+    <rect x="936" y="708" width="292" height="46" rx="4" fill="#ffffff" stroke="#93c5fd" stroke-width="1.4"/>
+    <text x="950" y="736" class="box-title-sm">raw clicks</text>
+
+    <!-- Kinesis stream: clicks -->
+    <rect x="936" y="766" width="292" height="46" rx="4" fill="#ffffff" stroke="#93c5fd" stroke-width="1.4"/>
+    <text x="950" y="794" class="box-title-sm">clicks</text>
+
+    <!-- Kinesis stream: conversions -->
+    <rect x="936" y="824" width="292" height="44" rx="4" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.4" stroke-dasharray="5 3"/>
+    <text x="950" y="851" class="box-title-sm">conversions</text>
+
+    <!-- Secrets Manager -->
+    <rect x="924" y="890" width="316" height="46" rx="4" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.4"/>
+    <text x="938" y="919" class="box-title">Secrets Manager</text>
+  </g>
+
+  <!-- OTHER AWS -->
+  <g id="aws-services-other">
+    <rect x="908" y="970" width="348" height="166" rx="6" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+    <text x="924" y="994" class="eyebrow">OTHER AWS</text>
+
+    <rect x="924" y="1004" width="316" height="120" rx="4" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.4"/>
+    <!-- Route 53 -->
+    <text x="938" y="1027" class="box-title-sm">Route 53</text>
+    <text x="1020" y="1027" class="box-body">DNS</text>
+    <line x1="938" y1="1038" x2="1226" y2="1038" stroke="#e2e8f0" stroke-width="1"/>
+    <!-- SES -->
+    <text x="938" y="1060" class="box-title-sm">SES</text>
+    <text x="984" y="1060" class="box-body">email</text>
+    <text x="938" y="1081" class="box-body">sent by Notification Worker</text>
+    <line x1="938" y1="1090" x2="1226" y2="1090" stroke="#e2e8f0" stroke-width="1"/>
+    <!-- ECR -->
+    <text x="938" y="1113" class="box-title-sm">ECR</text>
+    <text x="984" y="1113" class="box-body">container images</text>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- ARROWS: PUBLIC ENTRY, FRONT -> BACKEND, AND THE CLICK'S WAY           -->
+  <!-- ===================================================================== -->
+  <g id="arrows" fill="none">
+    <!-- Public entry: Customers and staff -> CloudFront + S3 & Cognito -->
+    <path d="M 220 172 L 220 236" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow-slate)"/>
+    <path d="M 524 172 L 524 236" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow-slate)"/>
+
+    <!-- Step 1: Visitors -> NLB -> Click Router -> DynamoDB -->
+    <path d="M 722 172 L 722 236" stroke="#2563eb" stroke-width="2.4" marker-end="url(#arrow-cobalt)"/>
+    <path d="M 722 310 L 722 398" stroke="#2563eb" stroke-width="2.4" marker-end="url(#arrow-cobalt)"/>
+    <path d="M 828 416 L 924 416" stroke="#2563eb" stroke-width="2.4" marker-start="url(#arrow-cobalt)" marker-end="url(#arrow-cobalt)"/>
+
+    <!-- Front VPC: Click Router -> pages -->
+    <path d="M 616 431 L 588 431" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow-slate)"/>
+
+    <!-- Step 5: Dashboard (CloudFront + S3) -> ALB + WAF -> Management API -> PrivateLink -> Internal APIs -> ClickHouse -->
+    <path d="M 368 172 L 368 236" stroke="#2563eb" stroke-width="2.4" marker-end="url(#arrow-cobalt)"/>
+    <path d="M 368 310 L 368 398" stroke="#2563eb" stroke-width="2.4" marker-end="url(#arrow-cobalt)"/>
+    <path d="M 196 464 L 196 504" stroke="#2563eb" stroke-width="2.4" marker-end="url(#arrow-cobalt)"/>
+    <text x="206" y="495" class="edge-label">all 7 ports</text>
+    <path d="M 196 612 L 196 686" stroke="#2563eb" stroke-width="2.4" marker-end="url(#arrow-cobalt)"/>
+    <path d="M 196 886 L 196 906 L 341 906 L 341 1020 L 656 1020" stroke="#2563eb" stroke-width="2.4" marker-end="url(#arrow-cobalt)"/>
+
+    <!-- Front -> Backend via PrivateLink: Click Router -> 5671 Amazon MQ -->
+    <path d="M 722 464 L 722 504" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow-slate)"/>
+    <text x="732" y="495" class="edge-label">5671 only</text>
+    <path d="M 722 612 L 722 642" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow-slate)"/>
+    <text x="732" y="632" class="edge-label">5671</text>
+
+    <!-- Step 2: Click Router -> Kinesis (raw clicks) -->
+    <path d="M 828 452 L 864 452 L 864 718 L 936 718" stroke="#2563eb" stroke-width="2.4" marker-end="url(#arrow-cobalt)"/>
+
+    <!-- Conversions: Click Router -> Kinesis (conversions) -->
+    <path d="M 828 436 L 890 436 L 890 688 L 924 688" stroke="#1d4ed8" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arrow-conv)"/>
+
+    <!-- Step 3: Kinesis (raw clicks) -> Click Tracker <-> Redis, Click Tracker -> Kinesis (clicks) -->
+    <path d="M 936 740 L 818 740" stroke="#2563eb" stroke-width="2.4" marker-end="url(#arrow-cobalt)"/>
+    <path d="M 582 746 L 532 746 L 532 926" stroke="#2563eb" stroke-width="2.4" marker-start="url(#arrow-cobalt)" marker-end="url(#arrow-cobalt)"/>
+    <path d="M 818 758 L 890 758 L 890 778 L 936 778" stroke="#2563eb" stroke-width="2.4" marker-end="url(#arrow-cobalt)"/>
+
+    <!-- Step 4: Kinesis (clicks) -> Click Aggregator -> ClickHouse -->
+    <path d="M 936 798 L 818 798" stroke="#2563eb" stroke-width="2.4" marker-end="url(#arrow-cobalt)"/>
+    <path d="M 582 798 L 554 798 L 554 906 L 708 906 L 708 926" stroke="#2563eb" stroke-width="2.4" marker-end="url(#arrow-cobalt)"/>
+
+    <!-- Conversions: Kinesis (conversions) -> Conversion Attributor -> ClickHouse -->
+    <path d="M 936 850 L 818 850" stroke="#1d4ed8" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arrow-conv)"/>
+    <path d="M 768 872 L 768 926" stroke="#1d4ed8" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arrow-conv)"/>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- NUMBERED STEP BADGES (ON TOP OF ARROWS, CLEAR OF TEXT)                -->
+  <!-- ===================================================================== -->
+  <g id="step-badges">
+    <!-- Step 1: Visitors -> NLB -->
+    <circle cx="722" cy="190" r="11" fill="#1d4ed8"/>
+    <text x="722" y="195" class="step-text">1</text>
+
+    <!-- Step 1: Click Router <-> DynamoDB -->
+    <circle cx="876" cy="416" r="11" fill="#1d4ed8"/>
+    <text x="876" y="421" class="step-text">1</text>
+
+    <!-- Step 2: Click Router -> Kinesis (raw clicks) -->
+    <circle cx="864" cy="534" r="11" fill="#1d4ed8"/>
+    <text x="864" y="539" class="step-text">2</text>
+
+    <!-- Conversions: Click Router -> Kinesis -->
+    <rect x="879" y="577" width="22" height="22" rx="4" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.6"/>
+    <text x="890" y="593" class="conv-text">C</text>
+
+    <!-- Step 3: Kinesis -> Click Tracker -->
+    <circle cx="854" cy="740" r="11" fill="#1d4ed8"/>
+    <text x="854" y="745" class="step-text">3</text>
+
+    <!-- Step 3: Click Tracker <-> Redis -->
+    <circle cx="532" cy="772" r="11" fill="#1d4ed8"/>
+    <text x="532" y="777" class="step-text">3</text>
+
+    <!-- Step 4: Kinesis -> Click Aggregator -->
+    <circle cx="876" cy="798" r="11" fill="#1d4ed8"/>
+    <text x="876" y="803" class="step-text">4</text>
+
+    <!-- Conversions: Kinesis -> Conversion Attributor -->
+    <rect x="865" y="839" width="22" height="22" rx="4" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.6"/>
+    <text x="876" y="855" class="conv-text">C</text>
+
+    <!-- Step 5: ALB + WAF -> Management API -->
+    <circle cx="368" cy="338" r="11" fill="#1d4ed8"/>
+    <text x="368" y="343" class="step-text">5</text>
+
+    <!-- Step 5: PrivateLink -> Internal APIs -->
+    <circle cx="196" cy="627" r="11" fill="#1d4ed8"/>
+    <text x="196" y="632" class="step-text">5</text>
+
+    <!-- Step 5: Internal APIs -> ClickHouse -->
+    <circle cx="498" cy="1020" r="11" fill="#1d4ed8"/>
+    <text x="498" y="1025" class="step-text">5</text>
+  </g>
+</svg>
