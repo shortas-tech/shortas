@@ -423,6 +423,11 @@ run "clickhouse_start_script_has_no_password" {
     condition     = strcontains(file("${path.module}/../clickhouse-server/start.sh"), "secretsmanager get-secret-value") && !strcontains(file("${path.module}/../clickhouse-server/main.tf"), "random_password")
     error_message = "The password must be read when the instance starts."
   }
+
+  assert {
+    condition     = toset([for name, table in aws_dynamodb_table.this : name if !table.point_in_time_recovery[0].enabled]) == toset(["stream-positions"])
+    error_message = "Every other table must be backed up."
+  }
 }
 
 # Counting a log line that Cert Bot no longer writes would never alarm.

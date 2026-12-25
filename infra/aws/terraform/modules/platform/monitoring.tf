@@ -184,6 +184,15 @@ locals {
         metrics = { m = { namespace = "Shortas/ClickHouse", name = "mem_used_percent", dimensions = local.clickhouse, stat = "Average" } }
         above   = 90, periods = 5
       }
+      # The instance reports the age every hour.
+      "backup-overdue" = {
+        about   = "ClickHouse's last successful backup is more than 26 hours old, or its age isn't reported."
+        runbook = "Backup overdue"
+        metrics = { m = { namespace = "Shortas/ClickHouse", name = "backup_age_hours", dimensions = { Name = "${local.prefix}-clickhouse" }, stat = "Maximum" } }
+        # Three hours in a row: the newest hour can be empty for a moment.
+        expression = "FILL(m,99)"
+        above      = 25, minutes = 60, periods = 3, silence = "problem"
+      }
       "certificate-failed" = {
         about   = "Let's Encrypt didn't issue a certificate for a domain, and Cert Bot gave up."
         runbook = "Certificate failures"

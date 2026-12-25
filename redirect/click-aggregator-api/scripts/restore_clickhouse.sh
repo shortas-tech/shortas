@@ -32,22 +32,41 @@ RESTORE_EXPECT_EQUAL="${RESTORE_EXPECT_EQUAL:-0}"
 
 : "${CH_BACKUP_ENDPOINT:?}"
 : "${CH_BACKUP_BUCKET:?}"
-: "${CH_BACKUP_ACCESS_KEY:?}"
-: "${CH_BACKUP_SECRET_KEY:?}"
+CH_BACKUP_ACCESS_KEY="${CH_BACKUP_ACCESS_KEY:-}"
+CH_BACKUP_SECRET_KEY="${CH_BACKUP_SECRET_KEY:-}"
 CH_BACKUP_PREFIX="${CH_BACKUP_PREFIX:-clickhouse}"
 CH_BACKUP_REGION="${CH_BACKUP_REGION:-us-east-1}"
+
+# Without keys, this script and the ClickHouse server both use the role of the
+# machine they run on. The server does so only where a query allows it, and
+# never for users' own queries.
+server_role=""
+if [ -z "$CH_BACKUP_ACCESS_KEY$CH_BACKUP_SECRET_KEY" ]; then
+    server_role="?s3_allow_server_credentials_in_user_queries=1"
+elif [ -z "$CH_BACKUP_ACCESS_KEY" ] || [ -z "$CH_BACKUP_SECRET_KEY" ]; then
+    echo "Set both CH_BACKUP_ACCESS_KEY and CH_BACKUP_SECRET_KEY, or neither to use the machine's role" >&2
+    exit 1
+fi
+
+# ", 'key', 'secret'" for ClickHouse's S3(...), or nothing with a role.
+credentials=""
+[ -z "$CH_BACKUP_ACCESS_KEY" ] || credentials=", '${CH_BACKUP_ACCESS_KEY}', '${CH_BACKUP_SECRET_KEY}'"
 
 log() { echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) $*"; }
 trap 'log "Restore failed at line ${LINENO}"' ERR
 
 query() {
-    curl -sSf "http://${CLICKHOUSE_HOST}:${CLICKHOUSE_PORT}/" \
+    curl -sSf "http://${CLICKHOUSE_HOST}:${CLICKHOUSE_PORT}/${server_role}" \
         -H "X-ClickHouse-User: ${CLICKHOUSE_USER}" \
         -H "X-ClickHouse-Key: ${CLICKHOUSE_PASSWORD}" \
         --data-binary "$1"
 }
 
 s3() {
+    if [ -z "$CH_BACKUP_ACCESS_KEY" ]; then
+        AWS_DEFAULT_REGION="$CH_BACKUP_REGION" aws --endpoint-url "$CH_BACKUP_ENDPOINT" s3 "$@"
+        return
+    fi
     AWS_ACCESS_KEY_ID="$CH_BACKUP_ACCESS_KEY" AWS_SECRET_ACCESS_KEY="$CH_BACKUP_SECRET_KEY" \
         AWS_DEFAULT_REGION="$CH_BACKUP_REGION" aws --endpoint-url "$CH_BACKUP_ENDPOINT" s3 "$@"
 }
@@ -56,6 +75,18 @@ list_dirs() {
     # aws exits 1 when nothing is under the prefix yet: that is an empty list.
     { s3 ls "s3://${CH_BACKUP_BUCKET}/${CH_BACKUP_PREFIX}/$1" 2>/dev/null || true; } \
         | awk '$1 == "PRE" { sub(/\/$/, "", $2); print $2 }' | sort
+}
+
+# The newest finished backup of chain $1, or nothing. ClickHouse writes
+# .backup last, so one without it was cut off, such as by a restart.
+newest_backup() {
+    local name
+    while read -r name; do
+        if s3 ls "s3://${CH_BACKUP_BUCKET}/${CH_BACKUP_PREFIX}/$1/${name}/.backup" >/dev/null 2>&1; then
+            echo "$1/${name}"
+            return
+        fi
+    done < <(list_dirs "$1/" | sort -r)
 }
 
 for name in "$CLICKHOUSE_DATABASE" "$RESTORE_DATABASE"; do
@@ -67,16 +98,18 @@ done
 
 backup="${1:-}"
 if [ -z "$backup" ]; then
-    chain=$(list_dirs "" | tail -n 1)
-    [ -n "$chain" ] || { log "No backups under ${CH_BACKUP_PREFIX}/"; exit 1; }
-    backup="${chain}/$(list_dirs "${chain}/" | tail -n 1)"
+    while read -r chain; do
+        backup=$(newest_backup "$chain")
+        [ -z "$backup" ] || break
+    done < <(list_dirs "" | sort -r)
+    [ -n "$backup" ] || { log "No finished backups under ${CH_BACKUP_PREFIX}/"; exit 1; }
 fi
 if [[ "$backup" == *"'"* ]]; then
     log "Not a backup name: ${backup}"
     exit 1
 fi
 
-source="S3('${CH_BACKUP_ENDPOINT%/}/${CH_BACKUP_BUCKET}/${CH_BACKUP_PREFIX}/${backup}', '${CH_BACKUP_ACCESS_KEY}', '${CH_BACKUP_SECRET_KEY}')"
+source="S3('${CH_BACKUP_ENDPOINT%/}/${CH_BACKUP_BUCKET}/${CH_BACKUP_PREFIX}/${backup}'${credentials})"
 log "Restoring ${CH_BACKUP_PREFIX}/${backup} into ${RESTORE_DATABASE}"
 id=$(query "RESTORE DATABASE ${CLICKHOUSE_DATABASE} AS ${RESTORE_DATABASE} FROM ${source} ASYNC FORMAT TSVRaw" | cut -f1)
 while true; do
@@ -85,7 +118,7 @@ while true; do
         RESTORED) break ;;
         RESTORING|"") sleep 5 ;;
         *)
-            log "Restore failed: $(query "SELECT status, error FROM system.backups WHERE id = '${id}' FORMAT TSVRaw")"
+            log "Restore failed: $(query "SELECT status, splitByString(', Stack trace', error)[1] FROM system.backups WHERE id = '${id}' FORMAT TSVRaw")"
             exit 1
             ;;
     esac
