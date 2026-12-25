@@ -90,7 +90,7 @@ mock_provider "aws" {
   mock_resource "aws_acm_certificate" {
     defaults = {
       arn                       = "arn:aws:acm:us-east-1:123456789012:certificate/1"
-      domain_validation_options = [for name in ["", "www.", "app.", "admin.", "api.", "images.", "auth."] : { domain_name = "${name}example.com", resource_record_name = "_${name}example.com", resource_record_type = "CNAME", resource_record_value = "_x" }]
+      domain_validation_options = [for name in ["", "www.", "app.", "admin.", "api.", "images.", "auth.", "docs."] : { domain_name = "${name}example.com", resource_record_name = "_${name}example.com", resource_record_type = "CNAME", resource_record_value = "_x" }]
     }
   }
   mock_resource "aws_acm_certificate_validation" {
@@ -483,5 +483,19 @@ run "no_alarms_for_names_that_are_not_public" {
   assert {
     condition     = length(aws_route53_health_check.url) == 0 && length(aws_route53_health_check.router) == 2
     error_message = "Only Click Router's addresses exist before going live."
+  }
+}
+
+run "guide" {
+  command = plan
+
+  assert {
+    condition     = local.names["docs.${var.domain}"] == module.site["docs"].address && contains(aws_acm_certificate.this.subject_alternative_names, "docs.${var.domain}")
+    error_message = "The guide needs its name and a certificate for it."
+  }
+
+  assert {
+    condition     = { for name, site in local.sites : name => lookup(site, "kind", "app") } == { dashboard = "app", admin = "app", landing = "app", docs = "pages" }
+    error_message = "Only the guide is a site of pages."
   }
 }

@@ -1,4 +1,14 @@
-# A single-page app: files in a private bucket, served by CloudFront.
+# A website: files in a private bucket, served by CloudFront.
+
+variable "kind" {
+  description = "\"app\" answers every address with index.html. \"pages\" has a file for each address, and 404.html for the others."
+  type        = string
+  default     = "app"
+  validation {
+    condition     = contains(["app", "pages"], var.kind)
+    error_message = "kind must be app or pages."
+  }
+}
 
 variable "name" {
   type = string
@@ -43,19 +53,25 @@ variable "protected" {
 locals {
   # Browser caching by path. The first that matches counts.
   caching = {
-    page   = "no-cache"                            # index.html, or a release would not be noticed
+    page   = "no-cache"                            # HTML, or a release would not be noticed
     env    = "no-store"                            # settings
     static = "public, max-age=31536000, immutable" # built files have a hash in their name
     icon   = "public, max-age=86400"               # fixed names
   }
-  paths = [
-    { path = "/env.js", kind = "env" },
-    { path = "/static/*", kind = "static" },
-    { path = "/*.png", kind = "icon" },
-    { path = "/*.ico", kind = "icon" },
-    { path = "/*.svg", kind = "icon" },
-    { path = "/manifest.json", kind = "icon" },
-  ]
+  paths = {
+    app = [
+      { path = "/env.js", kind = "env" },
+      { path = "/static/*", kind = "static" },
+      { path = "/*.png", kind = "icon" },
+      { path = "/*.ico", kind = "icon" },
+      { path = "/*.svg", kind = "icon" },
+      { path = "/manifest.json", kind = "icon" },
+    ]
+    pages = [
+      { path = "/env.js", kind = "env" },
+      { path = "/_astro/*", kind = "static" },
+    ]
+  }[var.kind]
 }
 
 resource "aws_s3_bucket" "this" {
@@ -126,8 +142,8 @@ resource "aws_cloudfront_origin_access_control" "this" {
 resource "aws_cloudfront_function" "pages" {
   name    = "${var.name}-pages"
   runtime = "cloudfront-js-2.0"
-  comment = "Serves the app for every address that is not a file"
-  code    = file("${path.module}/pages.js")
+  comment = var.kind == "app" ? "Serves the app for every address that is not a file" : "Finds the file of each page"
+  code    = file("${path.module}/${var.kind}.js")
 }
 
 data "aws_cloudfront_cache_policy" "optimized" {
@@ -224,6 +240,16 @@ resource "aws_cloudfront_distribution" "this" {
       compress                   = true
       cache_policy_id            = ordered_cache_behavior.value.kind == "env" ? data.aws_cloudfront_cache_policy.disabled.id : data.aws_cloudfront_cache_policy.optimized.id
       response_headers_policy_id = aws_cloudfront_response_headers_policy.this[ordered_cache_behavior.value.kind].id
+    }
+  }
+
+  dynamic "custom_error_response" {
+    for_each = var.kind == "pages" ? [1] : []
+    content {
+      error_code            = 404
+      response_code         = 404
+      response_page_path    = "/404.html"
+      error_caching_min_ttl = 10
     }
   }
 

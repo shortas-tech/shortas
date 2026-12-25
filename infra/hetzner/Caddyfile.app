@@ -6,6 +6,10 @@
 	reverse_proxy landing:80
 }
 
+{$DOCS_HOSTNAME} {
+	reverse_proxy docs:80
+}
+
 {$API_HOSTNAME} {
 	reverse_proxy api:8080
 }

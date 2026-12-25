@@ -12,7 +12,7 @@ Terraform for running Shortas on AWS, in `us-east-1`. Services run on ECS Fargat
 | Fluvio | Kinesis |
 | MinIO | S3 |
 | Keycloak | Cognito |
-| Dashboard, admin and landing containers | S3 and CloudFront |
+| Dashboard, admin, landing and guide containers | S3 and CloudFront |
 | ClickHouse | ClickHouse on EC2, with old data and backups in S3 |
 
 ## Networks

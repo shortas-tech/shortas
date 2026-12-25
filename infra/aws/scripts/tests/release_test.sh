@@ -133,6 +133,15 @@ ok "the database setup is this commit's" grep -qx "r/db-setup:$branch" "$T/setup
 run dev "$branch" --approved "$approved"
 ok "a repeated release copies no images" log_is "databases services templates site ghcr.io/shortas-tech/shortas/dashboard"
 
+ok "a platform without the guide isn't asked for it" hasnt "https://docs."
+cp "$T/platform.json" "$T/platform-old.json"
+jq '.sites.docs = {bucket: "b2", distribution: "d2"}' "$T/platform-old.json" > "$T/platform.json"
+: > "$T/log"; echo 0 > "$T/setup-codes"
+run dev "$branch" --approved "$approved"
+ok "the guide is released and checked" has "https://docs.example.com/: 200"
+ok "with the other sites" log_is "databases services templates site ghcr.io/shortas-tech/shortas/dashboard site ghcr.io/shortas-tech/shortas/docs"
+mv "$T/platform-old.json" "$T/platform.json"
+
 plan info 7
 ok "scaling in between keeps the approval" [ "$(id dev "$branch")" = "$approved" ]
 plan debug 1; : > "$T/log"

@@ -63,7 +63,7 @@ Because clients connect to Click Router directly, it takes each click's address,
 
 | Host | A record |
 |---|---|
-| `yourdomain.com`, `dashboard.`, `api.`, `auth.`, `images.` | primary IP |
+| `yourdomain.com`, `dashboard.`, `admin.`, `docs.`, `api.`, `auth.`, `images.` | primary IP |
 | short-link domains, e.g. `shortas.space` | Floating IP |
 
 Set `DOMAIN_ALLOWED_IPV4` in `.env` to the Floating IP. Domain Verifier accepts a custom domain when one of its A records is in this comma-separated list, and the dashboard shows these IPs in its DNS instructions. `DOMAIN_ALLOWED_IPV6` works the same way and can stay empty.
