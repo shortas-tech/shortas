@@ -1,6 +1,6 @@
 # Docs site
 
-Source for [shortas.work](https://shortas.work/). It is a Jekyll site that GitHub Pages serves from this directory.
+The Shortas documentation. It is a Jekyll site: read the Markdown files here, or preview the site locally.
 
 ## Preview locally
 

@@ -1,6 +1,6 @@
 # click-router
 
-The public redirect server. It resolves a short link, applies conditional rules, redirects the visitor, and publishes the click to Fluvio. It also serves QR codes, answers ACME HTTP-01 challenges, and terminates TLS for custom domains using certificates from MongoDB. See [Architecture → Click path](https://shortas.work/architecture/#click-path).
+The public redirect server. It resolves a short link, applies conditional rules, redirects the visitor, and publishes the click to Fluvio. It also serves QR codes, answers ACME HTTP-01 challenges, and terminates TLS for custom domains using certificates from MongoDB. See [Architecture → Click path](../../docs/architecture/index.md#click-path).
 
 ## Run
 
