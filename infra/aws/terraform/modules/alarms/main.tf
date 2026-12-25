@@ -1,5 +1,5 @@
 # CloudWatch alarms. Each notifies the topic when it starts and when it is over,
-# and links to its entry in docs/deployment/aws-runbook.md.
+# and links to its entry in docs/operate/aws-runbook.md.
 
 variable "prefix" {
   type = string
@@ -49,7 +49,7 @@ variable "alarms" {
 }
 
 locals {
-  runbook = "https://github.com/shortas-tech/shortas/blob/main/docs/deployment/aws-runbook.md"
+  runbook = "https://github.com/shortas-tech/shortas/blob/main/docs/operate/aws-runbook.md"
 }
 
 resource "aws_cloudwatch_metric_alarm" "this" {

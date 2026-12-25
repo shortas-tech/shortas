@@ -1,8 +1,3 @@
----
-title: AWS settings
-permalink: /deployment/aws-settings/
----
-
 # AWS settings
 
 On AWS every backend service runs with `APP_RUN_MODE=aws`. In that mode a service reads two things:

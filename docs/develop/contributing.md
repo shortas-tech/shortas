@@ -1,79 +1,81 @@
----
-title: Development
-permalink: /development/
----
+# Contributing
 
-# Development
+Start the local stack first: see [Local setup](setup.md).
 
-## Repository layout
+## Where things are
 
-```
-api/                    Rust: the dashboard's backend (Management API)
-workers/                Rust: background workers
-  notification-worker/    renders and delivers notifications
-  notification-templates/ Handlebars templates, one directory per notification
-  route-verifier/         Safe Browsing checks
-  route-icon-worker/      favicon fetcher
-  domain-verifier/        DNS ownership checks
-  cert-bot/               Let's Encrypt automation
-redirect/               Rust workspace: the click path
-  click-router/           public redirect server
-  click-router-api/       internal route/cert API (MongoDB)
-  click-tracker/          click enrichment
-  click-aggregator/       ClickHouse writer
-  click-aggregator-api/   analytics query API
-  conversion-attributor/  conversion events and their attribution
-  shortas-common/         types shared with the API
-  monitoring/             Prometheus, Grafana, Loki
-ui/dashboard/           React admin app
-ui/landing/             React marketing site
-infra/                  local compose stack and deployment targets
-docs/                   this site
-```
+| Directory | What | Workspace |
+|---|---|---|
+| `redirect/click-router` | Answers short links, QR codes and conversions; handles TLS | redirect |
+| `redirect/click-router-api` | Internal API for links, certificates and settings of the router | redirect |
+| `redirect/click-tracker` | Adds place, device and session to clicks | redirect |
+| `redirect/click-aggregator` | Stores clicks in ClickHouse | redirect |
+| `redirect/click-aggregator-api` | Internal API for statistics; owns the ClickHouse tables | redirect |
+| `redirect/conversion-attributor` | Stores conversions and connects them to clicks | redirect |
+| `redirect/shortas-stream` | Library: reads and writes Fluvio and Kinesis | redirect |
+| `redirect/shortas-common` | Library: types and AWS settings shared by both workspaces | root |
+| `redirect/monitoring` | Prometheus, Loki and Grafana | |
+| `redirect/infra/pages` | Pages for missing, paused and blocked links | |
+| `api` | Management API, with the MCP server for AI assistants | root |
+| `workers/billing-sync` | Compares subscriptions with Polar | root |
+| `workers/cert-bot` | Gets certificates from Let's Encrypt | root |
+| `workers/domain-verifier` | Checks the DNS records of domains | root |
+| `workers/notification-worker` | Delivers notifications | root |
+| `workers/notification-templates` | Texts of the notifications | |
+| `workers/route-icon-worker` | Fetches icons of destinations | root |
+| `workers/route-verifier` | Checks links with Safe Browsing | root |
+| `ui/dashboard`, `ui/admin`, `ui/landing` | Web apps: dashboard, admin panel, landing page | npm |
+| `ui/brand` | The logo and the icons made from it | |
+| `infra` | Local stack (`custom`), Hetzner and AWS | |
+| `docs` | [Documentation](../README.md) | |
+| `openspec` | What each feature must do (`specs`), and changes to it (`changes`) | |
 
-There are two Cargo workspaces. `redirect/Cargo.toml` holds the click-path services. The root `Cargo.toml` holds `api`, everything under `workers/`, and `shortas-common`.
+"root" is the Cargo workspace in `Cargo.toml`, "redirect" the one in `redirect/Cargo.toml`. The `Makefile` finds the right one for you. How services work together is in [Architecture](architecture.md).
 
-## Build, test, lint
-
-Both workspaces, through the root `Makefile`:
+## Build and test
 
 ```bash
-make build                 # every Rust crate in both workspaces (debug)
-make build-click-router    # one crate, from whichever workspace owns it;
-make test-api              # same pattern for build-, test-, release-, bench-
+make build                 # everything in Rust
 make test
-make clippy                # warnings are errors
-make fmt
+make build-click-router    # one crate; also test-, release- and bench-
 ```
 
-Or with cargo directly (root workspace):
+`make clippy` and `make fmt` also exist, but the code as a whole doesn't follow either of them yet. `make fmt` would rewrite many files that you didn't change, so format only your own: `rustfmt --edition 2021 <file>`.
+
+In `ui/dashboard`, `ui/admin` or `ui/landing`:
 
 ```bash
-cargo build -p api
-cargo test  -p api
-cargo run   -p notification-worker
-```
-
-Dashboard and landing page:
-
-```bash
-cd ui/dashboard
 npm install
-npm start          # http://localhost:3000; npm test, npm run build
+npm start
+npm test
+npm run build
 ```
 
-## Running a service from source
+On GitHub, a pull request runs the checks of the documentation and, if it touches them, of the Terraform files. Rust is built and tested only after a merge to `main`, so run `make test` before you open one.
 
-Start the full stack (see [Getting Started](/getting-started/)), stop the container you want to work on, then run that service with cargo. Each service reads its configuration in this order, with later sources overriding earlier ones:
+## Run one service from source
+
+Start the local stack, stop the service's container, and start the service in its own directory:
+
+```bash
+docker stop shortas-click-aggregator-api
+cd redirect/click-aggregator-api
+export APP_RUN_MODE=development APP__SERVER__PORT=5820 APP__CLICKHOUSE__URL=http://localhost:8123
+cargo run          # http://localhost:5820/swagger-ui/
+```
+
+A service reads its settings in this order, and later ones win:
 
 1. `config/default.toml`
-2. `config/<APP_RUN_MODE>.toml`, where the run mode defaults to `development`
-3. `config/local.toml` (optional, not committed)
-4. Environment variables such as `APP__DATABASE__HOST=localhost`. Cert Bot uses the `CERTBOT__` prefix instead.
+2. `config/<APP_RUN_MODE>.toml`
+3. `config/local.toml`, which isn't committed
+4. environment variables: `APP__SECTION__KEY` sets `key` in `[section]`. Cert Bot uses `CERTBOT__` instead of `APP__`.
 
-The Management API refuses to start without `domain_verifier.txt_secret`, which keys custom domains' TXT challenge values. `config/development.toml` sets a development value; hosted deployments set `APP__DOMAIN_VERIFIER__TXT_SECRET` and must keep it the same across redeploys.
+Without `APP_RUN_MODE`, the Management API, Notification Worker and Billing Sync run as `development`, and all others as `production`. The addresses in these files are often names inside Docker, such as `mongo`. Outside it, set them to `localhost` and the port from [Local setup](setup.md#addresses). In the mode `aws`, only `config/aws.toml` and environment variables count: see [AWS settings](../operate/aws-settings.md).
 
-### Geolocation databases
+`make up`, `make down` and `make logs` start, stop and show only the click path, the workers and their databases.
+
+## Geolocation databases
 
 Click Router looks visitors up in OpenGeoIP's country database, and Click Tracker in its city database. Neither service starts without its file. The images include them; to run the services from source, download them once (needs Docker):
 
@@ -91,8 +93,6 @@ To try a release before copying it, use OpenGeoIP's images directly: `make geo-d
 
 To put a service back on the GeoLite2 country file, which its image also includes, set `APP__GEO_IP__MMDB=./data/geo-ip/GeoLite2-Country.mmdb` and restart it. Clicks then have no city.
 
-`make up` / `make down` / `make logs` start and stop only the redirect stack (`redirect/docker-compose.yml`).
-
 ## AWS emulators
 
 Services in the `aws` run mode use DynamoDB, Kinesis and OpenSearch, and reach Redis and RabbitMQ over TLS. To run and test that mode without an AWS account, start local stand-ins for them. They need about 1.5 GB of memory and don't touch the main local stack:
@@ -109,7 +109,7 @@ make aws-up      # make aws-down stops them and deletes their data
 | Redis | `rediss://:local@localhost:6390` |
 | RabbitMQ | `amqps://local:local@localhost:5690/%2f` |
 
-The AWS SDK needs a region and some credentials, whatever their values: `AWS_REGION=us-east-1 AWS_ACCESS_KEY_ID=local AWS_SECRET_ACCESS_KEY=local`. The certificates of Redis and RabbitMQ are signed by a CA made for you, which `make aws-up` copies to `infra/custom/aws-local-ca.crt`. Set `SSL_CERT_FILE` to its path to trust it. Point the services at the emulators with `AWS_ENDPOINT_URL_DYNAMODB` and `AWS_ENDPOINT_URL_KINESIS`; [AWS settings](/deployment/aws-settings/) lists the rest.
+The AWS SDK needs a region and some credentials, whatever their values: `AWS_REGION=us-east-1 AWS_ACCESS_KEY_ID=local AWS_SECRET_ACCESS_KEY=local`. The certificates of Redis and RabbitMQ are signed by a CA made for you, which `make aws-up` copies to `infra/custom/aws-local-ca.crt`. Set `SSL_CERT_FILE` to its path to trust it. Point the services at the emulators with `AWS_ENDPOINT_URL_DYNAMODB` and `AWS_ENDPOINT_URL_KINESIS`; [AWS settings](../operate/aws-settings.md) lists the rest.
 
 Tests that need an emulator are ignored by default. Run them with the same variables:
 
@@ -122,7 +122,7 @@ cargo test -p cert-bot -p domain-verifier -p route-verifier -- --ignored dynamo
 cargo test -p api -- --ignored elasticsearch_service
 ```
 
-## Trying the MCP server locally
+## MCP server
 
 The local stack serves the MCP server at `http://localhost:8090/mcp`, with sign-in through the local Keycloak. Claude.ai can't reach `localhost`, so connect with a client on your machine: Claude Code, Cursor, VS Code or the MCP Inspector.
 

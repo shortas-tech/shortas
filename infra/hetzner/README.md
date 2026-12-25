@@ -2,27 +2,9 @@
 
 A four-node layout with a redundant app tier, about €220–250 a month. It is the same Docker Compose stack as local, split across hosts on a private network. There is no Kubernetes and no Terraform. For a single-VM version, see [`../hetzner-budget`](../hetzner-budget).
 
-```
- Internet
-   |-- LB "click" (TCP 443->4433, 80->5800) --+
-   |                                          v
-   |-- LB "app"   (TCP 443, 80) ------> app-node-1, app-node-2
-   |                                    click-router(-api), api,
-   |                                    click-aggregator-api, notification-worker,
-   |                                    verifiers, route-icon-worker,
-   |                                    dashboard, landing, pages, Caddy
-   |                                    + node 1 only: click-tracker,
-   |                                      click-aggregator, cert-bot,
-   |                                      conversion-attributor
-   |
-   |-- DNS --> platform-node: Keycloak, Prometheus, Grafana, Loki, Caddy
-   |
-   +   data-node (+ Volume): Mongo, Postgres x2, ClickHouse, Redis,
-                             Elasticsearch, RabbitMQ, Fluvio, safe-browsing
+[![Shortas on Hetzner: two load balancers lead to two app nodes, DNS leads to the platform node, and all of them use the databases on the data node](../../docs/images/hetzner.svg)](../../docs/images/hetzner.svg)
 
- Hetzner Object Storage: route images, notification templates, Loki chunks;
-                         ClickHouse cold data (a private bucket of its own)
-```
+ClickHouse's cold data and its backups each have a private bucket of their own.
 
 **Singletons.** Click Tracker, Click Aggregator and Conversion Attributor use named Fluvio consumers on single-partition topics, and two copies would double-process or lose offsets. Two copies of Cert Bot would race on issuance and burn through ACME rate limits. Everything else is stateless or a RabbitMQ competing consumer, so it is safe to run on both app nodes.
 

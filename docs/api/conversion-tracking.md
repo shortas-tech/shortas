@@ -1,8 +1,3 @@
----
-layout: professional-theme
-title: Conversion tracking
----
-
 # Conversion tracking
 
 Report signups, orders and other goals reached by visitors of your short links. Replace `go.example.com` with the conversion's short domain, `pk_abc` with its public key, and `sk_abc_secret` with its secret key.

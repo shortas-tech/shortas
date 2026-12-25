@@ -25,7 +25,7 @@ services:
       retries: 3
       start_period: 10s
 
-  # System administration (realm role `admin`); see docs/deployment/admin-panel.md.
+  # System administration (realm role `admin`); see docs/operate/admin-panel.md.
   admin:
     build:
       context: ./admin

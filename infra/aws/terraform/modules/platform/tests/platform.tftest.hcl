@@ -438,8 +438,8 @@ run "alarms" {
   }
 
   assert {
-    condition     = alltrue([for entry in module.alarms.runbook_entries : strcontains(file("../../../../../docs/deployment/aws-runbook.md"), "\n## ${entry}\n")])
-    error_message = "An alarm has no entry in docs/deployment/aws-runbook.md."
+    condition     = alltrue([for entry in module.alarms.runbook_entries : strcontains(file("../../../../../docs/operate/aws-runbook.md"), "\n## ${entry}\n")])
+    error_message = "An alarm has no entry in docs/operate/aws-runbook.md."
   }
 
   assert {

@@ -2,21 +2,13 @@
 
 Consumes notification events from RabbitMQ, renders the matching Handlebars templates from object storage, and delivers them in-app (a PostgreSQL row the dashboard shows) and by email. It has no HTTP port. It uses `api` as a library for repositories, email and storage.
 
-Templates live in [`workers/notification-templates/`](../notification-templates). See [Development → Notification templates](../../docs/development/index.md#notification-templates) for their format.
+Templates live in [`workers/notification-templates/`](../notification-templates). See [Contributing → Notification templates](../../docs/develop/contributing.md#notification-templates) for their format.
 
 ## Delivery and retries
 
-```
-notifications (topic exchange, key = notification id)
-   -> notifications queue -> worker --ok--> ack
-                               |
-                             fail -> notifications.retry (waits retry_delay)
-                               |        -> back to the exchange
-                               |
-                             last retry failed -> notifications.dead
-```
+[![How a notification is delivered: from the exchange to the queue to Notification Worker. Failed messages wait in the retry queue and return to the exchange; after the last retry they go to the dead queue](../../docs/images/notifications.svg)](../../docs/images/notifications.svg)
 
-With the default of 5 retries, a notification is attempted 6 times in total. Messages in `notifications.dead` need manual inspection.
+A failed message waits 30 seconds. With the default of 5 retries, a notification is attempted 6 times in total. Messages in `notifications.dead` need manual inspection.
 
 A retry repeats every channel, so an email that was already sent is sent again. Over SMTP, each attempt carries the same `Resend-Idempotency-Key` header, date and content, which lets [Resend](https://resend.com/docs/send-with-smtp) drop repeats for 24 hours. Other providers ignore the header and deliver every attempt.
 

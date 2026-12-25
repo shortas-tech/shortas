@@ -1,41 +1,35 @@
 # Shortas
 
-A self-hostable URL shortener with custom domains, conditional routing and real-time click analytics. The backend is Rust and the dashboard is React.
+Short links on your own domains, with rules for where each visitor goes and statistics within seconds. The backend is written in Rust, the web apps in React, and you can run all of it yourself.
 
-```
- visitor --> Click Router --> Click Tracker --> Click Aggregator --> ClickHouse
-                 ^                                                      |
-                 | routes                                     analytics |
-                 |                                                      v
-            Click Router API <---- Management API <---- Dashboard <--- user
-```
+[![Shortas at a glance: the click path from Click Router over two event streams to ClickHouse, and the management path from the dashboard to the databases both use](docs/images/overview.svg)](docs/images/overview.svg)
 
-- Short links on your own domains, with automatic Let's Encrypt certificates
-- Conditional routing by country, device, browser, OS or language
-- Click analytics streamed into ClickHouse, visible within seconds
-- QR codes, Safe Browsing checks, and team workspaces
+- **Your own domains,** with certificates from Let's Encrypt
+- **Rules** by country, language, device, browser and operating system
+- **Statistics** of clicks and conversions
+- **QR codes,** checks for unsafe destinations, and workspaces for teams
+- **AI assistants** such as Claude can manage links
 
-## Quick start
+## Start
+
+You need Docker and about 10 GB of free memory:
 
 ```bash
-git clone --recurse-submodules https://github.com/FlyingCow/shortas.git
+git clone --recurse-submodules https://github.com/shortas-tech/shortas.git
 cd shortas
-cp workers/route-verifier/.env.example workers/route-verifier/.env   # set GSB_API_KEY
+cp workers/route-verifier/.env.example workers/route-verifier/.env
 cp workers/cert-bot/.env.example workers/cert-bot/.env
 cd infra/custom && docker compose up -d
 ```
 
-Open <http://localhost:3000> and sign in as `testuser` / `testpassword`.
+Then open <http://localhost:3000> and sign in as `testuser` with the password `testpassword`. [Local setup](docs/develop/setup.md) has sample data and all addresses.
 
 ## Documentation
 
-Full docs are in [`docs/`](docs/index.md). To browse them as a site, [preview them locally](docs/README.md#preview-locally):
-
-- [Getting Started](docs/getting-started/index.md): local stack, sample data, URLs
-- [Architecture](docs/architecture/index.md): how the pieces fit
-- [Deployment](docs/deployment/index.md): Hetzner and AWS
-- [Development](docs/development/index.md): repo layout, build, test
-- [API](docs/api/index.md): Management API
+- [Architecture](docs/develop/architecture.md): how it works
+- [Contributing](docs/develop/contributing.md): change, build and test it
+- [Deployment](docs/operate/deployment.md): run it on Hetzner or AWS
+- [All pages](docs/README.md)
 
 ## License
 

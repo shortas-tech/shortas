@@ -2,7 +2,7 @@
 
 An internal API over the route store (MongoDB or DynamoDB). It manages routes, TLS certificates, ACME challenges, user settings and custom pages. After every write it publishes a cache-invalidation message so all Click Router instances drop stale entries.
 
-It has **no authentication**. Only the Management API, Cert Bot and Route Verifier call it, and it must not be exposed publicly.
+It has **no authentication**. Only the Management API and Cert Bot call it, and it must not be exposed publicly.
 
 ## Run
 

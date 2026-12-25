@@ -1,6 +1,6 @@
 # On AWS this is the only file read, and it is the same in every environment.
 # What differs between them comes from environment variables, and the service
-# stops when one is missing: see docs/deployment/aws-settings.md.
+# stops when one is missing: see docs/operate/aws-settings.md.
 
 [database]
 port = 5432

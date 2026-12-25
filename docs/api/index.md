@@ -1,8 +1,3 @@
----
-title: API
-permalink: /api/
----
-
 # API
 
 The **Management API** is the public backend: the dashboard uses it, and so can your own tools. Locally it runs at `http://localhost:8090`.
@@ -48,9 +43,9 @@ Only a system administrator can lift a block. There is no unblock endpoint for l
 
 ## Plans
 
-Each user has one plan. A plan sets a value for each **entitlement**: a flag (`conversions`, `mcp`) or a limit (`custom_domains`, `workspaces`, `workspace_members`; `null` means unlimited). An admin can give a user a **grant** that replaces the plan's value for one key, more or less generous. New users get the default plan. Prices are for display only; nothing is charged.
+Each user has one plan. A plan sets a value for each **entitlement**: a flag (`conversions`, `mcp`) or a limit (`custom_domains`, `workspaces`, `workspace_members`; `null` means unlimited). An admin can give a user a **grant** that replaces the plan's value for one key, more or less generous. New users get the default plan. Prices here are only shown to people. What is charged is set in Polar: see [Billing](../../api/README.md#billing).
 
-Entitlements follow the owner: inside a workspace, its Owner's plan applies, whoever is acting. The exception is `mcp`, use of the [MCP server](mcp): it follows the plan of the user calling it, whichever workspace the call acts in. A domain uses its owner's plan. Your personal workspace and shared domains never count toward a limit.
+Entitlements follow the owner: inside a workspace, its Owner's plan applies, whoever is acting. The exception is `mcp`, use of the [MCP server](mcp.md): it follows the plan of the user calling it, whichever workspace the call acts in. A domain uses its owner's plan. Your personal workspace and shared domains never count toward a limit.
 
 | Method | Path | Who | Does |
 |---|---|---|---|
@@ -124,7 +119,7 @@ Every change made under `admin/` (plans, a user's plan, grants, and the blocks b
 
 ## Administration
 
-The [admin panel](/deployment/admin-panel/) uses these endpoints. They are for system administrators (the `admin` realm role in Keycloak, or the Cognito group `admin`); everyone else gets 403, including the Owner or Admin of a workspace.
+The [admin panel](../operate/admin-panel.md) uses these endpoints. They are for system administrators (the `admin` realm role in Keycloak, or the Cognito group `admin`); everyone else gets 403, including the Owner or Admin of a workspace.
 
 ### Overview, users and routes
 
@@ -306,9 +301,9 @@ curl "$API/api/v1/workspaces/$WORKSPACE/conversions/routes/$ROUTE/summary" \
   -H "Authorization: Bearer $TOKEN"
 ```
 
-Receiving events from sites and servers is described in [Conversion tracking](conversion-tracking).
+Receiving events from sites and servers is described in [Conversion tracking](conversion-tracking.md).
 
-AI assistants such as Claude and Cursor can use Shortas through its remote MCP server at `/mcp`; see [Use Shortas from AI assistants](mcp).
+AI assistants such as Claude and Cursor can use Shortas through its remote MCP server at `/mcp`; see [Use Shortas from AI assistants](mcp.md).
 
 ## Internal APIs
 

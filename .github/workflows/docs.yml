@@ -1,0 +1,21 @@
+name: Docs
+
+# Links between Markdown files, and links from them to other files, which any
+# change can break. So this has no path filter. It takes a few seconds.
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test the check
+        run: .github/scripts/check-docs-test.sh
+      - name: Links and diagrams
+        run: .github/scripts/check-docs.py
