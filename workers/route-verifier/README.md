@@ -1,6 +1,6 @@
 # route-verifier
 
-Periodically checks route destinations against a local Google Safe Browsing mirror (`gglsbl-rest`) and blocks routes that point somewhere unsafe. See [Architecture → Background workers](https://shortas.work/architecture/#background-workers).
+Periodically checks route destinations against a local Google Safe Browsing mirror (`gglsbl-rest`) and blocks routes that point somewhere unsafe. See [Architecture → Background workers](../../docs/architecture/index.md#background-workers).
 
 ## How it works
 

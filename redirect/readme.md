@@ -1,6 +1,6 @@
 # redirect
 
-The Rust workspace for the click path. Background workers live in [`workers/`](../workers). See [Architecture](https://shortas.work/architecture/) for how the services fit together.
+The Rust workspace for the click path. Background workers live in [`workers/`](../workers). See [Architecture](../docs/architecture/index.md) for how the services fit together.
 
 | Crate | Role |
 |---|---|
@@ -25,7 +25,7 @@ make clippy fmt
 make up               # start this directory's docker-compose.yml (click path + workers)
 ```
 
-`make up` starts only this workspace's services and their databases. For the full stack, use `infra/custom` (see [Getting Started](https://shortas.work/getting-started/)).
+`make up` starts only this workspace's services and their databases. For the full stack, use `infra/custom` (see [Getting Started](../docs/getting-started/index.md)).
 
 ## Config
 

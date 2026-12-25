@@ -39,13 +39,13 @@ Every backend service is Rust (Salvo / Tokio). The two frontends are React.
 
 [![Diagram of a click's path from the short link, through the event streams and ClickHouse, to the dashboard charts](/architecture/click-journey.png){: style="max-width: 100%; height: auto"}](/architecture/click-journey.html)
 
-[Open the interactive diagram](/architecture/click-journey.html) to follow the write path or the read path, and to see which summary table feeds each chart. The rest of this page describes the steps in detail.
+[Open the interactive diagram](/architecture/click-journey.html) to follow the write path or the read path, and to see which summary table feeds each chart. The rest of this page describes the steps in detail. For the networks and services on AWS, see the [AWS diagram](/deployment/#aws).
 
 ## Click path
 
 **Click Router** is the public entry point. For each request it:
 
-1. Looks up the route by domain and path. Routes live in MongoDB, with an in-memory cache in front.
+1. Looks up the route by domain and path. Routes live in MongoDB (DynamoDB on AWS), with an in-memory cache in front.
 2. Evaluates any conditional rules (country, device, browser, OS, language) to pick a destination.
 3. Responds with a redirect or a QR code. If the link is paused, blocked or missing, it shows a branded page from the small `pages` nginx service.
 4. Publishes a raw click event to the event stream (the Fluvio topic `hit-stream-main`).
@@ -143,20 +143,22 @@ Templates live in the repo under `workers/notification-templates/` and are synce
 
 ## Data stores
 
-| Store | Holds |
-|---|---|
-| MongoDB | Routes, user settings, TLS certificates |
-| PostgreSQL | Workspaces, users, domains, notifications |
-| ClickHouse | Click events and analytics |
-| Elasticsearch | Route search index |
-| Redis | Visitor sessions |
-| S3 / MinIO | Favicons, QR assets, notification templates, ClickHouse cold data |
-| Fluvio (Kinesis on AWS) | Click event stream |
-| RabbitMQ | Cache invalidation, state-change events, notifications |
+| Store | On AWS | Holds |
+|---|---|---|
+| MongoDB | DynamoDB | Routes, user settings, TLS certificates |
+| PostgreSQL | Aurora PostgreSQL | Workspaces, users, domains, notifications |
+| ClickHouse | ClickHouse on EC2 | Click events and analytics |
+| Elasticsearch | OpenSearch | Route search index |
+| Redis | ElastiCache | Visitor sessions |
+| MinIO | S3 | Favicons, QR assets, notification templates, ClickHouse cold data |
+| Fluvio | Kinesis | Click and conversion event streams |
+| RabbitMQ | Amazon MQ | Cache invalidation, state-change events, notifications |
 
 ## Observability
 
-The `redirect/` services ship warning and error logs to Loki. Click Router, Click Aggregator and Conversion Attributor also expose Prometheus metrics. Grafana sits on top with provisioned dashboards. See `redirect/monitoring/` for the local setup.
+The `redirect/` services ship warning and error logs to Loki. Click Router, Click Tracker, Click Aggregator and Conversion Attributor also expose Prometheus metrics. Grafana sits on top with provisioned dashboards. See `redirect/monitoring/` for the local setup.
+
+On AWS, logs, metrics and alarms are in CloudWatch instead. The [AWS runbook](/deployment/aws-runbook/) says what to do when an alarm goes off.
 
 ## Tech stack
 

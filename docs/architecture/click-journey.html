@@ -1425,9 +1425,9 @@
                 </div>
                 <span class="shape-badge">route lookup</span>
               </div>
-              <p class="node-desc">Looks up the route in an <strong>in-memory cache</strong> in front of <strong>MongoDB</strong>, applies conditional rules, answers with a redirect, and publishes a raw click event.</p>
+              <p class="node-desc">Looks up the route in an <strong>in-memory cache</strong> in front of <strong>MongoDB</strong> (<strong>DynamoDB</strong> on AWS), applies conditional rules, answers with a redirect, and publishes a raw click event.</p>
               <div class="meta-line">
-                <span class="sub-pill">Cache -&gt; MongoDB</span>
+                <span class="sub-pill">Cache -&gt; MongoDB, or DynamoDB on AWS</span>
                 <span class="sub-pill">Rules: country, device, browser, OS, language</span>
               </div>
             </article>

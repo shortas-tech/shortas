@@ -29,13 +29,13 @@ Open <http://localhost:3000> and sign in as `testuser` / `testpassword`.
 
 ## Documentation
 
-Full docs are at **[shortas.work](https://shortas.work/)**:
+Full docs are in [`docs/`](docs/index.md). To browse them as a site, [preview them locally](docs/README.md#preview-locally):
 
-- [Getting Started](https://shortas.work/getting-started/): local stack, sample data, URLs
-- [Architecture](https://shortas.work/architecture/): how the pieces fit
-- [Deployment](https://shortas.work/deployment/): Hetzner and AWS
-- [Development](https://shortas.work/development/): repo layout, build, test
-- [API](https://shortas.work/api/): Management API
+- [Getting Started](docs/getting-started/index.md): local stack, sample data, URLs
+- [Architecture](docs/architecture/index.md): how the pieces fit
+- [Deployment](docs/deployment/index.md): Hetzner and AWS
+- [Development](docs/development/index.md): repo layout, build, test
+- [API](docs/api/index.md): Management API
 
 ## License
 

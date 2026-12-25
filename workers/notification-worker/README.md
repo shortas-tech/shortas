@@ -2,7 +2,7 @@
 
 Consumes notification events from RabbitMQ, renders the matching Handlebars templates from object storage, and delivers them in-app (a PostgreSQL row the dashboard shows) and by email. It has no HTTP port. It uses `api` as a library for repositories, email and storage.
 
-Templates live in [`workers/notification-templates/`](../notification-templates). See [Development → Notification templates](https://shortas.work/development/#notification-templates) for their format.
+Templates live in [`workers/notification-templates/`](../notification-templates). See [Development → Notification templates](../../docs/development/index.md#notification-templates) for their format.
 
 ## Delivery and retries
 

@@ -40,6 +40,10 @@ System administrators use a separate web app, served at `ADMIN_HOSTNAME` on both
 
 Terraform creates two networks for each environment. Click Router, the `pages` service and the Management API are in the front network. Everything else is in the backend network, which can't be reached from the internet. The front reaches the backend only through AWS PrivateLink, on seven ports.
 
+[![Shortas on AWS: visitors and customers enter through load balancers and CloudFront, the front VPC reaches the backend VPC over seven PrivateLink ports, and clicks flow through Kinesis to ClickHouse](/deployment/aws-architecture.svg){: style="width: 100%; height: auto"}](/deployment/aws-architecture.svg)
+
+The numbers follow a click: the redirect (1), its way through Kinesis to ClickHouse (2 to 4), and the statistics in the dashboard (5).
+
 - **Click Router** has fixed public addresses and handles TLS itself, so custom domains work as on Hetzner.
 - **The Management API** is behind a separate load balancer with a web application firewall.
 - **The dashboard, admin panel and landing page** are static files on S3 and CloudFront.
