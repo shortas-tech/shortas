@@ -1,4 +1,4 @@
-# The dashboard, admin panel, landing page and route images on CloudFront,
+# The dashboard, admin panel, landing page, guide and route images on CloudFront,
 # the certificate, and the domain's names.
 
 locals {
@@ -41,12 +41,24 @@ locals {
         REACT_APP_SALES_EMAIL   = var.sales_email
       }
     }
+    docs = {
+      kind    = "pages"
+      hosts   = ["docs.${var.domain}"]
+      frame   = "SAMEORIGIN"
+      headers = {}
+      noindex = false
+      env = {
+        REACT_APP_DASHBOARD_URL = "https://app.${var.domain}"
+        REACT_APP_PROXY_API_URL = "https://api.${var.domain}"
+      }
+    }
   }
 }
 
 module "site" {
   for_each        = local.sites
   source          = "../site"
+  kind            = lookup(each.value, "kind", "app")
   name            = "${local.prefix}-${each.key}"
   bucket          = "${local.prefix}-${each.key}-${local.account}"
   hosts           = each.value.hosts
@@ -133,7 +145,7 @@ resource "aws_cloudfront_distribution" "images" {
 # ── Certificate and names ────────────────────────────────────────────────
 
 locals {
-  hosts = ["www", "app", "admin", "api", "images", "auth"]
+  hosts = ["www", "app", "admin", "api", "images", "auth", "docs"]
 }
 
 resource "aws_acm_certificate" "this" {
@@ -171,6 +183,7 @@ locals {
     { for host in local.sites.dashboard.hosts : host => module.site["dashboard"].address },
     { for host in local.sites.admin.hosts : host => module.site["admin"].address },
     { for host in local.sites.landing.hosts : host => module.site["landing"].address },
+    { for host in local.sites.docs.hosts : host => module.site["docs"].address },
     {
       "images.${var.domain}" = { name = aws_cloudfront_distribution.images.domain_name, zone_id = aws_cloudfront_distribution.images.hosted_zone_id }
       "api.${var.domain}"    = { name = aws_lb.api.dns_name, zone_id = aws_lb.api.zone_id }

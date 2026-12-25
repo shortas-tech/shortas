@@ -28,7 +28,7 @@ ClickHouse's cold data and its backups each have a private bucket of their own.
 6. **Firewalls**: data and platform nodes allow only SSH from your admin IP. App nodes allow SSH from your admin IP, plus 80 and 443 from the load balancers.
 7. **DNS**:
    - short-link domains → LB click
-   - apex, `dashboard.` and `api.` → LB app
+   - apex, `dashboard.`, `admin.`, `docs.` and `api.` → LB app
    - `auth.` and `grafana.` → the platform node's public IP
 
    Put LB click's IP (comma-separated if there are several) in `DOMAIN_ALLOWED_IPV4` in `.env` on **both** app nodes. Domain Verifier accepts custom domains that point there, and `deploy.sh app` refuses to run without it.

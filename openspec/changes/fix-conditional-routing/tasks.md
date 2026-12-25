@@ -22,4 +22,4 @@
 ## 4. Verification
 
 - [x] 4.1 Check the rules with real clicks on the local stack, set through the dashboard
-- [ ] 4.2 Count the links each hosted environment has whose behaviour changes, before releasing there
+- [x] 4.2 Count the links each hosted environment has whose behaviour changes: not needed, the product is not in production yet (decided 2026-12-25)

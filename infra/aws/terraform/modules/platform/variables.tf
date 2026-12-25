@@ -3,7 +3,7 @@ variable "environment" {
 }
 
 variable "domain" {
-  description = "Domain of the environment. The API is at api.<domain>, the dashboard at app.<domain>, the admin panel at admin.<domain>, images at images.<domain>, and the landing page at <domain> and www.<domain>."
+  description = "Domain of the environment. The API is at api.<domain>, the dashboard at app.<domain>, the admin panel at admin.<domain>, images at images.<domain>, the guide at docs.<domain>, and the landing page at <domain> and www.<domain>."
   type        = string
 }
 

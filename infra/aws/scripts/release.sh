@@ -304,6 +304,8 @@ if [ "$(jq -r .publish_dns "$work/platform.json")" = true ]; then
   check "https://app.$domain/" 200
   check "https://admin.$domain/" 200
   check "https://api.$domain/health/live" 200
+  # A platform from before the guide has no address for it.
+  if jq -e '.sites | has("docs")' "$work/platform.json" > /dev/null; then check "https://docs.$domain/" 200; fi
 else
   echo "$domain isn't public yet (publish_dns), so only Click Router is checked"
 fi

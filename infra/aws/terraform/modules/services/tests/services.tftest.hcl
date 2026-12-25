@@ -90,7 +90,7 @@ mock_provider "aws" {
   mock_resource "aws_acm_certificate" {
     defaults = {
       arn                       = "arn:aws:acm:us-east-1:123456789012:certificate/1"
-      domain_validation_options = [for name in ["", "www.", "app.", "admin.", "api.", "images.", "auth."] : { domain_name = "${name}example.com", resource_record_name = "_${name}example.com", resource_record_type = "CNAME", resource_record_value = "_x" }]
+      domain_validation_options = [for name in ["", "www.", "app.", "admin.", "api.", "images.", "auth.", "docs."] : { domain_name = "${name}example.com", resource_record_name = "_${name}example.com", resource_record_type = "CNAME", resource_record_value = "_x" }]
     }
   }
   mock_resource "aws_acm_certificate_validation" {

@@ -3,8 +3,12 @@
 #
 #   publish-site.sh <image> <bucket> <CloudFront distribution>
 #
-# Open tabs keep working: files of earlier versions stay for 30 days after they
-# were replaced. env.js belongs to Terraform and is never touched.
+# There are two kinds, told apart by what the image holds: an app has one page
+# and an asset-manifest.json, a site of pages (the guide) has a 404.html.
+#
+# Open tabs keep working: files of earlier versions that have a hash in their
+# name stay for 30 days after they were replaced. Pages that a version doesn't
+# have go at once. env.js belongs to Terraform and is never touched.
 set -euo pipefail
 image="${1:?usage: publish-site.sh <image> <bucket> <distribution>}" bucket="${2:?}" distribution="${3:?}"
 
@@ -21,28 +25,52 @@ container=$(docker create "$image")
 docker cp -q "$container:/usr/share/nginx/html" "$work/site"
 cd "$work/site"
 rm -f env.js 50x.html # 50x.html is nginx's own
-[ -f index.html ] && [ -f asset-manifest.json ] && [ -d static ] || { echo "$image has no site in it" >&2; exit 1; }
+if [ -f index.html ] && [ -f asset-manifest.json ] && [ -d static ]; then
+  kind=app hashed=static
+elif [ -f index.html ] && [ -f 404.html ] && [ -d _astro ]; then
+  kind=pages hashed=_astro
+  # Apps come with this list of their files, by which the next release knows
+  # what it replaces.
+  find _astro -type f | jq -Rn '{files: ([inputs | {key: ., value: "/\(.)"}] | from_entries)}' > asset-manifest.json
+else
+  echo "$image has no site in it" >&2
+  exit 1
+fi
 
-# What the bucket has under static/, with dates, and which of it is in use now.
-aws s3api list-objects-v2 --bucket "$bucket" --prefix static/ --output json > "$work/listing.json"
+# The hashed files in the bucket, with dates, and which are in use now.
+aws s3api list-objects-v2 --bucket "$bucket" --prefix "$hashed/" --output json > "$work/listing.json"
 jq -r '.Contents // [] | .[].Key' "$work/listing.json" | sort > "$work/present"
-in_use() { jq -r '.files[] | ltrimstr("/") | select(startswith("static/"))' "$1" | sort; }
+in_use() { jq -r --arg hashed "$hashed/" '.files[] | ltrimstr("/") | select(startswith($hashed))' "$1" | sort; }
 if aws s3api head-object --bucket "$bucket" --key asset-manifest.json > /dev/null 2>&1; then
   aws s3 cp --only-show-errors "s3://$bucket/asset-manifest.json" "$work/old.json"
   in_use "$work/old.json" > "$work/replaced-now"
 else
   : > "$work/replaced-now"
 fi
-find static -type f | sort > "$work/new"
+find "$hashed" -type f | sort > "$work/new"
 comm -23 "$work/replaced-now" "$work/new" | comm -12 - "$work/present" > "$work/replaced"
 
-# New files first, the page that asks for them last. Names under static/
+# New files first, the pages that ask for them last. Hashed names
 # contain a hash of the content, so one that is there already is the same.
-aws s3 sync static "s3://$bucket/static" --size-only --only-show-errors \
+aws s3 sync "$hashed" "s3://$bucket/$hashed" --size-only --only-show-errors \
   --cache-control "public, max-age=31536000, immutable"
-aws s3 cp . "s3://$bucket" --recursive --only-show-errors --cache-control "public, max-age=86400" \
-  --exclude "static/*" --exclude index.html --exclude asset-manifest.json
-aws s3 cp index.html "s3://$bucket/index.html" --only-show-errors --cache-control no-cache
+if [ "$kind" = app ]; then
+  aws s3 cp . "s3://$bucket" --recursive --only-show-errors --cache-control "public, max-age=86400" \
+    --exclude "static/*" --exclude index.html --exclude asset-manifest.json
+  aws s3 cp index.html "s3://$bucket/index.html" --only-show-errors --cache-control no-cache
+else
+  # The search index belongs to the pages, so neither is kept by browsers.
+  aws s3 cp . "s3://$bucket" --recursive --only-show-errors --cache-control no-cache \
+    --exclude "_astro/*" --exclude "*.html" --exclude asset-manifest.json
+  aws s3 cp . "s3://$bucket" --recursive --only-show-errors --cache-control no-cache --exclude "*" --include "*.html"
+  # What this version doesn't have goes, or going back would leave new pages.
+  find . -type f -printf '%P\n' | sort > "$work/all-new"
+  aws s3api list-objects-v2 --bucket "$bucket" --output json | jq -r '.Contents // [] | .[].Key' \
+    | { grep -vE '^(_astro/|env\.js$|asset-manifest\.json$)' || true; } | sort | comm -23 - "$work/all-new" > "$work/gone"
+  while read -r key; do
+    aws s3 rm "s3://$bucket/$key" --only-show-errors
+  done < "$work/gone"
+fi
 
 # A file's date should be when it was replaced, so upload those once more.
 while read -r key; do

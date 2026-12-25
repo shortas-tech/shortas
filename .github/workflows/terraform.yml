@@ -31,4 +31,6 @@ jobs:
       - name: Tests
         run: ./check.sh test
       - name: Release script
-        run: shellcheck -S warning ../scripts/release.sh ../scripts/publish-site.sh ../db-setup/*.sh && ../scripts/tests/release_test.sh
+        run: shellcheck -S warning ../scripts/release.sh ../scripts/publish-site.sh ../db-setup/*.sh && ../scripts/tests/release_test.sh && ../scripts/tests/publish_site_test.sh
+      - name: Address functions
+        run: node --test
