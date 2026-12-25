@@ -8,6 +8,12 @@ resource "aws_db_subnet_group" "this" {
   subnet_ids = module.backend.isolated_subnet_ids
 }
 
+# Made here, or AWS would make one that keeps logs forever.
+resource "aws_cloudwatch_log_group" "database" {
+  name              = "/aws/rds/cluster/${local.prefix}/postgresql"
+  retention_in_days = var.log_retention_days
+}
+
 resource "aws_rds_cluster" "this" {
   cluster_identifier = local.prefix
   engine             = "aurora-postgresql"
@@ -37,6 +43,7 @@ resource "aws_rds_cluster" "this" {
   copy_tags_to_snapshot        = true
 
   enabled_cloudwatch_logs_exports = ["postgresql"]
+  depends_on                      = [aws_cloudwatch_log_group.database]
 
   serverlessv2_scaling_configuration {
     min_capacity = var.sizes.database_min_capacity

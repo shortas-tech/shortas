@@ -25,9 +25,13 @@
 ## 3. Logs, metrics and alarms
 
 - [ ] 3.1 Set log retention, and check the logs of all services for secret values. Verify that a stopped task's logs can be searched.
+  - 2026-12-25: 14 days in `dev`, 90 in `prod`; colour codes turned off. Reading the code found no log line with a password, key or token of ours. Open: searching `dev`'s logs for the real secret values, and a stopped task's logs.
 - [ ] 3.2 Add the metrics container and the list of metrics. Verify that each listed metric appears in CloudWatch and that no per-link label does.
+  - 2026-12-25: written. The agent was run locally with the container settings from Terraform against a stand-in for CloudWatch Logs: listed metrics arrive with the service as their only dimension, others don't, and counters arrive as increases. 33 MB of memory. Open: CloudWatch in `dev`.
 - [ ] 3.3 Add the alarms and the SNS topic. Verify by triggering each one in `dev`, or for limits by lowering its threshold, and by confirming that it notifies and returns to normal.
+  - 2026-12-25: written, except the backup alarm (4.2). Tested with AWS mocked only. Open: every alarm in `dev`. Look closely at the metric names and dimensions of RabbitMQ, OpenSearch and Container Insights.
 - [ ] 3.4 Add the CloudWatch dashboard and a runbook entry for every alarm. Verify that each alarm's description links to its entry.
+  - 2026-12-25: written, and a test checks that every alarm has an entry. Open: the dashboard and the links in `dev`.
 
 ## 4. Backups and restores
 

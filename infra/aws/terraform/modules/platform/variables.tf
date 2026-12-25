@@ -105,6 +105,15 @@ variable "sales_email" {
 }
 
 variable "log_retention_days" {
-  type    = number
-  default = 30
+  type = number
+}
+
+variable "test_link" {
+  description = "A link of ours that is checked from outside, such as https://links.example.com/check. Create it in the dashboard first. Empty for none."
+  type        = string
+  default     = ""
+  validation {
+    condition     = var.test_link == "" || can(regex("^https://[^/]+/.+$", var.test_link))
+    error_message = "Must be empty or a whole address: https://<domain>/<link>."
+  }
 }

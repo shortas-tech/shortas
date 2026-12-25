@@ -18,6 +18,16 @@ struct StoredAccount {
     credentials: instant_acme::AccountCredentials,
 }
 
+/// Alarms count these lines: see infra/aws/terraform/modules/platform/monitoring.tf.
+fn log_failed(order: &CertificateOrder) {
+    error!(
+        domain = %order.domain,
+        retries = order.retry_count,
+        reason = order.error_message.as_deref().unwrap_or("unknown"),
+        "Certificate order failed"
+    );
+}
+
 pub struct CertificateWorker {
     settings: Settings,
     order_store: OrderStoreType,
@@ -180,7 +190,7 @@ impl CertificateWorker {
 
                     if order.retry_count >= order.max_retries {
                         order.status = OrderStatus::Failed;
-                        warn!("Order for domain {} failed after {} retries", order.domain, order.retry_count);
+                        log_failed(&order);
                     } else {
                         order.next_retry_at = Some(Utc::now() + chrono::Duration::minutes(5));
                     }
@@ -261,6 +271,7 @@ impl CertificateWorker {
 
                     if order.retry_count >= order.max_retries {
                         order.status = OrderStatus::Failed;
+                        log_failed(&order);
                     } else {
                         order.next_retry_at = Some(Utc::now() + chrono::Duration::minutes(5));
                     }
@@ -358,7 +369,7 @@ impl CertificateWorker {
                 order.updated_at = Utc::now();
                 self.order_store.update_order(order).await?;
 
-                warn!("ACME order invalid for domain: {}", order.domain);
+                log_failed(order);
             }
             AcmeOrderStatus::Pending => {
                 // Check authorization status
@@ -372,7 +383,7 @@ impl CertificateWorker {
                             order.updated_at = Utc::now();
                             self.order_store.update_order(order).await?;
 
-                            warn!("Authorization invalid for domain: {}", order.domain);
+                            log_failed(order);
                         }
                         _ => {
                             // Still pending, will check again next iteration

@@ -2,3 +2,5 @@
 domain         = "example.com"
 zone_id        = "Z..."
 shared_domains = ["links.example.com"]
+# A link of yours to check from outside, once it exists:
+# test_link = "https://<link domain>/<link>"

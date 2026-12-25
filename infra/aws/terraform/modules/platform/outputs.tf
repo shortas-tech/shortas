@@ -11,7 +11,12 @@ locals {
     cluster_arn = aws_ecs_cluster.this.arn
     namespaces  = { for name, namespace in aws_service_discovery_private_dns_namespace.this : name => namespace.id }
     db_setup    = local.db_setup
-    sites       = { for name, site in module.site : name => { bucket = site.bucket, distribution = site.distribution_id } }
+
+    alarm_topic       = aws_sns_topic.alarms.arn
+    metrics_log_group = aws_cloudwatch_log_group.metrics.name
+    metrics_namespace = local.metrics_namespace
+
+    sites = { for name, site in module.site : name => { bucket = site.bucket, distribution = site.distribution_id } }
 
     front_vpc_id            = module.front.vpc_id
     front_private_subnets   = module.front.private_subnet_ids

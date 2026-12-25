@@ -14,6 +14,18 @@ mock_provider "aws" {
       dns_entry                         = [{ dns_name = "store.example", hosted_zone_id = "Z1" }]
     }] }
   }
+  mock_resource "aws_sns_topic" {
+    defaults = { arn = "arn:aws:sns:us-east-1:123456789012:alarms" }
+  }
+  mock_resource "aws_route53_health_check" {
+    defaults = { id = "check-1" }
+  }
+  mock_resource "aws_cloudwatch_log_group" {
+    defaults = { arn = "arn:aws:logs:us-east-1:123456789012:log-group:x" }
+  }
+  mock_resource "aws_cloudwatch_metric_alarm" {
+    defaults = { arn = "arn:aws:cloudwatch:us-east-1:123456789012:alarm:x" }
+  }
   mock_resource "aws_security_group" {
     defaults = { id = "sg-1" }
   }
@@ -133,16 +145,17 @@ mock_provider "random" {
 }
 
 variables {
-  environment      = "test"
-  domain           = "example.com"
-  zone_id          = "Z0"
-  shared_domains   = ["links.example.com"]
-  email_from       = "no-reply@example.com"
-  publish_dns      = true
-  zones            = ["us-east-1a", "us-east-1b"]
-  front_cidr       = "10.1.0.0/16"
-  backend_cidr     = "10.2.0.0/16"
-  highly_available = false
+  environment        = "test"
+  domain             = "example.com"
+  zone_id            = "Z0"
+  shared_domains     = ["links.example.com"]
+  email_from         = "no-reply@example.com"
+  publish_dns        = true
+  zones              = ["us-east-1a", "us-east-1b"]
+  front_cidr         = "10.1.0.0/16"
+  backend_cidr       = "10.2.0.0/16"
+  highly_available   = false
+  log_retention_days = 1
   sizes = {
     database_min_capacity = 0.5, database_max_capacity = 1, cache_node = "cache.t4g.micro", broker_instance = "mq.m7g.medium"
     search_instance       = "t3.small.search", search_volume_gb = 10, clickhouse_instance = "r7i.large", clickhouse_volume_gb = 50
@@ -254,9 +267,9 @@ run "access" {
 
   assert {
     condition = alltrue([for action in flatten([for statement in local.policies["click-router"] : statement.Action]) :
-      contains(["dynamodb:GetItem", "dynamodb:Query", "kinesis:PutRecords"], action)
+      contains(["dynamodb:GetItem", "dynamodb:Query", "kinesis:PutRecords", "logs:CreateLogStream", "logs:PutLogEvents"], action)
     ])
-    error_message = "Click Router may only read tables and send events."
+    error_message = "Click Router may only read tables, send events and write its metrics."
   }
 
   assert {
@@ -409,5 +422,61 @@ run "clickhouse_start_script_has_no_password" {
   assert {
     condition     = strcontains(file("${path.module}/../clickhouse-server/start.sh"), "secretsmanager get-secret-value") && !strcontains(file("${path.module}/../clickhouse-server/main.tf"), "random_password")
     error_message = "The password must be read when the instance starts."
+  }
+}
+
+# Counting a log line that Cert Bot no longer writes would never alarm.
+run "alarms" {
+  command = plan
+  variables {
+    test_link = "https://links.example.com/check"
+  }
+
+  assert {
+    condition     = alltrue([for entry in module.alarms.runbook_entries : strcontains(file("../../../../../docs/deployment/aws-runbook.md"), "\n## ${entry}\n")])
+    error_message = "An alarm has no entry in docs/deployment/aws-runbook.md."
+  }
+
+  assert {
+    condition = alltrue([for filter in aws_cloudwatch_log_metric_filter.certificates : strcontains(
+      join("", [for file in ["certificate_worker", "renewal_worker"] : file("../../../../../workers/cert-bot/src/worker/${file}.rs")]), filter.pattern
+    )])
+    error_message = "Cert Bot doesn't write a line that is counted."
+  }
+
+  assert {
+    condition     = toset([for name in keys(local.alarms) : name if startswith(name, "address-")]) == toset(["address-api", "address-dashboard", "address-link", "address-router-us-east-1a", "address-router-us-east-1b"])
+    error_message = "Every public address must be checked."
+  }
+
+  assert {
+    condition     = aws_route53_health_check.url["link"].fqdn == "links.example.com" && aws_route53_health_check.url["link"].resource_path == "/check"
+    error_message = "The test link is taken apart wrongly."
+  }
+
+  assert {
+    condition     = !anytrue([for name in keys(local.alarms) : startswith(name, "services-")])
+    error_message = "Releases may change alarms with this name."
+  }
+
+  assert {
+    condition     = length(aws_cloudwatch_dashboard.this.dashboard_body) > 1000
+    error_message = "The dashboard is empty."
+  }
+
+  assert {
+    condition     = alltrue([for alarm in values(local.alarms) : strcontains(try(alarm.expression, ""), "FILL(") if try(alarm.silence, "ok") == "problem"])
+    error_message = "An alarm for silence would be late: fill the gaps."
+  }
+}
+
+run "no_alarms_for_names_that_are_not_public" {
+  command = plan
+  variables {
+    publish_dns = false
+  }
+  assert {
+    condition     = length(aws_route53_health_check.url) == 0 && length(aws_route53_health_check.router) == 2
+    error_message = "Only Click Router's addresses exist before going live."
   }
 }

@@ -119,12 +119,72 @@ variable "volume" {
   default     = null
 }
 
+variable "metrics" {
+  description = "Send these of the service's Prometheus metrics to CloudWatch, through a container beside it. Null for none."
+  type = object({
+    port      = number
+    names     = list(string)
+    image     = string
+    log_group = string
+    namespace = string
+  })
+  default = null
+}
+
 locals {
   secrets = merge(concat(
     [{ for name in var.identity.secret_names : name => "${var.identity.secret_arn}:${name}::" }],
     [for secret in var.external_secrets : { for name in secret.names : name => "${secret.arn}:${name}::" }],
   )...)
   scales = var.count_max > var.count_min
+
+  # CloudWatch turns counters into their increase per minute. The only
+  # dimension is the service, so each name is one billed metric.
+  metrics_container = var.metrics == null ? [] : [{
+    name           = "metrics"
+    image          = var.metrics.image
+    essential      = false # the service matters more than its metrics
+    restartPolicy  = { enabled = true }
+    memory         = 128
+    portMappings   = []
+    mountPoints    = []
+    systemControls = []
+    volumesFrom    = []
+    environment = [
+      { name = "CW_CONFIG_CONTENT", value = jsonencode({
+        agent = { region = var.region, omit_hostname = true }
+        logs = { metrics_collected = { prometheus = {
+          cluster_name           = split("/", var.cluster_arn)[1]
+          log_group_name         = var.metrics.log_group
+          prometheus_config_path = "env:PROMETHEUS_CONFIG_CONTENT"
+          emf_processor = {
+            metric_namespace         = var.metrics.namespace
+            metric_declaration_dedup = true
+            metric_declaration = [{
+              source_labels = ["Service"], label_matcher = "^.+$", dimensions = [["Service"]], metric_selectors = ["^.+$"]
+            }]
+          }
+        } } }
+      }) },
+      { name = "PROMETHEUS_CONFIG_CONTENT", value = jsonencode({
+        global = { scrape_interval = "60s", scrape_timeout = "10s" }
+        scrape_configs = [{
+          job_name       = var.name
+          static_configs = [{ targets = ["127.0.0.1:${var.metrics.port}"], labels = { Service = var.name } }]
+          # Dropped here, or the agent would still write them to the log.
+          metric_relabel_configs = [{ source_labels = ["__name__"], regex = join("|", var.metrics.names), action = "keep" }]
+        }]
+      }) },
+    ]
+    logConfiguration = {
+      logDriver = "awslogs"
+      options = {
+        "awslogs-group"         = var.identity.log_group
+        "awslogs-region"        = var.region
+        "awslogs-stream-prefix" = "metrics"
+      }
+    }
+  }]
 }
 
 resource "aws_ecs_task_definition" "this" {
@@ -136,7 +196,7 @@ resource "aws_ecs_task_definition" "this" {
   task_role_arn            = var.identity.task_role_arn
   execution_role_arn       = var.identity.start_role_arn
 
-  container_definitions = jsonencode([merge({
+  container_definitions = jsonencode(concat([merge({
     name         = var.name
     image        = var.image
     essential    = true
@@ -161,7 +221,7 @@ resource "aws_ecs_task_definition" "this" {
       timeout     = 5
       retries     = 3
       startPeriod = min(var.start_seconds, 300)
-  } })])
+  } })], local.metrics_container))
 
   dynamic "volume" {
     for_each = var.volume == null ? [] : [var.volume]

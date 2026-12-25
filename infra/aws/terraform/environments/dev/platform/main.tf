@@ -42,6 +42,11 @@ variable "shared_domains" {
   type = list(string)
 }
 
+variable "test_link" {
+  type    = string
+  default = ""
+}
+
 module "platform" {
   source         = "../../../modules/platform"
   environment    = "dev"
@@ -61,6 +66,9 @@ module "platform" {
   protected        = false
   kinesis_shards   = 1
   allow_exec       = true
+
+  log_retention_days = 14
+  test_link          = var.test_link
 
   sizes = {
     database_min_capacity = 0.5

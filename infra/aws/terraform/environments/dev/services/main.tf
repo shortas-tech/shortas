@@ -49,6 +49,7 @@ module "services" {
   platform          = local.platform
   image_tag         = var.image_tag
   safe_browsing_tag = "1"
+  metrics_agent_tag = "1"
   spot_workers      = true
 
   # Certificates that browsers don't trust, but without Let's Encrypt's limits.

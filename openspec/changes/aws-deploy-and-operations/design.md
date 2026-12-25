@@ -55,6 +55,8 @@ The repository is public, so workflow logs and artifacts are too. The plan is th
 
 A CloudWatch agent container beside each service that exposes Prometheus metrics (Click Router, Click Tracker, Click Aggregator, Conversion Attributor) sends a short list of them to CloudWatch. Only listed metrics are sent, without per-link labels, because each combination is billed.
 
+The container writes to CloudWatch Logs, which makes the metrics. That needs no new endpoint or port. A counter arrives as its increase per minute, summed over its labels. The container has the service's role, so the service may write to that one log group too. It isn't essential: a service keeps running without it. Its image is copied to ECR like Safe Browsing's.
+
 *Alternative:* managed Prometheus and Grafana. They are closer to Hetzner's setup but add two services for about 15 metrics.
 
 ### 6. Alarms
@@ -63,17 +65,17 @@ A CloudWatch agent container beside each service that exposes Prometheus metrics
 |---|---|
 | Clicks dropped | `clicks_dropped_total` rises |
 | Reader behind | oldest unread record older than 5 minutes |
-| Reader stopped | records arrive and no lease is held for 5 minutes |
+| Reader stopped | no lease is held for 5 minutes, or its metrics are missing |
 | Public address down | outside checks of a test link, the API and the dashboard |
-| Service unstable | running tasks below the wanted number for 5 minutes |
-| API errors | 5xx share of requests |
-| Database limits | storage, connections, CPU; broker memory; Redis memory; search disk |
-| ClickHouse | instance check, disk, no successful insert while clicks arrive |
+| Service unstable | running tasks below the wanted number for 5 minutes (Container Insights) |
+| API errors | more than 5% of requests, and at least 5 in 5 minutes |
+| Store limits | Aurora capacity and connections (its disk grows by itself); broker memory and disk; Redis memory and CPU; search disk and health |
+| ClickHouse | instance check, disk, memory, inserts that keep failing |
 | Certificate failures | a failed order, or a certificate within 14 days of expiry |
 | Notifications stuck | messages in the dead-letter queue |
 | Backup overdue | no success reported in 26 hours |
 
-All go to one SNS topic per environment. "Reader behind" uses lag, not Kinesis's own iterator age alone, because that also stays low when nothing reads.
+All go to one SNS topic per environment. Recipients are subscribed by hand, because the repository is public. Alarms of services belong to the `services` root and start with `shortas-<env>-services-`, the only ones a release may change; the others belong to `platform`. Certificate alarms count two log lines of Cert Bot, which has no metrics. "Reader behind" uses lag, not Kinesis's own iterator age alone, because that also stays low when nothing reads.
 
 ### 7. Backups
 

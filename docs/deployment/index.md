@@ -55,7 +55,7 @@ Sign-in goes through Cognito. Terraform sets it up for every part of the service
 
 Keycloak environments need none of these settings: the provider defaults to Keycloak.
 
-Services run with `APP_RUN_MODE=aws` and get everything that differs between environments from environment variables. [AWS settings](/deployment/aws-settings/) lists them for every service.
+Services run with `APP_RUN_MODE=aws` and get everything that differs between environments from environment variables. [AWS settings](/deployment/aws-settings/) lists them for every service. What to do when an alarm goes off is in the [AWS runbook](/deployment/aws-runbook/).
 
 ## Remote MCP server
 

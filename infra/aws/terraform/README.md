@@ -185,6 +185,24 @@ Point each link domain's A records at the `router_addresses` output of the platf
 
 Administrators are members of the Cognito group `admin`: see [Admin panel](../../../docs/deployment/admin-panel.md#aws).
 
+### 6. Alarms
+
+Problems are reported to one SNS topic per environment. Addresses aren't in Terraform, because this repository is public, so subscribe each one by hand. Do it after the first release: until then, Click Router's addresses don't answer and the alarms say so.
+
+```bash
+export ALARMS=$(terraform -chdir=environments/$ENVIRONMENT/platform output -raw alarm_topic)
+aws sns subscribe --topic-arn $ALARMS --protocol email --notification-endpoint <address>
+aws sns list-subscriptions-by-topic --topic-arn $ALARMS --query 'Subscriptions[].[Endpoint,SubscriptionArn]' --output table
+```
+
+AWS sends a message with a link that must be opened first; until then the list shows `PendingConfirmation`. Then send a test message:
+
+```bash
+aws sns publish --topic-arn $ALARMS --subject "Test" --message "Alarms of $ENVIRONMENT arrive here."
+```
+
+To have a real link checked from outside, create one in the dashboard that nobody will delete, set `test_link = "https://<link domain>/<link>"` in the platform's `terraform.tfvars`, and apply the platform.
+
 ### Before `prod`
 
 - **Elastic IPs:** `prod` needs 9 and `dev` uses 4, but an account starts with a limit of 5. Ask for more under Service Quotas → Amazon EC2.
@@ -298,10 +316,12 @@ What stays on purpose:
 
 - **`prod`'s last database snapshot**, `shortas-prod-final`. It costs a little until you delete it. A new `prod` can't be deleted again while a snapshot with this name exists.
 - **`prod`'s secrets**, which AWS keeps for 30 days. Their names are taken until then, so `prod` can't be created again before that, unless you delete them with `aws secretsmanager delete-secret --force-delete-without-recovery`.
-- **Log groups that AWS created itself**, for the database, the broker and ECS. Find them with `aws logs describe-log-groups` and delete them with `aws logs delete-log-group --log-group-name <name>`.
+- **Log groups that AWS created itself**, such as the broker's. Find them with `aws logs describe-log-groups` and delete them with `aws logs delete-log-group --log-group-name <name>`.
 - **`bootstrap`:** the state bucket and the DNS zones, for less than a dollar a month. Keep them if you might create an environment again: a new zone gets other name servers. To remove them for good, first delete the NS records at the parent domain, then delete both in the AWS console.
 
 ## Operate
+
+**When an alarm goes off,** see the [runbook](../../../docs/deployment/aws-runbook.md). The CloudWatch dashboard `shortas-<env>` shows everything on one page.
 
 ```bash
 aws logs tail /shortas/dev/click-router --follow
@@ -312,6 +332,9 @@ aws ecs execute-command --cluster shortas-dev --task <task> --container api --in
 
 - **Secrets:** Terraform's state contains generated passwords. Only operators should be able to read the state bucket.
 - **Settings:** [`docs/deployment/aws-settings.md`](../../../docs/deployment/aws-settings.md) lists every service's variables. A test compares them with `modules/services`.
+- **Logs** are kept for 14 days in `dev` and 90 in `prod`: `log_retention_days` in `environments/<env>/platform/main.tf`.
+- **Metrics:** each metric is billed, so services send only those listed in `modules/services/alarms.tf`, through a container named `metrics` beside them. Alarms are in the same file and in `modules/platform/monitoring.tf`. A new alarm needs an entry in the runbook: a test checks it.
+- **Copied images:** `safe-browsing` and `cloudwatch-agent` are fixed versions of public images. To update one, change its version and tag in `release.sh`, and the tag in `environments/<env>/services/main.tf`.
 - **Scaling:** in `prod`, Click Router, the Management API, Click Router API and Click Aggregator API add tasks when their average CPU use passes 60%, between the `count_min` and `count_max` in `environments/prod/services/main.tf`. The other services have a fixed number of tasks, and Click Tracker, Click Aggregator, Conversion Attributor and Cert Bot must never run more than one. PostgreSQL scales between its minimum and maximum size, and DynamoDB and `prod`'s Kinesis streams by themselves. Redis, the broker, OpenSearch and ClickHouse don't scale: change their size in `environments/<env>/platform/main.tf`. `dev` doesn't scale its services.
 - **Firewall:** managed rules only count matches at first, because links can look like attacks. After reviewing the counts, set `waf_blocks = true`. The rate limit always blocks.
 - **Protected resources:** Terraform refuses to delete Click Router's addresses, ClickHouse's data volume and the key for domains' TXT values. See [Delete an environment](#delete-an-environment).

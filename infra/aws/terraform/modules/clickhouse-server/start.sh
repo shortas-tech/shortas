@@ -125,6 +125,7 @@ cat > /opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json <<'JSON'
   "metrics": {
     "namespace": "Shortas/ClickHouse",
     "append_dimensions": { "InstanceId": "$${aws:InstanceId}" },
+    "aggregation_dimensions": [["InstanceId"]],
     "metrics_collected": {
       "disk": { "measurement": ["used_percent"], "resources": ["/var/lib/clickhouse"], "drop_device": true },
       "mem": { "measurement": ["used_percent"] }
