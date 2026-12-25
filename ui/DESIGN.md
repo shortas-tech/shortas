@@ -15,7 +15,7 @@ The character is crisp, calm and businesslike: light surfaces, navy ink, one
 cobalt accent, real-looking data as the main visual. Amber is the brand's
 signature dot, so use it sparingly.
 
-## Three surfaces
+## Surfaces
 
 | | `ui/landing` | `ui/dashboard` | `ui/admin` |
 |---|---|---|---|
@@ -24,6 +24,8 @@ signature dot, so use it sparingly.
 | Themes | Light only | Light and dark (`data-theme="dark"`) | Light only |
 | Tokens | `src/index.css` | `src/components/DesignSystem.css` | `src/index.css` |
 | Shared classes | `src/App.css` | `src/components/DesignSystem.css` | `src/index.css` |
+
+The customer guide, `ui/docs`, is a fourth surface: see [Guide rules](#guide-rules).
 
 Token names differ between the three, and the same name can hold a different
 value (`--radius-sm` is 10px on landing and 4px in the dashboard). Use the names of the
@@ -192,10 +194,24 @@ these differences:
   what will happen. Decisions in the review queue are never red.
 - Phones start at 767px: one top bar, and the navigation is a drawer.
 
+## Guide rules
+
+`ui/docs` is the customers' guide, built with Astro Starlight. It is for reading,
+so it keeps Starlight's layout and components, and takes the brand through CSS
+variables in `src/styles/theme.css`.
+
+- Light and dark. Dark uses the dashboard's values.
+- Inter for text and headings, JetBrains Mono for code and addresses, both served
+  with the site.
+- A 2px rule opens each section. Corners are nearly square.
+- Diagrams are drawn on white, 400 wide and in one column, so they can be read on
+  a phone. Pictures of the dashboard are screenshots with example data.
+- Do not replace Starlight's components. New styles go in `theme.css`.
+
 ## Rules for every surface
 
 - React and plain CSS. No Tailwind, UI kits, icon fonts or new dependencies.
-  Icons are inline SVG.
+  Icons are inline SVG. The guide is the exception: it uses Starlight.
 - Reuse existing tokens and classes before adding new ones.
 - No sideways page scrolling at 360px wide.
 - Text contrast meets WCAG AA. Everything works by keyboard with a visible

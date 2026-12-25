@@ -1,0 +1,131 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 640" width="400" height="640" role="img" aria-labelledby="diagram-title diagram-desc" font-family="Inter, 'Helvetica Neue', Arial, sans-serif">
+  <title id="diagram-title">How a short link works</title>
+  <desc id="diagram-desc">Flow of a short link from top to bottom. On the main path, a visitor clicks or scans go.example.com/spring. Shortas looks up the link and applies its rules, if it has any, and the visitor lands on the destination, example.com/spring-sale. Beside the Shortas step, a second path branches off: Shortas counts the click, and it appears in your statistics with place, device, and source.</desc>
+
+  <defs>
+    <!-- Cobalt arrowhead (main path) -->
+    <marker id="arrow-cobalt" markerUnits="userSpaceOnUse" viewBox="0 0 10 10" refX="9.2" refY="5" markerWidth="12" markerHeight="12" orient="auto">
+      <path d="M 0 1.2 L 9.5 5 L 0 8.8 z" fill="#2563eb"/>
+    </marker>
+    <!-- Slate arrowhead (second path) -->
+    <marker id="arrow-slate" markerUnits="userSpaceOnUse" viewBox="0 0 10 10" refX="9.2" refY="5" markerWidth="10" markerHeight="10" orient="auto">
+      <path d="M 0 1.2 L 9.5 5 L 0 8.8 z" fill="#475569"/>
+    </marker>
+  </defs>
+
+  <style>
+    text {
+      font-family: Inter, 'Helvetica Neue', Arial, sans-serif;
+    }
+    .box-title {
+      font-size: 16px;
+      font-weight: 700;
+      fill: #0f172a;
+    }
+    .box-body {
+      font-size: 14px;
+      font-weight: 400;
+      fill: #475569;
+    }
+    .mono-address {
+      font-family: 'JetBrains Mono', Menlo, Consolas, monospace;
+      font-size: 14px;
+      font-weight: 700;
+      fill: #0f172a;
+    }
+    .edge-label {
+      font-size: 14px;
+      font-weight: 400;
+      fill: #475569;
+    }
+    .edge-label-cobalt {
+      font-size: 14px;
+      font-weight: 700;
+      fill: #1d4ed8;
+    }
+    .edge-label-slate {
+      font-size: 14px;
+      font-weight: 700;
+      fill: #475569;
+    }
+    .legend-item {
+      font-size: 14px;
+      font-weight: 400;
+      fill: #0f172a;
+    }
+  </style>
+
+  <!-- Opaque white background -->
+  <rect x="0" y="0" width="400" height="640" fill="#ffffff"/>
+
+  <!-- ===================================================================== -->
+  <!-- MAIN PATH BOXES (ONE COLUMN, TOP TO BOTTOM)                           -->
+  <!-- ===================================================================== -->
+
+  <!-- Step 1: Visitor -->
+  <g id="step-visitor">
+    <rect x="20" y="20" width="324" height="104" rx="4" fill="#ffffff" stroke="#0f172a" stroke-width="1.5"/>
+    <rect x="20" y="20" width="4" height="104" rx="2" fill="#2563eb"/>
+    <text x="40" y="48" class="box-title">Visitor</text>
+    <line x1="40" y1="60" x2="328" y2="60" stroke="#e2e8f0" stroke-width="1"/>
+    <text x="40" y="84" class="box-body">Clicks or scans</text>
+    <text x="40" y="108" class="mono-address" font-family="'JetBrains Mono', Menlo, Consolas, monospace">go.example.com/spring</text>
+  </g>
+
+  <!-- Step 2: Shortas -->
+  <g id="step-shortas">
+    <rect x="20" y="168" width="324" height="104" rx="4" fill="#ffffff" stroke="#0f172a" stroke-width="1.5"/>
+    <rect x="20" y="168" width="4" height="104" rx="2" fill="#2563eb"/>
+    <circle cx="44" cy="191" r="3.5" fill="#f59e0b"/>
+    <text x="56" y="196" class="box-title">Shortas</text>
+    <line x1="40" y1="208" x2="328" y2="208" stroke="#e2e8f0" stroke-width="1"/>
+    <text x="40" y="232" class="box-body">Looks up the link and applies</text>
+    <text x="40" y="254" class="box-body">its rules, if it has any</text>
+  </g>
+
+  <!-- Step 3: Destination -->
+  <g id="step-destination">
+    <rect x="20" y="324" width="324" height="104" rx="4" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+    <rect x="20" y="324" width="4" height="104" rx="2" fill="#2563eb"/>
+    <text x="40" y="352" class="box-title">Destination</text>
+    <line x1="40" y1="364" x2="328" y2="364" stroke="#bfdbfe" stroke-width="1"/>
+    <text x="40" y="388" class="box-body">Visitor lands on</text>
+    <text x="40" y="412" class="mono-address" font-family="'JetBrains Mono', Menlo, Consolas, monospace">example.com/spring-sale</text>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- SECOND PATH BOX: YOUR STATISTICS                                      -->
+  <!-- ===================================================================== -->
+
+  <g id="step-statistics">
+    <rect x="20" y="516" width="324" height="104" rx="4" fill="#f8fafc" stroke="#475569" stroke-width="1.5"/>
+    <rect x="20" y="516" width="4" height="104" rx="2" fill="#475569"/>
+    <text x="40" y="544" class="box-title">Your statistics</text>
+    <line x1="40" y1="556" x2="328" y2="556" stroke="#e2e8f0" stroke-width="1"/>
+    <text x="40" y="580" class="box-body">The click appears here</text>
+    <text x="40" y="602" class="box-body">Place, device, source</text>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- ARROWS                                                                -->
+  <!-- ===================================================================== -->
+  <g id="arrows" fill="none">
+    <!-- Main path: Visitor -> Shortas -->
+    <path d="M 182 124 L 182 168" stroke="#2563eb" stroke-width="2.5" marker-end="url(#arrow-cobalt)"/>
+
+    <!-- Main path: Shortas -> Destination -->
+    <path d="M 182 272 L 182 324" stroke="#2563eb" stroke-width="2.5" marker-end="url(#arrow-cobalt)"/>
+
+    <!-- Second path: Shortas -> Your statistics (routes clear of Destination) -->
+    <path d="M 344 220 L 374 220 L 374 454 L 182 454 L 182 516" stroke="#475569" stroke-width="1.75" marker-end="url(#arrow-slate)"/>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- ARROW LABELS                                                          -->
+  <!-- ===================================================================== -->
+  <g id="arrow-labels">
+    
+    <text x="196" y="478" class="edge-label-slate">At the same time</text>
+    <text x="196" y="498" class="edge-label">Shortas counts the click</text>
+  </g>
+</svg>

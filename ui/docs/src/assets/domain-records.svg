@@ -1,0 +1,148 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 688" width="400" height="688" role="img" aria-labelledby="diagram-title diagram-desc">
+  <title id="diagram-title">DNS records for your domain</title>
+  <desc id="diagram-desc">Top to bottom flow showing the DNS records for the example domain go.example.com. At the top is a panel titled Where you manage your domain's DNS with two records: a TXT record with name _shortas-domain-challenge.go.example.com and value shortas-verify=…, which proves the domain is yours; and an A record with name go.example.com and value the address shown in the dashboard, which sends visitors to Shortas. An arrow leads down to Shortas checks both records, then down to Verified, and then down to Certificate for https:// is issued.</desc>
+
+  <defs>
+    <!-- Cobalt arrowhead (main path) -->
+    <marker id="arrow-cobalt" markerUnits="userSpaceOnUse" viewBox="0 0 10 10" refX="9.2" refY="5" markerWidth="12" markerHeight="12" orient="auto">
+      <path d="M 0 1.2 L 9.5 5 L 0 8.8 z" fill="#2563eb"/>
+    </marker>
+  </defs>
+
+  <style>
+    text {
+      font-family: Inter, 'Helvetica Neue', Arial, sans-serif;
+    }
+    .box-title {
+      font-size: 16px;
+      font-weight: 700;
+      fill: #0f172a;
+    }
+    .mono-heading {
+      font-family: 'JetBrains Mono', Menlo, Consolas, monospace;
+      font-size: 16px;
+      font-weight: 700;
+      fill: #0f172a;
+    }
+    .record-type {
+      font-size: 14px;
+      font-weight: 700;
+      fill: #1d4ed8;
+    }
+    .box-body {
+      font-size: 14px;
+      font-weight: 400;
+      fill: #475569;
+    }
+    .field-label {
+      font-size: 14px;
+      font-weight: 400;
+      fill: #475569;
+    }
+    .mono-val {
+      font-family: 'JetBrains Mono', Menlo, Consolas, monospace;
+      font-size: 14px;
+      font-weight: 400;
+      fill: #0f172a;
+    }
+    .plain-val {
+      font-size: 14px;
+      font-weight: 400;
+      fill: #0f172a;
+    }
+  </style>
+
+  <!-- Opaque white background -->
+  <rect x="0" y="0" width="400" height="688" fill="#ffffff"/>
+
+  <!-- ===================================================================== -->
+  <!-- TOP PANEL: WHERE YOU MANAGE YOUR DOMAIN'S DNS                         -->
+  <!-- ===================================================================== -->
+  <g id="dns-panel">
+    <!-- Panel surface and tinted header band -->
+    <rect x="16" y="20" width="368" height="328" rx="4" fill="#ffffff"/>
+    <rect x="17" y="21" width="366" height="67" fill="#f8fafc"/>
+    <rect x="16" y="20" width="368" height="328" rx="4" fill="none" stroke="#cbd5e1" stroke-width="1.5"/>
+    <line x1="16" y1="20" x2="384" y2="20" stroke="#0f172a" stroke-width="2"/>
+    <line x1="16" y1="88" x2="384" y2="88" stroke="#cbd5e1" stroke-width="1"/>
+
+    <!-- Panel heading with small amber brand accent -->
+    <circle cx="36" cy="41.5" r="3.5" fill="#f59e0b"/>
+    <text x="48" y="47" class="box-title">Where you manage</text>
+    <text x="48" y="69" class="box-title">your domain's DNS</text>
+
+    <!-- Record 1: TXT -->
+    <g id="record-txt">
+      <rect x="32" y="104" width="46" height="24" rx="3" fill="#eff6ff" stroke="#93c5fd" stroke-width="1"/>
+      <text x="55" y="121" text-anchor="middle" class="record-type">TXT</text>
+      <text x="88" y="121" class="box-body">Proves the domain is yours</text>
+
+      <text x="32" y="152" class="field-label">Name</text>
+      <text x="88" y="152" class="mono-val">_shortas-domain-challenge.</text>
+      <text x="88" y="172" class="mono-val">go.example.com</text>
+
+      <text x="32" y="198" class="field-label">Value</text>
+      <text x="88" y="198" class="mono-val">shortas-verify=…</text>
+    </g>
+
+    <!-- Ledger divider between records -->
+    <line x1="32" y1="218" x2="368" y2="218" stroke="#e2e8f0" stroke-width="1"/>
+
+    <!-- Record 2: A -->
+    <g id="record-a">
+      <rect x="32" y="234" width="46" height="24" rx="3" fill="#eff6ff" stroke="#93c5fd" stroke-width="1"/>
+      <text x="55" y="251" text-anchor="middle" class="record-type">A</text>
+      <text x="88" y="251" class="box-body">Sends visitors to Shortas</text>
+
+      <text x="32" y="282" class="field-label">Name</text>
+      <text x="88" y="282" class="mono-val">go.example.com</text>
+
+      <text x="32" y="308" class="field-label">Value</text>
+      <text x="88" y="308" class="plain-val">the address shown</text>
+      <text x="88" y="328" class="plain-val">in the dashboard</text>
+    </g>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- MAIN PATH STEPS                                                       -->
+  <!-- ===================================================================== -->
+
+  <!-- Step: Shortas checks both records -->
+  <g id="step-check">
+    <rect x="16" y="392" width="368" height="56" rx="4" fill="#ffffff" stroke="#0f172a" stroke-width="1.5"/>
+    <rect x="16" y="392" width="4" height="56" rx="2" fill="#2563eb"/>
+    <text x="36" y="426" class="box-title">Shortas checks both records</text>
+  </g>
+
+  <!-- Step: Verified -->
+  <g id="step-verified">
+    <rect x="16" y="492" width="368" height="56" rx="4" fill="#ffffff" stroke="#2563eb" stroke-width="1.5"/>
+    <circle cx="46" cy="520" r="12" fill="#2563eb"/>
+    <path d="M 40.5 520 L 44.2 523.8 L 51.8 516" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="70" y="526" class="box-title">Verified</text>
+  </g>
+
+  <!-- Outcome: Certificate for https:// is issued -->
+  <g id="outcome-certificate">
+    <rect x="16" y="592" width="368" height="76" rx="4" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+    <circle cx="46" cy="630" r="12" fill="#2563eb"/>
+    <path d="M 42.5 629 V 627 A 3.5 3.5 0 0 1 49.5 627 V 629" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round"/>
+    <rect x="40.5" y="629" width="11" height="8" rx="1.5" fill="#ffffff"/>
+    <text x="70" y="624" class="box-title">Certificate for <tspan class="mono-heading">https://</tspan></text>
+    <text x="70" y="648" class="box-title">is issued</text>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- ARROWS (MAIN PATH)                                                    -->
+  <!-- ===================================================================== -->
+  <g id="arrows" fill="none">
+    <!-- DNS panel -> Shortas checks both records -->
+    <path d="M 200 348 L 200 392" stroke="#2563eb" stroke-width="2.5" marker-end="url(#arrow-cobalt)"/>
+
+    <!-- Shortas checks both records -> Verified -->
+    <path d="M 200 448 L 200 492" stroke="#2563eb" stroke-width="2.5" marker-end="url(#arrow-cobalt)"/>
+
+    <!-- Verified -> Certificate for https:// is issued -->
+    <path d="M 200 548 L 200 592" stroke="#2563eb" stroke-width="2.5" marker-end="url(#arrow-cobalt)"/>
+  </g>
+</svg>
