@@ -106,6 +106,7 @@ locals {
         "ecs:DescribeTaskDefinition", "ecs:DescribeServices", "ecs:DescribeTasks", "ecs:ListTasks", "ecs:ListTagsForResource",
         "servicediscovery:GetService", "servicediscovery:ListTagsForResource", "servicediscovery:GetOperation",
         "application-autoscaling:DescribeScalableTargets", "application-autoscaling:DescribeScalingPolicies", "application-autoscaling:ListTagsForResource",
+        "cloudwatch:DescribeAlarms", "cloudwatch:ListTagsForResource",
       ]
       Resource = ["*"]
     },
@@ -166,11 +167,15 @@ locals {
       Resource = ["arn:aws:application-autoscaling:${local.in_region}:scalable-target/*"]
     },
     {
-      # Application Auto Scaling makes these with the caller's rights.
-      Sid      = "ScalingAlarms"
-      Effect   = "Allow"
-      Action   = ["cloudwatch:DescribeAlarms", "cloudwatch:PutMetricAlarm", "cloudwatch:DeleteAlarms"]
-      Resource = ["arn:aws:cloudwatch:${local.in_region}:alarm:TargetTracking-service/${local.prefix}/*"]
+      # The services' own, and those that Application Auto Scaling makes with
+      # the caller's rights. Not the platform's.
+      Sid    = "ServiceAlarms"
+      Effect = "Allow"
+      Action = ["cloudwatch:PutMetricAlarm", "cloudwatch:DeleteAlarms", "cloudwatch:TagResource", "cloudwatch:UntagResource"]
+      Resource = [
+        "arn:aws:cloudwatch:${local.in_region}:alarm:${local.prefix}-services-*",
+        "arn:aws:cloudwatch:${local.in_region}:alarm:TargetTracking-service/${local.prefix}/*",
+      ]
     },
     {
       Sid       = "FirstScaledService"

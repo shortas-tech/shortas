@@ -18,6 +18,11 @@ variable "safe_browsing_tag" {
   type        = string
 }
 
+variable "metrics_agent_tag" {
+  description = "Tag of the copied CloudWatch agent."
+  type        = string
+}
+
 variable "sizes" {
   description = "Exceptions from the default size and number of tasks, by service."
   type = map(object({
@@ -54,6 +59,7 @@ locals {
     APP_RUN_MODE = "aws"
     LOKI_URL     = "" # off: logs go to CloudWatch
     RUST_LOG     = "info"
+    NO_COLOR     = "1" # or colour codes get into the logs and break searches
   }
 
   database = { for service, user in local.p.database_users : service => {
@@ -246,7 +252,12 @@ module "service" {
   spot           = var.spot_workers && !contains(local.front, each.key)
   allow_exec     = local.p.allow_exec
   volume         = try(each.value.volume, null)
-  namespace      = try(each.value.discover, false) ? { id = local.p.namespaces[contains(local.front, each.key) ? "front" : "backend"] } : null
+  metrics = !contains(keys(local.metrics), each.key) ? null : merge(local.metrics[each.key], {
+    image     = "${local.p.repositories["cloudwatch-agent"]}:${var.metrics_agent_tag}"
+    log_group = local.p.metrics_log_group
+    namespace = local.p.metrics_namespace
+  })
+  namespace = try(each.value.discover, false) ? { id = local.p.namespaces[contains(local.front, each.key) ? "front" : "backend"] } : null
   target_groups = merge(
     try(each.value.targets, {}),
     { for name, arn in local.p.internal_api_target_groups : tostring(local.services[name].ports[0]) => arn if name == each.key },

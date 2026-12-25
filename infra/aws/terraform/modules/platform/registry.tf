@@ -1,8 +1,9 @@
-# One repository per image, in each environment's account. `safe-browsing` is
-# a copy of a public image, so a start doesn't depend on Docker Hub.
+# One repository per image, in each environment's account. `safe-browsing` and
+# `cloudwatch-agent` are copies of public images, so a start doesn't depend on
+# other registries, which the isolated subnets can't reach anyway.
 
 resource "aws_ecr_repository" "this" {
-  for_each             = toset(local.services)
+  for_each             = toset(concat(local.services, ["cloudwatch-agent"]))
   name                 = "shortas/${var.environment}/${each.key}"
   image_tag_mutability = "IMMUTABLE"
   force_delete         = !var.protected

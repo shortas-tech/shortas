@@ -30,9 +30,12 @@ esac
 export AWS_REGION=us-east-1 AWS_PAGER="" TF_IN_AUTOMATION=1 TF_INPUT=0
 scripts=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 registry="${RELEASE_REGISTRY:-ghcr.io/shortas-tech/shortas}"
-# Not ours: a fixed version of mlsecproject/gglsbl-rest, as `safe_browsing_tag`.
-safe_browsing="docker.io/mlsecproject/gglsbl-rest@sha256:13a4d9edc41b07f589562b2dc4d58afb8ff8531b84cf090610335828dc5314c0"
-safe_browsing_tag=1
+# Not ours, in fixed versions. Their tags are the ones in environments/*/services:
+# raise both to change the version, because tags can't be moved.
+declare -A others=(
+  [safe-browsing:1]="docker.io/mlsecproject/gglsbl-rest@sha256:13a4d9edc41b07f589562b2dc4d58afb8ff8531b84cf090610335828dc5314c0"
+  [cloudwatch-agent:1]="public.ecr.aws/cloudwatch-agent/cloudwatch-agent@sha256:c725bf8dbe54a1d55461b210eab163899aebb8eb7138f6b5e062afe2b512cf85" # 1.300076.0
+)
 poll="${RELEASE_POLL_SECONDS:-10}"
 # This repository is public, and so are its workflows' logs: there, services'
 # own output isn't shown.
@@ -64,7 +67,8 @@ echo "  $(git log -1 --format='%s (%ad)' --date=short "$commit")"
 digest_of() { docker buildx imagetools inspect "$1" --format '{{json .Manifest}}' 2> /dev/null | jq -er .digest; }
 
 step "Published images"
-mapfile -t images < <(platform '.repositories | keys[] | select(. != "safe-browsing")')
+others_tagged=("${!others[@]}")
+mapfile -t images < <(jq -r '.repositories | keys - $ARGS.positional | .[]' "$work/platform.json" --args "${others_tagged[@]%:*}")
 mapfile -t sites < <(platform '.sites | keys[]')
 [ ${#images[@]} -gt 0 ] && [ ${#sites[@]} -gt 0 ] || fail "platform.json names no images or sites."
 declare -A digests
@@ -93,7 +97,8 @@ terraform -chdir="$root" plan -no-color -lock="$lock" -out="$work/tfplan" \
 terraform -chdir="$root" show -json "$work/tfplan" > "$work/plan.json"
 
 jq -r '
-  def container: (.container_definitions // "[]" | fromjson)[0] // {};
+  def containers: .container_definitions // "[]" | fromjson;
+  def container: containers[0] // {};
   def pairs($list): [$list // [] | .[] | {key: .name, value: (.value // .valueFrom)}] | from_entries;
   def different($a; $b): [($a + $b | keys[]) | select($a[.] != $b[.])];
   [.resource_changes[]? | select(.change.actions | . != ["no-op"] and . != ["read"])]
@@ -106,7 +111,8 @@ jq -r '
               (["cpu", "memory"][] | select($c.before[.] != $c.after[.]) | "\(.) \($c.before[.]) → \($c.after[.])"),
               (different(pairs($old.environment); pairs($new.environment)) | select(length > 0) | "settings " + join(", ")),
               (different(pairs($old.secrets); pairs($new.secrets)) | select(length > 0) | "secrets " + join(", ")),
-              (different($old | del(.image, .environment, .secrets); $new | del(.image, .environment, .secrets)) | select(length > 0) | "container " + join(", "))
+              (different($old | del(.image, .environment, .secrets); $new | del(.image, .environment, .secrets)) | select(length > 0) | "container " + join(", ")),
+              (if ($c.before | containers[1:]) != ($c.after | containers[1:]) then "metrics container" else empty end)
             ] | "replace  \($name): " + join("; ")
         else "\($action + "       " | .[0:7])  \($name)" end
     end' "$work/plan.json"
@@ -155,10 +161,15 @@ for name in "${images[@]}"; do
   fi
   [ "$digest" = "${digests[$name]}" ] || fail "$name in AWS isn't the published image."
 done
-if [ -z "$(present safe-browsing "$safe_browsing_tag")" ]; then
-  docker buildx imagetools create -t "$(platform '.repositories["safe-browsing"]'):$safe_browsing_tag" "$safe_browsing" > /dev/null
-  copied=$((copied + 1))
-fi
+for other in "${others_tagged[@]}"; do
+  name="${other%:*}" tag="${other#*:}"
+  digest=$(present "$name" "$tag")
+  if [ -z "$digest" ]; then
+    docker buildx imagetools create -t "$(platform --arg name "$name" '.repositories[$name]'):$tag" "${others[$other]}" > /dev/null 2> "$work/copy.log" \
+      || { cat "$work/copy.log" >&2; fail "Can't copy $name."; }
+    copied=$((copied + 1))
+  fi
+done
 echo "$copied copied, the others were there"
 
 # ── Databases ────────────────────────────────────────────────────────────
@@ -245,7 +256,7 @@ if [ -n "$failed" ]; then
     aws ecs describe-tasks --cluster "$cluster" --tasks "${stopped[@]:0:100}" --output json \
       | jq -c --arg new "$(jq -r --arg name "$name" '.[$name]' "$work/expected.json")" '[.tasks[] | select(.taskDefinitionArn == $new)] | sort_by(.stoppedAt) | last // empty' > "$work/stopped.json"
     [ -s "$work/stopped.json" ] || continue
-    jq -r '"  \(.stoppedReason // "")" + (.containers[0] | (if .exitCode then " (exit code \(.exitCode))" else "" end) + (if .reason then " \(.reason)" else "" end))' "$work/stopped.json" >&2
+    jq -r --arg name "$name" '"  \(.stoppedReason // "")" + ((.containers | map(select(.name == $name))[0] // {}) | (if .exitCode then " (exit code \(.exitCode))" else "" end) + (if .reason then " \(.reason)" else "" end))' "$work/stopped.json" >&2
     logs "/shortas/$environment/$name" "task/$name/$(jq -r '.taskArn | split("/") | last' "$work/stopped.json")" >&2
   done
   fail "ECS went back to the previous version of ${failed//$'\n'/, }, because the new one didn't become healthy.

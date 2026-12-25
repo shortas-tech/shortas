@@ -25,6 +25,7 @@ Any other value in `aws.toml` can be changed the same way. `APP__SECTION__KEY` s
 | `APP_RUN_MODE` | `aws`. The images of all services but the Management API, Notification Worker and Billing Sync start with `-r production`, which wins over the variable, so their task definitions must replace the command with `-r aws`. |
 | `LOKI_URL` | Set it, and leave it empty. That turns off sending logs to Loki; CloudWatch collects them from standard output. Unset, most services look for `http://loki:3100`. |
 | `RUST_LOG` | Optional log level, such as `info`. The default is `warn` for most services. |
+| `NO_COLOR` | Set it to `1`. Otherwise logs contain colour codes, which break searches in CloudWatch. |
 
 Don't set AWS access keys. Services use the role of their ECS task, and ECS provides the region. Addresses that start with `rediss://`, `amqps://` and `https://` are encrypted, and a server whose certificate isn't trusted is refused.
 

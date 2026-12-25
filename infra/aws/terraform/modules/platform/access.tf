@@ -10,11 +10,15 @@ locals {
   consume   = ["kinesis:ListShards", "kinesis:GetShardIterator", "kinesis:GetRecords"]
   positions = { Effect = "Allow", Action = local.lease, Resource = [local.table_arns["stream-positions"]] }
 
+  # For the metrics container, which has the role of the service beside it.
+  metrics = { Effect = "Allow", Action = ["logs:CreateLogStream", "logs:PutLogEvents"], Resource = ["${aws_cloudwatch_log_group.metrics.arn}:*"] }
+
   policies = {
-    # Read only: it serves the internet.
+    # Reads data and never changes it: it serves the internet.
     "click-router" = [
       { Effect = "Allow", Action = local.read, Resource = [for name in ["routes", "certificates", "user-settings", "conversions"] : local.table_arns[name]] },
       { Effect = "Allow", Action = ["kinesis:PutRecords"], Resource = [local.stream_arns["raw-clicks"], local.stream_arns["conversions"]] },
+      local.metrics,
     ]
     "pages" = []
     "api" = [
@@ -30,14 +34,17 @@ locals {
       { Effect = "Allow", Action = ["kinesis:PutRecords"], Resource = [local.stream_arns["clicks"]] },
       { Effect = "Allow", Action = local.read, Resource = [local.table_arns["user-settings"]] },
       local.positions,
+      local.metrics,
     ]
     "click-aggregator" = [
       { Effect = "Allow", Action = local.consume, Resource = [local.stream_arns["clicks"]] },
       local.positions,
+      local.metrics,
     ]
     "conversion-attributor" = [
       { Effect = "Allow", Action = local.consume, Resource = [local.stream_arns["conversions"]] },
       local.positions,
+      local.metrics,
     ]
     "click-aggregator-api" = []
     "cert-bot" = [

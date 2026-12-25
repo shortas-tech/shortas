@@ -27,7 +27,7 @@ case "$1 $2" in
       code=$(head -1 "$T/setup-codes"); sed -i 1d "$T/setup-codes"
       echo '{"tasks":[{"lastStatus":"STOPPED","stoppedReason":"Essential container in task exited","containers":[{"exitCode":'"$code"'}]}]}'
     else
-      echo '{"tasks":[{"taskArn":"arn:task/c/old1","taskDefinitionArn":"api:1","stoppedAt":"2026-01-02","stoppedReason":"Scaling","containers":[{}]},{"taskArn":"arn:task/c/new1","taskDefinitionArn":"api:2","stoppedAt":"2026-01-01","stoppedReason":"Task failed container health checks","containers":[{"exitCode":1}]}]}'
+      echo '{"tasks":[{"taskArn":"arn:task/c/old1","taskDefinitionArn":"api:1","stoppedAt":"2026-01-02","stoppedReason":"Scaling","containers":[{}]},{"taskArn":"arn:task/c/new1","taskDefinitionArn":"api:2","stoppedAt":"2026-01-01","stoppedReason":"Task failed container health checks","containers":[{"name":"metrics","exitCode":0},{"name":"api","exitCode":1}]}]}'
     fi ;;
   "ecs describe-services") cat "$T/services.json" ;;
   "ecs list-tasks") echo '["arn:task/c/old1","arn:task/c/new1"]' ;;
@@ -78,7 +78,7 @@ branch=$(git rev-parse HEAD)
 
 cat > "$T/platform.json" <<'JSON'
 {"cluster_arn": "arn:cluster/c", "domain": "example.com", "publish_dns": true, "router_addresses": ["192.0.2.1"], "templates_bucket": "templates",
- "repositories": {"api": "r/api", "click-router": "r/click-router", "db-setup": "r/db-setup", "safe-browsing": "r/safe-browsing"},
+ "repositories": {"api": "r/api", "click-router": "r/click-router", "db-setup": "r/db-setup", "safe-browsing": "r/safe-browsing", "cloudwatch-agent": "r/cloudwatch-agent"},
  "sites": {"dashboard": {"bucket": "b", "distribution": "d"}},
  "db_setup": {"subnets": ["s"], "security_group": "g", "log_group": "/shortas/dev/db-setup", "task": {"family": "f", "containerDefinitions": [{"image": "r/db-setup"}]}}}
 JSON
@@ -127,7 +127,7 @@ reset
 approved=$(id dev "$branch")
 run dev "$branch" --approved "$approved"
 ok "a release succeeds" [ "$code" = 0 ]
-ok "databases come before services, sites last" log_is "copy copy copy copy databases services templates site ghcr.io/shortas-tech/shortas/dashboard"
+ok "databases come before services, sites last" log_is "copy copy copy copy copy databases services templates site ghcr.io/shortas-tech/shortas/dashboard"
 ok "the database setup is this commit's" grep -qx "r/db-setup:$branch" "$T/setup-image"
 : > "$T/log"; echo 0 > "$T/setup-codes"
 run dev "$branch" --approved "$approved"
@@ -154,12 +154,12 @@ ok "another image under the same tag stops it" has "api in AWS isn't the publish
 reset; echo 1 > "$T/setup-codes"
 run dev "$branch" --approved "$approved"
 ok "a broken migration fails the release" [ "$code" != 0 ]
-ok "and leaves the services alone" log_is "copy copy copy copy databases"
+ok "and leaves the services alone" log_is "copy copy copy copy copy databases"
 ok "and shows its output" has "output of task/db-setup/setup1"
 
 reset; printf '3\n0\n' > "$T/setup-codes"
 run dev "$branch" --approved "$approved"
-ok "new tables get their rights after the services" log_is "copy copy copy copy databases services databases templates site ghcr.io/shortas-tech/shortas/dashboard"
+ok "new tables get their rights after the services" log_is "copy copy copy copy copy databases services databases templates site ghcr.io/shortas-tech/shortas/dashboard"
 
 for state in "api:1 COMPLETED" "api:2 FAILED"; do
   reset; read -r definition rollout <<< "$state"; services "$definition" "$rollout"
@@ -167,7 +167,7 @@ for state in "api:1 COMPLETED" "api:2 FAILED"; do
   ok "$state: a version that isn't healthy fails the release" has "previous version of api,"
   ok "$state: it says why" has "Task failed container health checks (exit code 1)"
   ok "$state: it shows the new version's output" has "output of task/api/new1"
-  ok "$state: sites stay" log_is "copy copy copy copy databases services"
+  ok "$state: sites stay" log_is "copy copy copy copy copy databases services"
 done
 export GITHUB_ACTIONS=true
 run dev "$branch" --approved "$approved"

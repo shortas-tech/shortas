@@ -49,6 +49,7 @@ module "services" {
   platform          = local.platform
   image_tag         = var.image_tag
   safe_browsing_tag = "1"
+  metrics_agent_tag = "1"
 
   acme_directory = "https://acme-v02.api.letsencrypt.org/directory"
   acme_email     = "admin@${local.platform.domain}"

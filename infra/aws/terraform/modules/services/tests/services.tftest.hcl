@@ -14,6 +14,18 @@ mock_provider "aws" {
       dns_entry                         = [{ dns_name = "store.example", hosted_zone_id = "Z1" }]
     }] }
   }
+  mock_resource "aws_sns_topic" {
+    defaults = { arn = "arn:aws:sns:us-east-1:123456789012:alarms" }
+  }
+  mock_resource "aws_route53_health_check" {
+    defaults = { id = "check-1" }
+  }
+  mock_resource "aws_cloudwatch_log_group" {
+    defaults = { arn = "arn:aws:logs:us-east-1:123456789012:log-group:x" }
+  }
+  mock_resource "aws_cloudwatch_metric_alarm" {
+    defaults = { arn = "arn:aws:cloudwatch:us-east-1:123456789012:alarm:x" }
+  }
   mock_resource "aws_security_group" {
     defaults = { id = "sg-1" }
   }
@@ -132,21 +144,23 @@ mock_provider "random" {
 variables {
   image_tag         = "abc"
   safe_browsing_tag = "1"
+  metrics_agent_tag = "1"
   acme_directory    = "https://acme.example/directory"
   acme_email        = "admin@example.com"
   platform          = {}
 
   # Of modules/platform
-  environment      = "test"
-  domain           = "example.com"
-  zone_id          = "Z0"
-  shared_domains   = ["links.example.com"]
-  email_from       = "no-reply@example.com"
-  publish_dns      = true
-  zones            = ["us-east-1a", "us-east-1b"]
-  front_cidr       = "10.1.0.0/16"
-  backend_cidr     = "10.2.0.0/16"
-  highly_available = false
+  environment        = "test"
+  domain             = "example.com"
+  zone_id            = "Z0"
+  shared_domains     = ["links.example.com"]
+  email_from         = "no-reply@example.com"
+  publish_dns        = true
+  zones              = ["us-east-1a", "us-east-1b"]
+  front_cidr         = "10.1.0.0/16"
+  backend_cidr       = "10.2.0.0/16"
+  highly_available   = false
+  log_retention_days = 1
 }
 
 run "platform" {
@@ -224,5 +238,35 @@ run "without_billing" {
   assert {
     condition     = !contains(keys(module.service), "billing-sync")
     error_message = "Billing Sync would exit at once and be restarted forever."
+  }
+}
+
+run "monitoring" {
+  command = plan
+  variables {
+    platform = run.platform.platform
+  }
+
+  assert {
+    condition     = alltrue([for entry in module.alarms.runbook_entries : strcontains(file("../../../../../docs/deployment/aws-runbook.md"), "\n## ${entry}\n")])
+    error_message = "An alarm has no entry in docs/deployment/aws-runbook.md."
+  }
+
+  assert {
+    condition     = length([for name in keys(local.alarms) : name if endswith(name, "-tasks")]) == length(module.service)
+    error_message = "A service that can't keep running must be noticed."
+  }
+
+  assert {
+    condition     = alltrue([for name, metrics in local.metrics : contains(local.services[name].ports, metrics.port)])
+    error_message = "Metrics are read from a port the service doesn't have."
+  }
+
+  # An alarm on a metric that isn't sent stays silent.
+  assert {
+    condition = alltrue(flatten([for alarm in values(local.alarms) : [for metric in values(alarm.metrics) :
+      contains(local.metrics[metric.dimensions.Service].names, metric.name) if metric.namespace == local.p.metrics_namespace
+    ]]))
+    error_message = "An alarm uses a metric that isn't sent."
   }
 }

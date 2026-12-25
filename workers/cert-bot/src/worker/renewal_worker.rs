@@ -10,6 +10,9 @@ use crate::core::OrderStore;
 use crate::model::{CertificateOrder, OrderStatus};
 use crate::settings::Settings;
 
+/// By now several renewals must have failed.
+const OVERDUE_DAYS: i64 = 14;
+
 /// Worker that checks for certificates nearing expiration and creates renewal orders
 pub struct RenewalWorker {
     settings: Settings,
@@ -69,7 +72,14 @@ impl RenewalWorker {
             renewal_threshold
         );
 
+        let overdue = Utc::now() + Duration::days(OVERDUE_DAYS);
         for domain_info in expiring_domains {
+            if domain_info.expires_at.is_some_and(|expires_at| expires_at < overdue) {
+                // Alarms count these lines: see
+                // infra/aws/terraform/modules/platform/monitoring.tf.
+                warn!(domain = %domain_info.domain, expires_at = ?domain_info.expires_at, "Certificate expires soon");
+            }
+
             // Check if there's already a pending order for this domain
             if let Ok(Some(_)) = self
                 .order_store

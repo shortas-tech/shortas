@@ -59,6 +59,11 @@ variable "billing_enabled" {
   default = false
 }
 
+variable "test_link" {
+  type    = string
+  default = ""
+}
+
 module "platform" {
   source          = "../../../modules/platform"
   environment     = "prod"
@@ -79,6 +84,9 @@ module "platform" {
   protected         = var.protected
   require_mfa       = true
   threat_protection = true
+
+  log_retention_days = 90
+  test_link          = var.test_link
 
   sizes = {
     database_min_capacity = 1
