@@ -19,20 +19,9 @@ Terraform for running Shortas on AWS, in `us-east-1`. Services run on ECS Fargat
 
 Each environment has two VPCs. Click Router, `pages` and the Management API are in the **front**. Everything else is in the **backend**, which has no public entry.
 
-```
-                         Internet
-     |                      |                       |
- CloudFront            NLB, fixed IPs          ALB + WAF
- S3 sites, images      TCP 80 / 443            HTTPS 443
-                            |                       |
- +--------------------------|--- FRONT VPC ---------|-----------+
- |  pages <------------ Click Router         Management API     |
- +--------------------------|-----------------------|-----------+
-                            | 5671   PrivateLink    | 7 ports
- +--------------------------v--- BACKEND VPC -------v-----------+
- |  data stores, internal APIs, workers                         |
- +--------------------------------------------------------------+
-```
+![Shortas on AWS: visitors and customers enter through load balancers and CloudFront, the front VPC reaches the backend VPC over seven PrivateLink ports, and clicks flow through Kinesis to ClickHouse](docs/architecture.svg)
+
+The numbers follow a click: the redirect (1), its way through Kinesis to ClickHouse (2 to 4), and the statistics in the dashboard (5).
 
 The front reaches the backend on seven ports, and the backend can't open connections to the front:
 
