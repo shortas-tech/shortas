@@ -29,7 +29,7 @@ Groups 1 to 3 are the internal docs and can be merged without the rest. Groups 4
 - [x] 4.1 Create `ui/docs` with Starlight, the brand's colours, type and logo, a 404 page and the link validator, and add the surface to `ui/DESIGN.md`. Verify the build, that a broken link fails it, contrast in light and dark, keyboard use, and 360px width.
 - [x] 4.2 Add the dashboard and API reference links from `env.js`. Verify with tests that they show the configured addresses and are absent without them.
 - [x] 4.3 Build its image with nginx, and add it to `.github/images.json` and the local stack. Verify that `/domains/` opens its page, an unknown address answers 404 with the 404 page, and pages are readable without JavaScript.
-- [ ] 4.4 Build the guide in CI when `ui/docs` changes. Verify on a pull request.
+- [x] 4.4 Build the guide in CI when `ui/docs` changes. Verify on a pull request.
 
 ## 5. Guide pages
 
