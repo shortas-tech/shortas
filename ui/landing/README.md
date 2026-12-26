@@ -1,6 +1,6 @@
 # landing
 
-The public marketing site (React). It links to the docs at shortas.work.
+The public marketing site (React). It links to the customer guide (`ui/docs`).
 
 ## Run
 
@@ -20,5 +20,6 @@ The container writes these into `env.js` at startup; `npm start` reads them from
 | --- | --- | --- |
 | `REACT_APP_DASHBOARD_URL` | `http://localhost:3000` | "Start free", "Connect an assistant" and the Free and Pro pricing buttons |
 | `REACT_APP_SALES_EMAIL` | `sales@shortas.com` | "Contact sales" and the footer contact |
+| `REACT_APP_DOCS_URL` | none | Links to the customer guide. Without it they are left out |
 
-The documentation address is in `src/config/links.ts`. The page's own address, `https://shortas.com/`, is fixed in `public/index.html`, because link preview crawlers don't run `env.js`.
+The guide's pages it links to are in `src/config/links.ts`. A link to a page that is still a draft is left out. The page's own address, `https://shortas.com/`, is fixed in `public/index.html`, because link preview crawlers don't run `env.js`.

@@ -3,7 +3,7 @@ import './Header.css';
 import { MenuIcon, CloseIcon } from './Icons';
 import BrandMark from './BrandMark';
 import { getDashboardUrl } from '../config/runtimeEnv';
-import { DOCS_URL, EXTERNAL } from '../config/links';
+import { EXTERNAL, getGuideLink } from '../config/links';
 
 const SECTIONS = [
   { href: '#conversions', label: 'Conversions' },
@@ -16,6 +16,7 @@ const SECTIONS = [
 const Header: React.FC = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
+  const docs = getGuideLink('start');
 
   useEffect(() => {
     const onScroll = () => {
@@ -48,9 +49,11 @@ const Header: React.FC = () => {
                 {section.label}
               </a>
             ))}
-            <a href={`${DOCS_URL}/`} {...EXTERNAL} className="nav-link">
-              Docs
-            </a>
+            {docs && (
+              <a href={docs} {...EXTERNAL} className="nav-link">
+                Docs
+              </a>
+            )}
           </nav>
 
           <div className="header-actions">

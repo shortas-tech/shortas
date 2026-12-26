@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import './AiAssistants.css';
 import { ArrowRightIcon } from './Icons';
 import { getDashboardUrl } from '../config/runtimeEnv';
-import { DOCS_URL, EXTERNAL } from '../config/links';
+import { EXTERNAL, getGuideLink } from '../config/links';
 
 const CLIENTS = ['Claude', 'Claude Code', 'Cursor', 'VS Code'];
 
@@ -54,6 +54,7 @@ const SCENARIOS: AiScenario[] = [
 const AiAssistants: React.FC = () => {
   const [scenarioId, setScenarioId] = useState<string>(SCENARIOS[0].id);
   const dashboard = getDashboardUrl().replace(/\/+$/, '');
+  const guide = getGuideLink('aiAssistants');
   const activeScenario =
     SCENARIOS.find((s) => s.id === scenarioId) || SCENARIOS[0];
 
@@ -77,9 +78,11 @@ const AiAssistants: React.FC = () => {
                 Connect an assistant
                 <ArrowRightIcon width={18} height={18} />
               </a>
-              <a href={`${DOCS_URL}/api/mcp`} {...EXTERNAL} className="btn ai-guide">
-                Read the guide
-              </a>
+              {guide && (
+                <a href={guide} {...EXTERNAL} className="btn ai-guide">
+                  Read the guide
+                </a>
+              )}
             </div>
 
             <div className="ai-clients-row">

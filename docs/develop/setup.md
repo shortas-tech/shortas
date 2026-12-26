@@ -45,6 +45,7 @@ python3 infra/custom/seed-dashboard-data.py
 | Dashboard | <http://localhost:3000> | `testuser` / `testpassword` |
 | Admin panel | <http://localhost:3003> | `testuser` / `testpassword` |
 | Landing page | <http://localhost:3002> | |
+| Customer guide | <http://localhost:3004> | |
 | Short links | <http://localhost:5800>, <https://localhost:4433> | |
 | Management API, with its Swagger UI | <http://localhost:8090/swagger-ui/> | |
 | Emails that Shortas sent (MailHog) | <http://localhost:8025> | |

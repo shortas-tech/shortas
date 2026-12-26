@@ -15,12 +15,18 @@ describe('Header', () => {
   });
 
   it('renders the logo, section links and documentation link', () => {
+    window.__APP_ENV__ = { REACT_APP_DOCS_URL: 'https://docs.example.com' };
     render(<Header />);
     expect(screen.getByRole('link', { name: 'Shortas' })).toHaveAttribute('href', '#top');
     SECTIONS.forEach(([name, href]) => {
       expect(screen.getByRole('link', { name })).toHaveAttribute('href', href);
     });
-    expect(screen.getByRole('link', { name: 'Docs' })).toHaveAttribute('href', 'https://shortas.work/');
+    expect(screen.getByRole('link', { name: 'Docs' })).toHaveAttribute('href', 'https://docs.example.com/');
+  });
+
+  it('has no documentation link without a configured guide', () => {
+    render(<Header />);
+    expect(screen.queryByRole('link', { name: 'Docs' })).toBeNull();
   });
 
   it('shows the brand mark and the "shortas." wordmark, named once as "Shortas"', () => {

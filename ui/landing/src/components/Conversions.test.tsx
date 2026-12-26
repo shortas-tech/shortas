@@ -2,6 +2,10 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import Conversions from './Conversions';
 
 describe('Conversions', () => {
+  afterEach(() => {
+    delete window.__APP_ENV__;
+  });
+
   it('is anchored at #conversions for the header nav link to target', () => {
     const { container } = render(<Conversions />);
     expect(container.querySelector('section#conversions')).not.toBeNull();
@@ -20,12 +24,19 @@ describe('Conversions', () => {
   });
 
   it('says how it is installed and links to the guide', () => {
+    window.__APP_ENV__ = { REACT_APP_DOCS_URL: 'https://docs.example.com' };
     render(<Conversions />);
     expect(screen.getByText(/add a small script to your website or send events from your server/i)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /read the setup guide/i })).toHaveAttribute(
       'href',
-      'https://shortas.work/api/conversion-tracking'
+      'https://docs.example.com/conversion-tracking/'
     );
+  });
+
+  it('has no guide link without a configured guide', () => {
+    render(<Conversions />);
+    expect(screen.getByText(/send events from your server\.$/i)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /read the setup guide/i })).toBeNull();
   });
 
   it('marks the illustration as an example', () => {

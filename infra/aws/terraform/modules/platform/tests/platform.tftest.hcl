@@ -498,4 +498,9 @@ run "guide" {
     condition     = { for name, site in local.sites : name => lookup(site, "kind", "app") } == { dashboard = "app", admin = "app", landing = "app", docs = "pages" }
     error_message = "Only the guide is a site of pages."
   }
+
+  assert {
+    condition     = local.sites.landing.env.REACT_APP_DOCS_URL == "https://docs.${var.domain}"
+    error_message = "The landing page must link to the guide of its own environment."
+  }
 }

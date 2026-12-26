@@ -3,7 +3,7 @@ import './Conversions.css';
 import Address from './Address';
 import { ArrowRightIcon } from './Icons';
 import SectionHead from './SectionHead';
-import { DOCS_URL, EXTERNAL } from '../config/links';
+import { EXTERNAL, getGuideLink } from '../config/links';
 
 const POINTS = [
   {
@@ -81,6 +81,7 @@ const FUNNEL_SEGMENTS: FunnelSegment[] = [
 
 const Conversions: React.FC = () => {
   const [segmentId, setSegmentId] = useState<FunnelSegment['id']>('all');
+  const guide = getGuideLink('conversionTracking');
   const activeSegment =
     FUNNEL_SEGMENTS.find((s) => s.id === segmentId) || FUNNEL_SEGMENTS[0];
 
@@ -109,10 +110,15 @@ const Conversions: React.FC = () => {
 
             <div>
               <p className="conversions-setup">
-                To set it up, add a small script to your website or send events from your server.{' '}
-                <a href={`${DOCS_URL}/api/conversion-tracking`} {...EXTERNAL} className="text-link">
-                  Read the setup guide
-                </a>
+                To set it up, add a small script to your website or send events from your server.
+                {guide && (
+                  <>
+                    {' '}
+                    <a href={guide} {...EXTERNAL} className="text-link">
+                      Read the setup guide
+                    </a>
+                  </>
+                )}
               </p>
               <a href="#pricing" className="btn btn-secondary">
                 Compare plans

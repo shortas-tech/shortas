@@ -55,7 +55,7 @@ Check every page against the running dashboard: names of buttons and fields, pla
 
 ## 7. Landing page
 
-- [ ] 7.1 Read the guide's address from `REACT_APP_DOCS_URL`, set it in every environment, point each link at its new page, and remove the Architecture link. Verify with tests for a configured and a missing address.
+- [x] 7.1 Read the guide's address from `REACT_APP_DOCS_URL`, set it in every environment, point each link at its new page, and remove the Architecture link. Verify with tests for a configured and a missing address.
 
 ## 8. Whole system
 

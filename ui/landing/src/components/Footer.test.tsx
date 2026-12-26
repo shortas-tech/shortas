@@ -1,8 +1,12 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import Footer from './Footer';
+import { GUIDE_PAGES } from '../config/links';
 
 describe('Footer', () => {
+  const { published } = GUIDE_PAGES.aiAssistants;
+
   afterEach(() => {
+    GUIDE_PAGES.aiAssistants.published = published;
     delete window.__APP_ENV__;
   });
 
@@ -20,10 +24,41 @@ describe('Footer', () => {
   });
 
   it('groups links by product, contact and documentation', () => {
+    window.__APP_ENV__ = { REACT_APP_DOCS_URL: 'https://docs.example.com' };
     render(<Footer />);
     ['Product', 'Contact', 'Documentation'].forEach((name) =>
       expect(screen.getByRole('heading', { name })).toBeInTheDocument()
     );
+  });
+
+  const documentationLinks = () => {
+    const section = screen.getByRole('heading', { name: 'Documentation' }).parentElement as HTMLElement;
+    return within(section)
+      .getAllByRole('link')
+      .map((link) => [link.textContent, link.getAttribute('href')]);
+  };
+
+  it('links only to customer pages of the guide', () => {
+    GUIDE_PAGES.aiAssistants.published = true;
+    window.__APP_ENV__ = { REACT_APP_DOCS_URL: 'https://docs.example.com' };
+    render(<Footer />);
+    expect(documentationLinks()).toEqual([
+      ['Set up conversion tracking', 'https://docs.example.com/conversion-tracking/'],
+      ['Connect an AI assistant', 'https://docs.example.com/ai-assistants/'],
+      ['Use the API', 'https://docs.example.com/api/'],
+    ]);
+  });
+
+  it('leaves out the AI assistants page while it is not published', () => {
+    GUIDE_PAGES.aiAssistants.published = false;
+    window.__APP_ENV__ = { REACT_APP_DOCS_URL: 'https://docs.example.com' };
+    render(<Footer />);
+    expect(documentationLinks().map(([label]) => label)).toEqual(['Set up conversion tracking', 'Use the API']);
+  });
+
+  it('has no documentation group without a configured guide', () => {
+    render(<Footer />);
+    expect(screen.queryByRole('heading', { name: 'Documentation' })).toBeNull();
   });
 
   it('shows the configured sales address as an email link', () => {
