@@ -25,6 +25,11 @@ test('every link to a section has a section to go to', () => {
   anchors.forEach((href) => expect(container.querySelector(href)).not.toBeNull());
 });
 
+test('shows no documentation link without a configured guide', () => {
+  const { container } = render(<App />);
+  expect(container.querySelector('a[target="_blank"]')).toBeNull();
+});
+
 test('offers only the hosted service', () => {
   const { container } = render(<App />);
   expect(container).not.toHaveTextContent(/open.source|self-host|github|source code|MIT license/i);

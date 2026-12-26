@@ -2,7 +2,8 @@
 title: AI assistants
 description: Create and analyse your links from Claude, Cursor, VS Code and other assistants.
 # Left out of the build until the hosted service offers it (MCP_ENABLED).
-# To publish: remove `draft`, and add the page to the sidebar and the start page.
+# To publish: remove `draft`, and add the page to the sidebar and the start page,
+# and set `published` in ui/landing/src/config/links.ts.
 draft: true
 ---
 

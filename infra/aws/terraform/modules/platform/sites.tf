@@ -39,6 +39,7 @@ locals {
       env = {
         REACT_APP_DASHBOARD_URL = "https://app.${var.domain}"
         REACT_APP_SALES_EMAIL   = var.sales_email
+        REACT_APP_DOCS_URL      = "https://docs.${var.domain}"
       }
     }
     docs = {

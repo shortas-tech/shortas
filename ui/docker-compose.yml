@@ -59,6 +59,7 @@ services:
     environment:
       REACT_APP_DASHBOARD_URL: ${REACT_APP_DASHBOARD_URL:-http://localhost:3000}
       REACT_APP_SALES_EMAIL: ${REACT_APP_SALES_EMAIL:-sales@shortas.com}
+      REACT_APP_DOCS_URL: ${REACT_APP_DOCS_URL:-http://localhost:3004}
     networks:
       - shortas-net
     restart: unless-stopped

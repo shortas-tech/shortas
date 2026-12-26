@@ -1,8 +1,12 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import AiAssistants from './AiAssistants';
+import { GUIDE_PAGES } from '../config/links';
 
 describe('AiAssistants', () => {
+  const { published } = GUIDE_PAGES.aiAssistants;
+
   afterEach(() => {
+    GUIDE_PAGES.aiAssistants.published = published;
     delete window.__APP_ENV__;
   });
 
@@ -18,11 +22,26 @@ describe('AiAssistants', () => {
     expect(screen.getByRole('link', { name: /connect an assistant/i })).toHaveAttribute('href', 'https://app.example.com/ai');
   });
 
-  it('links to the MCP guide with safe external attributes', () => {
+  it('links to its guide page with safe external attributes', () => {
+    GUIDE_PAGES.aiAssistants.published = true;
+    window.__APP_ENV__ = { REACT_APP_DOCS_URL: 'https://docs.example.com' };
     render(<AiAssistants />);
     const guide = screen.getByRole('link', { name: /read the guide/i });
-    expect(guide).toHaveAttribute('href', 'https://shortas.work/api/mcp');
+    expect(guide).toHaveAttribute('href', 'https://docs.example.com/ai-assistants/');
     expect(guide).toHaveAttribute('rel', 'noopener noreferrer');
+  });
+
+  it('has no guide link while its page is not published', () => {
+    GUIDE_PAGES.aiAssistants.published = false;
+    window.__APP_ENV__ = { REACT_APP_DOCS_URL: 'https://docs.example.com' };
+    render(<AiAssistants />);
+    expect(screen.queryByRole('link', { name: /read the guide/i })).toBeNull();
+  });
+
+  it('has no guide link without a configured guide', () => {
+    GUIDE_PAGES.aiAssistants.published = true;
+    render(<AiAssistants />);
+    expect(screen.queryByRole('link', { name: /read the guide/i })).toBeNull();
   });
 
   it('is marked as part of Pro, with the conversation marked as an example', () => {

@@ -1,12 +1,17 @@
 import React from 'react';
 import './Footer.css';
 import { getSalesEmail } from '../config/runtimeEnv';
-import { DOCS_URL, EXTERNAL } from '../config/links';
+import { EXTERNAL, getGuideLink } from '../config/links';
 import BrandMark from './BrandMark';
 
 const Footer: React.FC = () => {
   const year = new Date().getFullYear();
   const salesEmail = getSalesEmail();
+  const guides = [
+    { href: getGuideLink('conversionTracking'), label: 'Set up conversion tracking' },
+    { href: getGuideLink('aiAssistants'), label: 'Connect an AI assistant' },
+    { href: getGuideLink('api'), label: 'Use the API' },
+  ].filter((guide) => guide.href);
 
   return (
     <footer className="footer">
@@ -41,15 +46,16 @@ const Footer: React.FC = () => {
             </ul>
           </div>
 
-          <div className="footer-section">
-            <h4>Documentation</h4>
-            <ul>
-              <li><a href={`${DOCS_URL}/api/conversion-tracking`} {...EXTERNAL}>Set up conversion tracking</a></li>
-              <li><a href={`${DOCS_URL}/api/mcp`} {...EXTERNAL}>Connect an AI assistant</a></li>
-              <li><a href={`${DOCS_URL}/api/`} {...EXTERNAL}>API reference</a></li>
-              <li><a href={`${DOCS_URL}/architecture/`} {...EXTERNAL}>Architecture</a></li>
-            </ul>
-          </div>
+          {guides.length > 0 && (
+            <div className="footer-section">
+              <h4>Documentation</h4>
+              <ul>
+                {guides.map((guide) => (
+                  <li key={guide.label}><a href={guide.href} {...EXTERNAL}>{guide.label}</a></li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
 
         <div className="footer-bottom">
