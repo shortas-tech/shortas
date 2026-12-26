@@ -49,10 +49,13 @@ kc GET "/components?parent=$REALM_ID&type=org.keycloak.services.clientregistrati
     done
 
 # 2. What a dynamically registered client must look like.
+#    "secure-client-authenticator" lets public clients through, and with nothing
+#    allowed it refuses all confidential ones.
 kc PUT /client-policies/profiles '{
   "profiles": [
     { "name": "mcp-dcr", "description": "Constraints for dynamically registered MCP clients",
       "executors": [
+        { "executor": "secure-client-authenticator", "configuration": { "allowed-client-authenticators": [] } },
         { "executor": "pkce-enforcer", "configuration": { "auto-configure": "true" } },
         { "executor": "reject-implicit-grant", "configuration": { "auto-configure": "true" } },
         { "executor": "reject-ropc-grant", "configuration": { "auto-configure": "true" } },
@@ -68,35 +71,21 @@ kc PUT /client-policies/profiles '{
               "^http://(127\\.0\\.0\\.1|\\[::1\\]|localhost)(:[0-9]{1,5})?(/[^*\\s]*)?$",
               "^(?!(?:https?|javascript|data|file|vbscript):)[a-zA-Z][a-zA-Z0-9+.-]*:/[^*\\s]*$"
             ] } }
-      ] },
-    { "name": "mcp-dcr-reject", "description": "Refuse the request",
-      "executors": [ { "executor": "reject-request", "configuration": {} } ] }
+      ] }
   ] }' >/dev/null && echo "mcp: client profiles set"
 
 # 3. Apply them to anonymous registrations and later self-updates.
 #
-# Keycloak checks a policy on every request and skips the conditions that don't
-# apply to it. "client-updater-context" only applies to registrations, so when a
-# client signs in, "confidential" alone would decide, and shortas-api would be
-# refused. Its attribute shortas.own keeps it out of the policy.
-OWN=$(kc GET "/clients?clientId=shortas-api" | jq -c '.[0] // empty | .attributes["shortas.own"] = "true"')
-if [ -n "$OWN" ]; then
-  kc PUT "/clients/$(echo "$OWN" | jq -r .id)" "$OWN" >/dev/null && echo "mcp: shortas-api marked as our own client"
-fi
+# Keycloak checks a policy on every request, sign-ins included, and skips the
+# conditions that don't apply to it. "client-updater-context" applies only to
+# registrations and updates. Don't combine it with a condition that also applies
+# to sign-ins: that one would then decide alone, and refuse them.
 kc PUT /client-policies/policies '{
   "policies": [
     { "name": "mcp-dcr", "description": "MCP clients registered without credentials", "enabled": true,
       "conditions": [ { "condition": "client-updater-context",
         "configuration": { "update-client-source": ["ByAnonymous", "ByRegistrationAccessToken"] } } ],
-      "profiles": ["mcp-dcr"] },
-    { "name": "mcp-dcr-public-only", "description": "Anonymous registrations must be public clients", "enabled": true,
-      "conditions": [
-        { "condition": "client-updater-context",
-          "configuration": { "update-client-source": ["ByAnonymous", "ByRegistrationAccessToken"] } },
-        { "condition": "client-access-type", "configuration": { "type": ["confidential"] } },
-        { "condition": "client-attributes",
-          "configuration": { "attributes": "[{\"key\":\"shortas.own\",\"value\":\"true\"}]", "is-negative-logic": true } } ],
-      "profiles": ["mcp-dcr-reject"] }
+      "profiles": ["mcp-dcr"] }
   ] }' >/dev/null && echo "mcp: client policies set"
 
 # 4. The shortas-mcp scope: audience shortas-api, and the consent screen text.
