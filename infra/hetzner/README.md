@@ -152,7 +152,7 @@ Caddy already sends every path on the API host to the API, so no proxy change is
 MCP clients register themselves with Keycloak. `keycloak-realm-setup` runs `infra/custom/keycloak/mcp-setup.sh` on every start, which sets the realm up for that:
 
 - it removes the anonymous "Trusted Hosts" registration policy, which refuses every registration from outside the server;
-- client policies `mcp-dcr` and `mcp-dcr-public-only` let only public clients register, with PKCE, consent, and https, loopback or app-scheme redirect URIs;
+- the client policy `mcp-dcr` lets only public clients register, with PKCE, consent, and https, loopback or app-scheme redirect URIs;
 - the realm default client scope `shortas-mcp` adds `aud=shortas-api` to their tokens and the consent text "Read and change your Shortas links and see their analytics".
 
 The script owns the realm's client policies and profiles, and replaces them on each run. Check `docker compose -f docker-compose.platform.yml logs keycloak-realm-setup` for lines starting with `mcp:`. Registered clients show up under **Clients** in the Keycloak admin console with generated IDs. Delete one there to cut a client off; customers can revoke their own grants in the account console under **Applications**.
