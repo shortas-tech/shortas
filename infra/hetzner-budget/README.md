@@ -187,10 +187,11 @@ Every restored part lands on the local volume first; data older than 30 days mov
 
 ## Remote MCP server
 
-Customers can connect Claude.ai, Claude Desktop, Cursor and other MCP clients to `https://$API_HOSTNAME/mcp` and sign in with their Shortas account. It is off until you turn it on.
+Customers can connect Claude.ai, Claude Desktop, Cursor and other MCP clients to `https://$API_HOSTNAME/mcp` and sign in with their Shortas account. It is on, unless `MCP_ENABLED=false` is in `.env`.
 
-1. Set `MCP_ENABLED=true` in `.env` and restart the API: `docker compose up -d api`.
-2. Check discovery: `curl https://$API_HOSTNAME/.well-known/oauth-protected-resource` returns JSON whose `authorization_servers` is `https://$KEYCLOAK_HOSTNAME/realms/$KEYCLOAK_REALM`, and `curl -i -X POST https://$API_HOSTNAME/mcp` returns `401` with a `WWW-Authenticate: Bearer resource_metadata=...` header.
+If your settings are older, change `MCP_ENABLED` to `true` there and run `docker compose up -d api`.
+
+To check it: `curl https://$API_HOSTNAME/.well-known/oauth-protected-resource` returns JSON whose `authorization_servers` is `https://$KEYCLOAK_HOSTNAME/realms/$KEYCLOAK_REALM`, and `curl -i -X POST https://$API_HOSTNAME/mcp` returns `401` with a `WWW-Authenticate: Bearer resource_metadata=...` header.
 
 Caddy already sends every path on the API host to the API, so no proxy change is needed.
 

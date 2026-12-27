@@ -1,6 +1,6 @@
-# API
+# Management API
 
-The **Management API** is the public backend: the dashboard uses it, and so can your own tools. Locally it runs at `http://localhost:8090`.
+How the API behaves beyond what Swagger shows: plans, administration, blocks, reviews, the audit log and conversion figures. Customers read [their own page](../../ui/docs/src/content/docs/api.md). Locally the API runs at `http://localhost:8090`.
 
 Endpoints are generated from the code and always current:
 
@@ -45,7 +45,7 @@ Only a system administrator can lift a block. There is no unblock endpoint for l
 
 Each user has one plan. A plan sets a value for each **entitlement**: a flag (`conversions`, `mcp`) or a limit (`custom_domains`, `workspaces`, `workspace_members`; `null` means unlimited). An admin can give a user a **grant** that replaces the plan's value for one key, more or less generous. New users get the default plan. Prices here are only shown to people. What is charged is set in Polar: see [Billing](../../api/README.md#billing).
 
-Entitlements follow the owner: inside a workspace, its Owner's plan applies, whoever is acting. The exception is `mcp`, use of the [MCP server](mcp.md): it follows the plan of the user calling it, whichever workspace the call acts in. A domain uses its owner's plan. Your personal workspace and shared domains never count toward a limit.
+Entitlements follow the owner: inside a workspace, its Owner's plan applies, whoever is acting. The exception is `mcp`, use of the [MCP server](../../ui/docs/src/content/docs/ai-assistants.md): it follows the plan of the user calling it, whichever workspace the call acts in. A domain uses its owner's plan. Your personal workspace and shared domains never count toward a limit.
 
 | Method | Path | Who | Does |
 |---|---|---|---|
@@ -303,7 +303,7 @@ curl "$API/api/v1/workspaces/$WORKSPACE/conversions/routes/$ROUTE/summary" \
 
 Receiving events from sites and servers is described in [Conversion tracking](../../ui/docs/src/content/docs/conversion-tracking.md).
 
-AI assistants such as Claude and Cursor can use Shortas through its remote MCP server at `/mcp`; see [Use Shortas from AI assistants](mcp.md).
+AI assistants such as Claude and Cursor can use Shortas through its remote MCP server at `/mcp`; see [Use Shortas from AI assistants](../../ui/docs/src/content/docs/ai-assistants.md).
 
 ## Internal APIs
 

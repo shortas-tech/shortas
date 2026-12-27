@@ -53,7 +53,7 @@ An error has a `code` for your program and a `message` for people:
 | 409 | It exists already, such as a short link that is taken. |
 | 429 | Too many requests. Wait as many seconds as `Retry-After` says. |
 
-You can send 300 requests a minute, shared with your open dashboard.
+You can send up to 60 requests at once, and 5 a second after that, which is 300 a minute. Your open dashboard and your AI assistants use the same allowance.
 
 ## Reporting conversions
 

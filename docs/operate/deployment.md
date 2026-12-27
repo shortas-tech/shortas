@@ -25,12 +25,12 @@ There are two environments: `dev`, with one of everything, and `prod`, with copi
 
 ## AI assistants
 
-Customers can use Shortas from Claude, Cursor, VS Code and other assistants through the MCP server at `https://<API host>/mcp`. It is off by default.
+Customers can use Shortas from Claude, Cursor, VS Code and other assistants through the MCP server at `https://<API host>/mcp`.
 
-| Target | How to turn it on |
+| Target | State |
 |---|---|
 | Local | it is on |
-| Hetzner, both | set `MCP_ENABLED=true`: see [Remote MCP server](../../infra/hetzner/README.md#remote-mcp-server), or [for one server](../../infra/hetzner-budget/README.md#remote-mcp-server) |
+| Hetzner, both | it is on, unless `MCP_ENABLED=false` is set: see [Remote MCP server](../../infra/hetzner/README.md#remote-mcp-server), or [for one server](../../infra/hetzner-budget/README.md#remote-mcp-server) |
 | AWS | leave it off: assistants can't register with Cognito yet |
 
 If you write your own configuration:
@@ -39,6 +39,8 @@ If you write your own configuration:
 |---|---|
 | `APP__MCP__ENABLED` | `true` |
 | `APP__MCP__RESOURCE_URL` | the public address of `/mcp`. Without it, the API doesn't start. |
+
+`mcp.scopes` in the config file names the scope that assistants ask for. It must be one that Keycloak lets them have.
 
 A proxy in front must pass `/mcp` and `/.well-known/oauth-protected-resource` to the API. `mcp.allowed_hosts` in the config file limits the accepted host names; by default it is the host of the address above.
 

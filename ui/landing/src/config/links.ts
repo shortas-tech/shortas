@@ -4,8 +4,8 @@ import { getDocsUrl } from './runtimeEnv';
 export const GUIDE_PAGES = {
   start: { path: '/', published: true },
   conversionTracking: { path: '/conversion-tracking/', published: true },
-  // Still a draft. A test compares this with the page itself.
-  aiAssistants: { path: '/ai-assistants/', published: false },
+  // A test compares this with the page itself.
+  aiAssistants: { path: '/ai-assistants/', published: true },
   api: { path: '/api/', published: true },
 };
 

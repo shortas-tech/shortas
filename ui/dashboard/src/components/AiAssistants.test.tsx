@@ -51,6 +51,14 @@ describe('AiAssistants', () => {
     });
   });
 
+  it('has mcp-remote register without a secret, which Keycloak requires', () => {
+    renderPage();
+    fireEvent.click(screen.getByRole('tab', { name: 'Other' }));
+    const { args } = JSON.parse(screen.getByLabelText('mcp-remote configuration').textContent ?? '').mcpServers.shortas;
+    expect(args.slice(0, 4)).toEqual(['-y', 'mcp-remote', 'https://api.example.com/mcp', '--static-oauth-client-metadata']);
+    expect(JSON.parse(args[4])).toEqual({ token_endpoint_auth_method: 'none' });
+  });
+
   it('links to the applications page of the account console', () => {
     renderPage();
     expect(screen.getByRole('link', { name: /open account console/i })).toHaveAttribute(
