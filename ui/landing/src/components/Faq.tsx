@@ -17,19 +17,24 @@ const QUESTIONS = [
       'Everything you already have keeps working. To add more links, domains, workspaces or members, upgrade or remove some first.',
   },
   {
-    question: 'What happens when I cancel Pro?',
+    question: 'What happens when I cancel?',
     answer:
-      'You keep Pro until the end of the period you paid for, then move to Free. Conversion tracking and AI assistants are paused, and links, domains, workspaces and members above the Free limits are suspended, not deleted. Suspended links stop redirecting until you upgrade again. The oldest ones stay active, and you can choose others instead.',
+      'You keep your plan until the end of the period you paid for, then move to Free. Conversion tracking and AI assistants are paused, and links, domains, workspaces and members above the Free limits are suspended, not deleted. Suspended links stop redirecting until you upgrade again. The oldest ones stay active, and you can choose others instead.',
+  },
+  {
+    question: 'Can I change between Pro and Agency?',
+    answer:
+      'Yes, from the dashboard. An upgrade applies at once, and you pay the difference for the rest of the month. A downgrade applies at the next renewal, so you keep what you paid for until then.',
   },
   {
     question: 'Do the people I invite have to pay?',
     answer:
-      'No. The plan of the workspace owner applies in the workspace, so on Pro your teammates and clients can work with everything in it, including conversion tracking. The exception is AI assistants: each person who wants to connect one needs Pro.',
+      'No. The plan of the workspace owner applies in the workspace, so on Pro or Agency your teammates and clients can work with everything in it, including conversion tracking. The exception is AI assistants: each person who wants to connect one needs a paid plan of their own.',
   },
   {
     question: 'How does payment work?',
     answer:
-      'Pro is billed monthly through Polar, which takes the payment and handles VAT and other sales tax. You can change your card, get invoices and cancel from the dashboard.',
+      'Pro and Agency are billed monthly through Polar, which takes the payment and handles VAT and other sales tax. You can change your card, get invoices and cancel from the dashboard.',
   },
 ];
 

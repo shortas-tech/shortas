@@ -115,7 +115,7 @@ Terraform generates all passwords itself. Only these values come from other prov
 | Secret | Keys | Needed |
 |---|---|---|
 | `shortas/<env>/external/safe-browsing` | `GSB_API_KEY`: an API key for Google's Safe Browsing API | always |
-| `shortas/<env>/external/polar` | `APP__BILLING__POLAR__ACCESS_TOKEN`, `APP__BILLING__POLAR__WEBHOOK_SECRET`, `APP__BILLING__POLAR__PRODUCTS__PRO` (the Pro product's ID) | for paid plans |
+| `shortas/<env>/external/polar` | `APP__BILLING__POLAR__ACCESS_TOKEN`, `APP__BILLING__POLAR__WEBHOOK_SECRET`, `APP__BILLING__POLAR__PRODUCTS__PRO` and `APP__BILLING__POLAR__PRODUCTS__AGENCY` (the products' IDs) | for paid plans |
 
 Enter them in your terminal. A new terminal needs the variables again:
 
@@ -134,16 +134,17 @@ printf '{"GSB_API_KEY":"%s"}' "$KEY" | aws secretsmanager put-secret-value \
 unset KEY
 ```
 
-**Polar**, always all three values together, because each call replaces the whole secret:
+**Polar**, always all four values together, because each call replaces the whole secret. All four names must be there, or the services don't start; an empty product ID means that the plan can't be bought:
 
 ```bash
 read -rs TOKEN        # access token
 read -rs WEBHOOK      # webhook secret
-read -r PRODUCT       # Pro product ID, which isn't secret
-printf '{"APP__BILLING__POLAR__ACCESS_TOKEN":"%s","APP__BILLING__POLAR__WEBHOOK_SECRET":"%s","APP__BILLING__POLAR__PRODUCTS__PRO":"%s"}' \
-  "$TOKEN" "$WEBHOOK" "$PRODUCT" | aws secretsmanager put-secret-value \
+read -r PRO           # Pro product ID, which isn't secret
+read -r AGENCY        # Agency product ID
+printf '{"APP__BILLING__POLAR__ACCESS_TOKEN":"%s","APP__BILLING__POLAR__WEBHOOK_SECRET":"%s","APP__BILLING__POLAR__PRODUCTS__PRO":"%s","APP__BILLING__POLAR__PRODUCTS__AGENCY":"%s"}' \
+  "$TOKEN" "$WEBHOOK" "$PRO" "$AGENCY" | aws secretsmanager put-secret-value \
   --secret-id shortas/$ENVIRONMENT/external/polar --secret-string file:///dev/stdin
-unset TOKEN WEBHOOK PRODUCT
+unset TOKEN WEBHOOK PRO AGENCY
 ```
 
 **Check** that the keys are there. This shows the length of each value, not the value (needs `jq`):

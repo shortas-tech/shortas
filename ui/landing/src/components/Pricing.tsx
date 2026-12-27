@@ -10,7 +10,7 @@ interface PlanItem {
 }
 
 interface PricingOption {
-  id: 'free' | 'pro' | 'dedicated';
+  id: 'free' | 'pro' | 'agency' | 'dedicated';
   name: string;
   price: string;
   period?: string;
@@ -23,10 +23,10 @@ interface PricingOption {
 const included = (label: string): PlanItem => ({ label, included: true });
 const excluded = (label: string): PlanItem => ({ label, included: false });
 
-// Free and Pro mirror the plans the API seeds. Keep them in step with
-// api/migrations/20240110000000_plans.sql,
-// api/migrations/20240111000000_plan_route_click_limits.sql and
-// api/migrations/20240112000000_plan_mcp.sql.
+// Free, Pro and Agency mirror the plans the API seeds. Keep them in step with
+// the migrations in api/migrations: Free is set in 20240110000000_plans.sql and
+// 20240111000000_plan_route_click_limits.sql, the paid plans' current limits in
+// 20240118000000_agency_plan.sql.
 // Dedicated is not a plan in the database: it is arranged through sales.
 export const PRICING_OPTIONS: PricingOption[] = [
   {
@@ -52,15 +52,32 @@ export const PRICING_OPTIONS: PricingOption[] = [
     period: '/ month',
     description: 'For teams running campaigns on their own domains.',
     items: [
-      included('5,000 links'),
-      included('500,000 clicks per month'),
-      included('10 custom domains'),
-      included('10 workspaces, 20 members each'),
+      included('1,000 links'),
+      included('100,000 clicks per month'),
+      included('3 custom domains'),
+      included('3 workspaces, 10 members each'),
       included('Click analytics and QR codes'),
       included('Conversion tracking'),
       included('MCP server for AI assistants'),
     ],
     popular: true,
+    note: 'Billed monthly through Polar. Cancel anytime from the dashboard.',
+  },
+  {
+    id: 'agency',
+    name: 'Agency',
+    price: '49 EUR',
+    period: '/ month',
+    description: 'For agencies running links for many clients.',
+    items: [
+      included('10,000 links'),
+      included('1,000,000 clicks per month'),
+      included('50 custom domains'),
+      included('50 workspaces, 50 members each'),
+      included('Click analytics and QR codes'),
+      included('Conversion tracking'),
+      included('MCP server for AI assistants'),
+    ],
     note: 'Billed monthly through Polar. Cancel anytime from the dashboard.',
   },
   {
@@ -72,7 +89,7 @@ export const PRICING_OPTIONS: PricingOption[] = [
       included('Single-tenant instance on its own infrastructure'),
       included('Limits sized to your traffic, up to unlimited'),
       included('Your own domains with automatic TLS'),
-      included('Everything in Pro'),
+      included('Everything in Agency'),
       included('Direct support from the team'),
     ],
   },
@@ -82,8 +99,8 @@ const SALES_SUBJECT = 'Shortas Dedicated instance';
 
 const Pricing: React.FC = () => {
   const dashboardUrl = getDashboardUrl();
-  // Signs the visitor in (or up), then sends them to checkout for Pro.
-  const buyProUrl = `${dashboardUrl.replace(/\/+$/, '')}/?upgrade=pro`;
+  // Signs the visitor in (or up), then sends them to checkout for the plan.
+  const buyUrl = (plan: string) => `${dashboardUrl.replace(/\/+$/, '')}/?upgrade=${plan}`;
   const salesEmail = getSalesEmail();
   const salesHref = `mailto:${salesEmail}?subject=${encodeURIComponent(SALES_SUBJECT)}`;
 
@@ -97,9 +114,15 @@ const Pricing: React.FC = () => {
         );
       case 'pro':
         return (
-          <a href={buyProUrl} className="btn btn-brand">
+          <a href={buyUrl('pro')} className="btn btn-brand">
             Get Pro
             <ArrowRightIcon width={16} height={16} />
+          </a>
+        );
+      case 'agency':
+        return (
+          <a href={buyUrl('agency')} className="btn btn-secondary">
+            Get Agency
           </a>
         );
       case 'dedicated':

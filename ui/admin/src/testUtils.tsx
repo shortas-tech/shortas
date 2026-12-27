@@ -41,7 +41,7 @@ export const PLANS: AdminPlan[] = [
     name: 'Pro',
     price: { amountCents: 900, currency: 'EUR', interval: 'month' },
     isDefault: false,
-    entitlements: { routes: 5000, monthly_clicks: 500000, mcp: true, conversions: true },
+    entitlements: { routes: 1000, monthly_clicks: 100000, mcp: true, conversions: true },
     updatedAt: '2026-12-02T10:00:00.654321Z',
     users: 15,
     linkedToPayment: true,

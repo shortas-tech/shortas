@@ -19,9 +19,9 @@ describe('Hero', () => {
     expect(screen.getByRole('link', { name: 'See pricing' })).toHaveAttribute('href', '#pricing');
   });
 
-  it('says that conversion tracking is part of Pro', () => {
+  it('says that conversion tracking is part of the paid plans', () => {
     render(<Hero />);
-    expect(screen.getByText(/conversion tracking is included in pro/i)).toBeInTheDocument();
+    expect(screen.getByText(/conversion tracking is included in pro and agency/i)).toBeInTheDocument();
   });
 
   it('shows a branded link with its figures, marked as an example', () => {

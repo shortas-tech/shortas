@@ -37,7 +37,7 @@ pub const NOT_SET_UP: &str = "Your Shortas account is not set up yet. Open the S
 then try again, or pass a workspace_id from list_workspaces.";
 
 pub const MCP_NOT_IN_PLAN: &str = "Your Shortas plan does not include using Shortas from AI assistants (MCP). \
-Upgrade to Pro in the Shortas dashboard to use these tools.";
+Upgrade to Pro or Agency in the Shortas dashboard to use these tools.";
 
 /// Refused with upgrade required unless the caller's own plan includes the
 /// `mcp` entitlement. Checked on every tool call, so a client can still connect

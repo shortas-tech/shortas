@@ -89,7 +89,7 @@ Administrators can't be blocked. Take the role away first; on AWS, wait until th
 - **New values apply to everyone on the plan.** Before you save, the panel shows how many people that affects, and how many links would stop or start working. Raising a limit again restores what a lower one suspended.
 - **Large plans take a while,** because at most 100 people are checked every 5 seconds. Blocks wait in the same queue, so don't change a plan with thousands of people when you may need to block someone quickly.
 - **The price is only a text.** What people pay is set in Polar. The landing page has a copy of the price and limits in `ui/landing/src/components/Pricing.tsx`.
-- **A plan's key can't be changed,** because the billing settings connect it to a product in Polar. To sell a new plan, [add its key there](../../api/README.md#billing). A plan that is connected can't be deleted.
+- **A plan's key can't be changed,** because the billing settings connect it to a product in Polar. To sell a new plan, [add its key there](../../api/README.md#billing) and give the plan its price: upgrades are offered from the cheapest plan to the most expensive, in the order at the API's last start. A plan that is connected can't be deleted.
 
 ## When a customer's domain doesn't work
 

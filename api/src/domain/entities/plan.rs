@@ -26,7 +26,7 @@ pub enum EntitlementKind {
 /// The entitlement keys the system knows. Adding one is a code change.
 ///
 /// The landing page's pricing section (`ui/landing/src/components/Pricing.tsx`)
-/// shows the seeded Free and Pro values of these keys. When a seed value or a
+/// shows the seeded Free, Pro and Agency values of these keys. When a seed value or a
 /// key changes, update that page too: migrations cannot carry the reminder,
 /// because sqlx refuses to run once an applied migration file is edited.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]

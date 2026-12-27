@@ -11,9 +11,9 @@ describe('Conversions', () => {
     expect(container.querySelector('section#conversions')).not.toBeNull();
   });
 
-  it('is marked as part of the Pro plan', () => {
+  it('is marked as part of the paid plans', () => {
     render(<Conversions />);
-    expect(screen.getByText(/included in the pro plan/i)).toBeInTheDocument();
+    expect(screen.getByText(/included in pro and agency/i)).toBeInTheDocument();
   });
 
   it('covers the funnel, revenue less refunds, and the breakdowns', () => {

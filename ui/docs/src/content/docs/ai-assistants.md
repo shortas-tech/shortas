@@ -3,8 +3,8 @@ title: AI assistants
 description: Create and analyse your links from Claude, Cursor, VS Code and other assistants.
 ---
 
-:::note[Pro]
-Using Shortas from an AI assistant is part of the Pro plan. Your own plan counts, even in a workspace someone else owns.
+:::note[Pro and Agency]
+Using Shortas from an AI assistant is part of the Pro and Agency plans. Your own plan counts, even in a workspace someone else owns.
 :::
 
 An assistant such as Claude can create, change, search and analyse your links for you. It can do what you can do, within your role and your plan.
@@ -38,7 +38,7 @@ Remove Shortas in the assistant's settings. To take away its access as well, ope
 
 | What you see | What to do |
 |---|---|
-| Your plan doesn't include it | Upgrade to Pro. The plan of a workspace's Owner doesn't cover you. |
+| Your plan doesn't include it | Upgrade to Pro or Agency. The plan of a workspace's Owner doesn't cover you. |
 | Your account is not set up yet | Open the dashboard once, then ask again. |
 | The sign-in page doesn't open | Copy the address again. The assistant must support remote servers with sign-in. |
 | You signed in with the wrong account | Disconnect the assistant, sign out of Shortas in your browser, and connect again. |

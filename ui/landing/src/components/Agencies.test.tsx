@@ -16,9 +16,10 @@ describe('Agencies', () => {
     expect(container).toHaveTextContent(/teammates as admins who manage links, and clients as members who can only view/i);
   });
 
-  it('says which plan includes several workspaces', () => {
+  it('names the Agency plan and leads to pricing', () => {
     const { container } = render(<Agencies />);
-    expect(container).toHaveTextContent(/pro includes 10 workspaces/i);
+    expect(container).toHaveTextContent(/the agency plan includes 50 workspaces and 50 custom domains/i);
+    expect(screen.getByRole('link', { name: 'See pricing' })).toHaveAttribute('href', '#pricing');
   });
 
   it('switches client workspaces in the interactive preview', () => {

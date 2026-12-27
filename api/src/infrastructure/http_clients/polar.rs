@@ -25,6 +25,8 @@ pub struct PolarClient {
     base_url: String,
     access_token: String,
     success_url: String,
+    /// Where the customer portal's back link leads.
+    portal_return_url: String,
 }
 
 #[derive(Deserialize)]
@@ -61,6 +63,13 @@ struct PolarSubscription {
     cancel_at_period_end: bool,
 }
 
+/// The plan card on the page a checkout returns to. `billing=return` makes the
+/// dashboard re-read the subscription, which may have changed in the portal.
+fn portal_return_url(success_url: &str) -> String {
+    let page = success_url.split(['?', '#']).next().unwrap_or_default();
+    format!("{page}?billing=return#plan")
+}
+
 impl PolarClient {
     pub fn new(settings: &PolarSettings) -> anyhow::Result<Self> {
         Ok(Self {
@@ -68,6 +77,7 @@ impl PolarClient {
             base_url: settings.api_url.trim_end_matches('/').to_string(),
             access_token: settings.access_token.clone(),
             success_url: settings.success_url.clone(),
+            portal_return_url: portal_return_url(&settings.success_url),
         })
     }
 
@@ -147,7 +157,7 @@ impl BillingProvider for PolarClient {
 
     async fn create_portal_session(&self, user_id: &str) -> Result<String> {
         let url = format!("{}/v1/customer-sessions/", self.base_url);
-        let body = json!({ "external_customer_id": user_id });
+        let body = json!({ "external_customer_id": user_id, "return_url": self.portal_return_url });
         let response = self.send(self.client.post(url).json(&body), "customer session").await?;
         Ok(Self::json::<PortalResponse>(response, "customer session").await?.customer_portal_url)
     }
@@ -283,7 +293,10 @@ mod tests {
         let server = MockServer::start().await;
         Mock::given(method("POST"))
             .and(path("/v1/customer-sessions/"))
-            .and(body_partial_json(json!({ "external_customer_id": "user-1" })))
+            .and(body_partial_json(json!({
+                "external_customer_id": "user-1",
+                "return_url": "https://app.example.com/settings?billing=return#plan"
+            })))
             .respond_with(ResponseTemplate::new(201).set_body_json(json!({ "customer_portal_url": "https://polar.test/portal", "token": "t" })))
             .mount(&server)
             .await;

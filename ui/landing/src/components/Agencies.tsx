@@ -98,7 +98,8 @@ const Agencies: React.FC = () => {
     <section id="agencies" className="agencies section">
       <div className="container">
         <SectionHead eyebrow="For agencies" title="Every client in their own space">
-          Run links for all your clients from one account. Pro includes 10 workspaces and 10 custom domains.
+          Run links for all your clients from one account. The Agency plan includes 50 workspaces and 50 custom domains.{' '}
+          <a href="#pricing" className="text-link">See pricing</a>
         </SectionHead>
 
         <figure className="agencies-preview" aria-label="Example client workspaces">

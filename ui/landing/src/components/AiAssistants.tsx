@@ -65,7 +65,7 @@ const AiAssistants: React.FC = () => {
           <div>
             <div className="section-eyebrow-row">
               <span className="section-eyebrow">AI assistants</span>
-              <p className="pro-label">Included in the Pro plan</p>
+              <p className="pro-label">Included in Pro and Agency</p>
             </div>
             <h2 className="section-title">Manage your links by asking</h2>
             <p className="section-subtitle">

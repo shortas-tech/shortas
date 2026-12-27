@@ -131,7 +131,7 @@ Port 8080, health at `/health`.
 | `APP__EMAIL__FROM_ADDRESS` | An address SES may send from |
 | `APP__EMAIL__DASHBOARD_BASE_URL` | Public address of the dashboard |
 
-To turn on paid plans, also set `APP__BILLING__POLAR__ACCESS_TOKEN`, `APP__BILLING__POLAR__WEBHOOK_SECRET`, `APP__BILLING__POLAR__SUCCESS_URL` and `APP__BILLING__POLAR__PRODUCTS__PRO`.
+To turn on paid plans, also set `APP__BILLING__POLAR__ACCESS_TOKEN`, `APP__BILLING__POLAR__WEBHOOK_SECRET`, `APP__BILLING__POLAR__SUCCESS_URL`, `APP__BILLING__POLAR__PRODUCTS__PRO` and `APP__BILLING__POLAR__PRODUCTS__AGENCY`. See [Paid plans](deployment.md#paid-plans) for the settings in Polar.
 
 ## Notification Worker
 

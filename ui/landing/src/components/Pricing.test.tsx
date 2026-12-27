@@ -14,10 +14,10 @@ describe('Pricing', () => {
     expect(container.querySelector('section#pricing')).toBeInTheDocument();
   });
 
-  it('shows Free, Pro and Dedicated in that order', () => {
+  it('shows Free, Pro, Agency and Dedicated in that order', () => {
     render(<Pricing />);
     const names = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
-    expect(names).toEqual(['Free', 'Pro', 'Dedicated']);
+    expect(names).toEqual(['Free', 'Pro', 'Agency', 'Dedicated']);
   });
 
   it('shows the Free plan price and limits', () => {
@@ -35,11 +35,28 @@ describe('Pricing', () => {
     render(<Pricing />);
     const pro = within(card('Pro'));
     expect(screen.getByTestId('pricing-pro-price')).toHaveTextContent('9 EUR / month');
-    ['5,000 links', '500,000 clicks per month', '10 custom domains', '10 workspaces, 20 members each'].forEach((text) =>
+    ['1,000 links', '100,000 clicks per month', '3 custom domains', '3 workspaces, 10 members each'].forEach((text) =>
       expect(pro.getByText(text)).toBeInTheDocument()
     );
     expect(pro.getByText('Conversion tracking').closest('li')).not.toHaveClass('pricing-item-excluded');
     expect(pro.getByText('MCP server for AI assistants').closest('li')).not.toHaveClass('pricing-item-excluded');
+  });
+
+  it('shows the Agency plan price and limits', () => {
+    render(<Pricing />);
+    const agency = within(card('Agency'));
+    expect(screen.getByTestId('pricing-agency-price')).toHaveTextContent('49 EUR / month');
+    ['10,000 links', '1,000,000 clicks per month', '50 custom domains', '50 workspaces, 50 members each'].forEach((text) =>
+      expect(agency.getByText(text)).toBeInTheDocument()
+    );
+    expect(agency.getByText('Conversion tracking').closest('li')).not.toHaveClass('pricing-item-excluded');
+    expect(agency.getByText('MCP server for AI assistants').closest('li')).not.toHaveClass('pricing-item-excluded');
+  });
+
+  it('sends Agency to the dashboard with an upgrade intent', () => {
+    window.__APP_ENV__ = { REACT_APP_DASHBOARD_URL: 'https://app.example.com/' };
+    render(<Pricing />);
+    expect(within(card('Agency')).getByRole('link', { name: 'Get Agency' })).toHaveAttribute('href', 'https://app.example.com/?upgrade=agency');
   });
 
   it('shows custom pricing for Dedicated', () => {

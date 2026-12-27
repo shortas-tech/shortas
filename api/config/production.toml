@@ -29,3 +29,4 @@ dashboard_base_url = "https://app.shortas.space"
 # success_url = "https://app.shortas.space/settings?checkout={CHECKOUT_ID}"
 # [billing.polar.products]
 # pro = "<production Pro product id>"
+# agency = "<production Agency product id>"
