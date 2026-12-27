@@ -69,7 +69,7 @@ jest.mock('../RouteForm', () => ({
 
 jest.mock('../QRCodeDesigner', () => ({
   __esModule: true,
-  default: () => <div data-testid="qr-designer" />,
+  default: ({ url }: { url: string }) => <div data-testid="qr-designer">{url}</div>,
 }));
 
 jest.mock('../WorldMap', () => ({
@@ -263,6 +263,11 @@ describe('RoutesPage URL views', () => {
   it('opens the QR designer at /routes/:id/qr', async () => {
     renderAt('/routes/r1/qr');
     expect(await screen.findByTestId('qr-designer')).toBeInTheDocument();
+  });
+
+  it('puts the same https address in the QR code as everywhere else', async () => {
+    renderAt('/routes/r1/qr');
+    expect(await screen.findByTestId('qr-designer')).toHaveTextContent(/^https:\/\/sho\.rt\/[^/]+$/);
   });
 
   it('fetches a deep-linked route that is not in the loaded list', async () => {

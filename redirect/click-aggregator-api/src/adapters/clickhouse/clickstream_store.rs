@@ -252,7 +252,7 @@ fn stats_filter(owner_id: Option<&str>, workspace_id: Option<&str>, route_id: Op
     filter
 }
 
-/// Clicks per day, newest first.
+/// Clicks per day, oldest first, as charts draw them.
 ///
 /// In these queries an output alias such as `total_clicks` hides the stored
 /// column of the same name, so a column used again inside another aggregate
@@ -265,14 +265,14 @@ fn daily_sql(owner_id: Option<&str>, workspace_id: Option<&str>, route_id: Optio
             "SELECT date, sum(total_clicks) AS total_clicks, sum(unique_clicks) AS unique_clicks, \
              sum(bot_clicks) AS bot_clicks, sum(clicks_daily.total_clicks) - sum(clicks_daily.bot_clicks) AS human_clicks, \
              uniqCombinedMerge(unique_ips) AS unique_ips \
-             FROM clicks_daily {} GROUP BY date ORDER BY date DESC FORMAT JSONEachRow",
+             FROM clicks_daily {} GROUP BY date ORDER BY date FORMAT JSONEachRow",
             filter.where_clause()
         ),
         filter,
     )
 }
 
-/// Clicks per hour, newest first.
+/// Clicks per hour, oldest first, as charts draw them.
 fn hourly_sql(owner_id: Option<&str>, workspace_id: Option<&str>, route_id: Option<&str>, from_hour: Option<&str>, to_hour: Option<&str>) -> Sql {
     let mut filter = stats_filter(owner_id, workspace_id, route_id);
     filter.period("hour", false, from_hour, to_hour);
@@ -281,7 +281,7 @@ fn hourly_sql(owner_id: Option<&str>, workspace_id: Option<&str>, route_id: Opti
             "SELECT hour, sum(total_clicks) AS total_clicks, sum(unique_clicks) AS unique_clicks, \
              sumIf(clicks_hourly.total_clicks, is_bot = 1) AS bot_clicks, sumIf(clicks_hourly.total_clicks, is_bot = 0) AS human_clicks, \
              uniqCombinedMerge(unique_ips) AS unique_ips \
-             FROM clicks_hourly {} GROUP BY hour ORDER BY hour DESC FORMAT JSONEachRow",
+             FROM clicks_hourly {} GROUP BY hour ORDER BY hour FORMAT JSONEachRow",
             filter.where_clause()
         ),
         filter,
@@ -967,6 +967,14 @@ mod tests {
         }
         let totals = recorded_totals_sql("clicks_variants_daily", Some("variant"), None, w, None, None, None).text;
         assert!(totals.contains("FROM clicks_daily ") && totals.contains("sumIf(total_clicks, variant = '')"), "{totals}");
+    }
+
+    #[test]
+    fn series_run_from_oldest_to_newest() {
+        let daily = daily_sql(None, None, None, None, None).text;
+        assert!(daily.contains("ORDER BY date FORMAT"), "{daily}");
+        let hourly = hourly_sql(None, None, None, None, None).text;
+        assert!(hourly.contains("ORDER BY hour FORMAT"), "{hourly}");
     }
 
     #[test]
