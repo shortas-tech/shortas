@@ -18,7 +18,7 @@ The management API SHALL serve an MCP server over the Streamable HTTP transport 
 - **THEN** the server returns exactly the v1 tools defined in this spec, each with a description and an input schema
 
 ### Requirement: MCP access requires the plan entitlement
-Every tool call SHALL be refused with an upgrade-required tool error naming `mcp` unless the signed-in user's own plan, or a grant to them, has the `mcp` entitlement on. The check SHALL use the caller's entitlements, not those of the workspace the tool acts in, and SHALL happen before the tool reads or changes anything. The error message SHALL say that the plan does not include AI assistant access and that upgrading to Pro enables it.
+Every tool call SHALL be refused with an upgrade-required tool error naming `mcp` unless the signed-in user's own plan, or a grant to them, has the `mcp` entitlement on. The check SHALL use the caller's entitlements, not those of the workspace the tool acts in, and SHALL happen before the tool reads or changes anything. The error message SHALL say that the plan does not include AI assistant access and that upgrading to Pro or Agency enables it.
 
 #### Scenario: Free plan
 - **WHEN** a user on the Free plan calls `create_link`
@@ -26,6 +26,10 @@ Every tool call SHALL be refused with an upgrade-required tool error naming `mcp
 
 #### Scenario: Pro plan
 - **WHEN** a user on the Pro plan calls `search_links`
+- **THEN** the tool runs as specified
+
+#### Scenario: Agency plan
+- **WHEN** a user on the Agency plan calls `search_links`
 - **THEN** the tool runs as specified
 
 #### Scenario: Connecting without the entitlement

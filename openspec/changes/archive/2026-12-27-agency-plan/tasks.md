@@ -40,8 +40,8 @@
 
 ## 7. Check in the Polar sandbox
 
-- [ ] 7.1 With an Agency product in the sandbox, buy Pro with a test card, upgrade to Agency, and check the charge, the single subscription and the new limits.
-- [ ] 7.2 Downgrade to Pro and check that Agency stays until the renewal. Try an upgrade with a card that is declined and check that Pro stays.
+- [x] 7.1 With an Agency product in the sandbox, buy Pro with a test card, upgrade to Agency, and check the charge, the single subscription and the new limits.
+- [x] 7.2 Downgrade to Pro and check that Agency stays until the renewal. Try an upgrade with a card that is declined and check that Pro stays.
 
 ## Workflow follow-up
 
