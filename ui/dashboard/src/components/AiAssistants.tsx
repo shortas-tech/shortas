@@ -11,6 +11,9 @@ import './AiAssistants.css';
 /** The MCP server's address: the API host followed by `/mcp`. */
 export const mcpServerUrl = (): string => `${getProxyApiUrl().replace(/\/+$/, '')}/mcp`;
 
+/** Without this, mcp-remote registers as a client with a secret, which Keycloak refuses. */
+const MCP_REMOTE_OPTIONS = ['--static-oauth-client-metadata', '{"token_endpoint_auth_method":"none"}'];
+
 type ClientId = 'claude' | 'claude-code' | 'cursor' | 'vscode' | 'other';
 
 interface ClientGuide {
@@ -108,7 +111,7 @@ const CLIENTS: ClientGuide[] = [
         </p>
         <Snippet
           label="mcp-remote configuration"
-          code={JSON.stringify({ mcpServers: { shortas: { command: 'npx', args: ['-y', 'mcp-remote', url] } } }, null, 2)}
+          code={JSON.stringify({ mcpServers: { shortas: { command: 'npx', args: ['-y', 'mcp-remote', url, ...MCP_REMOTE_OPTIONS] } } }, null, 2)}
         />
       </>
     ),

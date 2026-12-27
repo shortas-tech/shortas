@@ -67,3 +67,7 @@ dashboard_base_url = "https://app.shortas.space"
 # the host of resource_url.
 [mcp]
 enabled = false
+# What clients ask for when they register and sign in. Without it, some ask for
+# every scope Keycloak has, which it refuses. The scope is created by
+# infra/custom/keycloak/mcp-setup.sh.
+scopes = ["shortas-mcp"]

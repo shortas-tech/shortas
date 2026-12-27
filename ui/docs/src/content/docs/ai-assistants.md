@@ -1,10 +1,6 @@
 ---
 title: AI assistants
 description: Create and analyse your links from Claude, Cursor, VS Code and other assistants.
-# Left out of the build until the hosted service offers it (MCP_ENABLED).
-# To publish: remove `draft`, and add the page to the sidebar and the start page,
-# and set `published` in ui/landing/src/config/links.ts.
-draft: true
 ---
 
 :::note[Pro]
@@ -32,6 +28,8 @@ The assistant works in your personal workspace unless you name another. It usual
 
 It can't delete links, change their short address, or manage domains, workspaces, members or conversions. Use the dashboard for those.
 
+When it changes a link's rules, it replaces all of them. It can fetch a QR code that you saved in the dashboard, but not design one.
+
 ## Disconnect
 
 Remove Shortas in the assistant's settings. To take away its access as well, open your account console from the **AI assistants** page, go to **Applications**, and remove it there.
@@ -43,5 +41,6 @@ Remove Shortas in the assistant's settings. To take away its access as well, ope
 | Your plan doesn't include it | Upgrade to Pro. The plan of a workspace's Owner doesn't cover you. |
 | Your account is not set up yet | Open the dashboard once, then ask again. |
 | The sign-in page doesn't open | Copy the address again. The assistant must support remote servers with sign-in. |
+| You signed in with the wrong account | Disconnect the assistant, sign out of Shortas in your browser, and connect again. |
 | It doesn't find a link | Name the workspace the link is in. |
 | Too many requests | Wait a minute. Assistants and the dashboard share 300 requests a minute. |

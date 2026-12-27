@@ -48,6 +48,15 @@ kc GET "/components?parent=$REALM_ID&type=org.keycloak.services.clientregistrati
       kc DELETE "/components/$id" && echo "mcp: removed anonymous trusted-hosts registration policy"
     done
 
+#    "Max Clients Limit" stays too, but its default of 200 counts every client
+#    in the realm, and each assistant a customer connects adds one.
+MAX_CLIENTS=10000
+kc GET "/components?parent=$REALM_ID&type=org.keycloak.services.clientregistration.policy.ClientRegistrationPolicy" \
+  | jq -c --arg max "$MAX_CLIENTS" '.[] | select(.subType == "anonymous" and .providerId == "max-clients") | .config["max-clients"] = [$max]' \
+  | while read -r policy; do
+      kc PUT "/components/$(echo "$policy" | jq -r .id)" "$policy" && echo "mcp: up to $MAX_CLIENTS clients can register"
+    done
+
 # 2. What a dynamically registered client must look like.
 #    "secure-client-authenticator" lets public clients through, and with nothing
 #    allowed it refuses all confidential ones.

@@ -623,7 +623,7 @@ services:
       APP__JWT__JWKS_URL: http://keycloak:8080/realms/${KEYCLOAK_REALM}/protocol/openid-connect/certs
       # Remote MCP server at https://${API_HOSTNAME}/mcp (Caddy already routes the
       # whole API host here). Sign-in for MCP clients: infra/custom/keycloak/mcp-setup.sh.
-      APP__MCP__ENABLED: ${MCP_ENABLED:-false}
+      APP__MCP__ENABLED: ${MCP_ENABLED:-true}
       APP__MCP__RESOURCE_URL: https://${API_HOSTNAME}/mcp
       APP__CLICK_ROUTER__BASE_URL: http://shortas-click-router-api:5810
       APP__CLICK_AGGREGATOR__BASE_URL: http://shortas-click-aggregator-api:5820

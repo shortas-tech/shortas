@@ -7,6 +7,7 @@ For people who develop or operate Shortas. Read it here on GitHub or in your che
 | Run Shortas on your machine | [Local setup](develop/setup.md) |
 | Understand how it works | [Architecture](develop/architecture.md) |
 | Change, build and test it | [Contributing](develop/contributing.md) |
+| Look up how the API treats plans, blocks and figures | [Management API](develop/management-api.md) |
 | Choose where to run it, and go live | [Deployment](operate/deployment.md) |
 | Give administrators access, and use their panel | [Admin panel](operate/admin-panel.md) |
 | Look up a service's settings on AWS | [AWS settings](operate/aws-settings.md) |
@@ -14,7 +15,7 @@ For people who develop or operate Shortas. Read it here on GitHub or in your che
 
 Steps for one deployment target are next to its files: [Hetzner on one server](../infra/hetzner-budget/README.md), [Hetzner on four servers](../infra/hetzner/README.md) and [AWS](../infra/aws/terraform/README.md).
 
-Customers have [a guide of their own](../ui/docs/README.md). Until it covers them too, these stay here: [API](api/index.md) and [AI assistants](api/mcp.md).
+Customers have [a guide of their own](../ui/docs/README.md).
 
 ## Where text belongs
 
