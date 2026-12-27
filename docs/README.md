@@ -43,3 +43,11 @@ Diagrams are SVG files in [`images/`](images), never drawings made of text chara
 - **Every image** has an opaque light background, so it is readable in GitHub's dark mode, and loads nothing from outside.
 - Leave out ports and limits: they change more often than a drawing does.
 - `click-journey.png` is a picture of [`click-journey.html`](develop/click-journey.html), 1440 pixels wide. Take it again when that page changes.
+
+See [a missing page](develop/does-not-exist.md).
+
+```text
++--------+     +--------+
+| Router | --> | Stream |
++--------+     +--------+
+```
