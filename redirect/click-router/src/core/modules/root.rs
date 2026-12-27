@@ -24,6 +24,16 @@ impl RootModule {
     pub fn new(redirect: Redirect) -> Self {
         Self { redirect }
     }
+
+    /// The start page's address. The domain comes from the visitor's `Host`
+    /// header, so it can hold characters an address may not.
+    fn index_uri(&self, domain: &str) -> Result<Uri> {
+        let encoded_domain = urlencoding::encode(domain).into_owned();
+        Ok(Uri::from_str(&string_format!(
+            self.redirect.index_url.clone(),
+            encoded_domain
+        ))?)
+    }
 }
 
 #[async_trait::async_trait()]
@@ -56,10 +66,8 @@ impl FlowModule for RootModule {
             // request-line URI, so uri().host() is None here for virtually
             // all real traffic - unwrap()'ing it panicked the whole worker
             // thread on every request to "/" with no custom index route set.
-            let root_uri = string_format!(self.redirect.index_url.clone(), domain.to_string());
-
             context.result = Some(FlowRouterResult::Proxied(
-                Uri::from_str(&root_uri).unwrap(),
+                self.index_uri(domain)?,
                 StatusCode::OK,
             ));
 
@@ -88,6 +96,34 @@ mod tests {
         let module = RootModule::new(redirect.clone());
 
         assert_eq!(module.redirect.index_url, "https://example.com");
+    }
+
+    #[test]
+    fn should_build_the_index_address_for_any_domain() {
+        let module = RootModule::new(Redirect {
+            index_url: "http://pages:5801/index?domain={}".to_string(),
+            not_found_url: String::new(),
+            blocked_url: String::new(),
+            qr_images_base_url: None,
+            click_ids_enabled: false,
+        });
+
+        for (domain, expected) in [
+            ("go.example.com", "go.example.com"),
+            ("", ""),
+            ("a b", "a%20b"),
+            ("a\"b", "a%22b"),
+            ("<script>", "%3Cscript%3E"),
+            ("a&domain=b", "a%26domain%3Db"),
+            ("a/../../x#y", "a%2F..%2F..%2Fx%23y"),
+            ("{}", "%7B%7D"),
+            ("é.example", "%C3%A9.example"),
+        ] {
+            let uri = module.index_uri(domain).unwrap();
+            assert_eq!(uri.host(), Some("pages"));
+            assert_eq!(uri.path(), "/index");
+            assert_eq!(uri.query(), Some(format!("domain={expected}").as_str()));
+        }
     }
 
     #[test]

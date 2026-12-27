@@ -31,9 +31,7 @@ use std::{
 static GLOBAL: MiMalloc = MiMalloc;
 
 use axum::{
-    body::Body,
     extract::{ConnectInfo, Request, State},
-    http::Request as HttpRequest,
     response::{IntoResponse, Response},
     routing::get,
     Json, Router,
@@ -44,7 +42,7 @@ use tokio::time::{timeout, Duration};
 
 use click_router::{
     adapters::{
-        axum::{axum_proxy::{Client, hyper_client::HyperClient}, parse_queries, AxumRequest, AxumResponse},
+        axum::{page_client::PageClient, parse_queries, AxumRequest, AxumResponse},
         tls::SniAcceptor,
         RequestType, ResponseType,
     },
@@ -60,15 +58,11 @@ use click_router::{
 use lazy_static::lazy_static;
 
 lazy_static! {
-    /// Shared client used to proxy requests to the `pages` service (not-found,
-    /// blocked, and index pages) and any other `FlowRouterResult::Proxied`
-    /// target. Reused across requests so connections get pooled.
-    static ref PROXY_CLIENT: HyperClient = HyperClient::default();
+    /// Shared client for the `pages` service (not-found, blocked and index
+    /// pages). Reused across requests so connections get pooled.
+    static ref PAGE_CLIENT: PageClient = PageClient::default();
 }
 
-/// Fetches `url` and returns its body/headers as-is; the caller overrides the
-/// status code with the one the flow router decided on (e.g. 404 for a
-/// not-found page served by `pages`, even though `pages` itself answers 200).
 /// How long apps and caches may keep a link preview page, so preview edits
 /// reach crawlers within minutes.
 const HTML_CACHE_CONTROL: &str = "public, max-age=300";
@@ -86,20 +80,6 @@ fn html_response(content: String, status: StatusCode) -> Response {
         content,
     )
         .into_response()
-}
-
-async fn proxy_request(url: &http::Uri) -> anyhow::Result<Response> {
-    let proxied_request = HttpRequest::builder()
-        .method(http::Method::GET)
-        .uri(url.clone())
-        .body(Body::empty())?;
-
-    let response = PROXY_CLIENT
-        .execute(proxied_request, None)
-        .await
-        .map_err(|e| anyhow::anyhow!("proxy request to {} failed: {}", url, e))?;
-
-    Ok(response)
 }
 
 /// Command-line arguments for the Click Router application
@@ -209,8 +189,9 @@ async fn redirect_handler(
                     )
                         .into_response()
                 }
-                FlowRouterResult::Proxied(url, status_code) => match proxy_request(&url).await {
+                FlowRouterResult::Proxied(url, status_code) => match PAGE_CLIENT.get(&url).await {
                     Ok(mut response) => {
+                        // `pages` answers 200, also for the not-found page
                         *response.status_mut() = status_code;
                         response
                     }

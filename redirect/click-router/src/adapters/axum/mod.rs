@@ -9,7 +9,7 @@ use std::net::SocketAddr;
 use crate::core::flow_router::Request;
 use crate::core::flow_router::Response;
 
-pub mod axum_proxy;
+pub mod page_client;
 
 /// Wrapper around Axum request that implements the flow_router Request trait.
 /// Since Axum uses extractors, we need to pre-extract and store all the data needed.
