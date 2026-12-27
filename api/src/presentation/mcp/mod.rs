@@ -193,7 +193,7 @@ pub(crate) mod test_support {
     pub fn sign(claims: serde_json::Value) -> String {
         let mut header = Header::new(Algorithm::HS256);
         header.kid = Some("test".into());
-        encode(&header, &claims, &EncodingKey::from_secret(SECRET)).unwrap()
+        encode(&header, &claims, &EncodingKey::from_secret(SECRET).unwrap()).unwrap()
     }
 }
 

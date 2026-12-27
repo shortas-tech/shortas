@@ -439,7 +439,7 @@ mod tests {
     use wiremock::MockServer;
 
     use crate::presentation::controllers::{routes_controller, user_controller};
-    use crate::presentation::mcp::test_support::{jwt_auth, token, AUDIENCE};
+    use crate::presentation::mcp::test_support::{jwt_auth, sign, token, AUDIENCE, ISSUER};
     use crate::presentation::mcp::test_world::{World, ME};
     use crate::presentation::middleware::AppStateMiddleware;
     use salvo::prelude::*;
@@ -492,6 +492,27 @@ mod tests {
         let (status, body) = send(&service, TestClient::get("http://localhost/api/v1/user/me")).await;
         assert_eq!(status, 200);
         assert_eq!(body["is_blocked"], false);
+    }
+
+    #[tokio::test]
+    async fn keycloak_tokens_that_are_not_ours_are_refused() {
+        let now = chrono::Utc::now().timestamp();
+        let ours = json!({ "sub": ME, "iss": ISSUER, "aud": AUDIENCE, "iat": now, "exp": now + 300 });
+        let auth = jwt_auth();
+        assert!(auth.authenticate(&sign(ours.clone())).await.is_ok());
+
+        for (what, claim, value) in [
+            ("another audience", "aud", json!("account")),
+            ("an unreadable audience", "aud", json!(7)),
+            ("another issuer", "iss", json!("http://localhost:8080/realms/other")),
+            ("an unreadable issuer", "iss", json!({ "x": ISSUER })),
+            ("an expired token", "exp", json!(now - 300)),
+            ("an unreadable expiry", "exp", json!("never")),
+        ] {
+            let mut claims = ours.clone();
+            claims[claim] = value;
+            assert!(auth.authenticate(&sign(claims)).await.is_err(), "{what} was accepted");
+        }
     }
 
     mod cognito {

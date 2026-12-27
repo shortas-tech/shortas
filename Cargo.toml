@@ -52,7 +52,7 @@ aws-sdk-s3 = "1.25.0"
 aws-sdk-sesv2 = "1.25.0"
 
 # HTTP and web framework
-salvo = { version = "0.84.0", features = ["oapi", "jwt-auth", "rate-limiter", "cors", "tower-compat"] }
+salvo = { version = "1.3.0", features = ["oapi", "tower-compat"] }
 http = "1.1.0"
 reqwest = { version = "0.12.0", features = ["json"] }
 
@@ -75,7 +75,7 @@ tracing = "0.1.40"
 tracing-subscriber = { version = "0.3.20", features = ["env-filter"] }
 
 # Security
-jsonwebtoken = "9.3.0"
+jsonwebtoken = { version = "12.0.0", features = ["aws_lc_rs"] }
 sha2 = "0.10.8"
 hmac = "0.12.1"
 hex = "0.4.3"
