@@ -504,9 +504,7 @@ const RoutesPage: React.FC = () => {
           {routeId && !activeRoute ? (
             <LoadingSpinner />
           ) : qrDesignerRoute ? (() => {
-            const domain = qrDesignerRoute.domain?.name ?? '';
-            const link = (qrDesignerRoute.link ?? '').replace(/^\//, '');
-            const qrUrl = domain ? `http://${domain}/${link}` : '';
+            const qrUrl = qrDesignerRoute.domain?.name ? shortUrl(qrDesignerRoute) : '';
             return (
               <div className="rp-form wide">
                 <div className="page-title-section">
