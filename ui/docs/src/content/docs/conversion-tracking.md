@@ -57,6 +57,43 @@ If your visitors must agree first, add `data-consent="required"` to the script e
 | Origin is not allowed | Add your site under **Allowed origins**. |
 | No click ID | The visitor didn't come through a link, or the page they landed on has no script. |
 | Click not found | The click isn't stored yet. The event is checked again for 72 hours. |
+| A second purchase is missing | With **Once per click**, only the first one of a click counts, and the others aren't listed. Choose **Every conversion** for orders. |
 | After the attribution window | The conversion came later than the days you set. |
 | Route is not covered | The conversion covers only chosen routes. Add this one. |
 | The destination breaks with `shortas_cid` | Turn on **Exclude from conversion tracking** in the route's options. |
+
+## Reference
+
+Several conversions can share a page: add the script of each one.
+
+### What an event can contain
+
+| Option | Meaning |
+|---|---|
+| `value` | A number or decimal text with at most 4 decimals. Without it, the step's default value applies. |
+| `currency` | A code such as `EUR`. Without it, the conversion's currency applies. |
+| `externalId` | Your own number, such as an order number. |
+| `eventId` | Marks a repeat of the same event. Created for you when you leave it out. |
+| `test` | `true` shows the event under **Events** without counting it. Works before you activate the conversion. |
+
+From your server, add the `step`, the `clickId` and, if you report later, `occurredAt`: a time such as `2026-12-27T10:15:00Z`, at most 90 days ago.
+
+A refund needs a `refundId` of your own, the `externalId` of the event it belongs to, the `value`, and the same currency. The same `refundId` counts once.
+
+### Answers to your server
+
+| Status | Meaning |
+|---|---|
+| 202 | The event is stored. The answer contains its `eventId`. |
+| 400 | The field named in the answer isn't valid. |
+| 401 | The secret key is missing or wrong. |
+| 403 | The site isn't among the allowed origins. |
+| 408, 413 | The request was too slow, or larger than 16 KB. |
+| 409 | The conversion isn't active. |
+| 429, 503 | Try again after the number of seconds in `Retry-After`. |
+
+When you try again, send the same `eventId`, `externalId` or `refundId`, because the first request may have been stored after all.
+
+### Consent and cookies
+
+Until the visitor agrees, up to 20 events wait in the page. `shortas.consent(false)` deletes the cookies and drops those events. The cookie is called `_shortas_` followed by your public key, and lasts as long as the attribution window.

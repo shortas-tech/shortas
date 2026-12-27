@@ -4,7 +4,7 @@ This runs all of Shortas on one machine with Docker Compose: every service, data
 
 ## You need
 
-- Docker with Compose v2
+- Docker with Compose 5. `docker compose version` shows yours. Compose 2.40 refuses the files, because they define the same network twice.
 - About 10 GB of free memory. The running stack uses about 5 GB, and the first start also builds the images.
 - Python 3, for the sample data
 - A [Google Safe Browsing API key](https://developers.google.com/safe-browsing/v4/get-started), if you want links to be checked. Without one, everything else works.
@@ -21,6 +21,12 @@ docker compose up -d
 ```
 
 Put your Safe Browsing key in `GSB_API_KEY` in `workers/route-verifier/.env`.
+
+Cert Bot registers with the test service of Let's Encrypt, which doesn't accept the example address in its settings. Until you add yours to `workers/cert-bot/.env`, Cert Bot keeps restarting. Everything else works without it:
+
+```bash
+CERTBOT__ACME__ACCOUNT_EMAIL=<your email address>
+```
 
 The first start builds every image from source, so it takes a while. Some containers only prepare something, such as storage buckets, event streams, database tables and notification templates. They stop by themselves: `docker compose ps -a` shows them as `Exited (0)`.
 

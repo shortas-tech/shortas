@@ -301,7 +301,7 @@ curl "$API/api/v1/workspaces/$WORKSPACE/conversions/routes/$ROUTE/summary" \
   -H "Authorization: Bearer $TOKEN"
 ```
 
-Receiving events from sites and servers is described in [Conversion tracking](conversion-tracking.md).
+Receiving events from sites and servers is described in [Conversion tracking](../../ui/docs/src/content/docs/conversion-tracking.md).
 
 AI assistants such as Claude and Cursor can use Shortas through its remote MCP server at `/mcp`; see [Use Shortas from AI assistants](mcp.md).
 

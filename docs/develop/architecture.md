@@ -18,7 +18,7 @@ The picture has an [interactive version](click-journey.html), which highlights h
 **Click Router** is the public entry. For each request it
 
 1. finds the link by domain and path, in a memory cache or else in MongoDB
-2. chooses the destination by the link's conditions: country, device, browser, operating system or language
+2. chooses the destination by the link's conditions: country, language, device, browser, operating system, date or a random share of the visitors
 3. answers with a redirect or a QR code. For a link that is paused, blocked or missing it shows a page from `pages`, a small nginx service.
 4. puts the click on the event stream `hit-stream-main`
 
