@@ -3,8 +3,8 @@ title: Conversion tracking
 description: See which links bring in sign-ups, orders and revenue.
 ---
 
-:::note[Pro]
-Conversion tracking is part of the Pro plan. In a workspace, the plan of its Owner counts.
+:::note[Pro and Agency]
+Conversion tracking is part of the Pro and Agency plans. In a workspace, the plan of its Owner counts.
 :::
 
 A conversion is something you want visitors to do, such as signing up or buying. Your site reports it to Shortas, and Shortas credits the link that brought the visitor.

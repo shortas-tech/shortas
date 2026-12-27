@@ -160,7 +160,7 @@ const AiAssistants: React.FC = () => {
         {loaded && locked && (
           <UpgradeHint
             entitlement="mcp"
-            message="Using Shortas from AI assistants is part of the Pro plan. You can connect, but every request is refused until your own plan includes it."
+            message="Using Shortas from AI assistants is part of the Pro and Agency plans. You can connect, but every request is refused until your own plan includes it."
           />
         )}
 

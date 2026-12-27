@@ -13,6 +13,7 @@ jest.mock('../contexts/WorkspaceContext', () => ({ useWorkspace: () => ({ plan: 
 // The plan card's billing parts have their own tests (components/plans).
 jest.mock('../services/api', () => ({ apiService: { billing: { checkout: jest.fn(), portal: jest.fn() } } }));
 jest.mock('./plans/CheckoutReturn', () => ({ __esModule: true, default: () => null }));
+jest.mock('./plans/PortalReturn', () => ({ __esModule: true, default: () => null }));
 
 describe('SettingsUnified', () => {
   beforeEach(() => {

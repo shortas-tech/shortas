@@ -77,11 +77,11 @@ describe('AiAssistants', () => {
   it('shows an upgrade hint only when the plan lacks MCP', () => {
     mockWorkspaceState = { plan: userPlan(false) };
     const { unmount } = renderPage();
-    expect(screen.getByText(/part of the Pro plan/i)).toBeInTheDocument();
+    expect(screen.getByText(/part of the Pro and Agency plans/i)).toBeInTheDocument();
     unmount();
 
     mockWorkspaceState = { plan: userPlan(true) };
     renderPage();
-    expect(screen.queryByText(/part of the Pro plan/i)).toBeNull();
+    expect(screen.queryByText(/part of the Pro and Agency plans/i)).toBeNull();
   });
 });

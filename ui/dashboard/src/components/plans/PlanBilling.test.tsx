@@ -28,9 +28,9 @@ const sub = (overrides: Partial<SubscriptionSummaryDto> = {}): SubscriptionSumma
   ...overrides,
 });
 
-const billing = (subscription: SubscriptionSummaryDto | null): BillingDto => ({
+const billing = (subscription: SubscriptionSummaryDto | null, purchasable = ['pro']): BillingDto => ({
   enabled: true,
-  purchasable: ['pro'],
+  purchasable,
   subscription,
 });
 
@@ -88,6 +88,49 @@ describe('PlanBilling', () => {
     render(<PlanBilling billing={billing(sub({ status: 'canceled', givesAccess: false }))} planKey="free" />);
     expect(screen.getByRole('button', { name: 'Upgrade to Pro' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Manage billing' })).toBeInTheDocument();
+  });
+
+  describe('with Pro and Agency', () => {
+    const both = ['pro', 'agency'];
+    const upgrades = () => screen.queryAllByRole('button', { name: /^Upgrade/ }).map((b) => b.textContent);
+
+    it('offers a Free user both, the cheapest first, each with a checkout', async () => {
+      checkout.mockResolvedValue('https://polar.test/checkout');
+      render(<PlanBilling billing={billing(null, both)} planKey="free" />);
+      expect(upgrades()).toEqual(['Upgrade to Pro', 'Upgrade to Agency']);
+      fireEvent.click(screen.getByRole('button', { name: 'Upgrade to Agency' }));
+      await waitFor(() => expect(assign).toHaveBeenCalledWith('https://polar.test/checkout'));
+      expect(checkout).toHaveBeenCalledWith('agency');
+    });
+
+    it('sends a Pro subscriber to the portal for Agency, never to a checkout', async () => {
+      portal.mockResolvedValue('https://polar.test/portal');
+      render(<PlanBilling billing={billing(sub(), both)} planKey="pro" />);
+      expect(upgrades()).toEqual(['Upgrade to Agency']);
+      fireEvent.click(screen.getByRole('button', { name: 'Upgrade to Agency' }));
+      await waitFor(() => expect(assign).toHaveBeenCalledWith('https://polar.test/portal'));
+      expect(checkout).not.toHaveBeenCalled();
+    });
+
+    it('offers an Agency subscriber no upgrade, only their billing', () => {
+      render(<PlanBilling billing={billing(sub({ planKey: 'agency' }), both)} planKey="agency" />);
+      expect(upgrades()).toEqual([]);
+      expect(screen.getByRole('button', { name: 'Manage billing' })).toBeInTheDocument();
+    });
+
+    it('offers no upgrade while a payment is past due', () => {
+      render(<PlanBilling billing={billing(sub({ status: 'past_due' }), both)} planKey="pro" />);
+      expect(upgrades()).toEqual([]);
+      expect(screen.getByRole('button', { name: 'Update payment method' })).toBeInTheDocument();
+    });
+
+    it('offers someone an administrator put on Pro a checkout for Agency', async () => {
+      checkout.mockResolvedValue('https://polar.test/checkout');
+      render(<PlanBilling billing={billing(null, both)} planKey="pro" />);
+      expect(upgrades()).toEqual(['Upgrade to Agency']);
+      fireEvent.click(screen.getByRole('button', { name: 'Upgrade to Agency' }));
+      await waitFor(() => expect(checkout).toHaveBeenCalledWith('agency'));
+    });
   });
 
   it('shows the error and reloads the plan when checkout is refused as already subscribed', async () => {

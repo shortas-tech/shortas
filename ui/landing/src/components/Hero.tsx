@@ -97,7 +97,7 @@ const Hero: React.FC = () => {
               </a>
             </div>
             <p className="hero-note">
-              Free to start, no credit card. Conversion tracking is included in Pro.
+              Free to start, no credit card. Conversion tracking is included in Pro and Agency.
             </p>
           </div>
         </div>

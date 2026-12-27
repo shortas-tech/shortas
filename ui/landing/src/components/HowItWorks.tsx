@@ -21,7 +21,7 @@ const STEPS = [
     step: '03',
     title: 'See results',
     description:
-      'Share the link and watch clicks arrive. With Pro, follow them through to conversions and revenue.',
+      'Share the link and watch clicks arrive. With Pro or Agency, follow them through to conversions and revenue.',
     preview: 'clicks · conversions · revenue',
   },
 ];

@@ -1864,4 +1864,122 @@ pub(crate) mod tests {
         assert!(tracked().await.unwrap());
         assert_eq!(conversions.get(ws.id, paused.id).await.unwrap().unwrap().status, ConversionStatus::Paused, "the user's pause is kept");
     }
+
+    // ── The migration that adds Agency and lowers Pro's limits ──
+
+    /// A database of its own with the migrations before the Agency plan.
+    async fn pool_before_agency() -> PgPool {
+        let url = std::env::var("TEST_DATABASE_URL").unwrap();
+        let name = format!("agency_{}", Uuid::new_v4().simple());
+        let server = PgPool::connect(&url).await.unwrap();
+        sqlx::query(&format!("CREATE DATABASE {name}")).execute(&server).await.unwrap();
+        let options = url.parse::<sqlx::postgres::PgConnectOptions>().unwrap().database(&name);
+        let pool = PgPool::connect_with(options).await.unwrap();
+        let mut before = sqlx::migrate!("./migrations");
+        before.migrations = before.migrations.iter().filter(|m| m.version < 20240118000000).cloned().collect();
+        before.run(&pool).await.unwrap();
+        pool
+    }
+
+    async fn add_agency(pool: &PgPool) {
+        sqlx::migrate!("./migrations").run(pool).await.unwrap();
+    }
+
+    async fn plan_values(pool: &PgPool, key: &str) -> serde_json::Value {
+        let plans = PgPlanRepository::new(pool.clone()).list().await.unwrap();
+        let plan = plans.into_iter().find(|p| p.key == key).unwrap();
+        let price = plan.price.map(|p| p.amount_cents);
+        let values: serde_json::Map<_, _> =
+            plan.entitlements.iter().map(|(k, v)| (k.as_str().to_string(), v.to_json())).collect();
+        serde_json::json!({ "price": price, "default": plan.is_default, "values": values })
+    }
+
+    async fn insert_pro_user(pool: &PgPool) -> String {
+        let user = insert_user(pool).await;
+        sqlx::query("UPDATE users SET plan_id = (SELECT id FROM plans WHERE key = 'pro') WHERE id = $1")
+            .bind(&user).execute(pool).await.unwrap();
+        user
+    }
+
+    #[tokio::test]
+    #[ignore = "needs PostgreSQL"]
+    async fn a_new_installation_has_free_pro_and_agency() {
+        let pool = pool_before_agency().await;
+        add_agency(&pool).await;
+        let plan = |price: Option<i64>, default: bool, paid: bool, [routes, clicks, domains, workspaces, members]: [i64; 5]| {
+            serde_json::json!({ "price": price, "default": default, "values": {
+                "conversions": paid, "mcp": paid, "routes": routes, "monthly_clicks": clicks,
+                "custom_domains": domains, "workspaces": workspaces, "workspace_members": members,
+            } })
+        };
+        assert_eq!(plan_values(&pool, "free").await, plan(None, true, false, [50, 10_000, 1, 1, 2]));
+        assert_eq!(plan_values(&pool, "pro").await, plan(Some(900), false, true, [1_000, 100_000, 3, 3, 10]));
+        assert_eq!(plan_values(&pool, "agency").await, plan(Some(4900), false, true, [10_000, 1_000_000, 50, 50, 50]));
+    }
+
+    #[tokio::test]
+    #[ignore = "needs PostgreSQL"]
+    async fn the_update_keeps_an_administrators_values_and_plans() {
+        let pool = pool_before_agency().await;
+        sqlx::query("UPDATE plan_entitlements SET value = '25' WHERE key = 'custom_domains' AND plan_id = (SELECT id FROM plans WHERE key = 'pro')")
+            .execute(&pool).await.unwrap();
+        let repo = PgPlanRepository::new(pool.clone());
+        repo.create(&input("agency", false), &admin()).await.unwrap();
+        let agency = plan_values(&pool, "agency").await;
+
+        add_agency(&pool).await;
+        let pro = plan_values(&pool, "pro").await;
+        assert_eq!((&pro["values"]["custom_domains"], &pro["values"]["routes"]), (&serde_json::json!(25), &serde_json::json!(1000)));
+        assert_eq!(plan_values(&pool, "agency").await, agency, "the administrator's plan is unchanged");
+    }
+
+    #[tokio::test]
+    #[ignore = "needs PostgreSQL"]
+    async fn nothing_is_queued_when_pro_was_customised() {
+        let pool = pool_before_agency().await;
+        sqlx::query("UPDATE plan_entitlements SET value = '7' WHERE key <> 'conversions' AND key <> 'mcp' AND plan_id = (SELECT id FROM plans WHERE key = 'pro')")
+            .execute(&pool).await.unwrap();
+        let user = insert_pro_user(&pool).await;
+        add_agency(&pool).await;
+        assert_eq!(reconciles_queued(&pool, &user).await, 0);
+    }
+
+    #[tokio::test]
+    #[ignore = "needs PostgreSQL"]
+    async fn users_on_pro_get_the_new_limits() {
+        use crate::application::services::{CoverageSignal, EntitlementService, PlanEnforcementService};
+        use crate::domain::traits::MockWorkspaceRepository;
+        use std::sync::Arc;
+
+        let pool = pool_before_agency().await;
+        let (pro, free) = (insert_pro_user(&pool).await, insert_user(&pool).await);
+        let mut newest = Vec::new();
+        for age in 0..1_003 {
+            let id = insert_owned_route(&pool, None, &pro, age, false).await;
+            if age < 3 {
+                newest.push(id);
+            }
+        }
+        add_agency(&pool).await;
+        assert_eq!((reconciles_queued(&pool, &pro).await, reconciles_queued(&pool, &free).await), (1, 0));
+
+        // What the outbox does with the queued message.
+        let payload: String = sqlx::query_scalar(
+            "SELECT payload FROM outbox_messages WHERE message_type = 'ReconcileEntitlements' AND status = 'Pending'",
+        )
+        .fetch_one(&pool).await.unwrap();
+        let expected = OutboxMessage::reconcile_entitlements(&pro);
+        let payload: serde_json::Value = serde_json::from_str(&payload).unwrap();
+        assert_eq!(payload, expected.payload);
+        let repo = Arc::new(PgPlanRepository::new(pool.clone()));
+        let entitlements = Arc::new(EntitlementService::new(repo.clone(), Arc::new(MockWorkspaceRepository::new())));
+        let service = PlanEnforcementService::new(repo, entitlements, CoverageSignal::default());
+        service.reconcile(payload["owner_id"].as_str().unwrap()).await.unwrap();
+
+        let mut suspended: Vec<Uuid> =
+            sqlx::query_scalar("SELECT id FROM routes WHERE suspended_by_plan").fetch_all(&pool).await.unwrap();
+        suspended.sort();
+        newest.sort();
+        assert_eq!(suspended, newest, "only the newest routes above 1,000 are suspended");
+    }
 }

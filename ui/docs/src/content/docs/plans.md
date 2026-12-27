@@ -3,17 +3,18 @@ title: Plans and limits
 description: What each plan includes, and what happens when you reach a limit.
 ---
 
-| | Free | Pro |
-|---|---|---|
-| Price | €0 | €9 per month |
-| Links | 50 | 5,000 |
-| Clicks per month | 10,000 | 500,000 |
-| Own domains | 1 | 10 |
-| Workspaces, besides your personal one | 1 | 10 |
-| Members per workspace, besides you | 2 | 20 |
-| [Conversion tracking](/conversion-tracking/) | No | Yes |
+| | Free | Pro | Agency |
+|---|---|---|---|
+| Price | €0 | €9 per month | €49 per month |
+| Links | 50 | 1,000 | 10,000 |
+| Clicks per month | 10,000 | 100,000 | 1,000,000 |
+| Own domains | 1 | 3 | 50 |
+| Workspaces, besides your personal one | 1 | 3 | 50 |
+| Members per workspace, besides you | 2 | 10 | 50 |
+| [Conversion tracking](/conversion-tracking/) | No | Yes | Yes |
+| [AI assistants](/ai-assistants/) | No | Yes | Yes |
 
-QR codes, previews, routing rules and statistics are part of every plan. If you need more than Pro, contact sales.
+QR codes, previews, routing rules and statistics are part of every plan. If you need more than Agency, contact sales.
 
 **Settings** shows your own plan, its limits and how much of each you use.
 
@@ -35,11 +36,15 @@ QR codes, previews, routing rules and statistics are part of every plan. If you 
 
 ## Change your plan
 
-1. Open **Settings** and choose **Upgrade to Pro**.
+1. Open **Settings** and choose **Upgrade to Pro** or **Upgrade to Agency**.
 2. Pay in the checkout. Payments are handled by Polar, our merchant of record.
 3. You return to the dashboard, and the plan changes within moments.
 
-To cancel, change your payment method or get invoices, choose **Manage billing**. After you cancel, Pro stays until the end of the period you paid for.
+If you already pay for Pro, **Upgrade to Agency** opens your billing page at Polar. Choose the plan there and check the price before you confirm. The upgrade applies at once, and you pay the difference for the rest of the month.
+
+To move from Agency to Pro, choose **Manage billing** and change the plan there. You keep Agency until the next renewal. Until then, Settings still says that Agency renews; your billing page shows the change.
+
+To cancel, change your payment method or get invoices, also choose **Manage billing**. After you cancel, your plan stays until the end of the period you paid for. To change the plan after that, undo the cancellation first.
 
 ## When a plan allows less than you have
 

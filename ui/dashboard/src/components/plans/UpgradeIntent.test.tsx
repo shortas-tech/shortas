@@ -40,7 +40,7 @@ function renderWith(plan: any) {
 }
 
 const planWith = (billing: any, key = 'free') => ({ plan: { key }, billing });
-const enabled = (subscription: any = null) => ({ enabled: true, purchasable: ['pro'], subscription });
+const enabled = (subscription: any = null) => ({ enabled: true, purchasable: ['pro', 'agency'], subscription });
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -64,6 +64,20 @@ describe('UpgradeIntent', () => {
   });
 
   it('shows the plan card instead when already subscribed', async () => {
+    renderWith(planWith(enabled({ status: 'active', givesAccess: true, planKey: 'pro' }), 'pro'));
+    await waitFor(() => expect(path).toBe('/settings#plan'));
+    expect(checkout).not.toHaveBeenCalled();
+  });
+
+  it('starts checkout for Agency', async () => {
+    captureUpgradeIntent('?upgrade=agency');
+    checkout.mockResolvedValue('https://polar.test/checkout');
+    renderWith(planWith(enabled()));
+    await waitFor(() => expect(checkout).toHaveBeenCalledWith('agency'));
+  });
+
+  it('shows a Pro subscriber who wants Agency the plan card, without a checkout', async () => {
+    captureUpgradeIntent('?upgrade=agency');
     renderWith(planWith(enabled({ status: 'active', givesAccess: true, planKey: 'pro' }), 'pro'));
     await waitFor(() => expect(path).toBe('/settings#plan'));
     expect(checkout).not.toHaveBeenCalled();

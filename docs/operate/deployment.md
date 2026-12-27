@@ -44,7 +44,19 @@ If you write your own configuration:
 
 A proxy in front must pass `/mcp` and `/.well-known/oauth-protected-resource` to the API. `mcp.allowed_hosts` in the config file limits the accepted host names; by default it is the host of the address above.
 
-A customer also needs a plan that includes AI assistants. Pro does and Free doesn't; an administrator can change that [per plan or per person](admin-panel.md#plans).
+A customer also needs a plan that includes AI assistants. Pro and Agency do and Free doesn't; an administrator can change that [per plan or per person](admin-panel.md#plans).
+
+## Paid plans
+
+Pro and Agency are sold through [Polar](https://polar.sh), and only once Polar is configured. Without it, administrators set everyone's plan. The variables and the webhook are described in [Billing](../../api/README.md#billing).
+
+Polar's sandbox and production are separate, so do this in each:
+
+1. Create two monthly products in EUR: **Pro** at 9 and **Agency** at 49. Set their visibility to public, or customers can't change to them. Put their IDs in the configuration.
+2. In **Settings → Customer Portal**, keep **Enable subscription plan changes** on. A customer moves between Pro and Agency there.
+3. In **Settings → Subscriptions**, set **Proration** to **Prorate upgrades, schedule downgrades**. An upgrade is then charged at once for the rest of the month, and a downgrade waits for the renewal. The landing page and the customer guide promise this.
+
+What a customer pays is set in Polar. The price in the admin panel is only shown.
 
 ## Before going live
 

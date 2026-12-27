@@ -12,6 +12,15 @@ export function planLabel(key: string): string {
   return key.charAt(0).toUpperCase() + key.slice(1);
 }
 
+/**
+ * The plans to offer as upgrades. `purchasable` starts with the cheapest, so
+ * these are the ones after the user's own; all of them on a plan that cannot
+ * be bought, such as Free.
+ */
+export function upgradesFrom(purchasable: string[], planKey: string): string[] {
+  return purchasable.slice(purchasable.indexOf(planKey) + 1);
+}
+
 function errorMessage(err: any, fallback: string): string {
   return err?.response?.data?.message || fallback;
 }
@@ -52,7 +61,7 @@ const PlanBilling: React.FC<Props> = ({ billing, planKey, onStale }) => {
 
   const sub = billing.subscription;
   const active = sub?.givesAccess ? sub : null;
-  const upgrades = active ? [] : billing.purchasable.filter((key) => key !== planKey);
+  const upgrades = active?.status === 'past_due' ? [] : upgradesFrom(billing.purchasable, active?.planKey ?? planKey);
   const planName = active?.planKey ? planLabel(active.planKey) : null;
   const subscribedTo = planName ?? 'Your subscription';
 
@@ -73,7 +82,9 @@ const PlanBilling: React.FC<Props> = ({ billing, planKey, onStale }) => {
       {error && <div className="alert alert-error" role="alert">{error}</div>}
       <div className="plan-billing-actions">
         {upgrades.map((key) => (
-          <button key={key} type="button" className="btn btn-primary" disabled={busy} onClick={() => checkout(key)}>
+          // A subscriber changes plan in Polar's portal, which shows the price and
+          // asks to confirm. A checkout would start a second subscription.
+          <button key={key} type="button" className="btn btn-primary" disabled={busy} onClick={() => (active ? portal() : checkout(key))}>
             Upgrade to {planLabel(key)}
           </button>
         ))}

@@ -13,8 +13,8 @@ describe('HowItWorks', () => {
     expect(container).not.toHaveTextContent(/deploy|docker|clone|terraform/i);
   });
 
-  it('marks conversions as part of Pro', () => {
+  it('marks conversions as part of the paid plans', () => {
     const { container } = render(<HowItWorks />);
-    expect(container).toHaveTextContent(/with pro, follow them through to conversions/i);
+    expect(container).toHaveTextContent(/with pro or agency, follow them through to conversions/i);
   });
 });

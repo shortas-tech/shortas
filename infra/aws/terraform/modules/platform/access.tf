@@ -106,7 +106,7 @@ locals {
     "safe-browsing" = { used_by = ["safe-browsing"], names = ["GSB_API_KEY"] }
     "polar" = {
       used_by = var.billing_enabled ? ["api", "billing-sync"] : []
-      names   = ["APP__BILLING__POLAR__ACCESS_TOKEN", "APP__BILLING__POLAR__WEBHOOK_SECRET", "APP__BILLING__POLAR__PRODUCTS__PRO"]
+      names   = ["APP__BILLING__POLAR__ACCESS_TOKEN", "APP__BILLING__POLAR__WEBHOOK_SECRET", "APP__BILLING__POLAR__PRODUCTS__PRO", "APP__BILLING__POLAR__PRODUCTS__AGENCY"]
     }
   }
 

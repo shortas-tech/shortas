@@ -44,9 +44,9 @@ describe('AiAssistants', () => {
     expect(screen.queryByRole('link', { name: /read the guide/i })).toBeNull();
   });
 
-  it('is marked as part of Pro, with the conversation marked as an example', () => {
+  it('is marked as part of the paid plans, with the conversation marked as an example', () => {
     render(<AiAssistants />);
-    expect(screen.getByText(/included in the pro plan/i)).toBeInTheDocument();
+    expect(screen.getByText(/included in pro and agency/i)).toBeInTheDocument();
     const chat = screen.getByRole('figure');
     expect(chat).toHaveTextContent('Example');
     expect(chat).toHaveTextContent('go.yourbrand.com/app');

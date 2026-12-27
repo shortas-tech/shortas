@@ -78,3 +78,4 @@ resource_url = "http://localhost:8090/mcp"
 # success_url = "http://localhost:3000/settings?checkout={CHECKOUT_ID}"
 # [billing.polar.products]
 # pro = "<sandbox Pro product id>"
+# agency = "<sandbox Agency product id>"

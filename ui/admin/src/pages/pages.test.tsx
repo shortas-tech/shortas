@@ -211,7 +211,7 @@ describe('Users', () => {
   it('changes the plan once the values it changes are confirmed', async () => {
     renderAt('/users/u1');
     const dialog = await pickPro();
-    expect(within(dialog).getByText('routes').closest('tr')).toHaveTextContent('routes505,000');
+    expect(within(dialog).getByText('routes').closest('tr')).toHaveTextContent('routes501,000');
     expect(within(dialog).getByText('mcp').closest('tr')).toHaveTextContent('mcpoffon');
     expect(within(dialog).queryByText('workspaces')).not.toBeInTheDocument();
     expect(within(dialog).queryByText(/billing/)).not.toBeInTheDocument();

@@ -52,7 +52,7 @@ pub enum SyncOutcome {
 #[serde(rename_all = "camelCase")]
 pub struct BillingSummary {
     pub enabled: bool,
-    /// Plan keys a checkout can be started for.
+    /// Plan keys a checkout can be started for, the cheapest plan first.
     pub purchasable: Vec<String>,
     pub subscription: Option<SubscriptionSummary>,
 }
@@ -80,6 +80,8 @@ pub struct BillingService {
     plans: Arc<dyn PlanRepository>,
     /// Plan key -> product id, only for keys that name an existing plan.
     products: BTreeMap<String, String>,
+    /// The keys of `products`, the cheapest plan first.
+    purchasable: Vec<String>,
     webhook_secret: String,
     /// Users synced on request recently; `?sync=1` is ignored for them.
     recent_syncs: Cache<String, ()>,
@@ -97,22 +99,26 @@ impl BillingService {
         plans: Arc<dyn PlanRepository>,
         products: BTreeMap<String, String>,
     ) -> Result<Self> {
-        let known: Vec<String> = plans.list().await?.into_iter().map(|p| p.key).collect();
-        let products = products
+        let mut known = plans.list().await?;
+        let products: BTreeMap<String, String> = products
             .into_iter()
             .filter(|(key, _)| {
-                let ok = known.contains(key);
+                let ok = known.iter().any(|p| &p.key == key);
                 if !ok {
                     error!(plan_key = %key, "billing.polar.products names a plan that does not exist; it cannot be bought");
                 }
                 ok
             })
             .collect();
+        // Plans without a price come last.
+        known.sort_by_key(|p| p.price.as_ref().map_or(i64::MAX, |price| price.amount_cents));
+        let purchasable = known.into_iter().map(|p| p.key).filter(|key| products.contains_key(key)).collect();
         Ok(Self {
             provider,
             subscriptions,
             plans,
             products,
+            purchasable,
             webhook_secret: String::new(),
             recent_syncs: Cache::builder().time_to_live(SYNC_ON_REQUEST_INTERVAL).max_capacity(100_000).build(),
         })
@@ -146,9 +152,10 @@ impl BillingService {
         }
     }
 
-    /// Plan keys a checkout can be started for.
+    /// Plan keys a checkout can be started for, the cheapest plan first. The
+    /// dashboard offers those after the user's own as upgrades.
     pub fn purchasable(&self) -> Vec<String> {
-        self.products.keys().cloned().collect()
+        self.purchasable.clone()
     }
 
     /// Whether the plan is linked to a product, so that it can be bought.
@@ -317,7 +324,7 @@ mod tests {
 
     // ── BillingService ──────────────────────────────────────────────
 
-    use crate::domain::entities::Plan;
+    use crate::domain::entities::{BillingInterval, Plan, PlanPrice};
     use crate::domain::traits::{MockBillingProvider, MockPlanRepository, MockSubscriptionRepository};
     use mockall::predicate::eq;
     use std::sync::Mutex;
@@ -636,5 +643,52 @@ mod tests {
         incomplete.started_at = None;
         let subs = [sub("a", "canceled", 1), incomplete];
         assert_eq!(current_subscription(&subs).unwrap().id, "inc");
+    }
+
+    // ── two paid plans ──
+
+    const AGENCY: Uuid = Uuid::from_u128(3);
+
+    async fn service_with_agency(provider: MockBillingProvider, repo: MockSubscriptionRepository) -> BillingService {
+        let priced = |id, key, cents| Plan {
+            price: Some(PlanPrice { amount_cents: cents, currency: "EUR".into(), interval: BillingInterval::Month }),
+            ..plan(id, key, false)
+        };
+        let mut plans = MockPlanRepository::new();
+        plans
+            .expect_list()
+            .returning(move || Ok(vec![priced(AGENCY, "agency", 4900), plan(FREE, "free", true), priced(PRO, "pro", 900)]));
+        let mut products = products();
+        products.insert("agency".into(), "prod_agency".into());
+        BillingService::new(Arc::new(provider), Arc::new(repo), Arc::new(plans), products).await.unwrap()
+    }
+
+    #[tokio::test]
+    async fn purchasable_plans_start_with_the_cheapest() {
+        let svc = service_with_agency(MockBillingProvider::new(), MockSubscriptionRepository::new()).await;
+        assert_eq!(svc.purchasable(), vec!["pro".to_string(), "agency".to_string()]);
+        let svc = service(MockBillingProvider::new(), MockSubscriptionRepository::new()).await;
+        assert_eq!(svc.purchasable(), vec!["pro".to_string()], "Agency is not linked");
+    }
+
+    #[tokio::test]
+    async fn a_changed_product_moves_the_subscriber() {
+        let mut changed = pro("active");
+        changed.product_id = "prod_agency".into();
+        let saved = Arc::new(Mutex::new(Vec::new()));
+        let svc = service_with_agency(provider_with(vec![changed]), recording_repo(saved.clone(), Some(stored("active")))).await;
+        svc.sync_user("user-1").await.unwrap();
+        let saved = saved.lock().unwrap().clone();
+        assert_eq!((saved[0].1, saved[0].0.subscription_id.as_str()), (Some(AGENCY), "s1"), "same subscription, new plan");
+    }
+
+    #[tokio::test]
+    async fn a_pro_subscriber_gets_no_second_checkout_for_agency() {
+        let mut provider = MockBillingProvider::new();
+        provider.expect_create_checkout().never();
+        let mut repo = MockSubscriptionRepository::new();
+        repo.expect_get().returning(|_| Ok(Some(stored("active"))));
+        let svc = service_with_agency(provider, repo).await;
+        assert_eq!(svc.start_checkout("user-1", None, "agency").await.unwrap_err().code, ErrorCode::Conflict);
     }
 }

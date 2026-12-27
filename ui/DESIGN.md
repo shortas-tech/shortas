@@ -43,7 +43,7 @@ both together.
 | Primary (cobalt) | `#2563eb`, dark `#1d4ed8` |
 | Brand amber | `#f59e0b`; for amber text on white use `#b45309` |
 
-On landing, emerald `#059669` means revenue and indigo `#4f46e5` marks Pro.
+On landing, emerald `#059669` means revenue and indigo `#4f46e5` marks the paid plans.
 Emerald `#059669` (`--color-emerald`) is only 3.8:1 on white: use it for bars,
 and `#047857` (`--color-emerald-text`) for text. Muted text drops below 4.5:1 on tinted
 backgrounds: use `#475569` there.
@@ -78,7 +78,7 @@ wordmark "shortas" ending in an amber dot. Copy the geometry from
 - No invented customers, logos, testimonials, usage figures, uptime or
   compliance claims. Figures in illustrations carry a visible "Example" label.
 - Features that Free lacks, such as conversion tracking and AI assistants, are
-  marked as part of Pro.
+  marked as part of Pro and Agency.
 
 Layout: content is at most 1180px wide, sections have 104px vertical padding
 (36px on phones).

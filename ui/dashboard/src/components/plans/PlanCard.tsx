@@ -5,6 +5,7 @@ import { EntitlementKey, entitlementLabel, formatLimit, formatResetDate } from '
 import LedgerSection from '../LedgerSection';
 import PlanBilling from './PlanBilling';
 import CheckoutReturn from './CheckoutReturn';
+import PortalReturn from './PortalReturn';
 import '../Settings.css';
 
 const ROWS: { key: EntitlementKey; note?: string }[] = [
@@ -42,6 +43,7 @@ const PlanCard: React.FC = () => {
       summary={plan ? <><strong>{plan.plan.name}</strong> plan · {formatPrice(plan.plan.price)}</> : 'What your plan includes'}
     >
         <CheckoutReturn onConfirmed={refreshEntitlements} />
+        <PortalReturn onSynced={refreshEntitlements} />
         {!plan ? (
           <p className="text-sm text-muted">Your plan could not be loaded.</p>
         ) : (
