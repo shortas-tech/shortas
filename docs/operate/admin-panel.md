@@ -33,7 +33,7 @@ You can also do it in Keycloak's admin console: **Users**, the person, **Role ma
 
 **To take access away,** remove the role in the same place. Removing the address from `ADMIN_EMAILS` isn't enough. It takes effect within 5 minutes.
 
-Locally, `testuser` is an administrator already.
+Locally, `testuser` is an administrator already. To add someone else, change `ADMIN_EMAILS` in `infra/custom/docker-compose.yml` and use the service name `keycloak-smtp-setup` in the commands above.
 
 ### AWS
 

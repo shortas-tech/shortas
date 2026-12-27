@@ -181,6 +181,9 @@ services:
       - APP_RUN_MODE=production
       - APP_METRICS_ADDR=0.0.0.0:9092
       - APP_ENABLE_METRICS=true
+      # Conversion tracking, which is off by default
+      - APP__CONVERSIONS__ENABLED=true
+      - APP__REDIRECT__CLICK_IDS_ENABLED=true
     depends_on:
       mongo:
         condition: service_started
