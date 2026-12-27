@@ -1,9 +1,10 @@
 use anyhow::Result;
 use async_trait::async_trait;
 use hickory_resolver::{
-    config::{ResolverConfig, ResolverOpts},
-    error::{ResolveError, ResolveErrorKind},
-    TokioAsyncResolver,
+    config::{ResolverConfig, GOOGLE},
+    net::{runtime::TokioRuntimeProvider, DnsError, NetError},
+    proto::rr::RData,
+    TokioResolver,
 };
 use std::net::{Ipv4Addr, Ipv6Addr};
 use std::sync::Arc;
@@ -31,60 +32,72 @@ pub trait DnsLookup: Send + Sync {
     async fn ipv6(&self, name: &str) -> Result<Vec<Ipv6Addr>, LookupError>;
 }
 
-/// [`DnsLookup`] backed by the system's resolver configuration.
+/// [`DnsLookup`] backed by Google's public DNS servers.
 pub struct HickoryLookup {
-    resolver: TokioAsyncResolver,
+    resolver: TokioResolver,
 }
 
 impl HickoryLookup {
-    pub fn new() -> Self {
-        let mut opts = ResolverOpts::default();
+    pub fn new() -> Result<Self> {
+        let mut builder = TokioResolver::builder_with_config(
+            ResolverConfig::udp_and_tcp(&GOOGLE),
+            TokioRuntimeProvider::default(),
+        );
+        let opts = builder.options_mut();
         opts.timeout = Duration::from_secs(5);
         opts.attempts = 2;
-        Self {
-            resolver: TokioAsyncResolver::tokio(ResolverConfig::default(), opts),
-        }
+        Ok(Self {
+            resolver: builder.build()?,
+        })
     }
 }
 
-impl Default for HickoryLookup {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-fn lookup_error(e: ResolveError) -> LookupError {
-    match e.kind() {
-        ResolveErrorKind::NoRecordsFound { .. } => LookupError::NoRecords,
-        ResolveErrorKind::Timeout => LookupError::Timeout,
+fn lookup_error(e: NetError) -> LookupError {
+    match e {
+        // A refusal or failure answered by the domain's servers counts as no records.
+        NetError::Dns(DnsError::NoRecordsFound(_) | DnsError::ResponseCode(_)) => LookupError::NoRecords,
+        NetError::Timeout => LookupError::Timeout,
         _ => LookupError::Other(e.to_string()),
     }
 }
 
+// The answers may also hold the CNAME records that led to the ones asked for.
 #[async_trait]
 impl DnsLookup for HickoryLookup {
     async fn txt(&self, name: &str) -> Result<Vec<String>, LookupError> {
         let response = self.resolver.txt_lookup(name).await.map_err(lookup_error)?;
         Ok(response
+            .answers()
             .iter()
-            .map(|record| {
-                record
-                    .txt_data()
-                    .iter()
-                    .map(|bytes| String::from_utf8_lossy(bytes).to_string())
-                    .collect()
+            .filter_map(|record| match &record.data {
+                RData::TXT(txt) => Some(txt.txt_data.iter().map(|bytes| String::from_utf8_lossy(bytes)).collect()),
+                _ => None,
             })
             .collect())
     }
 
     async fn ipv4(&self, name: &str) -> Result<Vec<Ipv4Addr>, LookupError> {
         let response = self.resolver.ipv4_lookup(name).await.map_err(lookup_error)?;
-        Ok(response.iter().map(|a| a.0).collect())
+        Ok(response
+            .answers()
+            .iter()
+            .filter_map(|record| match &record.data {
+                RData::A(a) => Some(a.0),
+                _ => None,
+            })
+            .collect())
     }
 
     async fn ipv6(&self, name: &str) -> Result<Vec<Ipv6Addr>, LookupError> {
         let response = self.resolver.ipv6_lookup(name).await.map_err(lookup_error)?;
-        Ok(response.iter().map(|aaaa| aaaa.0).collect())
+        Ok(response
+            .answers()
+            .iter()
+            .filter_map(|record| match &record.data {
+                RData::AAAA(aaaa) => Some(aaaa.0),
+                _ => None,
+            })
+            .collect())
     }
 }
 
@@ -113,7 +126,7 @@ impl VerificationResult {
 
 impl DnsVerifier {
     pub fn new(settings: &DnsSettings) -> Result<Self> {
-        Ok(Self::with_lookup(settings, Arc::new(HickoryLookup::new())))
+        Ok(Self::with_lookup(settings, Arc::new(HickoryLookup::new()?)))
     }
 
     /// Verifier using `lookup` for DNS queries.

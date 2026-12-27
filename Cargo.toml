@@ -48,8 +48,9 @@ dotenv = "0.15.0"
 
 # AWS SDK
 aws-config = "1.3.0"
-aws-sdk-s3 = "1.25.0"
-aws-sdk-sesv2 = "1.25.0"
+# Without the default "rustls" feature, which adds a second, outdated TLS stack.
+aws-sdk-s3 = { version = "1.25.0", default-features = false, features = ["sigv4a", "http-1x", "default-https-client", "rt-tokio"] }
+aws-sdk-sesv2 = { version = "1.25.0", default-features = false, features = ["default-https-client", "rt-tokio"] }
 
 # HTTP and web framework
 salvo = { version = "1.3.0", features = ["oapi", "tower-compat"] }
@@ -97,10 +98,10 @@ handlebars = "6.3"
 moka = { version = "0.12.7", features = ["future"] }
 
 # Workers (moved from the redirect workspace)
-aws-sdk-dynamodb = "1.25.0"
+aws-sdk-dynamodb = { version = "1.25.0", default-features = false, features = ["default-https-client", "rt-tokio"] }
 dyn-clone = "1.0.17"
 env_logger = "0.11.3"
-hickory-resolver = "0.24"
+hickory-resolver = "0.26.3"
 instant-acme = { version = "0.8.5", default-features = false, features = ["ring", "hyper-rustls"] }
 mongodb = "3.3.0"
 rcgen = "0.13"
