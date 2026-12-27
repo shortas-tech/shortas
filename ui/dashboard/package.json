@@ -54,5 +54,15 @@
     "@types/jest": "^27.5.2",
     "@types/react-simple-maps": "^3.0.6",
     "axios-mock-adapter": "^2.1.0"
+  },
+  "overrides": {
+    "websocket-driver": "^0.8.3",
+    "d3-color": "^3.1.1"
+  },
+  "jest": {
+    "transformIgnorePatterns": [
+      "/node_modules/(?!(d3-color)/)",
+      "\\.module\\.(css|sass|scss)$"
+    ]
   }
 }
