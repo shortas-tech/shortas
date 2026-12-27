@@ -236,7 +236,11 @@ impl JwtAuth {
         let mut validation = Validation::new(header.alg);
         validation.set_issuer(&[&self.settings.issuer]);
         match self.settings.provider {
-            IdentityProvider::Keycloak => validation.set_audience(&[&self.settings.audience]),
+            IdentityProvider::Keycloak => {
+                validation.set_audience(&[&self.settings.audience]);
+                // The audience is only compared if present, unless required here.
+                validation.set_required_spec_claims(&["exp", "iss", "aud"]);
+            }
             IdentityProvider::Cognito => validation.validate_aud = false,
         }
         let claims = decode::<JwtClaims>(token, &decoding_key, &validation)?.claims;
@@ -500,6 +504,12 @@ mod tests {
         let ours = json!({ "sub": ME, "iss": ISSUER, "aud": AUDIENCE, "iat": now, "exp": now + 300 });
         let auth = jwt_auth();
         assert!(auth.authenticate(&sign(ours.clone())).await.is_ok());
+
+        for claim in ["aud", "iss", "exp"] {
+            let mut claims = ours.clone();
+            claims.as_object_mut().unwrap().remove(claim);
+            assert!(auth.authenticate(&sign(claims)).await.is_err(), "a token without {claim} was accepted");
+        }
 
         for (what, claim, value) in [
             ("another audience", "aud", json!("account")),
