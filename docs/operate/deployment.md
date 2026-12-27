@@ -52,7 +52,7 @@ Pro and Agency are sold through [Polar](https://polar.sh), and only once Polar i
 
 Polar's sandbox and production are separate, so do this in each:
 
-1. Create two monthly products in EUR: **Pro** at 9 and **Agency** at 49. Set their visibility to public, or customers can't change to them. Put their IDs in the configuration.
+1. Create two monthly products in EUR: **Pro** at 9 and **Agency** at 49. Set their visibility to public, or customers can't change to them. Leave the free trial off: Shortas doesn't mention one, and Polar may start a trial without asking for a card. Put their IDs in the configuration.
 2. In **Settings → Customer Portal**, keep **Enable subscription plan changes** on. A customer moves between Pro and Agency there.
 3. In **Settings → Subscriptions**, set **Proration** to **Prorate upgrades, schedule downgrades**. An upgrade is then charged at once for the rest of the month, and a downgrade waits for the renewal. The landing page and the customer guide promise this.
 

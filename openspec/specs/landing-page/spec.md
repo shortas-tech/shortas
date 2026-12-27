@@ -36,11 +36,15 @@ The landing page SHALL have a conversion tracking section reachable at `#convers
 - **THEN** they learn that it needs a script on their website or requests from their server
 
 ### Requirement: Agencies section
-The landing page SHALL have a section for agencies reachable at `#agencies`. It SHALL explain that each client can have a separate workspace, that links can use the client's own domain, and that teammates and clients can be invited with roles.
+The landing page SHALL have a section for agencies reachable at `#agencies`. It SHALL explain that each client can have a separate workspace, that links can use the client's own domain, and that teammates and clients can be invited with roles. It SHALL say how many workspaces and domains the Agency plan includes and lead to pricing.
 
 #### Scenario: Separate clients
 - **WHEN** an agency reads the section
 - **THEN** they learn that each client's links and analytics can be kept in a separate workspace
+
+#### Scenario: Plan for agencies
+- **WHEN** an agency reads the section
+- **THEN** they learn that the Agency plan includes 50 workspaces and 50 custom domains, and can go to pricing
 
 ### Requirement: Features section
 The features section SHALL cover conditional routing, custom domains with automatic certificates, the QR code designer, click analytics and link checks. Each feature SHALL be described by what the customer can do with it.
@@ -68,19 +72,23 @@ The "How it works" section SHALL describe starting with hosted Shortas in three 
 - **THEN** they see the three steps in order, and none involves deploying software
 
 ### Requirement: FAQ
-The landing page SHALL have an FAQ reachable at `#faq`. It SHALL answer what happens when a subscription is cancelled, what happens above the monthly click limit and the other limits, whose plan applies in a shared workspace, and how payment works.
+The landing page SHALL have an FAQ reachable at `#faq`. It SHALL answer what happens when a subscription is cancelled, how to change between paid plans, what happens above the monthly click limit and the other limits, whose plan applies in a shared workspace, and how payment works.
 
 #### Scenario: Over the click limit
 - **WHEN** a visitor reads what happens above the monthly click limit
 - **THEN** they learn that links keep redirecting and clicks keep being recorded, and that analytics are paused until the next month or an upgrade
 
 #### Scenario: Cancelling
-- **WHEN** a visitor reads what happens when they cancel Pro
-- **THEN** they learn that Pro lasts until the paid period ends, and that links, domains and workspaces above the Free limits are then suspended, not deleted
+- **WHEN** a visitor reads what happens when they cancel a paid plan
+- **THEN** they learn that the plan lasts until the paid period ends, and that links, domains and workspaces above the Free limits are then suspended, not deleted
+
+#### Scenario: Changing plan
+- **WHEN** a visitor reads how to change between Pro and Agency
+- **THEN** they learn that an upgrade applies at once and is charged for the rest of the month, and that a downgrade applies at the next renewal
 
 #### Scenario: Shared workspace
 - **WHEN** a visitor reads whether invited people need to pay
-- **THEN** they learn that the workspace owner's plan applies, except for AI assistants, which need Pro for each person who connects one
+- **THEN** they learn that the workspace owner's plan applies, except for AI assistants, which need a paid plan for each person who connects one
 
 #### Scenario: Keyboard use
 - **WHEN** a visitor moves through the FAQ with the keyboard only
@@ -131,11 +139,11 @@ The landing page SHALL only claim what the hosted service does today. It SHALL N
 - **THEN** they see that destinations are checked for known threats, without a provider's name
 
 ### Requirement: Pro features are marked outside pricing
-Wherever the landing page promotes a feature that Free does not include, it SHALL say that the feature is part of Pro.
+Wherever the landing page promotes a feature that Free does not include, it SHALL say that the feature is part of Pro and Agency.
 
 #### Scenario: Hero promises sales figures
 - **WHEN** a visitor reads the hero's promise about sales
-- **THEN** the hero says that conversion tracking is included in Pro
+- **THEN** the hero says that conversion tracking is included in Pro and Agency
 
 ### Requirement: Search and sharing metadata
 The page's title, description and social preview SHALL describe Shortas for marketing teams. Its canonical and social addresses SHALL be `https://shortas.com/`, and the social preview SHALL include an image that loads from an absolute address.
