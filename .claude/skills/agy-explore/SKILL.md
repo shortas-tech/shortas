@@ -16,7 +16,7 @@ Nothing in the repository changes.
 
 Read `ui/DESIGN.md`, the page's source and its specs in `openspec/specs/`.
 Screenshot the current page as a baseline and look at it. For landing, build
-into the scratchpad with `BUILD_PATH=<scratchpad>/... npm run build` and serve
+into the scratchpad with `npm run build -- --outDir <scratchpad>/...` and serve
 that folder. Name its two or three real weaknesses: they drive the brief.
 
 ## 2. Prepare one folder per direction
