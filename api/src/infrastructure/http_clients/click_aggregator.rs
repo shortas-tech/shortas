@@ -727,14 +727,14 @@ impl ClickAggregatorClient {
     /// clicks in the period are absent.
     pub async fn get_top_routes(
         &self,
-        workspace_id: &str,
+        workspace_id: Option<&str>,
         route_ids: Option<&[Uuid]>,
         from_date: Option<NaiveDate>,
         to_date: Option<NaiveDate>,
         limit: Option<u32>,
     ) -> anyhow::Result<Vec<TopRoute>> {
         let performance = self
-            .get_route_performance(None, Some(workspace_id), route_ids, from_date, to_date, limit)
+            .get_route_performance(None, workspace_id, route_ids, from_date, to_date, limit)
             .await?;
 
         Ok(performance
@@ -985,7 +985,7 @@ mod tests {
 
         let client = test_client(server.uri());
         let top_routes = client
-            .get_top_routes("ws-1", None, None, None, None)
+            .get_top_routes(Some("ws-1"), None, None, None, None)
             .await
             .unwrap();
 
@@ -1010,7 +1010,7 @@ mod tests {
 
         let client = test_client(server.uri());
         let top_routes = client
-            .get_top_routes("ws-1", Some(&[a, b]), None, None, None)
+            .get_top_routes(Some("ws-1"), Some(&[a, b]), None, None, None)
             .await
             .unwrap();
         assert!(top_routes.is_empty());

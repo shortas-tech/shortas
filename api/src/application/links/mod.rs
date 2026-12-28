@@ -259,7 +259,7 @@ impl Links {
             path,
             Some(destination),
             RouteProperties {
-                workspace_id: Some(workspace.to_string()),
+                workspace_id: workspace,
                 domain_id: Some(domain.id.to_string()),
                 tags: draft.tags.map(clean_tags),
                 ..Default::default()
@@ -276,7 +276,7 @@ impl Links {
         if let Some(policy) = policy {
             route.policy = policy;
         }
-        Ok((self.routes.create(route, user_id).await?, domain.name))
+        Ok((self.routes.create(workspace, route, user_id).await?, domain.name))
     }
 
     /// Creates all of the links, or none and says which entries are at fault.
@@ -355,7 +355,7 @@ impl Links {
 
         let names: HashMap<Uuid, String> = entries.iter().map(|(_, (_, d))| (d.id, d.name.clone())).collect();
         let routes: Vec<Route> = entries.into_iter().map(|(_, (route, _))| route).collect();
-        let created = self.routes.bulk_create(routes, user_id).await?;
+        let created = self.routes.bulk_create(workspace, routes, user_id).await?;
         Ok(created
             .into_iter()
             .map(|r| {
@@ -378,7 +378,7 @@ impl Links {
         if let Some(policy) = change.policy {
             updated.policy = policy;
         }
-        self.routes.update(existing.id, updated, user_id).await
+        self.routes.update(existing.properties.workspace_id, existing.id, updated, user_id).await
     }
 
     /// The workspace's most clicked links, or only `link` of them.

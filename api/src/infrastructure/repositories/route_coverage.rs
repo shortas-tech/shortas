@@ -12,7 +12,7 @@ use crate::domain::entities::Result;
 
 const COVERED: &str = "(NOT p.conversion_opt_out AND EXISTS ( \
      SELECT 1 FROM conversions c \
-     WHERE c.workspace_id::text = LOWER(p.workspace_id) \
+     WHERE c.workspace_id = p.workspace_id \
        AND c.status IN ('Activating', 'Active') \
        AND NOT c.suspended_by_plan \
        AND (c.all_routes OR EXISTS ( \
@@ -22,12 +22,12 @@ const COVERED: &str = "(NOT p.conversion_opt_out AND EXISTS ( \
 async fn lock(
     tx: &mut Transaction<'_, Postgres>,
     function: &'static str,
-    workspace_id: &str,
+    workspace_id: Uuid,
 ) -> Result<()> {
     sqlx::query(AssertSqlSafe(format!(
-        "SELECT {function}(hashtextextended('conversion-coverage:' || LOWER($1), 0))"
+        "SELECT {function}(hashtextextended('conversion-coverage:' || $1, 0))"
     )))
-    .bind(workspace_id)
+    .bind(workspace_id.to_string())
     .execute(&mut **tx)
     .await
     .map_err(db_err)?;
@@ -36,19 +36,16 @@ async fn lock(
 
 pub(super) async fn lock_for_route(
     tx: &mut Transaction<'_, Postgres>,
-    workspace_id: Option<&str>,
+    workspace_id: Uuid,
 ) -> Result<()> {
-    match workspace_id {
-        Some(id) => lock(tx, "pg_advisory_xact_lock_shared", id).await,
-        None => Ok(()),
-    }
+    lock(tx, "pg_advisory_xact_lock_shared", workspace_id).await
 }
 
 pub(super) async fn lock_for_conversions(
     tx: &mut Transaction<'_, Postgres>,
     workspace_id: Uuid,
 ) -> Result<()> {
-    lock(tx, "pg_advisory_xact_lock", &workspace_id.to_string()).await
+    lock(tx, "pg_advisory_xact_lock", workspace_id).await
 }
 
 pub(super) async fn refresh_route(
@@ -71,9 +68,9 @@ pub(super) async fn refresh_workspace(
 ) -> Result<()> {
     sqlx::query(AssertSqlSafe(format!(
         "UPDATE route_properties p SET track_conversions = {COVERED} \
-         WHERE LOWER(p.workspace_id) = $1 AND p.track_conversions <> {COVERED}"
+         WHERE p.workspace_id = $1 AND p.track_conversions <> {COVERED}"
     )))
-    .bind(workspace_id.to_string())
+    .bind(workspace_id)
     .execute(&mut **tx)
     .await
     .map_err(db_err)?;

@@ -15,7 +15,7 @@ vi.mock('../../services/api', () => ({
       create: vi.fn(),
       update: vi.fn(),
       delete: vi.fn(),
-      search: vi.fn(),
+      move: vi.fn(),
     },
     domains: {
       list: vi.fn(),
@@ -33,7 +33,6 @@ vi.mock('../../services/api', () => ({
       getGeographicStats: vi.fn(),
       getDeviceStats: vi.fn(),
       getBrowserStats: vi.fn(),
-      getTrafficTypeStats: vi.fn(),
       getSummaryStats: vi.fn(),
       getActivityStats: vi.fn(),
       getSourcesStats: vi.fn(),
@@ -42,6 +41,9 @@ vi.mock('../../services/api', () => ({
     },
   },
 }));
+
+// The workspace chosen in the form.
+let mockFormWorkspace = 'ws1';
 
 const mockShowConfirm = vi.fn();
 const mockShowToast = vi.fn();
@@ -62,7 +64,7 @@ vi.mock('../RouteForm', () => ({
   __esModule: true,
   default: ({ route, onSave, onCancel }: any) => (
     <div data-testid="route-form" data-route-id={route?.id ?? ''}>
-      <button onClick={() => onSave({ link: 'saved' })}>Save form</button>
+      <button onClick={() => onSave({ link: 'saved' }, route?.properties?.workspace_id ?? mockFormWorkspace)}>Save form</button>
       <button onClick={onCancel}>Cancel form</button>
     </div>
   ),
@@ -137,6 +139,7 @@ beforeEach(() => {
   localStorage.clear();
   mockWorkspaceState = { workspaces: [], currentWorkspaceId: 'ws1' };
   mockRouteConversions = [];
+  mockFormWorkspace = 'ws1';
   mockedApi.routes.list.mockResolvedValue({ data: [listedRoute] });
   mockedApi.routes.get.mockRejectedValue(new Error('not found'));
   mockedApi.domains.list.mockResolvedValue({ data: [] });
@@ -275,7 +278,7 @@ describe('RoutesPage URL views', () => {
     mockedApi.routes.get.mockResolvedValue(unlistedRoute);
     renderAt('/routes/r9');
     expect(await screen.findByRole('heading', { name: 'deep-linked' })).toBeInTheDocument();
-    expect(mockedApi.routes.get).toHaveBeenCalledWith('r9');
+    expect(mockedApi.routes.get).toHaveBeenCalledWith('ws1', 'r9');
     expect(currentPath()).toBe('/routes/r9');
   });
 
@@ -358,7 +361,7 @@ describe('RoutesPage navigation', () => {
     renderAt('/routes/r1/edit');
     fireEvent.click(await screen.findByText('Save form'));
     await waitFor(() => expect(currentPath()).toBe('/routes/r1'));
-    expect(mockedApi.routes.update).toHaveBeenCalledWith('r1', { link: 'saved' });
+    expect(mockedApi.routes.update).toHaveBeenCalledWith('ws1', 'r1', { link: 'saved' });
   });
 
   it('after creating, shows the new route', async () => {
@@ -373,7 +376,9 @@ describe('RoutesPage navigation', () => {
   it('does not leave a deep link when the workspace resolves initially', async () => {
     mockWorkspaceState = { workspaces: [], currentWorkspaceId: null };
     const { rerender } = renderAt('/routes/r1');
-    await screen.findByRole('heading', { name: 'first' });
+    await act(async () => {});
+    expect(mockedApi.routes.list).not.toHaveBeenCalled();
+    expect(mockedApi.routes.get).not.toHaveBeenCalled();
     mockWorkspaceState = { workspaces: [], currentWorkspaceId: 'ws1' };
     await act(async () => {
       rerender(
@@ -383,6 +388,7 @@ describe('RoutesPage navigation', () => {
         </MemoryRouter>
       );
     });
+    await screen.findByRole('heading', { name: 'first' });
     expect(currentPath()).toBe('/routes/r1');
   });
 
@@ -403,7 +409,7 @@ describe('RoutesPage navigation', () => {
 });
 
 describe('RoutesPage query state', () => {
-  const lastListParams = () => mockedApi.routes.list.mock.calls[mockedApi.routes.list.mock.calls.length - 1][0];
+  const lastListParams = () => mockedApi.routes.list.mock.calls[mockedApi.routes.list.mock.calls.length - 1][1];
   const manyRoutes = { data: [listedRoute], pagination: { page: 1, page_size: 50, total_count: 142, total_pages: 3 } };
 
   it('changing the filter after paging starts again from page 1', async () => {
@@ -433,7 +439,7 @@ describe('RoutesPage query state', () => {
       );
     });
     await waitFor(() =>
-      expect(lastListParams()).toEqual({ page: 1, page_size: 50, sort: 'created_desc', workspace_id: 'ws2' })
+      expect(mockedApi.routes.list).toHaveBeenLastCalledWith('ws2', { page: 1, page_size: 50, sort: 'created_desc' })
     );
   });
 
@@ -544,7 +550,7 @@ describe('RoutesPage row actions', () => {
     const menu = await openMenu('first');
     const loads = mockedApi.routes.list.mock.calls.length;
     fireEvent.click(within(menu).getByRole('menuitem', { name: 'Delete' }));
-    await waitFor(() => expect(mockedApi.routes.delete).toHaveBeenCalledWith('r1'));
+    await waitFor(() => expect(mockedApi.routes.delete).toHaveBeenCalledWith('ws1', 'r1'));
     await waitFor(() => expect(mockedApi.routes.list.mock.calls.length).toBeGreaterThan(loads));
   });
 
@@ -605,7 +611,7 @@ describe('RoutesPage selection and comparison', () => {
       data: routes,
       pagination: { page: n, page_size: 50, total_count: 60, total_pages: 2 },
     });
-    mockedApi.routes.list.mockImplementation(({ page: n }: any) =>
+    mockedApi.routes.list.mockImplementation((_ws: string, { page: n }: any) =>
       Promise.resolve(n === 2 ? page(2, [second]) : page(1, [listedRoute]))
     );
     renderAt('/routes');
@@ -710,20 +716,20 @@ describe('RoutesPage selection and comparison', () => {
   it('lists compared routes that are not on the loaded page, in URL order', async () => {
     const far = makeRoute('r7', 'far-away');
     const farther = makeRoute('r8', 'farther');
-    mockedApi.routes.get.mockImplementation((id: string) =>
+    mockedApi.routes.get.mockImplementation((_ws: string, id: string) =>
       id === 'r7' ? Promise.resolve(far) : id === 'r8' ? Promise.resolve(farther) : Promise.reject(new Error('nf'))
     );
     renderAt('/routes/r8?compare=r8,r1,r7');
     expect(await screen.findByRole('heading', { name: 'farther' })).toBeInTheDocument();
     await waitFor(() => expect(railLinks()).toEqual(['farther', 'first', 'far-away']));
-    expect(mockedApi.routes.get).toHaveBeenCalledWith('r7');
-    expect(mockedApi.routes.get).not.toHaveBeenCalledWith('r1');
+    expect(mockedApi.routes.get).toHaveBeenCalledWith('ws1', 'r7');
+    expect(mockedApi.routes.get).not.toHaveBeenCalledWith('ws1', 'r1');
   });
 
   it('drops compared routes that cannot be found', async () => {
     renderAt('/routes/r1?compare=r1,gone,r2');
     await screen.findByRole('heading', { name: 'first' });
-    await waitFor(() => expect(mockedApi.routes.get).toHaveBeenCalledWith('gone'));
+    await waitFor(() => expect(mockedApi.routes.get).toHaveBeenCalledWith('ws1', 'gone'));
     await waitFor(() => expect(railLinks()).toEqual(['first', 'second']));
     expect(currentPath()).toBe('/routes/r1');
   });
@@ -735,11 +741,11 @@ describe('RoutesPage selection and comparison', () => {
     fireEvent.click(box('second'));
     // The filter hides the routes from the list; they can still be fetched.
     mockedApi.routes.list.mockResolvedValue({ data: [] });
-    mockedApi.routes.get.mockImplementation((id: string) => Promise.resolve(id === 'r1' ? listedRoute : second));
+    mockedApi.routes.get.mockImplementation((_ws: string, id: string) => Promise.resolve(id === 'r1' ? listedRoute : second));
     fireEvent.click(screen.getByRole('button', { name: /All statuses/ }));
     fireEvent.click(await screen.findByRole('button', { name: 'Blocked' }));
     await waitFor(() =>
-      expect(mockedApi.routes.list).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'Blocked' }))
+      expect(mockedApi.routes.list).toHaveBeenLastCalledWith('ws1', expect.objectContaining({ status: 'Blocked' }))
     );
     await screen.findByText('No routes found');
     fireEvent.click(screen.getByRole('button', { name: /Compare/ }));
@@ -801,7 +807,7 @@ describe('RoutesPage selection and comparison', () => {
   const deferDailyStats = () => {
     const pending: Record<string, (totals: any) => void> = {};
     mockedApi.clickstream.getSummaryStats.mockImplementation(
-      ({ route_id }: any) => new Promise((resolve) => { pending[route_id] = resolve; })
+      (_ws: string, { route_id }: any) => new Promise((resolve) => { pending[route_id] = resolve; })
     );
     return pending;
   };
@@ -836,7 +842,7 @@ describe('RoutesPage selection and comparison', () => {
       r2: [geo('us', 'Austin', 4), geo('us', 'Boston', 1), geo('es', 'Madrid', 1)],
     };
     mockedApi.clickstream.getSummaryStats.mockResolvedValue(day(10));
-    mockedApi.clickstream.getGeographicStats.mockImplementation(({ route_id: routeId }: any) => Promise.resolve(byRoute[routeId]));
+    mockedApi.clickstream.getGeographicStats.mockImplementation((_ws: string, { route_id: routeId }: any) => Promise.resolve(byRoute[routeId]));
     const countries = () =>
       within(screen.getByRole('list', { name: 'Top countries' })).getAllByRole('listitem').map((row) => row.textContent);
 
@@ -941,6 +947,131 @@ describe('RoutesPage route analytics header', () => {
   });
 });
 
+describe('RoutesPage moving a route', () => {
+  const workspace = (id: string, name: string, extra = {}) => ({ id, name, owner_id: 'o1', user_role: 'Owner', ...extra });
+  const launch = workspace('ws1', 'Launch');
+  const marketing = workspace('ws2', 'Marketing');
+  const inWorkspaces = (...others: any[]) => {
+    mockWorkspaceState = { workspaces: [launch, ...others], currentWorkspaceId: 'ws1', refreshEntitlements: vi.fn() };
+  };
+  const openMenu = async () => {
+    fireEvent.click(await screen.findByRole('button', { name: 'Actions for first' }));
+    return screen.findByRole('menu');
+  };
+  const openDialog = async () => {
+    fireEvent.click(within(await openMenu()).getByRole('menuitem', { name: 'Move' }));
+    return screen.findByRole('dialog', { name: 'Move route' });
+  };
+
+  it('is offered between Edit and Delete', async () => {
+    inWorkspaces(marketing);
+    renderAt('/routes');
+    const items = within(await openMenu()).getAllByRole('menuitem').map((m) => m.textContent);
+    expect(items).toEqual(['Copy URL', 'QR Code', 'Edit', 'Move', 'Delete']);
+    expect(currentPath()).toBe('/routes');
+  });
+
+  it.each([
+    ['no other workspace', []],
+    ['another Owner', [workspace('ws3', 'Theirs', { owner_id: 'o2', user_role: 'Admin' })]],
+    ['only the role Member', [workspace('ws3', 'Reading', { user_role: 'Member' })]],
+    ['a suspended workspace', [workspace('ws3', 'Paused', { suspended_by_plan: true })]],
+  ])('is not offered with %s', async (_case, others) => {
+    inWorkspaces(...others);
+    renderAt('/routes');
+    expect(within(await openMenu()).queryByRole('menuitem', { name: 'Move' })).toBeNull();
+  });
+
+  it('says where the route went and keeps the workspace selected', async () => {
+    inWorkspaces(marketing);
+    mockedApi.routes.move.mockResolvedValue({ ...listedRoute });
+    renderAt('/routes');
+    const dialog = await openDialog();
+    mockedApi.routes.list.mockResolvedValue({ data: [] });
+    // The only workspace it can go to is chosen already.
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Move' }));
+    await waitFor(() => expect(mockedApi.routes.move).toHaveBeenCalledWith('ws1', 'r1', 'ws2'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(mockShowToast).toHaveBeenCalledWith('first is now in “Marketing”', 'success');
+    await waitFor(() => expect(screen.queryByText('first')).toBeNull());
+    expect(mockedApi.routes.list.mock.calls.every(([ws]) => ws === 'ws1')).toBe(true);
+    expect(currentPath()).toBe('/routes');
+  });
+
+  it('asks which workspace when there are several', async () => {
+    inWorkspaces(marketing, workspace('ws3', 'Events'), workspace('ws4', 'Theirs', { owner_id: 'o2' }));
+    mockedApi.routes.move.mockResolvedValue({ ...listedRoute });
+    renderAt('/routes');
+    const dialog = await openDialog();
+    expect(within(dialog).getByRole('button', { name: 'Move' })).toBeDisabled();
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Move to/ }));
+    expect(screen.queryByRole('button', { name: 'Theirs' })).toBeNull();
+    fireEvent.click(await screen.findByRole('button', { name: 'Events' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Move' }));
+    await waitFor(() => expect(mockedApi.routes.move).toHaveBeenCalledWith('ws1', 'r1', 'ws3'));
+  });
+
+  it('stays open with the reason when it is refused', async () => {
+    inWorkspaces(marketing);
+    mockedApi.routes.move.mockRejectedValue({ response: { data: { message: 'To move a route, both workspaces need the same Owner' } } });
+    renderAt('/routes');
+    const dialog = await openDialog();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Move' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('both workspaces need the same Owner');
+    expect(within(dialog).getByRole('button', { name: 'Move' })).toBeEnabled();
+    expect(mockShowToast).not.toHaveBeenCalled();
+    expect(screen.getByText('first', { selector: 'a, a *' })).toBeInTheDocument();
+  });
+
+  it('creates a route in another workspace and says so', async () => {
+    inWorkspaces(marketing);
+    mockFormWorkspace = 'ws2';
+    mockedApi.routes.create.mockResolvedValue(makeRoute('r5', 'fifth'));
+    renderAt('/routes/new');
+    fireEvent.click(await screen.findByText('Save form'));
+    await waitFor(() => expect(currentPath()).toBe('/routes'));
+    expect(mockedApi.routes.create).toHaveBeenCalledWith('ws2', { link: 'saved' });
+    expect(mockShowToast).toHaveBeenCalledWith('fifth was created in “Marketing”', 'success');
+  });
+});
+
+describe('RoutesPage for a route of another workspace', () => {
+  const workspaces = [{ id: 'ws1', name: 'Launch' }, { id: 'ws2', name: 'Marketing' }];
+  const absent = { response: { status: 404 } };
+
+  it('says that it is not in this one, and leads back to the list', async () => {
+    mockWorkspaceState = { workspaces, currentWorkspaceId: 'ws1' };
+    mockedApi.routes.get.mockRejectedValue(absent);
+    renderAt('/routes/r9');
+    expect(await screen.findByRole('heading', { name: 'This route isn\'t in “Launch”' })).toBeInTheDocument();
+    expect(screen.getByText(/switch to that one at the top/)).toBeInTheDocument();
+    expect(currentPath()).toBe('/routes/r9');
+    fireEvent.click(screen.getByRole('button', { name: 'Back to routes' }));
+    expect(currentPath()).toBe('/routes');
+  });
+
+  it('shows it once its workspace is selected', async () => {
+    mockWorkspaceState = { workspaces, currentWorkspaceId: 'ws1' };
+    mockedApi.routes.get.mockImplementation((ws: string) =>
+      ws === 'ws2' ? Promise.resolve({ ...unlistedRoute, properties: { ...unlistedRoute.properties, workspace_id: 'ws2' } }) : Promise.reject(absent)
+    );
+    const { rerender } = renderAt('/routes/r9');
+    await screen.findByRole('heading', { name: /isn't in “Launch”/ });
+    mockWorkspaceState = { workspaces, currentWorkspaceId: 'ws2' };
+    await act(async () => {
+      rerender(
+        <MemoryRouter initialEntries={['/routes/r9']}>
+          <RoutesPage />
+          <LocationProbe />
+        </MemoryRouter>
+      );
+    });
+    expect(await screen.findByRole('heading', { name: 'deep-linked' })).toBeInTheDocument();
+    expect(currentPath()).toBe('/routes/r9');
+    expect(mockedApi.clickstream.getSummaryStats.mock.calls.every(([ws]) => ws === 'ws2')).toBe(true);
+  });
+});
+
 describe('RoutesPage in a workspace suspended by plan', () => {
   const suspended = (value: boolean) => ({
     workspaces: [],
@@ -1023,7 +1154,7 @@ describe('RoutesPage and the route limit', () => {
     const swap = await screen.findByRole('group', { name: 'Make second active in place of' });
     fireEvent.click(within(swap).getByRole('menuitem', { name: 'first' }));
     const loads = mockedApi.routes.list.mock.calls.length;
-    await waitFor(() => expect(mockedApi.plans.swapRoute).toHaveBeenCalledWith('r2', 'r1'));
+    await waitFor(() => expect(mockedApi.plans.swapRoute).toHaveBeenCalledWith('ws1', 'r2', 'r1'));
     await waitFor(() => expect(mockWorkspaceState.refreshEntitlements).toHaveBeenCalled());
     expect(mockedApi.routes.list.mock.calls.length).toBeGreaterThan(loads);
   });

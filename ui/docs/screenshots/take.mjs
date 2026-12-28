@@ -118,13 +118,13 @@ async function exampleData() {
   const domains = (await api('GET', 'domains')).data;
   const domain = domains.find((d) => d.name === DOMAIN) ?? await api('POST', 'domains', { name: DOMAIN });
   if (!domains.some((d) => d.name === 'links.example.com')) await api('POST', 'domains', { name: 'links.example.com' });
-  const existing = (await api('GET', `routes?workspace_id=${workspace.id}&page_size=100`)).data;
+  const existing = (await api('GET', `workspaces/${workspace.id}/routes?page_size=100`)).data;
   const rows = [];
   const links = {};
   for (const { daily, ...spec } of LINKS) {
-    const route = existing.find((r) => r.link === spec.link) ?? await api('POST', 'routes', {
+    const route = existing.find((r) => r.link === spec.link) ?? await api('POST', `workspaces/${workspace.id}/routes`, {
       link: spec.link, domain_id: domain.id, dest: spec.dest, conditions: spec.conditions ?? [],
-      properties: { workspace_id: workspace.id, tags: spec.tags ?? [] },
+      properties: { tags: spec.tags ?? [] },
     });
     links[spec.link] = route.id;
     for (let day = 0; day <= 30; day++) {

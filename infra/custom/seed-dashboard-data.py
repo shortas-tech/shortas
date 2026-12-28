@@ -125,7 +125,7 @@ ROUTE_SPECS = [
 def ensure_routes(args, token, workspace_id, domain_id):
     existing = http_json(
         "GET",
-        f"{args.api_url}/api/v1/routes?workspace_id={workspace_id}&page_size=100",
+        f"{args.api_url}/api/v1/workspaces/{workspace_id}/routes?page_size=100",
         token,
     )
     by_link = {r["link"]: r for r in (existing or {}).get("data", [])}
@@ -137,11 +137,10 @@ def ensure_routes(args, token, workspace_id, domain_id):
             print(f"Reusing route '{link}' ({existing_route['id']})")
             routes.append((existing_route["id"], dest, base_clicks))
             continue
-        created = http_json("POST", f"{args.api_url}/api/v1/routes", token, {
+        created = http_json("POST", f"{args.api_url}/api/v1/workspaces/{workspace_id}/routes", token, {
             "link": link,
             "dest": dest,
             "domain_id": domain_id,
-            "properties": {"workspace_id": workspace_id},
         })
         print(f"Created route '{link}' ({created['id']})")
         routes.append((created["id"], dest, base_clicks))

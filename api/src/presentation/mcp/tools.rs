@@ -69,7 +69,11 @@ fn parse_uuid(value: &str, what: &str) -> Result<Uuid, ApiError> {
 /// told to open the dashboard; nothing is created here.
 pub async fn resolve_workspace(ctx: &ToolCtx, workspace_id: Option<&str>) -> Result<Uuid, ApiError> {
     match workspace_id.map(str::trim).filter(|w| !w.is_empty()) {
-        Some(wid) => require_workspace_member(ctx.app.workspace_repo.as_ref(), wid, &ctx.user.id).await,
+        Some(wid) => {
+            let workspace = parse_uuid(wid, "workspace_id")?;
+            require_workspace_member(ctx.app.workspace_repo.as_ref(), workspace, &ctx.user.id).await?;
+            Ok(workspace)
+        }
         None => personal_workspace_id(ctx.app.workspace_repo.as_ref(), &ctx.user.id)
             .await?
             .ok_or_else(|| ApiError::new(ErrorCode::UnprocessableEntity, NOT_SET_UP)),
@@ -102,7 +106,7 @@ pub struct LinkView {
     pub blocked_reason: Option<String>,
     /// The owner's plan suspended the link; it redirects to a notice page.
     pub suspended_by_plan: bool,
-    pub workspace_id: Option<String>,
+    pub workspace_id: Uuid,
     /// Conditional rules, checked in order; the first match sends the click to its destination, and clicks
     /// that match none go to `destination`. Left out when the link has none.
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -123,7 +127,7 @@ impl LinkView {
             status,
             blocked_reason,
             suspended_by_plan: route.suspended_by_plan,
-            workspace_id: route.properties.workspace_id.clone(),
+            workspace_id: route.properties.workspace_id,
             rules: rules::rule_views(&route.policy),
         }
     }
@@ -224,11 +228,10 @@ pub async fn search_links(ctx: &ToolCtx, args: SearchLinksArgs) -> ToolResult {
     let page_size = args.page_size.unwrap_or(20).clamp(1, MAX_PAGE_SIZE);
     let filters = RouteFilters {
         status,
-        workspace_id: Some(workspace.to_string()),
         search: args.query.map(|q| q.trim().to_string()).filter(|q| !q.is_empty()),
         ..Default::default()
     };
-    let result = ctx.app.route_service.list(&ctx.user.id, page, page_size, filters).await?;
+    let result = ctx.app.route_service.list(workspace, &ctx.user.id, page, page_size, filters).await?;
     let links = link_views(ctx, &result.items).await?;
     let more = (page as i64) * (page_size as i64) < result.total_count;
     ok(json!({
@@ -297,8 +300,7 @@ pub async fn get_link_stats(ctx: &ToolCtx, args: LinkStatsArgs) -> ToolResult {
     let range = DateRange::parse(args.from.as_deref(), args.to.as_deref())?;
     let route = load_link(ctx, &args.link_id).await?;
     let route_id = route.id.to_string();
-    // Access was checked by load_link; this applies the monthly_clicks gate.
-    analytics(ctx).resolve_owner_filter(&ctx.user.id, Some(&route_id), &None).await?;
+    analytics(ctx).authorize_workspace(&ctx.user.id, route.properties.workspace_id).await?;
 
     let aggregator = &ctx.app.click_aggregator;
     let (from, to, rid) = (Some(range.from), Some(range.to), Some(route_id.as_str()));
@@ -341,7 +343,7 @@ pub struct TopLinksArgs {
 pub async fn get_workspace_top_links(ctx: &ToolCtx, args: TopLinksArgs) -> ToolResult {
     let range = DateRange::parse(args.from.as_deref(), args.to.as_deref())?;
     let workspace = resolve_workspace(ctx, args.workspace_id.as_deref()).await?;
-    analytics(ctx).authorize_workspace(&ctx.user.id, &workspace.to_string()).await?;
+    analytics(ctx).authorize_workspace(&ctx.user.id, workspace).await?;
     let limit = args.limit.unwrap_or(10).clamp(1, 50);
     let links: Vec<Value> = ctx
         .app
@@ -383,14 +385,14 @@ pub async fn get_conversion_summary(ctx: &ToolCtx, args: ConversionSummaryArgs) 
     let workspace_arg = args
         .workspace_id
         .clone()
-        .or_else(|| link.as_ref().and_then(|l| l.properties.workspace_id.clone()));
+        .or_else(|| link.as_ref().map(|l| l.properties.workspace_id.to_string()));
     let workspace = resolve_workspace(ctx, workspace_arg.as_deref()).await?;
     ctx.app.entitlement_service.require_workspace_flag(workspace, EntitlementKey::Conversions).await?;
     let params = StatsParams { from: Some(range.from), to: Some(range.to), ..Default::default() };
     let stats = &ctx.app.conversion_stats_service;
     match link {
         Some(route) => {
-            if route.properties.workspace_id.as_deref() != Some(workspace.to_string().as_str()) {
+            if route.properties.workspace_id != workspace {
                 return Err(ApiError::validation("The link is not in this workspace"));
             }
             let items = stats.route_summary(workspace, route.id, &params, &ctx.user.id).await?;

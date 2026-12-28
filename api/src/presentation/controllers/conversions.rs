@@ -59,7 +59,7 @@ fn context<'a>(req: &Request, depot: &'a Depot) -> Result<Context<'a>> {
         user_id: depot
             .user_id()
             .map_err(|e| ApiError::unauthorized(e.to_string()))?,
-        workspace_id: uuid_param(req, "id", "workspace")?,
+        workspace_id: uuid_param(req, "workspace_id", "workspace")?,
     })
 }
 
@@ -97,7 +97,7 @@ fn with_secret((conversion, secret_key): (Conversion, String)) -> ConversionWith
     operation_id = "list_conversions",
     summary = "List conversions",
     tags("Conversions"),
-    parameters(("id" = String, Path, description = "Workspace ID")),
+    parameters(("workspace_id" = String, Path, description = "Workspace ID")),
     responses((status_code = 200, description = "Conversions, newest first", body = Vec<ConversionDto>))
 )]
 pub async fn list_conversions(req: &mut Request, depot: &mut Depot, res: &mut Response) {
@@ -120,7 +120,7 @@ pub async fn list_conversions(req: &mut Request, depot: &mut Depot, res: &mut Re
     summary = "Create conversion",
     description = "Create a draft. The secret key is returned only in this response.",
     tags("Conversions"),
-    parameters(("id" = String, Path, description = "Workspace ID")),
+    parameters(("workspace_id" = String, Path, description = "Workspace ID")),
     request_body(content = ConversionInputDto, description = "Definition"),
     responses(
         (status_code = 201, description = "Created", body = ConversionWithSecretDto),
@@ -145,7 +145,7 @@ pub async fn create_conversion(req: &mut Request, depot: &mut Depot, res: &mut R
     summary = "Get conversion",
     tags("Conversions"),
     parameters(
-        ("id" = String, Path, description = "Workspace ID"),
+        ("workspace_id" = String, Path, description = "Workspace ID"),
         ("conversion_id" = String, Path, description = "Conversion ID")
     ),
     responses((status_code = 200, description = "Conversion", body = ConversionDto))
@@ -164,7 +164,7 @@ pub async fn get_conversion(req: &mut Request, depot: &mut Depot, res: &mut Resp
     summary = "Update conversion",
     tags("Conversions"),
     parameters(
-        ("id" = String, Path, description = "Workspace ID"),
+        ("workspace_id" = String, Path, description = "Workspace ID"),
         ("conversion_id" = String, Path, description = "Conversion ID")
     ),
     request_body(content = UpdateConversionDto, description = "Definition and the version being edited"),
@@ -192,7 +192,7 @@ pub async fn update_conversion(req: &mut Request, depot: &mut Depot, res: &mut R
     summary = "Activate conversion",
     tags("Conversions"),
     parameters(
-        ("id" = String, Path, description = "Workspace ID"),
+        ("workspace_id" = String, Path, description = "Workspace ID"),
         ("conversion_id" = String, Path, description = "Conversion ID")
     ),
     responses(
@@ -214,7 +214,7 @@ pub async fn activate_conversion(req: &mut Request, depot: &mut Depot, res: &mut
     summary = "Pause conversion",
     tags("Conversions"),
     parameters(
-        ("id" = String, Path, description = "Workspace ID"),
+        ("workspace_id" = String, Path, description = "Workspace ID"),
         ("conversion_id" = String, Path, description = "Conversion ID")
     ),
     responses((status_code = 200, description = "Paused", body = ConversionDto))
@@ -233,7 +233,7 @@ pub async fn pause_conversion(req: &mut Request, depot: &mut Depot, res: &mut Re
     summary = "Archive conversion",
     tags("Conversions"),
     parameters(
-        ("id" = String, Path, description = "Workspace ID"),
+        ("workspace_id" = String, Path, description = "Workspace ID"),
         ("conversion_id" = String, Path, description = "Conversion ID")
     ),
     responses((status_code = 200, description = "Archived", body = ConversionDto))
@@ -253,7 +253,7 @@ pub async fn archive_conversion(req: &mut Request, depot: &mut Depot, res: &mut 
     description = "The new key is returned only in this response, and the old one stops working.",
     tags("Conversions"),
     parameters(
-        ("id" = String, Path, description = "Workspace ID"),
+        ("workspace_id" = String, Path, description = "Workspace ID"),
         ("conversion_id" = String, Path, description = "Conversion ID")
     ),
     responses((status_code = 200, description = "Rotated", body = ConversionWithSecretDto))
@@ -280,7 +280,7 @@ const MAX_EVENTS_OFFSET: u32 = 10_000;
     description = "Newest first. Rejected events are kept for 30 days.",
     tags("Conversions"),
     parameters(
-        ("id" = String, Path, description = "Workspace ID"),
+        ("workspace_id" = String, Path, description = "Workspace ID"),
         ("conversion_id" = String, Path, description = "Conversion ID"),
         ("limit" = Option<u32>, Query, description = "Up to 100 (default: 50)"),
         ("offset" = Option<u32>, Query, description = "Up to 10000 (default: 0)")
@@ -322,7 +322,7 @@ pub async fn list_conversion_events(req: &mut Request, depot: &mut Depot, res: &
     summary = "List conversion domains",
     description = "Admins get every domain they can choose, Members those in use.",
     tags("Conversions"),
-    parameters(("id" = String, Path, description = "Workspace ID")),
+    parameters(("workspace_id" = String, Path, description = "Workspace ID")),
     responses((status_code = 200, description = "Domains", body = Vec<ConversionDomainDto>))
 )]
 pub async fn list_conversion_domains(req: &mut Request, depot: &mut Depot, res: &mut Response) {
@@ -401,7 +401,7 @@ fn stats_service(depot: &Depot) -> Result<&crate::application::services::Convers
         the API documentation.",
     tags("Conversions"),
     parameters(
-        ("id" = String, Path, description = "Workspace ID"),
+        ("workspace_id" = String, Path, description = "Workspace ID"),
         ("conversion_id" = String, Path, description = "Conversion ID"),
         ("kind" = String, Path, description = "Which statistics"),
         ("from" = Option<String>, Query, description = "First day (default: 29 days before `to`)"),
@@ -439,7 +439,7 @@ pub async fn get_conversion_stats(req: &mut Request, depot: &mut Depot, res: &mu
         Drafts are left out. Revenue is never added across currencies.",
     tags("Conversions"),
     parameters(
-        ("id" = String, Path, description = "Workspace ID"),
+        ("workspace_id" = String, Path, description = "Workspace ID"),
         ("from" = Option<String>, Query, description = "First day (default: 29 days before `to`)"),
         ("to" = Option<String>, Query, description = "Last day, inclusive (default: today)")
     ),
@@ -464,7 +464,7 @@ pub async fn get_workspace_conversion_summary(req: &mut Request, depot: &mut Dep
     summary = "Get a route's conversions",
     tags("Conversions"),
     parameters(
-        ("id" = String, Path, description = "Workspace ID"),
+        ("workspace_id" = String, Path, description = "Workspace ID"),
         ("route_id" = String, Path, description = "Route ID"),
         ("from" = Option<String>, Query, description = "First day (default: 29 days before `to`)"),
         ("to" = Option<String>, Query, description = "Last day, inclusive (default: today)")

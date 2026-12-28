@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, Copy, Edit, Plus, QrCode, Trash2 } from 'lucide-react';
+import { ChevronLeft, Copy, Edit, FolderInput, Plus, QrCode, Trash2 } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { apiService, DomainDto, RouteDto } from '../../services/api';
+import { apiService, CreateRouteDto, DomainDto, RouteDto, WorkspaceDto } from '../../services/api';
 import { useAlert } from '../../contexts/AlertContext';
 import { useWorkspace } from '../../contexts/WorkspaceContext';
 import { useEntitlement, useWorkspaceSuspended } from '../../hooks/useEntitlement';
@@ -17,10 +17,13 @@ import RouteDetail from './RouteDetail';
 import RoutesList, { RoutesLayout } from './RoutesList';
 import RoutesRail from './RoutesRail';
 import { MenuGroup } from '../ActionsMenu';
+import { LoadError } from '../LedgerSection';
+import MoveRouteDialog from './MoveRouteDialog';
 import { useRoutesPage } from './useRoutesPage';
 import {
   ClicksPeriod,
   DEFAULT_ROUTES_QUERY,
+  moveTargets,
   RoutesQuery,
   shortUrl,
 } from './routeHelpers';
@@ -91,12 +94,14 @@ const routeHref = (route: RouteDto) => (route.id ? routePath(route.id) : '/route
 const NO_IDS: string[] = [];
 
 const RoutesPage: React.FC = () => {
-  const { workspaces, currentWorkspaceId, refreshEntitlements } = useWorkspace();
+  const { workspaces, currentWorkspaceId, loading: workspacesLoading, refreshWorkspaces, refreshEntitlements } = useWorkspace();
   // The Owner's plan suspended this workspace: routes stay served, but read-only.
   const readOnly = useWorkspaceSuspended();
   // The Owner's plan allows no more routes across their workspaces.
   const routeLimit = useEntitlement('routes');
-  const isOwner = workspaces.find((w) => w.id === currentWorkspaceId)?.user_role === 'Owner';
+  const currentWorkspace = workspaces.find((w) => w.id === currentWorkspaceId);
+  const isOwner = currentWorkspace?.user_role === 'Owner';
+  const workspaceName = currentWorkspace?.name;
   // The Owner is over their monthly click limit: no charts or counts until it resets.
   const analyticsPaused = useAnalyticsPaused();
   const { showToast, showConfirm } = useAlert();
@@ -156,9 +161,10 @@ const RoutesPage: React.FC = () => {
 
   // Full routes fetched by id when the URL points at routes that aren't on
   // the loaded page (deep link, comparison, or another page of the results).
-  // Ids that could not be fetched are remembered so they aren't retried.
+  // Ids that could not be fetched are remembered so they aren't retried:
+  // 'absent' ones are not in this workspace, others 'failed' to load.
   const [fetchedRoutes, setFetchedRoutes] = useState<Record<string, RouteDto>>({});
-  const [failedIds, setFailedIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [failedIds, setFailedIds] = useState<Readonly<Record<string, 'absent' | 'failed'>>>({});
   const fetchingRef = useRef(new Set<string>());
   const fetchGenerationRef = useRef(0);
   const forgetFetched = (id: string) =>
@@ -167,7 +173,9 @@ const RoutesPage: React.FC = () => {
       const { [id]: _dropped, ...rest } = fetched;
       return rest;
     });
-  const markFailed = (id: string) => setFailedIds((failed) => new Set(failed).add(id));
+  const markFailed = (id: string, why: 'absent' | 'failed' = 'failed') =>
+    setFailedIds((failed) => ({ ...failed, [id]: why }));
+  const isAbsent = routeId !== null && failedIds[routeId] === 'absent';
 
   // The freshest copy of a route: the loaded page, then a fetched copy, then
   // the copy kept with the selection while a fresh one is fetched.
@@ -180,7 +188,7 @@ const RoutesPage: React.FC = () => {
   const activeRoute: RouteDto | null = routeId ? findRoute(routeId) : null;
   const compareRoutes: RouteDto[] = inCompare
     ? (compareIds ?? NO_IDS)
-        .filter((id) => !failedIds.has(id))
+        .filter((id) => !(id in failedIds))
         .map(findRoute)
         .filter((r): r is RouteDto => r !== null)
     : [];
@@ -235,8 +243,10 @@ const RoutesPage: React.FC = () => {
       fetchGenerationRef.current += 1;
       fetchingRef.current.clear();
       setFetchedRoutes({});
-      setFailedIds(new Set());
-      navigate('/routes');
+      setFailedIds({});
+      // The message that the route isn't in the workspace asks to switch: look
+      // for the route in the new one.
+      if (!isAbsent) navigate('/routes');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentWorkspaceId]);
@@ -249,44 +259,48 @@ const RoutesPage: React.FC = () => {
   // Fetch the shown and compared routes that aren't on the loaded page.
   const wantedKey = [routeId, ...(inCompare ? compareIds ?? NO_IDS : NO_IDS)].filter(Boolean).join(',');
   useEffect(() => {
-    if (!wantedKey || data.loading) return;
+    if (!wantedKey || !currentWorkspaceId || data.loading) return;
     const generation = fetchGenerationRef.current;
     const missing = Array.from(new Set(wantedKey.split(','))).filter(
       (id) =>
         !data.routes.some((r) => r.id === id) &&
         !(id in fetchedRoutes) &&
-        !failedIds.has(id) &&
+        !(id in failedIds) &&
         !fetchingRef.current.has(id)
     );
     missing.forEach((id) => {
       fetchingRef.current.add(id);
       apiService.routes
-        .get(id)
+        .get(currentWorkspaceId, id)
         .then((route: RouteDto) => {
           if (generation !== fetchGenerationRef.current) return;
           if (route?.id) setFetchedRoutes((fetched) => ({ ...fetched, [id]: route }));
           else markFailed(id);
         })
-        .catch(() => {
-          if (generation === fetchGenerationRef.current) markFailed(id);
+        .catch((err) => {
+          if (generation === fetchGenerationRef.current) markFailed(id, err?.response?.status === 404 ? 'absent' : 'failed');
         })
         .finally(() => {
           if (generation === fetchGenerationRef.current) fetchingRef.current.delete(id);
         });
     });
-  }, [wantedKey, data.routes, data.loading, fetchedRoutes, failedIds]);
+  }, [wantedKey, currentWorkspaceId, data.routes, data.loading, fetchedRoutes, failedIds]);
 
-  // The shown route could not be found: back to the list, and let a later
-  // visit to the same id try again.
+  // The shown route could not be loaded: back to the list.
   useEffect(() => {
-    if (!routeId || !failedIds.has(routeId)) return;
-    setFailedIds((failed) => {
-      const next = new Set(failed);
-      next.delete(routeId);
-      return next;
-    });
-    navigate('/routes', { replace: true });
+    if (routeId && failedIds[routeId] === 'failed') navigate('/routes', { replace: true });
   }, [routeId, failedIds, navigate]);
+
+  // Let a later visit to the same route try again.
+  useEffect(() => {
+    if (!routeId) return;
+    return () =>
+      setFailedIds((failed) => {
+        if (!(routeId in failed)) return failed;
+        const { [routeId]: _dropped, ...rest } = failed;
+        return rest;
+      });
+  }, [routeId]);
 
   // Parent of the current view: edit/qr return to the route's analytics,
   // new/detail return to the list.
@@ -327,6 +341,9 @@ const RoutesPage: React.FC = () => {
     return () => document.removeEventListener('keydown', onKey);
   }, [isEditing, view, navigate]);
 
+  /** The workspace to name in requests for a route: the one it is in. */
+  const workspaceOf = (route: RouteDto): string => route.properties?.workspace_id || currentWorkspaceId || '';
+
   const handleEditRoute = (route: RouteDto) => {
     if (route.id) navigate(routePath(route.id, 'edit', keepCompare));
   };
@@ -358,7 +375,7 @@ const RoutesPage: React.FC = () => {
     }
     try {
       const deletedId = route.id;
-      await apiService.routes.delete(deletedId);
+      await apiService.routes.delete(workspaceOf(route), deletedId);
       setSelection((sel) => sel.filter((r) => r.id !== deletedId));
       forgetFetched(deletedId);
       if (routeId === deletedId) {
@@ -380,12 +397,25 @@ const RoutesPage: React.FC = () => {
   const handleSwapRoute = async (route: RouteDto, withId: string) => {
     if (!route.id) return;
     try {
-      await apiService.plans.swapRoute(route.id, withId);
+      await apiService.plans.swapRoute(workspaceOf(route), route.id, withId);
       showToast(`${route.link} will redirect again shortly. The route you chose is now suspended.`, 'success');
       await Promise.all([data.reload(), refreshEntitlements?.()]);
     } catch (err: any) {
       showToast(err.response?.data?.message || 'Failed to swap routes', 'error');
     }
+  };
+
+  // Moving a route: where it can go, and the one whose dialog is open.
+  const targets = moveTargets(workspaces, currentWorkspaceId);
+  const [movingRoute, setMovingRoute] = useState<RouteDto | null>(null);
+  const handleMoveRoute = async (route: RouteDto, target: WorkspaceDto) => {
+    const id = route.id as string;
+    await apiService.routes.move(workspaceOf(route), id, target.id);
+    setMovingRoute(null);
+    showToast(`${route.link} is now in “${target.name}”`, 'success');
+    setSelection((sel) => sel.filter((r) => r.id !== id));
+    forgetFetched(id);
+    await data.reload();
   };
 
   const actionsFor = (route: RouteDto): MenuGroup[] => {
@@ -396,6 +426,9 @@ const RoutesPage: React.FC = () => {
           { key: 'qr', label: 'QR Code', icon: <QrCode size={14} />, onSelect: () => handleOpenQr(route) },
           ...(!readOnly
             ? [{ key: 'edit', label: 'Edit', icon: <Edit size={14} />, onSelect: () => handleEditRoute(route) }]
+            : []),
+          ...(!readOnly && route.id && targets.length > 0
+            ? [{ key: 'move', label: 'Move', icon: <FolderInput size={14} />, onSelect: () => setMovingRoute(route) }]
             : []),
         ],
       },
@@ -442,9 +475,25 @@ const RoutesPage: React.FC = () => {
     />
   ) : null;
 
+  if (!currentWorkspaceId && workspacesLoading === false) {
+    return (
+      <div className="routes-page container">
+        <LoadError title="Error Loading Routes" message="Your workspaces could not be loaded." onRetry={refreshWorkspaces} />
+      </div>
+    );
+  }
+
   if (!hasDetail) {
     return (
       <div className="routes-page container">
+        {movingRoute && (
+          <MoveRouteDialog
+            route={movingRoute}
+            targets={targets}
+            onMove={(target) => handleMoveRoute(movingRoute, target)}
+            onClose={() => setMovingRoute(null)}
+          />
+        )}
         <RoutesList
           routes={data.routes}
           totalCount={data.totalCount}
@@ -501,7 +550,15 @@ const RoutesPage: React.FC = () => {
             </button>
           </div>
           {readOnly && <div className="rp-detail-notice"><SuspendedWorkspaceHint /></div>}
-          {routeId && !activeRoute ? (
+          {isAbsent ? (
+            <div className="rp-absent">
+              <h1 className="page-title">This route isn&apos;t in {workspaceName ? `“${workspaceName}”` : 'this workspace'}</h1>
+              <p>It may be in another workspace. If so, switch to that one at the top. Otherwise it has been deleted.</p>
+              <button type="button" className="btn btn-outline" onClick={() => navigate('/routes')}>
+                Back to routes
+              </button>
+            </div>
+          ) : routeId && !activeRoute ? (
             <LoadingSpinner />
           ) : qrDesignerRoute ? (() => {
             const qrUrl = qrDesignerRoute.domain?.name ? shortUrl(qrDesignerRoute) : '';
@@ -516,6 +573,7 @@ const RoutesPage: React.FC = () => {
                     key={qrDesignerRoute.id}
                     url={qrUrl}
                     routeId={qrDesignerRoute.id}
+                    workspaceId={workspaceOf(qrDesignerRoute)}
                     ownerId={qrDesignerRoute.properties?.owner_id}
                     onCancel={() => navigate(parentPath)}
                   />
@@ -533,13 +591,20 @@ const RoutesPage: React.FC = () => {
                 domains={domains}
                 workspaces={workspaces}
                 showWorkspace
-                onSave={async (formData) => {
+                onSave={async (formData, workspaceId) => {
                   let savedId: string | undefined;
                   if (editingRoute?.id) {
-                    await apiService.routes.update(editingRoute.id, formData);
+                    await apiService.routes.update(workspaceId, editingRoute.id, formData);
                     savedId = editingRoute.id;
                   } else {
-                    const created = await apiService.routes.create(formData);
+                    const created = await apiService.routes.create(workspaceId, formData as CreateRouteDto);
+                    if (workspaceId !== currentWorkspaceId) {
+                      // It can't be shown here: say where it is.
+                      const name = workspaces.find((w) => w.id === workspaceId)?.name;
+                      showToast(`${created?.link ?? 'The route'} was created in “${name}”`, 'success');
+                      navigate('/routes');
+                      return;
+                    }
                     savedId = created?.id;
                   }
                   // Fetch the saved route again unless the reloaded page has it.
@@ -555,7 +620,7 @@ const RoutesPage: React.FC = () => {
             <RouteDetail
               route={selectedRoute}
               readOnly={readOnly}
-              workspaceId={currentWorkspaceId}
+              workspaceId={workspaceOf(selectedRoute)}
               workspaces={workspaces}
               analyticsPaused={analyticsPaused}
               onEdit={handleEditRoute}

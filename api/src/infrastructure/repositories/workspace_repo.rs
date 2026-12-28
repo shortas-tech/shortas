@@ -11,6 +11,11 @@ use super::route_coverage;
 use crate::domain::entities::{ApiError, EntitlementKey, Result, UserWorkspace, Workspace};
 use crate::domain::traits::{WorkspaceRepository, WorkspaceStats};
 
+fn still_has_routes(count: i64) -> ApiError {
+    let (routes, them) = if count == 1 { ("route", "it") } else { ("routes", "them") };
+    ApiError::conflict(format!("This workspace still has {count} {routes}. Move or delete {them} first."))
+}
+
 /// PostgreSQL workspace repository.
 pub struct PgWorkspaceRepository {
     pool: PgPool,
@@ -253,7 +258,19 @@ impl WorkspaceRepository for PgWorkspaceRepository {
         let db_err = |e: sqlx::Error| ApiError::internal(e.to_string());
         let mut tx = self.pool.begin().await.map_err(db_err)?;
 
+        // Also holds off routes being created in it or moved to it.
         route_coverage::lock_for_conversions(&mut tx, id).await?;
+        let routes: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM route_properties p JOIN routes r ON r.id = p.route_id \
+             WHERE p.workspace_id = $1 AND r.switch = 'main'",
+        )
+        .bind(id)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(db_err)?;
+        if routes > 0 {
+            return Err(still_has_routes(routes));
+        }
 
         // Conversions disappear with the workspace, so queue stopping them.
         let conversions = sqlx::query("SELECT id, public_key FROM conversions WHERE workspace_id = $1")
@@ -274,13 +291,15 @@ impl WorkspaceRepository for PgWorkspaceRepository {
             .await
             .map_err(db_err)?;
 
-        sqlx::query("DELETE FROM workspaces WHERE id = $1")
-            .bind(id)
-            .execute(&mut *tx)
-            .await
-            .map_err(db_err)?;
+        sqlx::query("DELETE FROM workspaces WHERE id = $1").bind(id).execute(&mut *tx).await.map_err(|e| {
+            match e.as_database_error().and_then(|e| e.constraint()) {
+                Some("route_properties_workspace_id_fkey") => {
+                    ApiError::conflict("This workspace still has routes. Move or delete them first.")
+                }
+                _ => db_err(e),
+            }
+        })?;
 
-        route_coverage::refresh_workspace(&mut tx, id).await?;
         tx.commit().await.map_err(db_err)
     }
 
@@ -546,5 +565,75 @@ mod tests {
         let unlimited = BTreeMap::from([(EntitlementKey::WorkspaceMembers, EntitlementValue::Limit(None))]);
         plans.apply_suspensions(&owner, &Entitlements::resolve("t", &unlimited, &BTreeMap::new())).await.unwrap();
         assert!(repo.user_has_access(ws.id, &second).await.unwrap());
+    }
+
+    #[tokio::test]
+    #[ignore = "needs PostgreSQL"]
+    async fn a_workspace_with_routes_is_not_deleted() {
+        use crate::domain::entities::{BlockedReason, RouteStatus};
+        use crate::domain::traits::RouteRepository;
+        use crate::infrastructure::repositories::plan_repo::tests::{insert_user, owned_workspace};
+        use crate::infrastructure::repositories::route_repo::tests::route_for;
+        use crate::infrastructure::repositories::PgRouteRepository;
+
+        let pool = test_pool().await;
+        let (repo, routes) = (PgWorkspaceRepository::new(pool.clone()), PgRouteRepository::new(pool.clone()));
+        let owner = insert_user(&pool).await;
+        let ws = owned_workspace(&pool, &owner, "User").await;
+        let mut blocked = route_for(&owner, ws, "main");
+        blocked.status = RouteStatus::Blocked(BlockedReason::Unknown);
+        let suspended = route_for(&owner, ws, "main");
+        let main = [route_for(&owner, ws, "main"), blocked, suspended.clone()];
+        let variant = route_for(&owner, ws, "b");
+        for route in main.iter().chain([&variant]) {
+            routes.create(route, None).await.unwrap();
+        }
+        sqlx::query("UPDATE routes SET suspended_by_plan = TRUE WHERE id = $1").bind(suspended.id).execute(&pool).await.unwrap();
+        sqlx::query("INSERT INTO api_keys (id, workspace_id, user_id, name, secret_hash) VALUES ($1, $2, $3, 'k', $1)")
+            .bind(&Uuid::new_v4().simple().to_string()[..16]).bind(ws).bind(&owner).execute(&pool).await.unwrap();
+        let kept = || async {
+            let keys: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM api_keys WHERE workspace_id = $1").bind(ws).fetch_one(&pool).await.unwrap();
+            (repo.get_by_id(ws).await.unwrap().is_some(), repo.list_members(ws).await.unwrap().len(), keys)
+        };
+
+        let err = repo.delete(ws).await.unwrap_err();
+        assert_eq!((err.code, err.message.as_str()), (ErrorCode::Conflict, "This workspace still has 3 routes. Move or delete them first."));
+        assert_eq!(kept().await, (true, 1, 1));
+
+        routes.delete(main[0].id).await.unwrap();
+        routes.delete(main[1].id).await.unwrap();
+        let err = repo.delete(ws).await.unwrap_err();
+        assert_eq!(err.message, "This workspace still has 1 route. Move or delete it first.");
+
+        // A variant isn't counted, but it can't be left behind either.
+        routes.delete(main[2].id).await.unwrap();
+        assert_eq!(repo.delete(ws).await.unwrap_err().code, ErrorCode::Conflict);
+        assert_eq!(kept().await, (true, 1, 1));
+
+        routes.delete(variant.id).await.unwrap();
+        repo.delete(ws).await.unwrap();
+        assert_eq!(kept().await, (false, 0, 0));
+    }
+
+    /// Whichever comes first, no route is left without its workspace.
+    #[tokio::test]
+    #[ignore = "needs PostgreSQL"]
+    async fn a_route_created_during_the_deletion_keeps_the_workspace_or_is_refused() {
+        use crate::domain::traits::RouteRepository;
+        use crate::infrastructure::repositories::plan_repo::tests::{insert_user, owned_workspace};
+        use crate::infrastructure::repositories::route_repo::tests::route_for;
+        use crate::infrastructure::repositories::PgRouteRepository;
+
+        let pool = test_pool().await;
+        let (repo, routes) = (PgWorkspaceRepository::new(pool.clone()), PgRouteRepository::new(pool.clone()));
+        let owner = insert_user(&pool).await;
+        for _ in 0..20 {
+            let ws = owned_workspace(&pool, &owner, "User").await;
+            let route = route_for(&owner, ws, "main");
+            let (created, deleted) = tokio::join!(routes.create(&route, None), repo.delete(ws));
+            assert_ne!(created.is_ok(), deleted.is_ok(), "{created:?} {deleted:?}");
+            let refusal = created.err().or(deleted.err()).unwrap();
+            assert_eq!(refusal.code, ErrorCode::Conflict, "{refusal:?}");
+        }
     }
 }

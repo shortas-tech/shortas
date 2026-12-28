@@ -33,7 +33,7 @@ describe('what is sent', () => {
   // The API refuses fields it doesn't let clients set.
   const properties = [
     'allow_debug', 'bundling', 'conversion_opt_out', 'custom', 'native', 'og_description', 'og_image_url', 'og_title',
-    'opengraph', 'scripts', 'tags', 'workspace_id',
+    'opengraph', 'scripts', 'tags',
   ];
 
   it('is only what can be changed on an existing route', async () => {
@@ -59,8 +59,33 @@ describe('what is sent', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Create Route' }));
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     const sent = onSave.mock.calls[0][0];
-    expect(sent).toMatchObject({ switch: 'main', link: 'spring', domain_id: 'd1', dest: 'https://example.com', properties: { workspace_id: 'w1' } });
+    expect(sent).toMatchObject({ switch: 'main', link: 'spring', domain_id: 'd1', dest: 'https://example.com' });
+    expect(onSave.mock.calls[0][1]).toBe('w1');
     expect(Object.keys(sent.properties).sort()).toEqual(properties);
+  });
+});
+
+describe('workspace', () => {
+  const workspaces = [{ id: 'w1', name: 'Launch' }, { id: 'w2', name: 'Marketing' }];
+
+  it('of an existing route is text, with how to change it', () => {
+    render(
+      <RouteForm route={route({ workspace_id: 'w2' })} domains={domains} workspaces={workspaces} showWorkspace onSave={vi.fn()} onCancel={vi.fn()} />
+    );
+    expect(screen.getByText('Marketing').tagName).toBe('DD');
+    expect(screen.getByText(/domain and short link cannot be changed.*use Move/)).toBeInTheDocument();
+  });
+
+  it('of a new route can be chosen', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(<RouteForm domains={domains} workspaces={workspaces} showWorkspace onSave={onSave} onCancel={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: /^Workspace: Launch/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Marketing' }));
+    fireEvent.change(document.querySelector('input[id$="-link"]')!, { target: { value: 'spring' } });
+    fireEvent.change(document.querySelector('input[id$="-dest"]')!, { target: { value: 'https://example.com' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create Route' }));
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(onSave.mock.calls[0][1]).toBe('w2');
   });
 });
 
@@ -77,13 +102,6 @@ describe('conversion opt-out', () => {
     expect(screen.getByLabelText(label)).toBeChecked();
     fireEvent.click(screen.getByLabelText(label));
     expect(await save(onSave)).toBe(false);
-  });
-
-  it('is explained for routes without a workspace', () => {
-    open({});
-    const explanation = screen.getByText(/belongs to no workspace, so it cannot drive conversions/);
-    expect(explanation.closest('details')).toHaveAttribute('open');
-    expect(screen.getByLabelText(label)).toBeDisabled();
   });
 });
 
@@ -116,14 +134,6 @@ describe('option switches', () => {
   it('describes the opt-out switch with its helper text', () => {
     open({ workspace_id: 'w1' });
     expect(screen.getByRole('switch', { name: label })).toHaveAccessibleDescription(/shortas_cid is added/);
-  });
-
-  it('cannot turn on the opt-out switch without a workspace', async () => {
-    open({});
-    const toggle = screen.getByRole('switch', { name: label });
-    expect(toggle).toBeDisabled();
-    await userEvent.click(toggle);
-    expect(toggle).not.toBeChecked();
   });
 });
 

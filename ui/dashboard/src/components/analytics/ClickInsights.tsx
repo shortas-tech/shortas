@@ -45,15 +45,14 @@ export function statsPeriod(range: StatsRange, now = new Date()): { from: string
   return { from: start.toISOString().slice(0, 10), to: now.toISOString().slice(0, 10) };
 }
 
-/** Which clicks: a workspace's, or one route's. */
+/** Which clicks: a workspace's, or those of one of its routes. */
 export interface StatsScope {
-  workspaceId?: string | null;
+  workspaceId: string;
   routeId?: string | null;
 }
 
 const scopeParams = (scope: StatsScope, range: StatsRange) => ({
   ...statsPeriod(range),
-  workspace_id: scope.workspaceId ?? undefined,
   route_id: scope.routeId ?? undefined,
 });
 
@@ -205,11 +204,11 @@ export const ActivityHeatmap: React.FC<{ scope: StatsScope; range: StatsRange; r
     const tz = browserTimeZone();
     const params = scopeParams(scope, range);
     try {
-      return { tz, cells: await apiService.clickstream.getActivityStats({ ...params, tz }) };
+      return { tz, cells: await apiService.clickstream.getActivityStats(scope.workspaceId, { ...params, tz }) };
     } catch (err: any) {
       // A zone the server doesn't know: show UTC rather than nothing.
       if (err?.response?.status !== 400 || tz === 'UTC') throw err;
-      return { tz: 'UTC', cells: await apiService.clickstream.getActivityStats({ ...params, tz: 'UTC' }) };
+      return { tz: 'UTC', cells: await apiService.clickstream.getActivityStats(scope.workspaceId, { ...params, tz: 'UTC' }) };
     }
   }, [scope.workspaceId, scope.routeId, range, refreshKey]);
 
@@ -347,7 +346,7 @@ export const TrafficSources: React.FC<{ scope: StatsScope; range: StatsRange; re
 }) => {
   // All sources up to the server's cap, so Direct and Other are exact.
   const { data, failed, loading } = useLoad(
-    () => apiService.clickstream.getSourcesStats({ ...scopeParams(scope, range), limit: 100 }),
+    () => apiService.clickstream.getSourcesStats(scope.workspaceId, { ...scopeParams(scope, range), limit: 100 }),
     [scope.workspaceId, scope.routeId, range, refreshKey]
   );
   const [expanded, setExpanded] = useState(false);
@@ -456,7 +455,7 @@ export const TopDestinations: React.FC<{
   onlyIfSeveral?: boolean;
 }> = ({ scope, range, refreshKey, onlyIfSeveral }) => {
   const { data, failed, loading } = useLoad<TopDestinationDto[]>(
-    () => apiService.clickstream.getTopDestinations({ ...scopeParams(scope, range), limit: 10 }),
+    () => apiService.clickstream.getTopDestinations(scope.workspaceId, { ...scopeParams(scope, range), limit: 10 }),
     [scope.workspaceId, scope.routeId, range, refreshKey]
   );
   if (onlyIfSeveral && (failed || !data || data.length < 2)) return null;
@@ -521,7 +520,7 @@ export function variantLabel(key: string, route: RouteDto): { label: string; rem
 /** Variants of a route with conditional routing; nothing for other routes. */
 export const RouteVariants: React.FC<{
   route: RouteDto;
-  workspaceId?: string | null;
+  workspaceId: string;
   range: StatsRange;
   refreshKey?: number;
 }> = ({ route, workspaceId, range, refreshKey }) => {
@@ -531,14 +530,14 @@ export const RouteVariants: React.FC<{
 
   const clicks = useLoad<VariantsStatsDto | null>(
     () => (conditional && routeId
-      ? apiService.clickstream.getVariantsStats(scopeParams({ routeId }, range))
+      ? apiService.clickstream.getVariantsStats(workspaceId, scopeParams({ workspaceId, routeId }, range))
       : Promise.resolve(null)),
-    [conditional, routeId, range, refreshKey]
+    [conditional, workspaceId, routeId, range, refreshKey]
   );
 
   // Conversions covering the route, each with its per-variant breakdown.
   const conversions = useLoad<{ item: ConversionSummaryItem; rows: BreakdownRow[] }[]>(async () => {
-    if (!conditional || !routeId || !workspaceId) return [];
+    if (!conditional || !routeId) return [];
     const days = { '24h': 1, '7d': 7, '30d': 30, '90d': 90 }[range] ?? 7;
     const period = periodDates(days);
     const items = await apiService.conversions.routeSummary(workspaceId, routeId, period);

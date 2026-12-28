@@ -414,6 +414,14 @@ pub struct FileRoutingDto {
     pub content_type: String,
 }
 
+/// Where to move a route.
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MoveRouteDto {
+    /// A workspace with the same Owner.
+    pub workspace_id: Uuid,
+}
+
 /// Route properties DTO.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct RoutePropertiesDto {
@@ -425,8 +433,7 @@ pub struct RoutePropertiesDto {
     pub owner_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub creator_id: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub workspace_id: Option<String>,
+    pub workspace_id: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub scripts: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -464,8 +471,6 @@ pub struct RoutePropertiesDto {
 #[derive(Debug, Clone, Default, Serialize, Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct RoutePropertiesInputDto {
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub workspace_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub scripts: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -507,7 +512,7 @@ impl RoutePropertiesDto {
             domain_id: props.domain_id.clone(),
             owner_id: props.owner_id.clone(),
             creator_id: props.creator_id.clone(),
-            workspace_id: props.workspace_id.clone(),
+            workspace_id: props.workspace_id.to_string(),
             scripts: props.scripts.clone(),
             tags: props.tags.clone(),
             custom: props.custom.clone(),
@@ -532,7 +537,7 @@ impl RoutePropertiesInputDto {
             domain_id: None,
             owner_id: None,
             creator_id: None,
-            workspace_id: self.workspace_id,
+            workspace_id: Uuid::nil(), // Set by the service, from the path
             scripts: self.scripts,
             tags: self.tags,
             custom: self.custom,
@@ -555,7 +560,7 @@ impl RoutePropertiesInputDto {
             domain_id: existing.domain_id, // Immutable
             owner_id: existing.owner_id,   // Immutable
             creator_id: existing.creator_id, // Immutable
-            workspace_id: self.workspace_id.or(existing.workspace_id),
+            workspace_id: existing.workspace_id, // Changed by moving the route
             scripts: self.scripts.or(existing.scripts),
             tags: self.tags.or(existing.tags),
             custom: self.custom.or(existing.custom),
@@ -911,7 +916,9 @@ mod tests {
 
     #[test]
     fn test_update_route_dto_properties_merge_preserves_immutable_fields() {
-        let route = sample_route();
+        let mut route = sample_route();
+        let workspace = Uuid::new_v4();
+        route.properties.workspace_id = workspace;
         let update = UpdateRouteDto {
             dest: None,
             dest_format: None,
@@ -921,7 +928,6 @@ mod tests {
             terminal: None,
             policy: None,
             properties: Some(RoutePropertiesInputDto {
-                workspace_id: Some("ws-1".to_string()),
                 opengraph: true,
                 ..Default::default()
             }),
@@ -933,8 +939,8 @@ mod tests {
         assert_eq!(updated.properties.owner_id, Some("owner-1".to_string()));
         assert_eq!(updated.properties.creator_id, Some("creator-1".to_string()));
         assert_eq!(updated.properties.domain_id, Some("domain-1".to_string()));
+        assert_eq!(updated.properties.workspace_id, workspace);
         // Mutable field is updated
-        assert_eq!(updated.properties.workspace_id, Some("ws-1".to_string()));
         assert!(updated.properties.opengraph);
     }
 
@@ -956,6 +962,7 @@ mod tests {
             ("suspended_by_plan", serde_json::json!(false), "suspended_by_plan"),
             ("properties", serde_json::json!({ "workspaceId": "w" }), "workspaceId"),
             ("properties", serde_json::json!({ "owner_id": "u" }), "owner_id"),
+            ("properties", serde_json::json!({ "workspace_id": "w" }), "workspace_id"),
             ("properties", serde_json::json!({ "track_conversions": true }), "track_conversions"),
             ("properties", serde_json::json!({ "qr_settings": { "fgColor": "#000" } }), "fgColor"),
             ("policy", serde_json::json!({ "type": "File", "file": { "content_type": "x", "path": "y" } }), "path"),

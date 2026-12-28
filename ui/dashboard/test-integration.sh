@@ -50,8 +50,12 @@ fi
 
 echo -e "${YELLOW}Step 4: Test ClickStream API endpoints...${NC}"
 
+# Clicks, statistics and routes are requested for a workspace. Without signing
+# in, any workspace will do.
+WORKSPACE_URL="$API_URL/api/v1/workspaces/00000000-0000-0000-0000-000000000000"
+
 # Test ClickStream endpoint (should return 401 without auth, which is expected)
-CLICKSTREAM_RESPONSE=$(curl -s -w "%{http_code}" "$API_URL/api/v1/clickstream")
+CLICKSTREAM_RESPONSE=$(curl -s -w "%{http_code}" "$WORKSPACE_URL/clickstream")
 HTTP_CODE="${CLICKSTREAM_RESPONSE: -3}"
 
 if [ "$HTTP_CODE" = "401" ]; then
@@ -63,7 +67,7 @@ else
 fi
 
 # Test stats endpoint
-STATS_RESPONSE=$(curl -s -w "%{http_code}" "$API_URL/api/v1/stats")
+STATS_RESPONSE=$(curl -s -w "%{http_code}" "$WORKSPACE_URL/stats")
 HTTP_CODE="${STATS_RESPONSE: -3}"
 
 if [ "$HTTP_CODE" = "401" ]; then
@@ -77,7 +81,7 @@ fi
 echo -e "${YELLOW}Step 5: Test Routes API endpoints...${NC}"
 
 # Test Routes endpoint
-ROUTES_RESPONSE=$(curl -s -w "%{http_code}" "$API_URL/api/v1/routes")
+ROUTES_RESPONSE=$(curl -s -w "%{http_code}" "$WORKSPACE_URL/routes")
 HTTP_CODE="${ROUTES_RESPONSE: -3}"
 
 if [ "$HTTP_CODE" = "401" ]; then
@@ -117,8 +121,8 @@ echo "5. If using real API, ensure you're authenticated with Keycloak"
 echo ""
 echo "🌐 Access URLs:"
 echo "- Dashboard: $DASHBOARD_URL"
-echo "- ClickStream API: $API_URL/api/v1/clickstream"
-echo "- Routes API: $API_URL/api/v1/routes"
+echo "- ClickStream API: $API_URL/api/v1/workspaces/<id>/clickstream"
+echo "- Routes API: $API_URL/api/v1/workspaces/<id>/routes"
 echo "- API Health: $API_URL/api/health"
 echo "- Swagger UI: $API_URL/swagger/index.html"
 echo "- Keycloak Admin: $KEYCLOAK_URL/admin"

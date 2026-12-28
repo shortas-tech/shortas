@@ -211,11 +211,16 @@ async fn logs_have_the_keys_id_and_never_the_key() {
     assert!(leaks.is_empty(), "{leaks:#?}");
 }
 
+/// The same workspace's routes in the dashboard's API.
+fn dashboard_routes(world: &World) -> String {
+    format!("/api/v1/workspaces/{}/routes", world.personal.id)
+}
+
 #[tokio::test]
 async fn keys_work_only_here_and_users_tokens_do_not() {
     let world = World::default();
     let (api, key, _server) = setup(&world).await;
-    for path in ["/api/v1/users/search?q=a", "/api/v1/routes", "/api/v1/admin/overview", "/api/v1/admin/users"] {
+    for path in ["/api/v1/users/search?q=a", &dashboard_routes(&world), "/api/v1/admin/overview", "/api/v1/admin/users"] {
         let body = api.get(path, &key).await.refused(401, "UNAUTHORIZED");
         assert!(body["message"].as_str().unwrap().contains("public API"), "{path}: {body}");
     }
@@ -238,7 +243,7 @@ async fn browsers_on_other_sites_get_no_permission() {
     assert!(!cors(&ok) && ok.headers.contains_key("x-content-type-options"));
     let preflight = api.send("OPTIONS", &url("/routes"), "", None).await;
     assert!(!cors(&preflight) && preflight.status == 401);
-    assert!(cors(&api.get("/api/v1/routes", &as_user(ME)).await), "the dashboard still has it");
+    assert!(cors(&api.get(&dashboard_routes(&world), &as_user(ME)).await), "the dashboard still has it");
 }
 
 #[tokio::test]
@@ -397,7 +402,7 @@ async fn a_new_link_is_in_the_keys_workspace_and_belongs_to_its_owner() {
     assert_eq!(link["rules"], json!([{ "destination": "https://boss.test/de", "countries": ["DE"], "days_of_week": ["monday"] }]));
     let saved = world.saved.lock().unwrap();
     let route = saved.values().next().unwrap();
-    assert_eq!(route.properties.workspace_id, Some(world.team.id.to_string()));
+    assert_eq!(route.properties.workspace_id, world.team.id);
     assert_eq!(route.properties.owner_id.as_deref(), Some("boss"));
     assert_eq!(route.properties.creator_id.as_deref(), Some(ME));
 }
@@ -611,7 +616,7 @@ async fn a_links_statistics_equal_the_dashboards_and_fill_empty_days() {
     figures(&server, ("route_id", link.to_string()), "workspace_id").await;
     let period = format!("route_id={link}&from=2026-12-01&to=2026-12-07");
     let stats = api.get(&url(&format!("/stats/summary?{period}")), &key).await.expect(200);
-    let shown = api.get(&format!("/api/v1/stats/summary?route_id={link}&from=2026-12-01&to=2026-12-07"), &as_user(ME)).await.expect(200);
+    let shown = api.get(&format!("/api/v1/workspaces/{}/stats/summary?route_id={link}&from=2026-12-01&to=2026-12-07", world.personal.id), &as_user(ME)).await.expect(200);
     for figure in ["total_clicks", "unique_clicks", "bot_clicks"] {
         assert_eq!(stats[figure], shown[figure], "{figure}");
     }
@@ -749,7 +754,7 @@ async fn keys_of_a_person_share_an_allowance_apart_from_the_dashboard() {
     refused.refused(429, "RATE_LIMIT_EXCEEDED");
     api.get(&url("/domains"), &second).await.refused(429, "RATE_LIMIT_EXCEEDED");
 
-    api.get("/api/v1/routes", &as_user(ME)).await.expect(200);
+    api.get(&dashboard_routes(&world), &as_user(ME)).await.expect(200);
     api.get(&url("/domains"), &colleague).await.expect(200);
 
     assert_eq!(wait, 1);
@@ -764,7 +769,7 @@ async fn retry_after_is_the_real_wait_for_the_dashboard_too() {
     // One request every 7.5 seconds.
     let slow = RateLimiter::with_config(RateLimitConfig { max_requests: 8, window_seconds: 60, burst: 1 });
     let (api, _) = world.api_with(&server, slow, RateLimiter::new()).await;
-    api.get("/api/v1/routes", &as_user(ME)).await.expect(200);
-    let refused = api.get("/api/v1/routes", &as_user(ME)).await;
+    api.get(&dashboard_routes(&world), &as_user(ME)).await.expect(200);
+    let refused = api.get(&dashboard_routes(&world), &as_user(ME)).await;
     assert_eq!((refused.status, refused.headers["retry-after"].to_str().unwrap()), (429, "8"));
 }

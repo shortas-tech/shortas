@@ -6,6 +6,7 @@ use uuid::Uuid;
 
 use std::collections::BTreeMap;
 
+use super::conversion_repo::queue_propagation;
 use super::{plan_limits, plan_repo, route_coverage};
 use crate::domain::entities::{
     ApiError, OutboxMessage, DestinationFormat, Result, Route, RouteProperties, RouteStatus,
@@ -18,6 +19,14 @@ pub struct PgRouteRepository {
     pool: PgPool,
 }
 
+/// The workspace was deleted while a route was being put in it.
+fn insert_error(e: sqlx::Error) -> ApiError {
+    match e.as_database_error().and_then(|d| d.constraint()) {
+        Some("route_properties_workspace_id_fkey") => ApiError::conflict("The workspace no longer exists"),
+        _ => ApiError::internal(e.to_string()),
+    }
+}
+
 impl PgRouteRepository {
     pub fn new(pool: PgPool) -> Self {
         Self { pool }
@@ -26,7 +35,7 @@ impl PgRouteRepository {
     /// Inserts a route and its properties, and updates stats and coverage,
     /// inside the caller's transaction.
     async fn insert_in(tx: &mut sqlx::Transaction<'_, sqlx::Postgres>, route: &Route) -> Result<()> {
-        route_coverage::lock_for_route(tx, route.properties.workspace_id.as_deref()).await?;
+        route_coverage::lock_for_route(tx, route.properties.workspace_id).await?;
 
         // Insert route
         let policy_json = serde_json::to_string(&route.policy).unwrap_or_default();
@@ -74,7 +83,7 @@ impl PgRouteRepository {
         .bind(route.domain_id)
         .bind(&route.properties.owner_id)
         .bind(&route.properties.creator_id)
-        .bind(&route.properties.workspace_id)
+        .bind(route.properties.workspace_id)
         .bind(&scripts_json)
         .bind(&tags_json)
         .bind(&custom_json)
@@ -89,7 +98,7 @@ impl PgRouteRepository {
         .bind(&route.properties.og_image_url)
         .execute(&mut **tx)
         .await
-        .map_err(|e| ApiError::internal(e.to_string()))?;
+        .map_err(insert_error)?;
         route_coverage::refresh_route(tx, route.id).await?;
 
         // Keep workspace_stats/domain_stats in sync in the same transaction
@@ -102,10 +111,8 @@ impl PgRouteRepository {
             if let Some(domain_id) = route.domain_id {
                 Self::adjust_domain_stats(tx, domain_id, 1).await?;
             }
-            if let Some(workspace_id) = Self::parse_workspace_id(&route.properties.workspace_id) {
-                Self::adjust_workspace_route_stats(tx, workspace_id, 1, route.status.is_active())
-                    .await?;
-            }
+            Self::adjust_workspace_route_stats(tx, route.properties.workspace_id, 1, route.status.is_active())
+                .await?;
         }
 
         Ok(())
@@ -132,7 +139,7 @@ impl PgRouteRepository {
             domain_id: row.try_get::<Option<Uuid>, _>("prop_domain_id").ok().flatten().map(|u| u.to_string()),
             owner_id: row.try_get("owner_id").ok(),
             creator_id: row.try_get("creator_id").ok(),
-            workspace_id: row.try_get("workspace_id").ok(),
+            workspace_id: row.try_get("workspace_id").map_err(|e| ApiError::internal(e.to_string()))?,
             scripts: row
                 .try_get::<String, _>("scripts_json")
                 .ok()
@@ -204,12 +211,25 @@ impl PgRouteRepository {
         })
     }
 
-    /// Parse a route's loosely-typed `workspace_id` property into a UUID,
-    /// if it's set and valid. `route_properties.workspace_id` is a plain
-    /// text column (not an FK), so this is best-effort: an empty/garbage
-    /// value just means the route isn't counted against any workspace.
-    fn parse_workspace_id(workspace_id: &Option<String>) -> Option<Uuid> {
-        workspace_id.as_deref().and_then(|s| Uuid::parse_str(s).ok())
+    /// Locks a route's row and returns its switch and status. Not found when it
+    /// isn't in `workspace`.
+    async fn hold_in_workspace(
+        tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+        id: Uuid,
+        workspace: Uuid,
+    ) -> Result<(String, String)> {
+        let held: Option<(String, String, Uuid)> = sqlx::query_as(
+            "SELECT r.switch, r.status, p.workspace_id FROM routes r \
+             JOIN route_properties p ON p.route_id = r.id WHERE r.id = $1 FOR UPDATE OF r",
+        )
+        .bind(id)
+        .fetch_optional(&mut **tx)
+        .await
+        .map_err(|e| ApiError::internal(e.to_string()))?;
+        match held {
+            Some((switch, status, current)) if current == workspace => Ok((switch, status)),
+            _ => Err(ApiError::not_found("Route", &id.to_string())),
+        }
     }
 
     /// Apply a route-count delta to a domain's stats row. A plain `UPDATE`
@@ -277,7 +297,7 @@ impl RouteRepository for PgRouteRepository {
                    p.og_title, p.og_description, p.og_image_url,
                    EXISTS (SELECT 1 FROM users bu WHERE bu.blocked_at IS NOT NULL AND bu.id = COALESCE(
                        (SELECT uw.user_id FROM user_workspaces uw
-                        WHERE uw.workspace_id::text = LOWER(p.workspace_id) AND uw.role = 'Owner' LIMIT 1),
+                        WHERE uw.workspace_id = p.workspace_id AND uw.role = 'Owner' LIMIT 1),
                        p.owner_id)) AS owner_blocked
             FROM routes r
             LEFT JOIN route_properties p ON r.id = p.route_id
@@ -342,7 +362,7 @@ impl RouteRepository for PgRouteRepository {
                    p.og_title, p.og_description, p.og_image_url,
                    EXISTS (SELECT 1 FROM users bu WHERE bu.blocked_at IS NOT NULL AND bu.id = COALESCE(
                        (SELECT uw.user_id FROM user_workspaces uw
-                        WHERE uw.workspace_id::text = LOWER(p.workspace_id) AND uw.role = 'Owner' LIMIT 1),
+                        WHERE uw.workspace_id = p.workspace_id AND uw.role = 'Owner' LIMIT 1),
                        p.owner_id)) AS owner_blocked
             FROM routes r
             LEFT JOIN route_properties p ON r.id = p.route_id
@@ -380,16 +400,14 @@ impl RouteRepository for PgRouteRepository {
             LEFT JOIN route_properties p ON r.id = p.route_id
             WHERE r.switch = 'main'
               AND ($1::text IS NULL OR r.status = $1)
-              AND ($2::text IS NULL OR p.owner_id = $2)
-              AND ($3::text IS NULL OR p.workspace_id = $3)
-              AND ($4::uuid IS NULL OR r.domain_id = $4)
-              AND ($5::text IS NULL OR r.link ILIKE $5 OR r.dest ILIKE $5)
-              AND ($6::uuid[] IS NULL OR r.id = ANY($6))
+              AND ($2::uuid IS NULL OR p.workspace_id = $2)
+              AND ($3::uuid IS NULL OR r.domain_id = $3)
+              AND ($4::text IS NULL OR r.link ILIKE $4 OR r.dest ILIKE $4)
+              AND ($5::uuid[] IS NULL OR r.id = ANY($5))
             "#,
         )
         .bind(filters.status.as_deref())
-        .bind(filters.owner_id.as_deref())
-        .bind(filters.workspace_id.as_deref())
+        .bind(filters.workspace_id)
         .bind(filters.domain_id)
         .bind(filters.search.as_ref().map(|s| format!("%{}%", s)))
         .bind(filters.ids.as_deref())
@@ -414,26 +432,24 @@ impl RouteRepository for PgRouteRepository {
                    p.og_title, p.og_description, p.og_image_url,
                    EXISTS (SELECT 1 FROM users bu WHERE bu.blocked_at IS NOT NULL AND bu.id = COALESCE(
                        (SELECT uw.user_id FROM user_workspaces uw
-                        WHERE uw.workspace_id::text = LOWER(p.workspace_id) AND uw.role = 'Owner' LIMIT 1),
+                        WHERE uw.workspace_id = p.workspace_id AND uw.role = 'Owner' LIMIT 1),
                        p.owner_id)) AS owner_blocked
             FROM routes r
             LEFT JOIN route_properties p ON r.id = p.route_id
             WHERE r.switch = 'main'
               AND ($1::text IS NULL OR r.status = $1)
-              AND ($2::text IS NULL OR p.owner_id = $2)
-              AND ($3::text IS NULL OR p.workspace_id = $3)
-              AND ($4::uuid IS NULL OR r.domain_id = $4)
-              AND ($5::text IS NULL OR r.link ILIKE $5 OR r.dest ILIKE $5)
-              AND ($6::uuid[] IS NULL OR r.id = ANY($6))
+              AND ($2::uuid IS NULL OR p.workspace_id = $2)
+              AND ($3::uuid IS NULL OR r.domain_id = $3)
+              AND ($4::text IS NULL OR r.link ILIKE $4 OR r.dest ILIKE $4)
+              AND ($5::uuid[] IS NULL OR r.id = ANY($5))
             ORDER BY {order_by}
-            LIMIT $7 OFFSET $8
+            LIMIT $6 OFFSET $7
             "#,
             order_by = filters.sort.order_by(),
         );
         let rows = sqlx::query(AssertSqlSafe(data_sql))
         .bind(filters.status.as_deref())
-        .bind(filters.owner_id.as_deref())
-        .bind(filters.workspace_id.as_deref())
+        .bind(filters.workspace_id)
         .bind(filters.domain_id)
         .bind(filters.search.as_ref().map(|s| format!("%{}%", s)))
         .bind(filters.ids.as_deref())
@@ -472,17 +488,10 @@ impl RouteRepository for PgRouteRepository {
 
     async fn update(&self, route: &Route) -> Result<Route> {
         let mut tx = self.pool.begin().await.map_err(|e| ApiError::internal(e.to_string()))?;
-        route_coverage::lock_for_route(&mut tx, route.properties.workspace_id.as_deref()).await?;
+        route_coverage::lock_for_route(&mut tx, route.properties.workspace_id).await?;
 
-        // Snapshot the prior switch/status/workspace for the stats below.
-        let prior = sqlx::query(
-            "SELECT r.switch, r.status, p.workspace_id FROM routes r \
-             LEFT JOIN route_properties p ON p.route_id = r.id WHERE r.id = $1 FOR UPDATE OF r",
-        )
-        .bind(route.id)
-        .fetch_optional(&mut *tx)
-        .await
-        .map_err(|e| ApiError::internal(e.to_string()))?;
+        // Moved or deleted since the caller read it.
+        Self::hold_in_workspace(&mut tx, route.id, route.properties.workspace_id).await?;
 
         let policy_json = serde_json::to_string(&route.policy).unwrap_or_default();
 
@@ -518,15 +527,14 @@ impl RouteRepository for PgRouteRepository {
         sqlx::query(
             r#"
             UPDATE route_properties
-            SET workspace_id = $2, scripts_json = $3, tags_json = $4, custom_json = $5,
-                native_json = $6, bundling_json = $7, qr_settings_json = $8,
-                opengraph = $9, allow_debug = $10, conversion_opt_out = $11,
-                og_title = $12, og_description = $13, og_image_url = $14
+            SET scripts_json = $2, tags_json = $3, custom_json = $4,
+                native_json = $5, bundling_json = $6, qr_settings_json = $7,
+                opengraph = $8, allow_debug = $9, conversion_opt_out = $10,
+                og_title = $11, og_description = $12, og_image_url = $13
             WHERE route_id = $1
             "#,
         )
         .bind(route.id)
-        .bind(&route.properties.workspace_id)
         .bind(&scripts_json)
         .bind(&tags_json)
         .bind(&custom_json)
@@ -544,30 +552,62 @@ impl RouteRepository for PgRouteRepository {
         .map_err(|e| ApiError::internal(e.to_string()))?;
         route_coverage::refresh_route(&mut tx, route.id).await?;
 
-        // Move the route's count along if it changed workspace. Its status,
-        // and so which count it is in, is not changed here.
-        if let Some(prior) = prior {
-            let prior_switch: String = prior.try_get("switch").unwrap_or_default();
-            let is_active = prior.try_get::<String, _>("status").map(|s| s == "Active").unwrap_or(true);
-            let prior_workspace: Option<String> = prior.try_get("workspace_id").ok();
-            let prior_workspace_id = Self::parse_workspace_id(&prior_workspace);
-            let new_workspace_id = Self::parse_workspace_id(&route.properties.workspace_id);
-
-            if prior_switch == "main" && prior_workspace_id != new_workspace_id {
-                if let Some(old_ws) = prior_workspace_id {
-                    Self::adjust_workspace_route_stats(&mut tx, old_ws, -1, is_active).await?;
-                }
-                if let Some(new_ws) = new_workspace_id {
-                    Self::adjust_workspace_route_stats(&mut tx, new_ws, 1, is_active).await?;
-                }
-            }
-        }
-
         tx.commit().await.map_err(|e| ApiError::internal(e.to_string()))?;
 
         self.get_by_id(route.id)
             .await?
             .ok_or_else(|| ApiError::internal("Failed to retrieve updated route"))
+    }
+
+    async fn move_to(&self, id: Uuid, from: Uuid, to: Uuid) -> Result<Route> {
+        let db_err = |e: sqlx::Error| ApiError::internal(e.to_string());
+        let mut tx = self.pool.begin().await.map_err(db_err)?;
+        // In a fixed order, so that moves in opposite directions don't wait
+        // for each other.
+        for workspace in [from.min(to), from.max(to)] {
+            route_coverage::lock_for_route(&mut tx, workspace).await?;
+        }
+        let (switch, status) = Self::hold_in_workspace(&mut tx, id, from).await?;
+
+        sqlx::query("UPDATE route_properties SET workspace_id = $2 WHERE route_id = $1")
+            .bind(id)
+            .bind(to)
+            .execute(&mut *tx)
+            .await
+            .map_err(insert_error)?;
+        sqlx::query("UPDATE routes SET updated_at = NOW() WHERE id = $1").bind(id).execute(&mut *tx).await.map_err(db_err)?;
+
+        // A conversion only lists routes of its own workspace. The router has
+        // the list too, so it gets the shorter one.
+        let shortened: Vec<(Uuid, String)> = sqlx::query_as(
+            "WITH gone AS ( \
+                 DELETE FROM conversion_routes cr USING conversions c \
+                 WHERE cr.route_id = $1 AND c.id = cr.conversion_id AND c.workspace_id = $2 RETURNING c.id) \
+             UPDATE conversions c SET version = version + 1, updated_at = NOW() FROM gone \
+             WHERE c.id = gone.id RETURNING c.id, c.public_key",
+        )
+        .bind(id)
+        .bind(from)
+        .fetch_all(&mut *tx)
+        .await
+        .map_err(db_err)?;
+        for (conversion, public_key) in shortened {
+            queue_propagation(&mut tx, from, conversion, &public_key).await?;
+        }
+        route_coverage::refresh_route(&mut tx, id).await?;
+
+        if switch == "main" {
+            let is_active = status == "Active";
+            // In the same order as the locks: these rows are locked too.
+            let mut changes = [(from, -1), (to, 1)];
+            changes.sort();
+            for (workspace, delta) in changes {
+                Self::adjust_workspace_route_stats(&mut tx, workspace, delta, is_active).await?;
+            }
+        }
+        tx.commit().await.map_err(db_err)?;
+
+        self.get_by_id(id).await?.ok_or_else(|| ApiError::internal("Failed to retrieve moved route"))
     }
 
     async fn delete(&self, id: Uuid) -> Result<()> {
@@ -576,7 +616,7 @@ impl RouteRepository for PgRouteRepository {
         let existing = sqlx::query(
             "SELECT r.switch, r.status, r.domain_id, p.workspace_id, \
                 COALESCE((SELECT uw.user_id FROM user_workspaces uw \
-                          WHERE uw.workspace_id::text = LOWER(p.workspace_id) AND uw.role = 'Owner'), \
+                          WHERE uw.workspace_id = p.workspace_id AND uw.role = 'Owner'), \
                          p.owner_id) AS plan_owner \
              FROM routes r \
              LEFT JOIN route_properties p ON p.route_id = r.id WHERE r.id = $1 FOR UPDATE OF r",
@@ -607,12 +647,12 @@ impl RouteRepository for PgRouteRepository {
                     .map(|s| s == "Active")
                     .unwrap_or(true);
                 let domain_id: Option<Uuid> = existing.try_get("domain_id").ok();
-                let workspace_id: Option<String> = existing.try_get("workspace_id").ok();
+                let workspace_id: Option<Uuid> = existing.try_get("workspace_id").ok();
 
                 if let Some(domain_id) = domain_id {
                     Self::adjust_domain_stats(&mut tx, domain_id, -1).await?;
                 }
-                if let Some(workspace_id) = Self::parse_workspace_id(&workspace_id) {
+                if let Some(workspace_id) = workspace_id {
                     Self::adjust_workspace_route_stats(&mut tx, workspace_id, -1, is_active).await?;
                 }
 
@@ -689,14 +729,6 @@ impl RouteRepository for PgRouteRepository {
             );
         }
         Ok(created)
-    }
-
-    async fn bulk_update(&self, routes: &[Route]) -> Result<Vec<Route>> {
-        let mut updated = Vec::with_capacity(routes.len());
-        for route in routes {
-            updated.push(self.update(route).await?);
-        }
-        Ok(updated)
     }
 
     async fn bulk_delete(&self, ids: &[Uuid]) -> Result<()> {
@@ -779,7 +811,7 @@ impl RouteRepository for PgRouteRepository {
                    p.og_title, p.og_description, p.og_image_url,
                    EXISTS (SELECT 1 FROM users bu WHERE bu.blocked_at IS NOT NULL AND bu.id = COALESCE(
                        (SELECT uw.user_id FROM user_workspaces uw
-                        WHERE uw.workspace_id::text = LOWER(p.workspace_id) AND uw.role = 'Owner' LIMIT 1),
+                        WHERE uw.workspace_id = p.workspace_id AND uw.role = 'Owner' LIMIT 1),
                        p.owner_id)) AS owner_blocked
             FROM routes r
             LEFT JOIN route_properties p ON r.id = p.route_id
@@ -799,9 +831,9 @@ impl RouteRepository for PgRouteRepository {
 
     async fn count_by_workspace(&self, workspace_id: Uuid) -> Result<i64> {
         let row = sqlx::query(
-            "SELECT COUNT(*) as count FROM routes r JOIN route_properties p ON r.id = p.route_id WHERE p.workspace_id = $1::text AND r.switch = 'main'",
+            "SELECT COUNT(*) as count FROM routes r JOIN route_properties p ON r.id = p.route_id WHERE p.workspace_id = $1 AND r.switch = 'main'",
         )
-        .bind(workspace_id.to_string())
+        .bind(workspace_id)
         .fetch_one(&self.pool)
         .await
         .map_err(|e| ApiError::internal(e.to_string()))?;
@@ -815,12 +847,12 @@ impl RouteRepository for PgRouteRepository {
             SELECT r.id, r.link
             FROM routes r
             JOIN route_properties p ON p.route_id = r.id
-            WHERE p.workspace_id = $1::text AND r.status = 'Blocked' AND r.switch = 'main'
+            WHERE p.workspace_id = $1 AND r.status = 'Blocked' AND r.switch = 'main'
             ORDER BY r.updated_at DESC
             LIMIT $2
             "#,
         )
-        .bind(workspace_id.to_string())
+        .bind(workspace_id)
         .bind(limit)
         .fetch_all(&self.pool)
         .await
@@ -852,7 +884,7 @@ pub(crate) mod tests {
             link: Uuid::new_v4().to_string(),
             properties: RouteProperties {
                 owner_id: Some(owner.into()),
-                workspace_id: Some(workspace.to_string()),
+                workspace_id: workspace,
                 ..Default::default()
             },
             ..Default::default()
@@ -861,10 +893,114 @@ pub(crate) mod tests {
 
     async fn count_routes(pool: &PgPool, workspace: Uuid) -> i64 {
         sqlx::query_scalar("SELECT COUNT(*) FROM route_properties WHERE workspace_id = $1")
-            .bind(workspace.to_string())
+            .bind(workspace)
             .fetch_one(pool)
             .await
             .unwrap()
+    }
+
+    /// Two workspaces of `owner`, with counters as the API creates them.
+    async fn counted_workspaces(pool: &PgPool, owner: &str) -> (Uuid, Uuid) {
+        let two = (owned_workspace(pool, owner, "User").await, owned_workspace(pool, owner, "User").await);
+        sqlx::query("INSERT INTO workspace_stats (workspace_id) VALUES ($1), ($2)")
+            .bind(two.0).bind(two.1).execute(pool).await.unwrap();
+        two
+    }
+
+    async fn counters(pool: &PgPool, workspace: Uuid) -> (i64, i64, i64) {
+        sqlx::query_as("SELECT route_count, active_route_count, blocked_route_count FROM workspace_stats WHERE workspace_id = $1")
+            .bind(workspace).fetch_one(pool).await.unwrap()
+    }
+
+    #[tokio::test]
+    #[ignore = "needs PostgreSQL"]
+    async fn a_moved_route_leaves_its_workspace_and_counts_in_the_new_one() {
+        let pool = test_pool().await;
+        let repo = PgRouteRepository::new(pool.clone());
+        let owner = insert_user(&pool).await;
+        let (from, to) = counted_workspaces(&pool, &owner).await;
+        let active = repo.create(&route_for(&owner, from, "main"), None).await.unwrap();
+        let mut blocked = route_for(&owner, from, "main");
+        blocked.status = RouteStatus::Blocked(BlockedReason::Unknown);
+        let blocked = repo.create(&blocked, None).await.unwrap();
+        assert_eq!((counters(&pool, from).await, counters(&pool, to).await), ((2, 1, 1), (0, 0, 0)));
+
+        let moved = repo.move_to(blocked.id, from, to).await.unwrap();
+        assert_eq!((moved.properties.workspace_id, &moved.link, &moved.status), (to, &blocked.link, &blocked.status));
+        assert_eq!((counters(&pool, from).await, counters(&pool, to).await), ((1, 1, 0), (1, 0, 1)));
+
+        // It isn't in the first workspace any more, neither to move nor to change.
+        assert_eq!(repo.move_to(blocked.id, from, to).await.unwrap_err().code, ErrorCode::NotFound);
+        let error = repo.update(&blocked).await.unwrap_err();
+        assert_eq!(error.code, ErrorCode::NotFound, "read before the move, saved after it");
+        let gone = repo.move_to(active.id, from, Uuid::new_v4()).await.unwrap_err();
+        assert_eq!(gone.code, ErrorCode::Conflict, "the target no longer exists");
+        assert_eq!(counters(&pool, from).await, (1, 1, 0));
+    }
+
+    #[tokio::test]
+    #[ignore = "needs PostgreSQL"]
+    async fn moves_in_opposite_directions_do_not_block_each_other() {
+        let pool = test_pool().await;
+        let repo = PgRouteRepository::new(pool.clone());
+        let owner = insert_user(&pool).await;
+        let (a, b) = counted_workspaces(&pool, &owner).await;
+        let first = repo.create(&route_for(&owner, a, "main"), None).await.unwrap().id;
+        let second = repo.create(&route_for(&owner, b, "main"), None).await.unwrap().id;
+        for round in 0..20 {
+            let (here, there) = if round % 2 == 0 { (a, b) } else { (b, a) };
+            let (one, two) = tokio::join!(repo.move_to(first, here, there), repo.move_to(second, there, here));
+            one.unwrap();
+            two.unwrap();
+        }
+        assert_eq!((counters(&pool, a).await, counters(&pool, b).await), ((1, 1, 0), (1, 1, 0)));
+    }
+
+    /// Migration 20240122000000 on the former schema, where the workspace was
+    /// optional text.
+    #[tokio::test]
+    #[ignore = "needs PostgreSQL"]
+    async fn routes_without_a_workspace_get_the_owners_personal_one() {
+        use crate::infrastructure::repositories::plan_repo::tests::pool_before;
+        async fn old_route(pool: &PgPool, workspace: Option<String>, owner: &str) -> Uuid {
+            let id = Uuid::new_v4();
+            sqlx::query("INSERT INTO routes (id, switch, link) VALUES ($1, 'main', $2)")
+                .bind(id).bind(id.to_string()).execute(pool).await.unwrap();
+            sqlx::query("INSERT INTO route_properties (id, route_id, workspace_id, owner_id) VALUES ($1, $2, $3, $4)")
+                .bind(Uuid::new_v4()).bind(id).bind(workspace).bind(owner).execute(pool).await.unwrap();
+            id
+        }
+        async fn owner_with(pool: &PgPool, kinds: &[&str]) -> (String, Vec<Uuid>) {
+            let owner = insert_user(pool).await;
+            let mut workspaces = Vec::new();
+            for kind in kinds {
+                workspaces.push(owned_workspace(pool, &owner, kind).await);
+            }
+            (owner, workspaces)
+        }
+
+        let pool = pool_before(20240122000000).await;
+        let (owner, workspaces) = owner_with(&pool, &["User", "System"]).await;
+        let (team, personal) = (workspaces[0], workspaces[1]);
+        let expected = [
+            (old_route(&pool, Some(team.to_string().to_uppercase()), &owner).await, team),
+            (old_route(&pool, None, &owner).await, personal),
+            (old_route(&pool, Some(Uuid::new_v4().to_string()), &owner).await, personal),
+        ];
+        sqlx::migrate!("./migrations").run(&pool).await.unwrap();
+        for (route, workspace) in expected {
+            let stored: Uuid = sqlx::query_scalar("SELECT workspace_id FROM route_properties WHERE route_id = $1")
+                .bind(route).fetch_one(&pool).await.unwrap();
+            assert_eq!(stored, workspace);
+        }
+
+        // An Owner without a personal workspace: refused, and nothing changed.
+        let pool = pool_before(20240122000000).await;
+        let (owner, _) = owner_with(&pool, &["User"]).await;
+        old_route(&pool, None, &owner).await;
+        assert!(sqlx::migrate!("./migrations").run(&pool).await.is_err());
+        let stored: Vec<Option<String>> = sqlx::query_scalar("SELECT workspace_id FROM route_properties").fetch_all(&pool).await.unwrap();
+        assert_eq!(stored, [None], "still there, still text");
     }
 
     #[tokio::test]
@@ -1015,7 +1151,7 @@ pub(crate) mod tests {
     }
 
     fn in_workspace(workspace: Uuid, sort: RouteSort) -> RouteFilters {
-        RouteFilters { workspace_id: Some(workspace.to_string()), sort, ..Default::default() }
+        RouteFilters { workspace_id: Some(workspace), sort, ..Default::default() }
     }
 
     #[tokio::test]

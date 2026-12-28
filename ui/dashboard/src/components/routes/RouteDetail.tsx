@@ -28,7 +28,8 @@ const RANGES = [
 interface RouteDetailProps {
   route: RouteDto;
   readOnly: boolean;
-  workspaceId: string | null;
+  /** The workspace the route is in. */
+  workspaceId: string;
   workspaces: WorkspaceDto[];
   analyticsPaused: AnalyticsPause | null;
   onEdit: (route: RouteDto) => void;
@@ -67,7 +68,7 @@ const CopyButton: React.FC<{ text: string; label: string }> = ({ text, label }) 
 const RouteDetail: React.FC<RouteDetailProps> = ({
   route: selectedRoute,
   readOnly,
-  workspaceId: currentWorkspaceId,
+  workspaceId,
   workspaces,
   analyticsPaused,
   onEdit,
@@ -107,11 +108,11 @@ const RouteDetail: React.FC<RouteDetailProps> = ({
       const toDate = endDate.toISOString().split('T')[0];
 
       const [dailyStats, geographicStats, deviceStats, browserStats, summary] = await Promise.all([
-        apiService.clickstream.getDailyStats({ route_id: route.id, from: fromDate, to: toDate }),
-        apiService.clickstream.getGeographicStats({ route_id: route.id, from: fromDate, to: toDate }),
-        apiService.clickstream.getDeviceStats({ route_id: route.id, from: fromDate, to: toDate }),
-        apiService.clickstream.getBrowserStats({ route_id: route.id, from: fromDate, to: toDate }),
-        apiService.clickstream.getSummaryStats({ route_id: route.id, from: fromDate, to: toDate }),
+        apiService.clickstream.getDailyStats(workspaceId, { route_id: route.id, from: fromDate, to: toDate }),
+        apiService.clickstream.getGeographicStats(workspaceId, { route_id: route.id, from: fromDate, to: toDate }),
+        apiService.clickstream.getDeviceStats(workspaceId, { route_id: route.id, from: fromDate, to: toDate }),
+        apiService.clickstream.getBrowserStats(workspaceId, { route_id: route.id, from: fromDate, to: toDate }),
+        apiService.clickstream.getSummaryStats(workspaceId, { route_id: route.id, from: fromDate, to: toDate }),
       ]);
 
       const totals = {
@@ -153,7 +154,7 @@ const RouteDetail: React.FC<RouteDetailProps> = ({
     } finally {
       if (request === requestRef.current) setAnalyticsLoading(false);
     }
-  }, [timeRange]);
+  }, [timeRange, workspaceId]);
 
   // Refetch analytics when the route id or time range changes. Keyed on the
   // id (not the object) so list refreshes don't refetch. The previous
@@ -164,8 +165,8 @@ const RouteDetail: React.FC<RouteDetailProps> = ({
     if (routeId) fetchAnalytics({ id: routeId });
   }, [routeId, fetchAnalytics]);
 
-  const insightScope = useMemo(() => ({ routeId }), [routeId]);
-  const conversions = useRouteConversions(currentWorkspaceId, routeId, timeRange);
+  const insightScope = useMemo(() => ({ workspaceId, routeId }), [workspaceId, routeId]);
+  const conversions = useRouteConversions(workspaceId, routeId, timeRange);
 
   const percentOf = (clicks: number) =>
     analytics?.totalClicks > 0 ? ` (${((clicks / analytics.totalClicks) * 100).toFixed(0)}%)` : '';
@@ -299,7 +300,7 @@ const RouteDetail: React.FC<RouteDetailProps> = ({
             onModeChange={setChartMode}
           />
 
-          <RouteVariants route={selectedRoute} workspaceId={currentWorkspaceId} range={timeRange} refreshKey={refreshKey} />
+          <RouteVariants route={selectedRoute} workspaceId={workspaceId} range={timeRange} refreshKey={refreshKey} />
 
           <div className="ledger-pair">
             <TrafficSources scope={insightScope} range={timeRange} refreshKey={refreshKey} />

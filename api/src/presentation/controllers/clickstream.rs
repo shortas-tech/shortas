@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::domain::entities::ApiError;
-use crate::application::services::AnalyticsAccess;
+use crate::application::services::{AnalyticsAccess, ClickScope};
 use crate::domain::traits::RouteInfo;
 use crate::infrastructure::http_clients::{
     BrowserStats, DailyStats, DeviceStats,
@@ -48,7 +48,7 @@ pub struct ClickStreamEventDto {
 }
 
 use crate::presentation::middleware::{
-    date_param, render_error, render_success, time_param, AppState, DepotExt, UserExt,
+    date_param, render_error, render_success, state_and_scope, time_param, AppState,
 };
 
 use super::cors_preflight;
@@ -69,74 +69,43 @@ fn period<T>(req: &Request, read: fn(&Request, &str) -> Bound<T>) -> Result<(Opt
     Ok((read(req, "from")?, read(req, "to")?))
 }
 
-/// The checked filters of a period statistics request.
-struct CheckedScope {
-    owner_id: Option<String>,
-    workspace_id: Option<String>,
-    route_id: Option<String>,
-    from_date: Option<NaiveDate>,
-    to_date: Option<NaiveDate>,
-}
+/// The app state, which clicks to count, and the request's period.
+type Checked<'a, T> = (&'a AppState, ClickScope, Option<T>, Option<T>);
 
-impl CheckedScope {
-    fn scope(&self) -> StatsScope<'_> {
-        StatsScope {
-            owner_id: self.owner_id.as_deref(),
-            workspace_id: self.workspace_id.as_deref(),
-            route_id: self.route_id.as_deref(),
-            from_date: self.from_date,
-            to_date: self.to_date,
+/// Reads `route_id`, `from` and `to`, and checks that the caller may see the
+/// workspace's statistics and that the route is in it. Renders the error and
+/// returns `None` when a check fails.
+async fn checked<'a, T>(
+    req: &Request,
+    depot: &'a Depot,
+    res: &mut Response,
+    read: fn(&Request, &str) -> Bound<T>,
+) -> Option<Checked<'a, T>> {
+    let (app_state, scope) = state_and_scope(depot, res)?;
+    let result = async {
+        let (from, to) = period(req, read)?;
+        let route_id: Option<String> = req.query("route_id");
+        let clicks =
+            analytics_access(app_state).scope(&scope.user_id, scope.workspace_id, route_id.as_deref()).await?;
+        Ok((app_state, clicks, from, to))
+    };
+    match result.await {
+        Ok(checked) => Some(checked),
+        Err(e) => {
+            render_error(res, e);
+            None
         }
     }
 }
 
-/// Reads `workspace_id`, `route_id`, `from` and `to`, and applies the
-/// same checks as the other statistics: workspace membership, route access
-/// and the analytics entitlement. Renders the error and returns `None` when
-/// a check fails.
-async fn checked_scope(req: &mut Request, app_state: &AppState, user_id: &str, res: &mut Response) -> Option<CheckedScope> {
-    let access = analytics_access(app_state);
-    let workspace_param: Option<String> = req.query("workspace_id");
-    let workspace_id = match access.validate_workspace_id(workspace_param.as_deref(), user_id).await {
-        Ok(wid) => wid,
-        Err(e) => {
-            render_error(res, e);
-            return None;
-        }
-    };
-    let route_id: Option<String> = req.query("route_id");
-    let (from_date, to_date) = match period(req, date_param) {
-        Ok(period) => period,
-        Err(e) => {
-            render_error(res, e);
-            return None;
-        }
-    };
-    let owner_id = match access.resolve_owner_filter(user_id, route_id.as_deref(), &workspace_id).await {
-        Ok(owner) => owner.map(str::to_string),
-        Err(e) => {
-            render_error(res, e);
-            return None;
-        }
-    };
-    Some(CheckedScope { owner_id, workspace_id, route_id, from_date, to_date })
+fn days(clicks: &ClickScope, from_date: Option<NaiveDate>, to_date: Option<NaiveDate>) -> StatsScope<'_> {
+    StatsScope { owner_id: None, workspace_id: clicks.workspace_id(), route_id: clicks.route_id(), from_date, to_date }
 }
 
-/// The app state and the caller, or `None` after rendering the error.
-fn state_and_user<'a>(depot: &'a Depot, res: &mut Response) -> Option<(&'a AppState, String)> {
-    let app_state = match depot.app_state() {
-        Ok(state) => state,
-        Err(e) => {
-            render_error(res, ApiError::internal(e.to_string()));
-            return None;
-        }
-    };
-    match depot.user_id() {
-        Ok(id) => Some((app_state, id)),
-        Err(e) => {
-            render_error(res, ApiError::unauthorized(e.to_string()));
-            None
-        }
+fn respond<T: Serialize + Send>(res: &mut Response, result: anyhow::Result<T>) {
+    match result {
+        Ok(stats) => render_success(res, stats),
+        Err(e) => render_error(res, ApiError::external_service(e.to_string())),
     }
 }
 
@@ -207,20 +176,16 @@ pub fn stats_controller() -> Router {
     description = "Clicks, sessions (unique clicks), bot and human clicks, and visitors: distinct IPs counted once across the whole period",
     tags("ClickStream"),
     parameters(
-        ("workspace_id" = Option<String>, Query, description = "Filter by workspace ID (must be a workspace you belong to)"),
-        ("route_id" = Option<String>, Query, description = "Filter by route ID"),
+        ("workspace_id" = String, Path, description = "Workspace ID"),
+        ("route_id" = Option<String>, Query, description = "Only this route of the workspace, with its clicks from before it was moved there"),
         ("from" = Option<String>, Query, description = "First day (YYYY-MM-DD, UTC)"),
         ("to" = Option<String>, Query, description = "Last day, inclusive (YYYY-MM-DD, UTC)")
     ),
     responses((status_code = 200, description = "Period totals", body = SummaryStats))
 )]
 pub async fn get_summary_stats(req: &mut Request, depot: &mut Depot, res: &mut Response) {
-    let Some((app_state, user_id)) = state_and_user(depot, res) else { return };
-    let Some(checked) = checked_scope(req, app_state, &user_id, res).await else { return };
-    match app_state.click_aggregator.get_summary_stats(checked.scope()).await {
-        Ok(stats) => render_success(res, stats),
-        Err(e) => render_error(res, ApiError::external_service(e.to_string())),
-    }
+    let Some((app_state, clicks, from, to)) = checked(req, depot, res, date_param).await else { return };
+    respond(res, app_state.click_aggregator.get_summary_stats(days(&clicks, from, to)).await);
 }
 
 /// Get clicks by weekday and hour of day.
@@ -230,8 +195,8 @@ pub async fn get_summary_stats(req: &mut Request, depot: &mut Depot, res: &mut R
     description = "Clicks per weekday (1 = Monday) and hour of day, in the given time zone",
     tags("ClickStream"),
     parameters(
-        ("workspace_id" = Option<String>, Query, description = "Filter by workspace ID (must be a workspace you belong to)"),
-        ("route_id" = Option<String>, Query, description = "Filter by route ID"),
+        ("workspace_id" = String, Path, description = "Workspace ID"),
+        ("route_id" = Option<String>, Query, description = "Only this route of the workspace, with its clicks from before it was moved there"),
         ("from" = Option<String>, Query, description = "First day (YYYY-MM-DD, UTC)"),
         ("to" = Option<String>, Query, description = "Last day, inclusive (YYYY-MM-DD, UTC)"),
         ("tz" = Option<String>, Query, description = "IANA time zone, such as Europe/Kyiv (default UTC)")
@@ -242,10 +207,9 @@ pub async fn get_summary_stats(req: &mut Request, depot: &mut Depot, res: &mut R
     )
 )]
 pub async fn get_activity_stats(req: &mut Request, depot: &mut Depot, res: &mut Response) {
-    let Some((app_state, user_id)) = state_and_user(depot, res) else { return };
     let tz: String = req.query("tz").unwrap_or_else(|| "UTC".to_string());
-    let Some(checked) = checked_scope(req, app_state, &user_id, res).await else { return };
-    match app_state.click_aggregator.get_activity_stats(checked.scope(), &tz).await {
+    let Some((app_state, clicks, from, to)) = checked(req, depot, res, date_param).await else { return };
+    match app_state.click_aggregator.get_activity_stats(days(&clicks, from, to), &tz).await {
         Ok(Some(cells)) => render_success(res, cells),
         Ok(None) => render_error(res, ApiError::validation(format!("Unknown time zone: {tz}"))),
         Err(e) => render_error(res, ApiError::external_service(e.to_string())),
@@ -259,8 +223,8 @@ pub async fn get_activity_stats(req: &mut Request, depot: &mut Depot, res: &mut 
     description = "The largest traffic sources: app:<slug> for an in-app browser, _direct, or a referrer host. Clicks made before sources were recorded are counted apart.",
     tags("ClickStream"),
     parameters(
-        ("workspace_id" = Option<String>, Query, description = "Filter by workspace ID (must be a workspace you belong to)"),
-        ("route_id" = Option<String>, Query, description = "Filter by route ID"),
+        ("workspace_id" = String, Path, description = "Workspace ID"),
+        ("route_id" = Option<String>, Query, description = "Only this route of the workspace, with its clicks from before it was moved there"),
         ("from" = Option<String>, Query, description = "First day (YYYY-MM-DD, UTC)"),
         ("to" = Option<String>, Query, description = "Last day, inclusive (YYYY-MM-DD, UTC)"),
         ("limit" = Option<u32>, Query, description = "Number of sources to list (default 10, at most 100)")
@@ -268,13 +232,9 @@ pub async fn get_activity_stats(req: &mut Request, depot: &mut Depot, res: &mut 
     responses((status_code = 200, description = "Clicks by traffic source", body = SourcesStats))
 )]
 pub async fn get_sources_stats(req: &mut Request, depot: &mut Depot, res: &mut Response) {
-    let Some((app_state, user_id)) = state_and_user(depot, res) else { return };
     let limit: Option<u32> = req.query("limit");
-    let Some(checked) = checked_scope(req, app_state, &user_id, res).await else { return };
-    match app_state.click_aggregator.get_sources_stats(checked.scope(), limit).await {
-        Ok(stats) => render_success(res, stats),
-        Err(e) => render_error(res, ApiError::external_service(e.to_string())),
-    }
+    let Some((app_state, clicks, from, to)) = checked(req, depot, res, date_param).await else { return };
+    respond(res, app_state.click_aggregator.get_sources_stats(days(&clicks, from, to), limit).await);
 }
 
 /// Get clicks by variant of conditional routes.
@@ -284,20 +244,16 @@ pub async fn get_sources_stats(req: &mut Request, depot: &mut Depot, res: &mut R
     description = "Clicks per variant (the key of the rule that matched, or _default) of conditional routes",
     tags("ClickStream"),
     parameters(
-        ("workspace_id" = Option<String>, Query, description = "Filter by workspace ID (must be a workspace you belong to)"),
-        ("route_id" = Option<String>, Query, description = "Filter by route ID"),
+        ("workspace_id" = String, Path, description = "Workspace ID"),
+        ("route_id" = Option<String>, Query, description = "Only this route of the workspace, with its clicks from before it was moved there"),
         ("from" = Option<String>, Query, description = "First day (YYYY-MM-DD, UTC)"),
         ("to" = Option<String>, Query, description = "Last day, inclusive (YYYY-MM-DD, UTC)")
     ),
     responses((status_code = 200, description = "Clicks by variant", body = VariantsStats))
 )]
 pub async fn get_variants_stats(req: &mut Request, depot: &mut Depot, res: &mut Response) {
-    let Some((app_state, user_id)) = state_and_user(depot, res) else { return };
-    let Some(checked) = checked_scope(req, app_state, &user_id, res).await else { return };
-    match app_state.click_aggregator.get_variants_stats(checked.scope()).await {
-        Ok(stats) => render_success(res, stats),
-        Err(e) => render_error(res, ApiError::external_service(e.to_string())),
-    }
+    let Some((app_state, clicks, from, to)) = checked(req, depot, res, date_param).await else { return };
+    respond(res, app_state.click_aggregator.get_variants_stats(days(&clicks, from, to)).await);
 }
 
 // ============================================================================
@@ -311,9 +267,9 @@ pub async fn get_variants_stats(req: &mut Request, depot: &mut Depot, res: &mut 
     description = "Get raw click events with optional filtering",
     tags("ClickStream"),
     parameters(
+        ("workspace_id" = String, Path, description = "Workspace ID"),
         ("creator_id" = Option<String>, Query, description = "Filter by creator ID"),
-        ("route_id" = Option<String>, Query, description = "Filter by route ID"),
-        ("workspace_id" = Option<String>, Query, description = "Filter by workspace ID (must be a workspace you belong to)"),
+        ("route_id" = Option<String>, Query, description = "Only this route of the workspace, with its clicks from before it was moved there"),
         ("from" = Option<String>, Query, description = "Start date (ISO 8601)"),
         ("to" = Option<String>, Query, description = "End date (ISO 8601)"),
         ("limit" = Option<u32>, Query, description = "Maximum results (default: 100)"),
@@ -324,54 +280,17 @@ pub async fn get_variants_stats(req: &mut Request, depot: &mut Depot, res: &mut 
     )
 )]
 pub async fn get_clickstream(req: &mut Request, depot: &mut Depot, res: &mut Response) {
-    let app_state = match depot.app_state() {
-        Ok(state) => state,
-        Err(e) => {
-            render_error(res, ApiError::internal(e.to_string()));
-            return;
-        }
-    };
-
-    let user_id = match depot.user_id() {
-        Ok(id) => id,
-        Err(e) => {
-            render_error(res, ApiError::unauthorized(e.to_string()));
-            return;
-        }
-    };
-
     let creator_id: Option<String> = req.query("creator_id");
-    let route_id: Option<String> = req.query("route_id");
-    let workspace_id_param: Option<String> = req.query("workspace_id");
-    let workspace_id = match analytics_access(app_state).validate_workspace_id(workspace_id_param.as_deref(), &user_id).await {
-        Ok(wid) => wid,
-        Err(e) => {
-            render_error(res, e);
-            return;
-        }
-    };
-    let (from, to) = match period(req, time_param) {
-        Ok(period) => period,
-        Err(e) => return render_error(res, e),
-    };
     let limit: Option<u32> = req.query("limit");
     let offset: Option<u32> = req.query("offset");
-
-    let owner_id = match analytics_access(app_state).resolve_owner_filter(&user_id, route_id.as_deref(), &workspace_id).await {
-        Ok(oid) => oid,
-        Err(e) => {
-            render_error(res, e);
-            return;
-        }
-    };
-
+    let Some((app_state, clicks, from, to)) = checked(req, depot, res, time_param).await else { return };
     let data = match app_state
         .click_aggregator
         .get_clickstream(
-            owner_id,
+            None,
             creator_id.as_deref(),
-            route_id.as_deref(),
-            workspace_id.as_deref(),
+            clicks.route_id(),
+            clicks.workspace_id(),
             from,
             to,
             limit,
@@ -493,8 +412,8 @@ pub struct CombinedStats {
     description = "Get aggregated click statistics for a date range",
     tags("ClickStream"),
     parameters(
-        ("route_id" = Option<String>, Query, description = "Filter by route ID"),
-        ("workspace_id" = Option<String>, Query, description = "Filter by workspace ID (must be a workspace you belong to)"),
+        ("workspace_id" = String, Path, description = "Workspace ID"),
+        ("route_id" = Option<String>, Query, description = "Only this route of the workspace, with its clicks from before it was moved there"),
         ("from" = Option<String>, Query, description = "Start date (ISO 8601)"),
         ("to" = Option<String>, Query, description = "End date (ISO 8601)")
     ),
@@ -503,65 +422,29 @@ pub struct CombinedStats {
     )
 )]
 pub async fn get_stats(req: &mut Request, depot: &mut Depot, res: &mut Response) {
-    let app_state = match depot.app_state() {
-        Ok(state) => state,
-        Err(e) => {
-            render_error(res, ApiError::internal(e.to_string()));
-            return;
-        }
-    };
-
-    let user_id = match depot.user_id() {
-        Ok(id) => id,
-        Err(e) => {
-            render_error(res, ApiError::unauthorized(e.to_string()));
-            return;
-        }
-    };
-    let route_id: Option<String> = req.query("route_id");
-    let workspace_id_param: Option<String> = req.query("workspace_id");
-    let workspace_id = match analytics_access(app_state).validate_workspace_id(workspace_id_param.as_deref(), &user_id).await {
-        Ok(wid) => wid,
-        Err(e) => {
-            render_error(res, e);
-            return;
-        }
-    };
-    let owner_id = match analytics_access(app_state).resolve_owner_filter(&user_id, route_id.as_deref(), &workspace_id).await {
-        Ok(oid) => oid,
-        Err(e) => {
-            render_error(res, e);
-            return;
-        }
-    };
-
-    let (start_date, end_date) = match period(req, date_param) {
-        Ok(period) => period,
-        Err(e) => return render_error(res, e),
-    };
-
+    let Some((app_state, clicks, from, to)) = checked(req, depot, res, date_param).await else { return };
     // Fetch all data concurrently
     let (daily_result, geo_result, device_result) = tokio::join!(
         app_state.click_aggregator.get_daily_stats(
-            owner_id,
-            workspace_id.as_deref(),
-            route_id.as_deref(),
-            start_date,
-            end_date
+            None,
+            clicks.workspace_id(),
+            clicks.route_id(),
+            from,
+            to
         ),
         app_state.click_aggregator.get_geographic_stats(
-            owner_id,
-            workspace_id.as_deref(),
-            route_id.as_deref(),
-            start_date,
-            end_date
+            None,
+            clicks.workspace_id(),
+            clicks.route_id(),
+            from,
+            to
         ),
         app_state.click_aggregator.get_device_stats(
-            owner_id,
-            workspace_id.as_deref(),
-            route_id.as_deref(),
-            start_date,
-            end_date
+            None,
+            clicks.workspace_id(),
+            clicks.route_id(),
+            from,
+            to
         )
     );
 
@@ -631,8 +514,8 @@ pub async fn get_stats(req: &mut Request, depot: &mut Depot, res: &mut Response)
     description = "Get daily aggregated click statistics",
     tags("ClickStream"),
     parameters(
-        ("workspace_id" = Option<String>, Query, description = "Filter by workspace ID (must be a workspace you belong to)"),
-        ("route_id" = Option<String>, Query, description = "Filter by route ID"),
+        ("workspace_id" = String, Path, description = "Workspace ID"),
+        ("route_id" = Option<String>, Query, description = "Only this route of the workspace, with its clicks from before it was moved there"),
         ("from" = Option<String>, Query, description = "First day (YYYY-MM-DD, UTC)"),
         ("to" = Option<String>, Query, description = "Last day, inclusive (YYYY-MM-DD, UTC)")
     ),
@@ -641,51 +524,8 @@ pub async fn get_stats(req: &mut Request, depot: &mut Depot, res: &mut Response)
     )
 )]
 pub async fn get_daily_stats(req: &mut Request, depot: &mut Depot, res: &mut Response) {
-    let app_state = match depot.app_state() {
-        Ok(state) => state,
-        Err(e) => {
-            render_error(res, ApiError::internal(e.to_string()));
-            return;
-        }
-    };
-
-    let user_id = match depot.user_id() {
-        Ok(id) => id,
-        Err(e) => {
-            render_error(res, ApiError::unauthorized(e.to_string()));
-            return;
-        }
-    };
-    let workspace_id_param: Option<String> = req.query("workspace_id");
-    let workspace_id = match analytics_access(app_state).validate_workspace_id(workspace_id_param.as_deref(), &user_id).await {
-        Ok(wid) => wid,
-        Err(e) => {
-            render_error(res, e);
-            return;
-        }
-    };
-    let route_id: Option<String> = req.query("route_id");
-    let (from_date, to_date) = match period(req, date_param) {
-        Ok(period) => period,
-        Err(e) => return render_error(res, e),
-    };
-
-    let owner_id = match analytics_access(app_state).resolve_owner_filter(&user_id, route_id.as_deref(), &workspace_id).await {
-        Ok(oid) => oid,
-        Err(e) => {
-            render_error(res, e);
-            return;
-        }
-    };
-
-    match app_state
-        .click_aggregator
-        .get_daily_stats(owner_id, workspace_id.as_deref(), route_id.as_deref(), from_date, to_date)
-        .await
-    {
-        Ok(stats) => render_success(res, stats),
-        Err(e) => render_error(res, ApiError::external_service(e.to_string())),
-    }
+    let Some((app_state, clicks, from, to)) = checked(req, depot, res, date_param).await else { return };
+    respond(res, app_state.click_aggregator.get_daily_stats(None, clicks.workspace_id(), clicks.route_id(), from, to).await);
 }
 
 /// Get hourly statistics.
@@ -695,8 +535,8 @@ pub async fn get_daily_stats(req: &mut Request, depot: &mut Depot, res: &mut Res
     description = "Get hourly aggregated click statistics",
     tags("ClickStream"),
     parameters(
-        ("workspace_id" = Option<String>, Query, description = "Filter by workspace ID (must be a workspace you belong to)"),
-        ("route_id" = Option<String>, Query, description = "Filter by route ID"),
+        ("workspace_id" = String, Path, description = "Workspace ID"),
+        ("route_id" = Option<String>, Query, description = "Only this route of the workspace, with its clicks from before it was moved there"),
         ("from" = Option<String>, Query, description = "First hour (RFC 3339 time)"),
         ("to" = Option<String>, Query, description = "Last hour (RFC 3339 time)")
     ),
@@ -705,51 +545,8 @@ pub async fn get_daily_stats(req: &mut Request, depot: &mut Depot, res: &mut Res
     )
 )]
 pub async fn get_hourly_stats(req: &mut Request, depot: &mut Depot, res: &mut Response) {
-    let app_state = match depot.app_state() {
-        Ok(state) => state,
-        Err(e) => {
-            render_error(res, ApiError::internal(e.to_string()));
-            return;
-        }
-    };
-
-    let user_id = match depot.user_id() {
-        Ok(id) => id,
-        Err(e) => {
-            render_error(res, ApiError::unauthorized(e.to_string()));
-            return;
-        }
-    };
-    let workspace_id_param: Option<String> = req.query("workspace_id");
-    let workspace_id = match analytics_access(app_state).validate_workspace_id(workspace_id_param.as_deref(), &user_id).await {
-        Ok(wid) => wid,
-        Err(e) => {
-            render_error(res, e);
-            return;
-        }
-    };
-    let route_id: Option<String> = req.query("route_id");
-    let (from_hour, to_hour) = match period(req, time_param) {
-        Ok(period) => period,
-        Err(e) => return render_error(res, e),
-    };
-
-    let owner_id = match analytics_access(app_state).resolve_owner_filter(&user_id, route_id.as_deref(), &workspace_id).await {
-        Ok(oid) => oid,
-        Err(e) => {
-            render_error(res, e);
-            return;
-        }
-    };
-
-    match app_state
-        .click_aggregator
-        .get_hourly_stats(owner_id, workspace_id.as_deref(), route_id.as_deref(), from_hour, to_hour)
-        .await
-    {
-        Ok(stats) => render_success(res, stats),
-        Err(e) => render_error(res, ApiError::external_service(e.to_string())),
-    }
+    let Some((app_state, clicks, from, to)) = checked(req, depot, res, time_param).await else { return };
+    respond(res, app_state.click_aggregator.get_hourly_stats(None, clicks.workspace_id(), clicks.route_id(), from, to).await);
 }
 
 /// Get geographic statistics.
@@ -759,8 +556,8 @@ pub async fn get_hourly_stats(req: &mut Request, depot: &mut Depot, res: &mut Re
     description = "Get click statistics by geographic location",
     tags("ClickStream"),
     parameters(
-        ("workspace_id" = Option<String>, Query, description = "Filter by workspace ID (must be a workspace you belong to)"),
-        ("route_id" = Option<String>, Query, description = "Filter by route ID"),
+        ("workspace_id" = String, Path, description = "Workspace ID"),
+        ("route_id" = Option<String>, Query, description = "Only this route of the workspace, with its clicks from before it was moved there"),
         ("from" = Option<String>, Query, description = "First day (YYYY-MM-DD, UTC)"),
         ("to" = Option<String>, Query, description = "Last day, inclusive (YYYY-MM-DD, UTC)")
     ),
@@ -769,51 +566,8 @@ pub async fn get_hourly_stats(req: &mut Request, depot: &mut Depot, res: &mut Re
     )
 )]
 pub async fn get_geographic_stats(req: &mut Request, depot: &mut Depot, res: &mut Response) {
-    let app_state = match depot.app_state() {
-        Ok(state) => state,
-        Err(e) => {
-            render_error(res, ApiError::internal(e.to_string()));
-            return;
-        }
-    };
-
-    let user_id = match depot.user_id() {
-        Ok(id) => id,
-        Err(e) => {
-            render_error(res, ApiError::unauthorized(e.to_string()));
-            return;
-        }
-    };
-    let workspace_id_param: Option<String> = req.query("workspace_id");
-    let workspace_id = match analytics_access(app_state).validate_workspace_id(workspace_id_param.as_deref(), &user_id).await {
-        Ok(wid) => wid,
-        Err(e) => {
-            render_error(res, e);
-            return;
-        }
-    };
-    let route_id: Option<String> = req.query("route_id");
-    let (from_date, to_date) = match period(req, date_param) {
-        Ok(period) => period,
-        Err(e) => return render_error(res, e),
-    };
-
-    let owner_id = match analytics_access(app_state).resolve_owner_filter(&user_id, route_id.as_deref(), &workspace_id).await {
-        Ok(oid) => oid,
-        Err(e) => {
-            render_error(res, e);
-            return;
-        }
-    };
-
-    match app_state
-        .click_aggregator
-        .get_geographic_stats(owner_id, workspace_id.as_deref(), route_id.as_deref(), from_date, to_date)
-        .await
-    {
-        Ok(stats) => render_success(res, stats),
-        Err(e) => render_error(res, ApiError::external_service(e.to_string())),
-    }
+    let Some((app_state, clicks, from, to)) = checked(req, depot, res, date_param).await else { return };
+    respond(res, app_state.click_aggregator.get_geographic_stats(None, clicks.workspace_id(), clicks.route_id(), from, to).await);
 }
 
 /// Get device statistics.
@@ -823,8 +577,8 @@ pub async fn get_geographic_stats(req: &mut Request, depot: &mut Depot, res: &mu
     description = "Get click statistics by device type",
     tags("ClickStream"),
     parameters(
-        ("workspace_id" = Option<String>, Query, description = "Filter by workspace ID (must be a workspace you belong to)"),
-        ("route_id" = Option<String>, Query, description = "Filter by route ID"),
+        ("workspace_id" = String, Path, description = "Workspace ID"),
+        ("route_id" = Option<String>, Query, description = "Only this route of the workspace, with its clicks from before it was moved there"),
         ("from" = Option<String>, Query, description = "First day (YYYY-MM-DD, UTC)"),
         ("to" = Option<String>, Query, description = "Last day, inclusive (YYYY-MM-DD, UTC)")
     ),
@@ -833,51 +587,8 @@ pub async fn get_geographic_stats(req: &mut Request, depot: &mut Depot, res: &mu
     )
 )]
 pub async fn get_device_stats(req: &mut Request, depot: &mut Depot, res: &mut Response) {
-    let app_state = match depot.app_state() {
-        Ok(state) => state,
-        Err(e) => {
-            render_error(res, ApiError::internal(e.to_string()));
-            return;
-        }
-    };
-
-    let user_id = match depot.user_id() {
-        Ok(id) => id,
-        Err(e) => {
-            render_error(res, ApiError::unauthorized(e.to_string()));
-            return;
-        }
-    };
-    let workspace_id_param: Option<String> = req.query("workspace_id");
-    let workspace_id = match analytics_access(app_state).validate_workspace_id(workspace_id_param.as_deref(), &user_id).await {
-        Ok(wid) => wid,
-        Err(e) => {
-            render_error(res, e);
-            return;
-        }
-    };
-    let route_id: Option<String> = req.query("route_id");
-    let (from_date, to_date) = match period(req, date_param) {
-        Ok(period) => period,
-        Err(e) => return render_error(res, e),
-    };
-
-    let owner_id = match analytics_access(app_state).resolve_owner_filter(&user_id, route_id.as_deref(), &workspace_id).await {
-        Ok(oid) => oid,
-        Err(e) => {
-            render_error(res, e);
-            return;
-        }
-    };
-
-    match app_state
-        .click_aggregator
-        .get_device_stats(owner_id, workspace_id.as_deref(), route_id.as_deref(), from_date, to_date)
-        .await
-    {
-        Ok(stats) => render_success(res, stats),
-        Err(e) => render_error(res, ApiError::external_service(e.to_string())),
-    }
+    let Some((app_state, clicks, from, to)) = checked(req, depot, res, date_param).await else { return };
+    respond(res, app_state.click_aggregator.get_device_stats(None, clicks.workspace_id(), clicks.route_id(), from, to).await);
 }
 
 /// Get browser statistics.
@@ -887,8 +598,8 @@ pub async fn get_device_stats(req: &mut Request, depot: &mut Depot, res: &mut Re
     description = "Get click statistics by browser/user agent",
     tags("ClickStream"),
     parameters(
-        ("workspace_id" = Option<String>, Query, description = "Filter by workspace ID (must be a workspace you belong to)"),
-        ("route_id" = Option<String>, Query, description = "Filter by route ID"),
+        ("workspace_id" = String, Path, description = "Workspace ID"),
+        ("route_id" = Option<String>, Query, description = "Only this route of the workspace, with its clicks from before it was moved there"),
         ("from" = Option<String>, Query, description = "First day (YYYY-MM-DD, UTC)"),
         ("to" = Option<String>, Query, description = "Last day, inclusive (YYYY-MM-DD, UTC)")
     ),
@@ -897,51 +608,8 @@ pub async fn get_device_stats(req: &mut Request, depot: &mut Depot, res: &mut Re
     )
 )]
 pub async fn get_browser_stats(req: &mut Request, depot: &mut Depot, res: &mut Response) {
-    let app_state = match depot.app_state() {
-        Ok(state) => state,
-        Err(e) => {
-            render_error(res, ApiError::internal(e.to_string()));
-            return;
-        }
-    };
-
-    let user_id = match depot.user_id() {
-        Ok(id) => id,
-        Err(e) => {
-            render_error(res, ApiError::unauthorized(e.to_string()));
-            return;
-        }
-    };
-    let workspace_id_param: Option<String> = req.query("workspace_id");
-    let workspace_id = match analytics_access(app_state).validate_workspace_id(workspace_id_param.as_deref(), &user_id).await {
-        Ok(wid) => wid,
-        Err(e) => {
-            render_error(res, e);
-            return;
-        }
-    };
-    let route_id: Option<String> = req.query("route_id");
-    let (from_date, to_date) = match period(req, date_param) {
-        Ok(period) => period,
-        Err(e) => return render_error(res, e),
-    };
-
-    let owner_id = match analytics_access(app_state).resolve_owner_filter(&user_id, route_id.as_deref(), &workspace_id).await {
-        Ok(oid) => oid,
-        Err(e) => {
-            render_error(res, e);
-            return;
-        }
-    };
-
-    match app_state
-        .click_aggregator
-        .get_browser_stats(owner_id, workspace_id.as_deref(), route_id.as_deref(), from_date, to_date)
-        .await
-    {
-        Ok(stats) => render_success(res, stats),
-        Err(e) => render_error(res, ApiError::external_service(e.to_string())),
-    }
+    let Some((app_state, clicks, from, to)) = checked(req, depot, res, date_param).await else { return };
+    respond(res, app_state.click_aggregator.get_browser_stats(None, clicks.workspace_id(), clicks.route_id(), from, to).await);
 }
 
 /// Get route performance statistics.
@@ -951,7 +619,7 @@ pub async fn get_browser_stats(req: &mut Request, depot: &mut Depot, res: &mut R
     description = "Get performance metrics for routes",
     tags("ClickStream"),
     parameters(
-        ("workspace_id" = Option<String>, Query, description = "Filter by workspace ID (must be a workspace you belong to)"),
+        ("workspace_id" = String, Path, description = "Workspace ID"),
         ("from" = Option<String>, Query, description = "First day (YYYY-MM-DD, UTC)"),
         ("to" = Option<String>, Query, description = "Last day, inclusive (YYYY-MM-DD, UTC)"),
         ("limit" = Option<u32>, Query, description = "Maximum results (default: 50)")
@@ -961,46 +629,11 @@ pub async fn get_browser_stats(req: &mut Request, depot: &mut Depot, res: &mut R
     )
 )]
 pub async fn get_route_performance(req: &mut Request, depot: &mut Depot, res: &mut Response) {
-    let app_state = match depot.app_state() {
-        Ok(state) => state,
-        Err(e) => {
-            render_error(res, ApiError::internal(e.to_string()));
-            return;
-        }
-    };
-
-    let user_id = match depot.user_id() {
-        Ok(id) => id,
-        Err(e) => {
-            render_error(res, ApiError::unauthorized(e.to_string()));
-            return;
-        }
-    };
-    let workspace_id_param: Option<String> = req.query("workspace_id");
-    let workspace_id = match analytics_access(app_state).validate_workspace_id(workspace_id_param.as_deref(), &user_id).await {
-        Ok(wid) => wid,
-        Err(e) => {
-            render_error(res, e);
-            return;
-        }
-    };
-    let (from_date, to_date) = match period(req, date_param) {
-        Ok(period) => period,
-        Err(e) => return render_error(res, e),
-    };
     let limit: Option<u32> = req.query("limit");
-
-    let owner_id = match analytics_access(app_state).resolve_owner_filter(&user_id, None, &workspace_id).await {
-        Ok(oid) => oid,
-        Err(e) => {
-            render_error(res, e);
-            return;
-        }
-    };
-
+    let Some((app_state, clicks, from, to)) = checked(req, depot, res, date_param).await else { return };
     let stats = match app_state
         .click_aggregator
-        .get_route_performance(owner_id, workspace_id.as_deref(), None, from_date, to_date, limit)
+        .get_route_performance(None, clicks.workspace_id(), None, from, to, limit)
         .await
     {
         Ok(stats) => stats,
@@ -1052,8 +685,8 @@ pub async fn get_route_performance(req: &mut Request, depot: &mut Depot, res: &m
     description = "Get most clicked destination URLs",
     tags("ClickStream"),
     parameters(
-        ("workspace_id" = Option<String>, Query, description = "Filter by workspace ID (must be a workspace you belong to)"),
-        ("route_id" = Option<String>, Query, description = "Filter by route ID"),
+        ("workspace_id" = String, Path, description = "Workspace ID"),
+        ("route_id" = Option<String>, Query, description = "Only this route of the workspace, with its clicks from before it was moved there"),
         ("from" = Option<String>, Query, description = "First day (YYYY-MM-DD, UTC)"),
         ("to" = Option<String>, Query, description = "Last day, inclusive (YYYY-MM-DD, UTC)"),
         ("limit" = Option<u32>, Query, description = "Maximum results (default: 20)")
@@ -1063,59 +696,10 @@ pub async fn get_route_performance(req: &mut Request, depot: &mut Depot, res: &m
     )
 )]
 pub async fn get_top_destinations(req: &mut Request, depot: &mut Depot, res: &mut Response) {
-    let app_state = match depot.app_state() {
-        Ok(state) => state,
-        Err(e) => {
-            render_error(res, ApiError::internal(e.to_string()));
-            return;
-        }
-    };
-
-    let user_id = match depot.user_id() {
-        Ok(id) => id,
-        Err(e) => {
-            render_error(res, ApiError::unauthorized(e.to_string()));
-            return;
-        }
-    };
-    let workspace_id_param: Option<String> = req.query("workspace_id");
-    let workspace_id = match analytics_access(app_state).validate_workspace_id(workspace_id_param.as_deref(), &user_id).await {
-        Ok(wid) => wid,
-        Err(e) => {
-            render_error(res, e);
-            return;
-        }
-    };
-    let route_id: Option<String> = req.query("route_id");
-    let (from_date, to_date) = match period(req, date_param) {
-        Ok(period) => period,
-        Err(e) => return render_error(res, e),
-    };
     let limit: Option<u32> = req.query("limit");
-
-    let owner_id = match analytics_access(app_state).resolve_owner_filter(&user_id, route_id.as_deref(), &workspace_id).await {
-        Ok(oid) => oid,
-        Err(e) => {
-            render_error(res, e);
-            return;
-        }
-    };
-
-    match app_state
-        .click_aggregator
-        .get_top_destinations(
-            owner_id,
-            workspace_id.as_deref(),
-            route_id.as_deref(),
-            from_date,
-            to_date,
-            limit,
-        )
-        .await
-    {
-        Ok(stats) => render_success(res, stats),
-        Err(e) => render_error(res, ApiError::external_service(e.to_string())),
-    }
+    let Some((app_state, clicks, from, to)) = checked(req, depot, res, date_param).await else { return };
+    let top = app_state.click_aggregator.get_top_destinations(None, clicks.workspace_id(), clicks.route_id(), from, to, limit);
+    respond(res, top.await);
 }
 
 /// Get traffic type statistics.
@@ -1125,8 +709,8 @@ pub async fn get_top_destinations(req: &mut Request, depot: &mut Depot, res: &mu
     description = "Get bot vs human traffic breakdown",
     tags("ClickStream"),
     parameters(
-        ("workspace_id" = Option<String>, Query, description = "Filter by workspace ID (must be a workspace you belong to)"),
-        ("route_id" = Option<String>, Query, description = "Filter by route ID"),
+        ("workspace_id" = String, Path, description = "Workspace ID"),
+        ("route_id" = Option<String>, Query, description = "Only this route of the workspace, with its clicks from before it was moved there"),
         ("from" = Option<String>, Query, description = "First hour (RFC 3339 time)"),
         ("to" = Option<String>, Query, description = "Last hour (RFC 3339 time)")
     ),
@@ -1135,51 +719,8 @@ pub async fn get_top_destinations(req: &mut Request, depot: &mut Depot, res: &mu
     )
 )]
 pub async fn get_traffic_type_stats(req: &mut Request, depot: &mut Depot, res: &mut Response) {
-    let app_state = match depot.app_state() {
-        Ok(state) => state,
-        Err(e) => {
-            render_error(res, ApiError::internal(e.to_string()));
-            return;
-        }
-    };
-
-    let user_id = match depot.user_id() {
-        Ok(id) => id,
-        Err(e) => {
-            render_error(res, ApiError::unauthorized(e.to_string()));
-            return;
-        }
-    };
-    let workspace_id_param: Option<String> = req.query("workspace_id");
-    let workspace_id = match analytics_access(app_state).validate_workspace_id(workspace_id_param.as_deref(), &user_id).await {
-        Ok(wid) => wid,
-        Err(e) => {
-            render_error(res, e);
-            return;
-        }
-    };
-    let route_id: Option<String> = req.query("route_id");
-    let (from_hour, to_hour) = match period(req, time_param) {
-        Ok(period) => period,
-        Err(e) => return render_error(res, e),
-    };
-
-    let owner_id = match analytics_access(app_state).resolve_owner_filter(&user_id, route_id.as_deref(), &workspace_id).await {
-        Ok(oid) => oid,
-        Err(e) => {
-            render_error(res, e);
-            return;
-        }
-    };
-
-    match app_state
-        .click_aggregator
-        .get_traffic_type_stats(owner_id, workspace_id.as_deref(), route_id.as_deref(), from_hour, to_hour)
-        .await
-    {
-        Ok(stats) => render_success(res, stats),
-        Err(e) => render_error(res, ApiError::external_service(e.to_string())),
-    }
+    let Some((app_state, clicks, from, to)) = checked(req, depot, res, time_param).await else { return };
+    respond(res, app_state.click_aggregator.get_traffic_type_stats(None, clicks.workspace_id(), clicks.route_id(), from, to).await);
 }
 
 /// Most route ids one top-routes request may name.
@@ -1208,7 +749,7 @@ fn parse_top_route_ids(raw: Option<&str>) -> Result<Option<Vec<Uuid>>, ApiError>
     description = "Get the most clicked routes of a workspace",
     tags("ClickStream"),
     parameters(
-        ("workspace_id" = String, Query, description = "Workspace ID (must be a workspace you belong to)"),
+        ("workspace_id" = String, Path, description = "Workspace ID"),
         ("route_ids" = Option<String>, Query, description = "Only these routes: comma-separated route IDs, at most 100. Routes without clicks in the period are absent; limit is ignored"),
         ("from" = Option<String>, Query, description = "First day (YYYY-MM-DD, UTC)"),
         ("to" = Option<String>, Query, description = "Last day, inclusive (YYYY-MM-DD, UTC)"),
@@ -1216,27 +757,37 @@ fn parse_top_route_ids(raw: Option<&str>) -> Result<Option<Vec<Uuid>>, ApiError>
     ),
     responses(
         (status_code = 200, description = "Top routes", body = Vec<TopRoute>),
-        (status_code = 400, description = "Missing workspace_id, or invalid route_ids")
+        (status_code = 400, description = "Invalid route_ids"),
+        (status_code = 404, description = "One of route_ids is not in this workspace")
     )
 )]
 pub async fn get_top_routes(req: &mut Request, depot: &mut Depot, res: &mut Response) {
-    let Some((app_state, user_id)) = state_and_user(depot, res) else { return };
-    let workspace_id: String = req.query("workspace_id").unwrap_or_default();
-    if let Err(e) = analytics_access(app_state).authorize_workspace(&user_id, &workspace_id).await {
-        return render_error(res, e);
-    }
-    let route_ids = match parse_top_route_ids(req.query::<String>("route_ids").as_deref()) {
-        Ok(ids) => ids,
-        Err(e) => return render_error(res, e),
+    let Some((app_state, scope)) = state_and_scope(depot, res) else { return };
+    let result = async {
+        let route_ids = parse_top_route_ids(req.query::<String>("route_ids").as_deref())?;
+        let (from, to) = period(req, date_param)?;
+        let access = analytics_access(app_state);
+        access.authorize_workspace(&scope.user_id, scope.workspace_id).await?;
+        let workspace = scope.workspace_id.to_string();
+        // Named routes are counted by route alone, like a single one. Without
+        // any, that would be everyone's clicks.
+        let workspace = match &route_ids {
+            Some(ids) if ids.is_empty() => return Ok(vec![]),
+            Some(ids) => {
+                access.require_routes_in(scope.workspace_id, ids).await?;
+                None
+            }
+            None => Some(workspace.as_str()),
+        };
+        app_state
+            .click_aggregator
+            .get_top_routes(workspace, route_ids.as_deref(), from, to, req.query("limit"))
+            .await
+            .map_err(|e| ApiError::external_service(e.to_string()))
     };
-    let (from, to) = match period(req, date_param) {
-        Ok(period) => period,
-        Err(e) => return render_error(res, e),
-    };
-    let limit = req.query("limit");
-    match app_state.click_aggregator.get_top_routes(&workspace_id, route_ids.as_deref(), from, to, limit).await {
+    match result.await {
         Ok(routes) => render_success(res, routes),
-        Err(e) => render_error(res, ApiError::external_service(e.to_string())),
+        Err(e) => render_error(res, e),
     }
 }
 
@@ -1244,7 +795,7 @@ pub async fn get_top_routes(req: &mut Request, depot: &mut Depot, res: &mut Resp
 mod top_routes_tests {
     use super::*;
     use crate::presentation::mcp::test_world::{as_user, World, ME};
-    use wiremock::matchers::{path, query_param};
+    use wiremock::matchers::{path, query_param, query_param_is_missing};
     use wiremock::{Mock, MockServer, ResponseTemplate};
 
     #[test]
@@ -1271,7 +822,8 @@ mod top_routes_tests {
         let server = MockServer::start().await;
         let route = world.my_link.id.to_string();
         Mock::given(path("/v1/stats/route-performance"))
-            .and(query_param("workspace_id", world.personal.id.to_string()))
+            .and(query_param_is_missing("workspace_id"))
+            .and(query_param_is_missing("owner_id"))
             .and(query_param("route_ids", &route))
             .and(query_param("from_date", "2026-12-01"))
             .and(query_param("to_date", "2026-12-08"))
@@ -1283,11 +835,56 @@ mod top_routes_tests {
             .await;
         let api = world.api(&server).await;
         let period = format!("route_ids={route}&from=2026-12-01&to=2026-12-08");
-        let url = format!("/api/v1/stats/top-routes?workspace_id={}&{period}", world.personal.id);
+        let url = format!("/api/v1/workspaces/{}/stats/top-routes?{period}", world.personal.id);
         let body = api.get(&url, &as_user(ME)).await.expect(200);
         assert_eq!(body, serde_json::json!([{ "route_id": route, "link": "spring", "clicks": 42 }]));
-        api.get(&format!("/api/v1/stats/top-routes?{period}"), &as_user(ME)).await.refused(400, "VALIDATION_ERROR");
         api.get(&url, &as_user("stranger")).await.refused(403, "FORBIDDEN");
+
+        // One of the routes is in another workspace, although I may see it there.
+        let both = format!("/api/v1/workspaces/{}/stats/top-routes?route_ids={route},{}", world.personal.id, world.team_link.id);
+        api.get(&both, &as_user(ME)).await.refused(404, "NOT_FOUND");
+    }
+
+    /// A workspace's figures are asked for by workspace, a route's by route
+    /// alone: its clicks from before it was moved belong to another workspace.
+    #[tokio::test]
+    async fn figures_are_asked_for_by_workspace_or_by_route_alone() {
+        let world = World::default();
+        let server = MockServer::start().await;
+        Mock::given(wiremock::matchers::any())
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!([])))
+            .mount(&server)
+            .await;
+        let api = world.api(&server).await;
+        let (workspace, route) = (world.personal.id.to_string(), world.my_link.id.to_string());
+        let asked = |url: String| {
+            let (api, server) = (&api, &server);
+            async move {
+                let before = server.received_requests().await.unwrap().len();
+                api.get(&url, &as_user(ME)).await;
+                let requests = server.received_requests().await.unwrap().split_off(before);
+                assert!(!requests.is_empty(), "{url}");
+                requests
+                    .iter()
+                    .map(|r| {
+                        let get = |name| r.url.query_pairs().find(|(k, _)| k == name).map(|(_, v)| v.into_owned());
+                        [get("workspace_id"), get("route_id"), get("owner_id")]
+                    })
+                    .collect::<Vec<_>>()
+            }
+        };
+        let kinds = ["stats", "stats/daily", "stats/hourly", "stats/geographic", "stats/devices", "stats/browsers", "stats/top-destinations",
+            "stats/traffic-types", "stats/summary", "stats/activity?tz=UTC", "stats/sources", "stats/variants", "clickstream"];
+        for kind in kinds {
+            let url = format!("/api/v1/workspaces/{workspace}/{kind}");
+            for scope in asked(url.clone()).await {
+                assert_eq!(scope, [Some(workspace.clone()), None, None], "{url}");
+            }
+            let url = format!("{url}{}route_id={route}", if kind.contains('?') { "&" } else { "?" });
+            for scope in asked(url.clone()).await {
+                assert_eq!(scope, [None, Some(route.clone()), None], "{url}");
+            }
+        }
     }
 
     /// Without this, a misspelled filter would return the figures of all
@@ -1298,9 +895,9 @@ mod top_routes_tests {
         let server = MockServer::start().await;
         let api = world.api(&server).await;
         let days = ["daily", "geographic", "devices", "browsers", "route-performance", "top-destinations", "summary", "sources", "variants"]
-            .map(|kind| (format!("/api/v1/stats/{kind}"), "a date"));
+            .map(|kind| (format!("/api/v1/workspaces/{}/stats/{kind}", world.personal.id), "a date"));
         let times = ["stats/hourly", "stats/traffic-types", "clickstream", "stats"]
-            .map(|path| (format!("/api/v1/{path}"), "a time"));
+            .map(|path| (format!("/api/v1/workspaces/{}/{path}", world.personal.id), "a time"));
         for (path, wanted) in days.into_iter().chain(times) {
             let bad = [("workspaceId=1", "'workspaceId'"), ("fromDate=2026-12-01", "'fromDate'"), ("from=soon", "from must be"), ("to=2026-13-01", "to must be")];
             for (query, named) in bad {
@@ -1308,6 +905,12 @@ mod top_routes_tests {
                 let message = answer["message"].as_str().unwrap();
                 assert!(message.contains(named), "{path}?{query} ({wanted}): {message}");
             }
+        }
+        // The path already names the workspace.
+        for path in ["stats", "stats/daily", "stats/top-routes", "clickstream", "routes"] {
+            let url = format!("/api/v1/workspaces/{0}/{path}?workspace_id={0}", world.personal.id);
+            let answer = api.get(&url, &as_user(ME)).await.refused(400, "VALIDATION_ERROR");
+            assert!(answer["message"].as_str().unwrap().contains("'workspace_id'"), "{path}: {answer}");
         }
         assert!(server.received_requests().await.unwrap().is_empty());
     }

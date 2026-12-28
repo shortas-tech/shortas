@@ -159,29 +159,29 @@ describe('apiService (real network path)', () => {
   });
 
   it('routes.list forwards params and returns the server pagination envelope', async () => {
-    mock.onGet('/routes').reply((config) => {
+    mock.onGet('/workspaces/ws-1/routes').reply((config) => {
       expect(config.params).toEqual({ page: 2, page_size: 10 });
       return [200, { data: [{ id: 'r1' }], pagination: { page: 2, page_size: 10, total_count: 11, total_pages: 2 } }];
     });
 
-    const result = await api.apiService.routes.list({ page: 2, page_size: 10 });
+    const result = await api.apiService.routes.list('ws-1', { page: 2, page_size: 10 });
     expect(result.data).toEqual([{ id: 'r1' }]);
     expect(result.pagination.total_pages).toBe(2);
   });
 
   it('routes.list forwards the sort order', async () => {
-    mock.onGet('/routes').reply((config) => {
+    mock.onGet('/workspaces/ws-1/routes').reply((config) => {
       expect(config.params).toEqual({ page: 1, page_size: 50, sort: 'link_asc', status: 'Blocked' });
       return [200, { data: [], pagination: { page: 1, page_size: 50, total_count: 0, total_pages: 0 } }];
     });
-    await api.apiService.routes.list({ page: 1, page_size: 50, sort: 'link_asc', status: 'Blocked' });
+    await api.apiService.routes.list('ws-1', { page: 1, page_size: 50, sort: 'link_asc', status: 'Blocked' });
   });
 
   it('clickstream.getRouteClicks asks for the given routes and keys clicks by route id', async () => {
     const from = new Date('2026-12-01T00:00:00Z');
     const to = new Date('2026-12-08T00:00:00Z');
-    mock.onGet('/stats/top-routes').reply((config) => {
-      expect(config.params).toEqual({ workspace_id: 'ws-1', route_ids: 'r1,r2', from: '2026-12-01', to: '2026-12-08' });
+    mock.onGet('/workspaces/ws-1/stats/top-routes').reply((config) => {
+      expect(config.params).toEqual({ route_ids: 'r1,r2', from: '2026-12-01', to: '2026-12-08' });
       return [200, [{ route_id: 'r1', link: 'a', clicks: 42 }]];
     });
 
@@ -196,13 +196,55 @@ describe('apiService (real network path)', () => {
   });
 
   it('routes.create POSTs the route body and returns the created route', async () => {
-    mock.onPost('/routes').reply((config) => {
+    mock.onPost('/workspaces/ws-1/routes').reply((config) => {
       expect(JSON.parse(config.data)).toEqual({ switch: 'main', link: 'abc' });
       return [201, { id: 'r1', switch: 'main', link: 'abc' }];
     });
 
-    const result = await api.apiService.routes.create({ switch: 'main', link: 'abc' } as any);
+    const result = await api.apiService.routes.create('ws-1', { switch: 'main', link: 'abc' } as any);
     expect(result.id).toBe('r1');
+  });
+
+  it('names the workspace in the path of every request for routes, clicks and statistics', async () => {
+    mock.onAny().reply(200, {});
+    const { routes, clickstream, plans, workspaces } = api.apiService;
+    await routes.get('w', 'r');
+    await routes.update('w', 'r', {});
+    await routes.move('w', 'r', 'w2');
+    await routes.delete('w', 'r');
+    await routes.suggestLink('w', 'd');
+    await routes.qr.getSettings('w', 'r');
+    await routes.qr.updateSettings('w', 'r', {} as any);
+    await routes.qr.getUploadUrl('w', 'r');
+    await routes.qr.getLogoUploadUrl('w', 'r', 'png');
+    await plans.swapRoute('w', 'r', 'r2');
+    await clickstream.getAll('w', { route_id: 'r' });
+    await clickstream.getStats('w');
+    await clickstream.getSummaryStats('w', { route_id: 'r' });
+    await workspaces.getCounters('w');
+    const sent = [...mock.history.get, ...mock.history.post, ...mock.history.put, ...mock.history.delete].map(
+      (r) => `${r.method} ${r.url}`
+    );
+    expect(sent.sort()).toEqual([
+      'delete /workspaces/w/routes/r',
+      'get /workspaces/w/clickstream',
+      'get /workspaces/w/counters',
+      'get /workspaces/w/routes/r',
+      'get /workspaces/w/routes/r/qr/settings',
+      'get /workspaces/w/routes/suggest-link',
+      'get /workspaces/w/stats',
+      'get /workspaces/w/stats/summary',
+      'post /workspaces/w/routes/r/move',
+      'post /workspaces/w/routes/r/qr/logo-upload-url',
+      'post /workspaces/w/routes/r/qr/upload-url',
+      'post /workspaces/w/routes/r/swap',
+      'put /workspaces/w/routes/r',
+      'put /workspaces/w/routes/r/qr/settings',
+    ]);
+    const all = Object.values(mock.history).flat();
+    expect(all.some((r) => 'workspace_id' in (r.params ?? {}))).toBe(false);
+    const move = mock.history.post.find((r) => r.url?.endsWith('/move'));
+    expect(JSON.parse(move!.data)).toEqual({ workspace_id: 'w2' });
   });
 
   it('plans.mine asks for a sync only when told to', async () => {
@@ -238,8 +280,8 @@ describe('apiService (real network path)', () => {
   });
 
   it('routes.list propagates a server error', async () => {
-    mock.onGet('/routes').reply(500, { message: 'db down' });
-    await expect(api.apiService.routes.list()).rejects.toBeDefined();
+    mock.onGet('/workspaces/ws-1/routes').reply(500, { message: 'db down' });
+    await expect(api.apiService.routes.list('ws-1')).rejects.toBeDefined();
   });
 
   it('analytics.getOverview maps country codes to display names on the real path', async () => {
@@ -271,7 +313,7 @@ describe('apiService (mock-data path)', () => {
   });
 
   it('routes.list paginates the in-memory mock routes instead of calling the network', async () => {
-    const result = await api.apiService.routes.list({ page: 1, page_size: 2 });
+    const result = await api.apiService.routes.list('ws-1', { page: 1, page_size: 2 });
     expect(result.data.length).toBeLessThanOrEqual(2);
     expect(result.pagination.total_count).toBeGreaterThan(0);
   });

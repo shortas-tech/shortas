@@ -58,6 +58,8 @@ pub struct World {
     pub personal: Workspace,
     pub team: Workspace,
     pub other: Workspace,
+    /// A second workspace that "me" owns, if there is one.
+    pub second: Option<Workspace>,
     pub my_domain: RouteDomain,
     pub pending_domain: RouteDomain,
     pub boss_domain: RouteDomain,
@@ -148,7 +150,7 @@ fn link(path: &str, dest: &str, domain: &RouteDomain, workspace: &Workspace, own
         RouteProperties {
             owner_id: Some(owner.into()),
             creator_id: Some(owner.into()),
-            workspace_id: Some(workspace.id.to_string()),
+            workspace_id: workspace.id,
             tags: Some(vec!["campaign".into()]),
             ..Default::default()
         },
@@ -174,6 +176,7 @@ impl Default for World {
             personal,
             team,
             other,
+            second: None,
             my_domain,
             pending_domain,
             boss_domain,
@@ -205,6 +208,7 @@ impl World {
             if self.set_up {
                 list.push((self.personal.clone(), "Owner"));
             }
+            list.extend(self.second.clone().map(|w| (w, "Owner")));
             if let Some(role) = *self.team_role.lock().unwrap() {
                 list.push((self.team.clone(), role));
             }
@@ -220,6 +224,8 @@ impl World {
 
     fn owner_of(&self, workspace: Uuid) -> Option<&'static str> {
         if workspace == self.personal.id && self.set_up {
+            Some(ME)
+        } else if self.second.as_ref().is_some_and(|w| w.id == workspace) {
             Some(ME)
         } else if workspace == self.team.id {
             Some("boss")
@@ -304,6 +310,7 @@ impl World {
             personal: self.personal.clone(),
             team: self.team.clone(),
             other: self.other.clone(),
+            second: self.second.clone(),
             my_domain: self.my_domain.clone(),
             pending_domain: self.pending_domain.clone(),
             boss_domain: self.boss_domain.clone(),
@@ -337,8 +344,8 @@ impl World {
             let matches: Vec<Route> = w
                 .routes()
                 .into_iter()
-                .filter(|r| f.workspace_id.is_none() || r.properties.workspace_id == f.workspace_id)
-                .filter(|r| f.owner_id.is_none() || r.properties.owner_id == f.owner_id)
+                .filter(|r| f.workspace_id.is_none_or(|w| r.properties.workspace_id == w))
+                .filter(|r| f.ids.as_ref().is_none_or(|ids| ids.contains(&r.id)))
                 .filter(|r| f.status.as_deref().is_none_or(|s| r.status.as_str() == s))
                 .filter(|r| {
                     f.search.as_deref().is_none_or(|q| r.link.contains(q) || r.dest.as_deref().unwrap_or("").contains(q))
@@ -386,6 +393,18 @@ impl World {
         repo.expect_delete().returning(move |id| {
             deleted.lock().unwrap().insert(id);
             Ok(())
+        });
+        let deleted = self.deleted.clone();
+        repo.expect_bulk_delete().returning(move |ids| {
+            deleted.lock().unwrap().extend(ids);
+            Ok(())
+        });
+        let w = world.clone();
+        repo.expect_move_to().returning(move |id, _, to| {
+            let mut route = w.routes().into_iter().find(|r| r.id == id).unwrap();
+            route.properties.workspace_id = to;
+            w.saved.lock().unwrap().insert(id, route.clone());
+            Ok(route)
         });
         repo.expect_count_by_domain().returning(|_| Ok(10));
         repo.expect_mark_coverage_sent().returning(|_, _| Ok(None));

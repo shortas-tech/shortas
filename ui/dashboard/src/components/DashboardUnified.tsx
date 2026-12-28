@@ -79,7 +79,7 @@ const PageTitle = () => (
 );
 
 const Dashboard: React.FC = () => {
-  const { currentWorkspaceId, workspaces } = useWorkspace();
+  const { currentWorkspaceId, workspaces, loading: workspacesLoading, refreshWorkspaces } = useWorkspace();
   const analyticsPaused = useAnalyticsPaused();
   const [analytics, setAnalytics] = useState<ClickAnalytics | null>(null);
   const [stats, setStats] = useState<DashboardStats | null>(null);
@@ -99,7 +99,6 @@ const Dashboard: React.FC = () => {
   const [highlightedCountry, setHighlightedCountry] = useState<string | null>(null);
   // Bumped on every load so the widgets that fetch their own figures reload too.
   const [refreshKey, setRefreshKey] = useState(0);
-  const insightScope = useMemo(() => ({ workspaceId: currentWorkspaceId }), [currentWorkspaceId]);
 
   const periodLabel = dateRanges.find((r) => r.value === dateRange)?.periodLabel || dateRange;
   const canManageConversions = workspaces.find((w) => w.id === currentWorkspaceId)?.user_role !== 'Member';
@@ -113,6 +112,8 @@ const Dashboard: React.FC = () => {
   const conversions = useWorkspaceConversions(currentWorkspaceId, conversionPeriod.from, conversionPeriod.to);
 
   const fetchDashboardData = useCallback(async () => {
+    // Every figure is of one workspace.
+    if (!currentWorkspaceId) return;
     try {
       setLoading(true);
       setRefreshKey((k) => k + 1);
@@ -137,37 +138,26 @@ const Dashboard: React.FC = () => {
       const prevFromDate = prevStartDate.toISOString().split('T')[0];
       const prevToDate = prevEndDate.toISOString().split('T')[0];
 
-      const workspaceStatsPromise = currentWorkspaceId
-        ? apiService.workspaces.getStats(currentWorkspaceId)
-        : Promise.resolve({
-            workspace_id: '',
-            route_count: 0,
-            active_route_count: 0,
-            blocked_route_count: 0,
-            member_count: 0,
-            blocked_routes: [],
-          });
-
       const [
         dailyStats,
         geographicStats,
         deviceStats,
         browserStats,
         routePerf,
-        workspaceStats,
+        counters,
         domainsAttention,
         prevSummary,
         summary,
       ] = await Promise.all([
-        apiService.clickstream.getDailyStats({ from: fromDate, to: toDate, workspace_id: currentWorkspaceId ?? undefined }),
-        apiService.clickstream.getGeographicStats({ from: fromDate, to: toDate, workspace_id: currentWorkspaceId ?? undefined }),
-        apiService.clickstream.getDeviceStats({ from: fromDate, to: toDate, workspace_id: currentWorkspaceId ?? undefined }),
-        apiService.clickstream.getBrowserStats({ from: fromDate, to: toDate, workspace_id: currentWorkspaceId ?? undefined }),
-        apiService.clickstream.getRoutePerformance({ from: fromDate, to: toDate, limit: 10, workspace_id: currentWorkspaceId ?? undefined }),
-        workspaceStatsPromise,
+        apiService.clickstream.getDailyStats(currentWorkspaceId, { from: fromDate, to: toDate }),
+        apiService.clickstream.getGeographicStats(currentWorkspaceId, { from: fromDate, to: toDate }),
+        apiService.clickstream.getDeviceStats(currentWorkspaceId, { from: fromDate, to: toDate }),
+        apiService.clickstream.getBrowserStats(currentWorkspaceId, { from: fromDate, to: toDate }),
+        apiService.clickstream.getRoutePerformance(currentWorkspaceId, { from: fromDate, to: toDate, limit: 10 }),
+        apiService.workspaces.getCounters(currentWorkspaceId),
         apiService.domains.getAttention(),
-        apiService.clickstream.getSummaryStats({ from: prevFromDate, to: prevToDate, workspace_id: currentWorkspaceId ?? undefined }),
-        apiService.clickstream.getSummaryStats({ from: fromDate, to: toDate, workspace_id: currentWorkspaceId ?? undefined }),
+        apiService.clickstream.getSummaryStats(currentWorkspaceId, { from: prevFromDate, to: prevToDate }),
+        apiService.clickstream.getSummaryStats(currentWorkspaceId, { from: fromDate, to: toDate }),
       ]);
 
       const toTotals = (s: SummaryStatsDto): PeriodTotals => ({
@@ -197,8 +187,8 @@ const Dashboard: React.FC = () => {
       setDaily(dailyPoints(dailyStats));
       setRoutePerformance(routePerf);
       setPrevTotals(toTotals(prevSummary));
-      setBlockedRoutes(workspaceStats.blocked_routes);
-      setBlockedRouteCount(workspaceStats.blocked_route_count);
+      setBlockedRoutes(counters.blocked_routes);
+      setBlockedRouteCount(counters.blocked_route_count);
       setAttentionDomains(domainsAttention.domains);
       setUnverifiedDomainCount(domainsAttention.unverified_count);
 
@@ -208,8 +198,8 @@ const Dashboard: React.FC = () => {
         botClicks: totals.botClicks,
         humanClicks: totals.humanClicks,
         visitors: totals.visitors,
-        totalRoutes: workspaceStats.route_count,
-        activeRoutes: workspaceStats.active_route_count,
+        totalRoutes: counters.route_count,
+        activeRoutes: counters.active_route_count,
       });
     } catch (err: any) {
       console.error('Failed to fetch dashboard data:', err);
@@ -250,7 +240,16 @@ const Dashboard: React.FC = () => {
     );
   }
 
-  if (loading && !analytics) {
+  if (!currentWorkspaceId && workspacesLoading === false) {
+    return (
+      <div className="container">
+        <PageTitle />
+        <LoadError title="Error Loading Dashboard" message="Your workspaces could not be loaded." onRetry={refreshWorkspaces} />
+      </div>
+    );
+  }
+
+  if (!currentWorkspaceId || (loading && !analytics)) {
     return <div className="container"><LoadingSpinner message="Loading dashboard..." /></div>;
   }
 
@@ -372,7 +371,7 @@ const Dashboard: React.FC = () => {
         <TopRoutes routes={routePerformance} />
 
         <div className="ledger-pair">
-          <TrafficSources scope={insightScope} range={dateRange} refreshKey={refreshKey} />
+          <TrafficSources scope={{ workspaceId: currentWorkspaceId }} range={dateRange} refreshKey={refreshKey} />
           <TopCountries
             countries={countries}
             totalClicks={total}
@@ -383,7 +382,7 @@ const Dashboard: React.FC = () => {
 
         {/* Either takes the row alone */}
         <div className="ledger-pair">
-          <TopDestinations scope={insightScope} range={dateRange} refreshKey={refreshKey} />
+          <TopDestinations scope={{ workspaceId: currentWorkspaceId }} range={dateRange} refreshKey={refreshKey} />
           <ConversionsTile conversions={conversions} />
         </div>
 
@@ -398,7 +397,7 @@ const Dashboard: React.FC = () => {
           <BrowserBars browsers={analytics?.clicks_by_browser ?? []} />
         </div>
 
-        {dateRange !== '24h' && <ActivityHeatmap scope={insightScope} range={dateRange} refreshKey={refreshKey} />}
+        {dateRange !== '24h' && <ActivityHeatmap scope={{ workspaceId: currentWorkspaceId }} range={dateRange} refreshKey={refreshKey} />}
 
         <GeographicDistribution
           countries={countries}

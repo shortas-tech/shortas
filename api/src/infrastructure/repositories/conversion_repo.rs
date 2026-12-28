@@ -294,11 +294,11 @@ impl ConversionRepository for PgConversionRepository {
                 "UPDATE conversions SET status = 'Active', version = version + 1, updated_at = NOW(), \
                      activated_at = COALESCE(activated_at, NOW()) \
                  WHERE id = $1 AND status = 'Activating' AND NOT suspended_by_plan AND NOT EXISTS ( \
-                     SELECT 1 FROM route_properties p WHERE LOWER(p.workspace_id) = $2 \
+                     SELECT 1 FROM route_properties p WHERE p.workspace_id = $2 \
                        AND p.track_conversions <> p.track_conversions_sent)",
             )
             .bind(id)
-            .bind(workspace_id.to_string())
+            .bind(workspace_id)
             .execute(&mut *tx)
             .await
             .map_err(db_err)?
@@ -327,10 +327,10 @@ impl ConversionRepository for PgConversionRepository {
     async fn count_routes(&self, workspace_id: Uuid, route_ids: &[Uuid]) -> Result<i64> {
         sqlx::query_scalar(
             "SELECT COUNT(DISTINCT r.id) FROM routes r JOIN route_properties p ON p.route_id = r.id \
-             WHERE r.id = ANY($1) AND r.switch = 'main' AND LOWER(p.workspace_id) = $2",
+             WHERE r.id = ANY($1) AND r.switch = 'main' AND p.workspace_id = $2",
         )
         .bind(route_ids)
-        .bind(workspace_id.to_string())
+        .bind(workspace_id)
         .fetch_one(&self.pool)
         .await
         .map_err(db_err)
@@ -363,7 +363,7 @@ pub(crate) mod tests {
         sqlx::query("INSERT INTO routes (id, switch, link) VALUES ($1, 'main', $2)")
             .bind(id).bind(id.to_string()).execute(pool).await.unwrap();
         sqlx::query("INSERT INTO route_properties (id, route_id, workspace_id) VALUES ($1, $2, $3)")
-            .bind(Uuid::new_v4()).bind(id).bind(workspace_id.to_string()).execute(pool).await.unwrap();
+            .bind(Uuid::new_v4()).bind(id).bind(workspace_id).execute(pool).await.unwrap();
         id
     }
 
@@ -468,7 +468,7 @@ pub(crate) mod tests {
             switch: "main".into(),
             link: Uuid::new_v4().to_string(),
             properties: RouteProperties {
-                workspace_id: Some(workspace.to_string().to_uppercase()),
+                workspace_id: workspace,
                 // Never taken from the caller.
                 track_conversions: true,
                 ..Default::default()
@@ -502,11 +502,10 @@ pub(crate) mod tests {
         route.properties.conversion_opt_out = false;
         route = routes.update(&route).await.unwrap();
         assert!(route.properties.track_conversions);
-        route.properties.workspace_id = Some(other.to_string());
-        route = routes.update(&route).await.unwrap();
+        route = routes.move_to(route.id, here, other).await.unwrap();
         assert!(!route.properties.track_conversions, "moved away");
-        route.properties.workspace_id = Some(here.to_string());
-        assert!(routes.update(&route).await.unwrap().properties.track_conversions, "moved back");
+        route = routes.move_to(route.id, other, here).await.unwrap();
+        assert!(route.properties.track_conversions, "moved back");
 
         // A filter covers only its routes, a second conversion adds its own.
         let mut filtered = c.clone();
@@ -523,8 +522,6 @@ pub(crate) mod tests {
 
         saved(&repo, c, ConversionStatus::Active).await;
         assert!(tracked(&routes, route.id).await);
-        PgWorkspaceRepository::new(pool.clone()).delete(here).await.unwrap();
-        assert!(!tracked(&routes, route.id).await, "workspace deleted");
     }
 
     #[tokio::test]
@@ -552,6 +549,45 @@ pub(crate) mod tests {
         routes.mark_coverage_sent(ids[1], true).await.unwrap();
         repo.finish_activations().await.unwrap();
         assert_eq!(status().await, ConversionStatus::Active);
+    }
+
+    #[tokio::test]
+    #[ignore = "needs PostgreSQL"]
+    async fn a_moved_route_leaves_the_lists_of_the_conversions_it_was_in() {
+        let pool = test_pool().await;
+        let (repo, routes) = (PgConversionRepository::new(pool.clone()), PgRouteRepository::new(pool.clone()));
+        let (here, there) = (insert_workspace(&pool).await, insert_workspace(&pool).await);
+        let (moved, kept) = (insert_route(&pool, here).await, insert_route(&pool, here).await);
+        let listing = |ids: Vec<Uuid>| {
+            let (mut c, _) = Conversion::new(here, definition(), "u".into());
+            c.definition.route_filter = Some(ids);
+            c
+        };
+        let (both, only) = (listing(vec![moved, kept]), listing(vec![moved]));
+        let mut before = Vec::new();
+        for c in [&both, &only] {
+            repo.create(c).await.unwrap();
+            before.push(saved(&repo, c.clone(), ConversionStatus::Active).await);
+        }
+        let queued = || async {
+            let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM outbox_messages WHERE payload LIKE '%' || $1 || '%'")
+                .bind(both.id.to_string()).fetch_one(&pool).await.unwrap();
+            count
+        };
+        let sent = queued().await;
+
+        routes.move_to(moved, here, there).await.unwrap();
+        let shorter = repo.get(here, both.id).await.unwrap().unwrap();
+        assert_eq!(shorter.definition.route_filter, Some(vec![kept]));
+        assert!(shorter.version > before[0].version, "or the router would ignore it");
+        assert_eq!(queued().await, sent + 1, "the router gets the shorter list");
+        assert_eq!(repo.count_routes(here, &[kept]).await.unwrap(), 1);
+        repo.save(&shorter).await.unwrap();
+
+        // An empty list covers nothing, not everything.
+        let empty = repo.get(here, only.id).await.unwrap().unwrap();
+        assert_eq!(empty.definition.route_filter, Some(vec![]));
+        assert!(!tracked(&routes, moved).await);
     }
 
     /// Routes saved while a conversion is activated are never missed.

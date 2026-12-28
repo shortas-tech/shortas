@@ -20,20 +20,15 @@ pub(crate) fn members_lock(workspace_id: uuid::Uuid) -> String {
 }
 
 /// The routes of every owner in `owners`, a relation with an `owner_id`:
-/// `main` rows (variants do not count) in workspaces they own, plus any route
-/// without a workspace that is theirs directly. Selects `columns` of the
-/// owner `o`, and the route's `id`, `plan_order` and `suspended_by_plan`.
+/// `main` rows (variants do not count) in workspaces they own. Selects
+/// `columns` of the owner `o`, and the route's `id`, `plan_order` and
+/// `suspended_by_plan`.
 pub(crate) fn owned_routes(owners: &str, columns: &str) -> String {
     format!(
         "SELECT {columns}, r.id, r.plan_order, r.suspended_by_plan \
          FROM {owners} o \
          JOIN user_workspaces ow ON ow.user_id = o.owner_id AND ow.role = 'Owner' \
-         JOIN route_properties p ON LOWER(p.workspace_id) = ow.workspace_id::text \
-         JOIN routes r ON r.id = p.route_id AND r.switch = 'main' \
-         UNION ALL \
-         SELECT {columns}, r.id, r.plan_order, r.suspended_by_plan \
-         FROM {owners} o \
-         JOIN route_properties p ON p.owner_id = o.owner_id AND p.workspace_id IS NULL \
+         JOIN route_properties p ON p.workspace_id = ow.workspace_id \
          JOIN routes r ON r.id = p.route_id AND r.switch = 'main'"
     )
 }

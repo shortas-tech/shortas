@@ -365,6 +365,10 @@
 
 .rp-detail-notice { margin-bottom: var(--space-md); }
 
+/* The address of a route that is not in the current workspace. */
+.rp-absent { max-width: 60ch; }
+.rp-absent p { margin: var(--space-sm) 0 var(--space-md); color: var(--text-secondary); }
+
 /* A form or the QR designer. */
 .rp-form { max-width: 820px; }
 .rp-form.wide { max-width: 960px; }

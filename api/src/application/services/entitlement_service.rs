@@ -300,6 +300,7 @@ pub(crate) mod tests {
                 .collect::<Vec<_>>();
             Ok(Some(UserPlan { plan: plan("unlimited", &values), grants: vec![] }))
         });
+        plans.expect_workspace_usage().returning(|_| Ok(Default::default()));
         let mut workspaces = MockWorkspaceRepository::new();
         workspaces.expect_get_owner_user_id().returning(|_| Ok(Some("owner".into())));
         Arc::new(EntitlementService::new(Arc::new(plans), Arc::new(workspaces)))

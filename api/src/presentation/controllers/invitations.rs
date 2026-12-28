@@ -15,7 +15,7 @@ use crate::presentation::middleware::{
 
 use super::cors_preflight;
 
-/// Routes nested under `/workspaces/{id}/invitations` (admin-only management).
+/// Routes nested under `/workspaces/{workspace_id}/invitations` (admin-only management).
 pub fn workspace_invitations_controller() -> Router {
     Router::with_path("invitations")
         .get(list_invitations)
@@ -65,7 +65,7 @@ fn invalid_role_error(role: &str) -> ApiError {
     summary = "Invite member by email",
     description = "Invite a user to join a workspace by email. Sends an email and, if the user already has an account, an in-app notification.",
     tags("Invitations"),
-    parameters(("id" = String, Path, description = "Workspace ID")),
+    parameters(("workspace_id" = String, Path, description = "Workspace ID")),
     request_body(content = CreateInvitationDto, description = "Invitee email and role"),
     responses((status_code = 201, description = "Invitation created", body = InvitationDto))
 )]
@@ -86,7 +86,7 @@ pub async fn create_invitation(req: &mut Request, depot: &mut Depot, res: &mut R
         }
     };
 
-    let workspace_id_str: String = req.param("id").unwrap_or_default();
+    let workspace_id_str: String = req.param("workspace_id").unwrap_or_default();
     let workspace_id = match Uuid::parse_str(&workspace_id_str) {
         Ok(id) => id,
         Err(_) => {
@@ -239,7 +239,7 @@ pub async fn create_invitation(req: &mut Request, depot: &mut Depot, res: &mut R
     operation_id = "list_invitations",
     summary = "List pending invitations",
     tags("Invitations"),
-    parameters(("id" = String, Path, description = "Workspace ID")),
+    parameters(("workspace_id" = String, Path, description = "Workspace ID")),
     responses((status_code = 200, description = "Pending invitations", body = Vec<InvitationDto>))
 )]
 pub async fn list_invitations(req: &mut Request, depot: &mut Depot, res: &mut Response) {
@@ -259,7 +259,7 @@ pub async fn list_invitations(req: &mut Request, depot: &mut Depot, res: &mut Re
         }
     };
 
-    let workspace_id_str: String = req.param("id").unwrap_or_default();
+    let workspace_id_str: String = req.param("workspace_id").unwrap_or_default();
     let workspace_id = match Uuid::parse_str(&workspace_id_str) {
         Ok(id) => id,
         Err(_) => {
@@ -294,7 +294,7 @@ pub async fn list_invitations(req: &mut Request, depot: &mut Depot, res: &mut Re
     summary = "Revoke invitation",
     tags("Invitations"),
     parameters(
-        ("id" = String, Path, description = "Workspace ID"),
+        ("workspace_id" = String, Path, description = "Workspace ID"),
         ("invitation_id" = String, Path, description = "Invitation ID")
     ),
     responses((status_code = 204, description = "Invitation revoked"))
@@ -316,7 +316,7 @@ pub async fn revoke_invitation(req: &mut Request, depot: &mut Depot, res: &mut R
         }
     };
 
-    let workspace_id_str: String = req.param("id").unwrap_or_default();
+    let workspace_id_str: String = req.param("workspace_id").unwrap_or_default();
     let workspace_id = match Uuid::parse_str(&workspace_id_str) {
         Ok(id) => id,
         Err(_) => {

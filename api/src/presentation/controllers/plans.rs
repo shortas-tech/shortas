@@ -8,7 +8,7 @@ use uuid::Uuid;
 use crate::application::services::{BillingService, BillingSummary, CoverageSignal, EntitlementService, PlanEnforcementService, PlanSummary};
 use crate::domain::entities::{ApiError, Result};
 use crate::domain::traits::{PlanRepository, SuspendableKind};
-use crate::presentation::middleware::{render_error, render_success, UserExt};
+use crate::presentation::middleware::{render_error, render_success, DepotExt, UserExt, WorkspaceScope};
 
 use super::cors_preflight;
 
@@ -35,16 +35,15 @@ impl PlanServices {
     }
 }
 
-/// `user/plan`, `workspaces/{id}/entitlements` and the Owner's swap actions.
+/// `user/plan`, `workspaces/{workspace_id}/entitlements` and the Owner's swap actions.
 pub fn plans_controller() -> Router {
     let swap = |path: &str| Router::with_path(path).options(cors_preflight);
     Router::new()
         .push(Router::with_path("user/plan").get(get_my_plan).options(cors_preflight))
-        .push(Router::with_path("workspaces/{id}/entitlements").get(get_workspace_entitlements).options(cors_preflight))
+        .push(Router::with_path("workspaces/{workspace_id}/entitlements").get(get_workspace_entitlements).options(cors_preflight))
         .push(swap("domains/{id}/swap").post(swap_domain))
-        .push(swap("routes/{id}/swap").post(swap_route))
-        .push(swap("workspaces/{id}/swap").post(swap_workspace))
-        .push(swap("workspaces/{id}/members/{user_id}/swap").post(swap_member))
+        .push(swap("workspaces/{workspace_id}/swap").post(swap_workspace))
+        .push(swap("workspaces/{workspace_id}/members/{user_id}/swap").post(swap_member))
 }
 
 /// `{ "with": <id of the active resource to suspend instead> }`.
@@ -81,15 +80,26 @@ pub async fn swap_domain(req: &mut Request, depot: &mut Depot, res: &mut Respons
     render_swap(res, result);
 }
 
-/// Make this plan-suspended route active in place of the route `with`.
-/// Only the Owner of the workspaces both routes are in can swap them.
-#[endpoint(operation_id = "swap_route", summary = "Swap a suspended route with an active one", tags("Plans"))]
+/// Make this plan-suspended route of the workspace active in place of the
+/// route `with`, which can be in another one. Only the Owner of both routes'
+/// workspaces can swap them. Mounted with the other requests of a route.
+#[endpoint(
+    operation_id = "swap_route",
+    summary = "Swap a suspended route with an active one",
+    tags("Plans"),
+    parameters(
+        ("workspace_id" = String, Path, description = "Workspace ID"),
+        ("route_id" = String, Path, description = "Route ID")
+    )
+)]
 pub async fn swap_route(req: &mut Request, depot: &mut Depot, res: &mut Response) {
     let result = async {
-        let owner = caller(depot)?;
-        let suspended = uuid_param(req, "id", "route")?;
+        let scope = depot.get_typed::<WorkspaceScope>().map_err(|_| ApiError::internal("No workspace in the request context"))?;
+        let app_state = depot.app_state().map_err(|e| ApiError::internal(e.to_string()))?;
+        let suspended = uuid_param(req, "route_id", "route")?;
         let active: Uuid = swap_body(req).await?;
-        services(depot)?.enforcement.swap(&owner, SuspendableKind::Route, suspended, active).await
+        app_state.route_service.get(scope.workspace_id, suspended, &scope.user_id).await?;
+        services(depot)?.enforcement.swap(&scope.user_id, SuspendableKind::Route, suspended, active).await
     }
     .await;
     render_swap(res, result);
@@ -100,7 +110,7 @@ pub async fn swap_route(req: &mut Request, depot: &mut Depot, res: &mut Response
 pub async fn swap_workspace(req: &mut Request, depot: &mut Depot, res: &mut Response) {
     let result = async {
         let owner = caller(depot)?;
-        let suspended = uuid_param(req, "id", "workspace")?;
+        let suspended = uuid_param(req, "workspace_id", "workspace")?;
         let active: Uuid = swap_body(req).await?;
         services(depot)?.enforcement.swap(&owner, SuspendableKind::Workspace, suspended, active).await
     }
@@ -113,7 +123,7 @@ pub async fn swap_workspace(req: &mut Request, depot: &mut Depot, res: &mut Resp
 pub async fn swap_member(req: &mut Request, depot: &mut Depot, res: &mut Response) {
     let result = async {
         let owner = caller(depot)?;
-        let workspace = uuid_param(req, "id", "workspace")?;
+        let workspace = uuid_param(req, "workspace_id", "workspace")?;
         let suspended_user = req.param::<String>("user_id").unwrap_or_default();
         let active_user: String = swap_body(req).await?;
         let s = services(depot)?;
@@ -193,7 +203,7 @@ pub async fn get_my_plan(req: &mut Request, depot: &mut Depot, res: &mut Respons
 pub async fn get_workspace_entitlements(req: &mut Request, depot: &mut Depot, res: &mut Response) {
     let result = async {
         let user = caller(depot)?;
-        let workspace = uuid_param(req, "id", "workspace")?;
+        let workspace = uuid_param(req, "workspace_id", "workspace")?;
         services(depot)?.entitlements.workspace_summary(workspace, &user).await
     }
     .await;
@@ -440,26 +450,6 @@ pub(crate) mod tests {
         plans.expect_apply_suspensions().returning(|_, _| Ok(SuspensionChanges::default()));
         let service = router(profile("owner", false), plans, MockWorkspaceRepository::new());
         let res = TestClient::post(format!("http://localhost/api/v1/domains/{a}/swap"))
-            .json(&serde_json::json!({ "with": b }))
-            .send(&service)
-            .await;
-        assert_eq!(res.status_code, Some(StatusCode::NO_CONTENT));
-    }
-
-    #[tokio::test]
-    async fn route_swap_passes_the_caller_as_owner() {
-        use crate::domain::traits::SuspensionChanges;
-        let (a, b) = (Uuid::new_v4(), Uuid::new_v4());
-        let mut plans = plans_mock();
-        plans.expect_default_plan().returning(|| Ok(pro_plan()));
-        plans
-            .expect_swap()
-            .withf(move |owner, kind, s, act| owner == "owner" && *kind == SuspendableKind::Route && *s == a && *act == b)
-            .times(1)
-            .returning(|_, _, _, _| Ok(()));
-        plans.expect_apply_suspensions().returning(|_, _| Ok(SuspensionChanges::default()));
-        let service = router(profile("owner", false), plans, MockWorkspaceRepository::new());
-        let res = TestClient::post(format!("http://localhost/api/v1/routes/{a}/swap"))
             .json(&serde_json::json!({ "with": b }))
             .send(&service)
             .await;

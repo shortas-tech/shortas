@@ -156,8 +156,8 @@ pub struct RouteProperties {
     pub owner_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub creator_id: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub workspace_id: Option<String>,
+    /// The workspace it belongs to. Its Owner is the route's Owner.
+    pub workspace_id: Uuid,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub scripts: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -196,7 +196,7 @@ impl Default for RouteProperties {
             domain_id: None,
             owner_id: None,
             creator_id: None,
-            workspace_id: None,
+            workspace_id: Uuid::nil(),
             scripts: None,
             tags: None,
             custom: None,

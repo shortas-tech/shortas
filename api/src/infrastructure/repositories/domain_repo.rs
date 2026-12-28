@@ -285,15 +285,14 @@ impl DomainRepository for PgDomainRepository {
 
         // Deleting the domain cascades (DB-level FK) straight through
         // routes -> route_properties -> domain_stats, without going
-        // through route_repo's delete(). route_properties.workspace_id
-        // isn't a real FK so it isn't part of that cascade - precompute
-        // what's about to disappear here so workspace_stats stays accurate.
+        // through route_repo's delete(). Precompute what's about to disappear
+        // here so workspace_stats stays accurate.
         let rows = sqlx::query(
             r#"
             SELECT p.workspace_id, r.status, COUNT(*) as cnt
             FROM routes r
-            LEFT JOIN route_properties p ON p.route_id = r.id
-            WHERE r.domain_id = $1 AND r.switch = 'main' AND p.workspace_id IS NOT NULL
+            JOIN route_properties p ON p.route_id = r.id
+            WHERE r.domain_id = $1 AND r.switch = 'main'
             GROUP BY p.workspace_id, r.status
             "#,
         )
@@ -303,10 +302,7 @@ impl DomainRepository for PgDomainRepository {
         .map_err(|e| ApiError::internal(e.to_string()))?;
 
         for row in &rows {
-            let workspace_id_str: Option<String> = row.try_get("workspace_id").ok();
-            let Some(workspace_id) = workspace_id_str.and_then(|s| Uuid::parse_str(&s).ok()) else {
-                continue;
-            };
+            let workspace_id: Uuid = row.try_get("workspace_id").map_err(|e| ApiError::internal(e.to_string()))?;
             let status: String = row.try_get("status").unwrap_or_default();
             let cnt: i64 = row.try_get("cnt").unwrap_or(0);
             let is_active = status == "Active";

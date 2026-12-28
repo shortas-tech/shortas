@@ -170,11 +170,10 @@ pub async fn list(req: &mut Request, depot: &mut Depot) -> Reply {
     let page = Page::of(req)?;
     let filters = RouteFilters {
         status: req.query::<String>("status").as_deref().map(status_filter).transpose()?,
-        workspace_id: Some(call.key.workspace_id.to_string()),
         search: req.query::<String>("search").map(|s| s.trim().to_string()).filter(|s| !s.is_empty()),
         ..Default::default()
     };
-    let found = call.app.route_service.list(&call.key.user_id, page.page, page.size, filters).await?;
+    let found = call.app.route_service.list(call.key.workspace_id, &call.key.user_id, page.page, page.size, filters).await?;
     let names = call.app.links().domain_names(&found.items).await?;
     let routes = found.items.iter().map(|r| RouteView::new(r, r.domain_id.and_then(|d| names.get(&d)).map(String::as_str)));
     page.answer(routes.collect::<Vec<_>>(), found.total_count)
@@ -248,6 +247,6 @@ pub async fn update(req: &mut Request, depot: &mut Depot) -> Reply {
 pub async fn delete(req: &mut Request, depot: &mut Depot) -> Reply {
     let call = Call::new(depot)?;
     let route = call.route(&id(req)).await?;
-    call.app.route_service.delete(route.id, &call.key.user_id).await?;
+    call.app.route_service.delete(call.key.workspace_id, route.id, &call.key.user_id).await?;
     Answer::empty()
 }

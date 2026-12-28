@@ -38,7 +38,7 @@ impl From<&Route> for RouteDocument {
             dest: route.dest.clone(),
             domain_id: route.domain_id.map(|d| d.to_string()),
             owner_id: route.properties.owner_id.clone(),
-            workspace_id: route.properties.workspace_id.clone(),
+            workspace_id: Some(route.properties.workspace_id.to_string()),
             tags: route.properties.tags.clone().unwrap_or_default(),
             status: route.status.as_str().to_string(),
             created_at: None,
@@ -105,40 +105,32 @@ impl ElasticsearchService {
         Ok(())
     }
 
-    /// Search routes by query.
+    /// Search the routes of a workspace.
     pub async fn search(
         &self,
         query: &str,
-        owner_id: Option<&str>,
-        workspace_id: Option<&str>,
+        workspace_id: Uuid,
         page: i32,
         page_size: i32,
     ) -> anyhow::Result<SearchResult> {
         let from = (page - 1) * page_size;
 
-        // Build query with filters
-        let mut must = vec![json!({
+        let matching = json!({
             "multi_match": {
                 "query": query,
                 "fields": ["link^3", "dest^2", "tags"],
                 "fuzziness": "AUTO"
             }
-        })];
+        });
 
         // IDs are indexed as text, split at their hyphens, and as a whole in
         // `keyword`.
-        if let Some(oid) = owner_id {
-            must.push(json!({ "term": { "owner_id.keyword": oid } }));
-        }
-
-        if let Some(wid) = workspace_id {
-            must.push(json!({ "term": { "workspace_id.keyword": wid } }));
-        }
+        let in_workspace = json!({ "term": { "workspace_id.keyword": workspace_id.to_string() } });
 
         let search_body = json!({
             "query": {
                 "bool": {
-                    "must": must
+                    "must": [matching, in_workspace]
                 }
             },
             "from": from,
@@ -259,7 +251,7 @@ mod tests {
     fn route(link: &str, dest: &str, owner: &str, workspace: Uuid) -> Route {
         let properties = RouteProperties {
             owner_id: Some(owner.into()),
-            workspace_id: Some(workspace.to_string()),
+            workspace_id: workspace,
             ..Default::default()
         };
         Route::new("main".into(), link.into(), Some(dest.into()), properties)
@@ -270,10 +262,9 @@ mod tests {
     async fn routes_are_indexed_searched_and_deleted() {
         let service = service();
         let (ours, theirs, owner) = (Uuid::new_v4(), Uuid::new_v4(), Uuid::new_v4().to_string());
-        let workspace = ours.to_string();
 
         // Before anything was indexed, there is nothing to find.
-        assert_eq!(service.search("spring", None, Some(&workspace), 1, 20).await.unwrap().total_count, 0);
+        assert_eq!(service.search("spring", ours, 1, 20).await.unwrap().total_count, 0);
 
         let sale = route("/sale", "https://example.com/spring-sale", &owner, ours);
         let other = route("/other", "https://example.com/autumn", &owner, ours);
@@ -282,22 +273,20 @@ mod tests {
             service.index_route(route).await.unwrap();
         }
         refresh(&service).await;
-        for (owner, workspace) in [(None, Some(workspace.as_str())), (Some(owner.as_str()), None)] {
-            let found = service.search("spring", owner, workspace, 1, 20).await.unwrap();
-            assert_eq!((found.route_ids, found.total_count), (vec![sale.id], 1), "{owner:?} {workspace:?}");
-        }
+        let found = service.search("spring", ours, 1, 20).await.unwrap();
+        assert_eq!((found.route_ids, found.total_count), (vec![sale.id], 1), "not the other workspace's");
 
         service.delete_route(sale.id).await.unwrap();
         // Deleted already, such as when the event is handled twice.
         service.delete_route(sale.id).await.unwrap();
         refresh(&service).await;
-        assert_eq!(service.search("spring", None, Some(&workspace), 1, 20).await.unwrap().total_count, 0);
+        assert_eq!(service.search("spring", ours, 1, 20).await.unwrap().total_count, 0);
 
         service.bulk_index(&[sale.clone(), other]).await.unwrap();
         refresh(&service).await;
-        assert_eq!(service.search("spring", None, Some(&workspace), 1, 20).await.unwrap().route_ids, [sale.id]);
+        assert_eq!(service.search("spring", ours, 1, 20).await.unwrap().route_ids, [sale.id]);
         // Past the last page that can be asked for.
-        let refused = service.search("spring", None, None, 1_000, 100).await.unwrap_err();
+        let refused = service.search("spring", ours, 1_000, 100).await.unwrap_err();
         assert!(refused.to_string().contains("400"), "{refused}");
         delete_index(&service).await;
     }
