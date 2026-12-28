@@ -7,7 +7,7 @@ use tracing::{error, info, warn};
 use crate::adapters::click_router_api::ClickRouterApiClient;
 use crate::adapters::OrderStoreType;
 use crate::core::OrderStore;
-use crate::model::{CertificateOrder, OrderStatus};
+use crate::model::CertificateOrder;
 use crate::settings::Settings;
 
 /// By now several renewals must have failed.

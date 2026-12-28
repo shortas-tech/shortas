@@ -31,7 +31,7 @@ pub async fn get_conversion_events(req: &mut Request, res: &mut Response, depot:
     let limit = req.query("limit").unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT);
     let offset = req.query("offset").unwrap_or(0).min(MAX_OFFSET);
 
-    let result = match depot.obtain::<AppState>() {
+    let result = match depot.get_typed::<AppState>() {
         Ok(state) => {
             state
                 .conversion_log_store

@@ -77,7 +77,7 @@ impl Api {
                 _res: &mut Response,
                 ctrl: &mut FlowCtrl,
             ) {
-                depot.inject(self.state.clone());
+                depot.insert_typed(self.state.clone());
                 ctrl.call_next(_req, depot, _res).await;
             }
         }

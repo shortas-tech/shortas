@@ -19,10 +19,6 @@
 use clap::Parser;
 use http::StatusCode;
 use mimalloc::MiMalloc;
-use std::{
-    io::{Error as IoError, Result as IoResult},
-    sync::Arc,
-};
 
 /// mimalloc is faster than the system allocator for the small, frequent
 /// allocations this service does on every request (route lookups, header
@@ -31,12 +27,12 @@ use std::{
 static GLOBAL: MiMalloc = MiMalloc;
 
 use axum::{
-    extract::{ConnectInfo, Request, State},
+    extract::{ConnectInfo, Request},
     response::{IntoResponse, Response},
     routing::get,
     Json, Router,
 };
-use tower_cookies::{CookieManagerLayer, Cookies};
+use tower_cookies::CookieManagerLayer;
 use tower_http::trace::TraceLayer;
 use tokio::time::{timeout, Duration};
 
@@ -122,7 +118,7 @@ async fn redirect_handler(
     let router = get_flow_router();
 
     // Extract request components
-    let (parts, body) = req.into_parts();
+    let (parts, _body) = req.into_parts();
     let uri = parts.uri.clone();
     let headers = parts.headers.clone();
     let method = parts.method.clone();

@@ -1,5 +1,5 @@
 # Multi-stage build for click-tracker
-ARG RUST_VERSION=1.95
+ARG RUST_VERSION=1.100
 ARG DEBIAN_VERSION=trixie
 
 # The geolocation database, from our copy of OpenGeoIP's image. OpenGeoIP

@@ -132,7 +132,7 @@ mod tests {
             processed: processed.clone(),
         });
 
-        let queue = AsyncQueue::new(
+        let _queue = AsyncQueue::new(
             processor,
             10,
             2,

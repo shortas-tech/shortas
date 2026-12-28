@@ -59,7 +59,7 @@ pub struct AdminServices {
 }
 
 pub(super) fn services(depot: &Depot) -> Result<&AdminServices> {
-    depot.obtain::<AdminServices>().map_err(|_| ApiError::internal("Admin services not found in depot"))
+    depot.get_typed::<AdminServices>().map_err(|_| ApiError::internal("Admin services not found in depot"))
 }
 
 /// `admin/audit`, `admin/overview`, `admin/users...`, `admin/routes...`,
@@ -390,8 +390,8 @@ pub(crate) mod tests {
     #[async_trait::async_trait]
     impl Handler for Inject {
         async fn handle(&self, req: &mut Request, depot: &mut Depot, res: &mut Response, ctrl: &mut FlowCtrl) {
-            depot.inject(self.user.clone());
-            depot.inject(self.services.clone());
+            depot.insert_typed(self.user.clone());
+            depot.insert_typed(self.services.clone());
             ctrl.call_next(req, depot, res).await;
         }
     }

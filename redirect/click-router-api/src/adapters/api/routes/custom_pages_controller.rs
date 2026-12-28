@@ -59,7 +59,7 @@ pub async fn set_custom_pages(req: &mut Request, depot: &mut Depot, res: &mut Re
         }
     };
 
-    let app_state = depot.obtain::<std::sync::Arc<AppState>>().unwrap();
+    let app_state = depot.get_typed::<std::sync::Arc<AppState>>().unwrap();
 
     if let Err(e) = apply_page(app_state, &domain, "index", body.index_url.as_deref()).await {
         res.status_code(StatusCode::INTERNAL_SERVER_ERROR);
@@ -91,7 +91,7 @@ pub async fn set_custom_pages(req: &mut Request, depot: &mut Depot, res: &mut Re
 )]
 pub async fn clear_custom_pages(req: &mut Request, depot: &mut Depot, res: &mut Response) {
     let domain = req.param::<String>("domain").unwrap_or_default();
-    let app_state = depot.obtain::<std::sync::Arc<AppState>>().unwrap();
+    let app_state = depot.get_typed::<std::sync::Arc<AppState>>().unwrap();
 
     for path in ["index", "not-found"] {
         if let Err(e) = apply_page(app_state, &domain, path, None).await {

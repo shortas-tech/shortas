@@ -395,7 +395,7 @@ impl Handler for JwtAuth {
                     ctrl.skip_rest();
                     return;
                 }
-                depot.inject(user_profile);
+                depot.insert_typed(user_profile);
                 ctrl.call_next(req, depot, res).await;
             }
             Err(e) => {
@@ -420,7 +420,7 @@ pub trait UserExt {
 
 impl UserExt for Depot {
     fn user_profile(&self) -> anyhow::Result<&UserProfile> {
-        self.obtain::<UserProfile>()
+        self.get_typed::<UserProfile>()
             .map_err(|_| anyhow::anyhow!("User profile not found in depot"))
     }
 

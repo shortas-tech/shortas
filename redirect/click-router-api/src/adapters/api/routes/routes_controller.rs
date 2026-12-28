@@ -125,7 +125,7 @@ pub async fn get_route(req: &mut Request, depot: &mut Depot, res: &mut Response)
         return;
     }
 
-    let app_state = depot.obtain::<std::sync::Arc<AppState>>().unwrap();
+    let app_state = depot.get_typed::<std::sync::Arc<AppState>>().unwrap();
 
     let route = app_state
         .routes_store
@@ -237,7 +237,7 @@ pub async fn create_route(req: &mut Request, depot: &mut Depot, res: &mut Respon
     let route: Route = route_dto.into();
     let is_conditional = route.is_conditional();
 
-    let app_state = depot.obtain::<std::sync::Arc<AppState>>().unwrap();
+    let app_state = depot.get_typed::<std::sync::Arc<AppState>>().unwrap();
 
     // Store the route (or route family for conditional routes)
     let family = if is_conditional {
@@ -317,7 +317,7 @@ pub async fn update_route(req: &mut Request, depot: &mut Depot, res: &mut Respon
         return;
     }
 
-    let app_state = depot.obtain::<std::sync::Arc<AppState>>().unwrap();
+    let app_state = depot.get_typed::<std::sync::Arc<AppState>>().unwrap();
 
     // Get existing route to capture previous dest
     let link = route_link(&domain, &path);
@@ -442,7 +442,7 @@ pub async fn delete_route(req: &mut Request, depot: &mut Depot, res: &mut Respon
         return;
     }
 
-    let app_state = depot.obtain::<std::sync::Arc<AppState>>().unwrap();
+    let app_state = depot.get_typed::<std::sync::Arc<AppState>>().unwrap();
 
     // First, get the route to delete
     let route = app_state
@@ -571,7 +571,7 @@ pub async fn bulk_create_routes(req: &mut Request, depot: &mut Depot, res: &mut 
         }
     }
 
-    let app_state = depot.obtain::<std::sync::Arc<AppState>>().unwrap();
+    let app_state = depot.get_typed::<std::sync::Arc<AppState>>().unwrap();
     let mut created_routes = Vec::new();
     let mut errors = Vec::new();
 
@@ -692,7 +692,7 @@ pub async fn bulk_update_routes(req: &mut Request, depot: &mut Depot, res: &mut 
         }
     }
 
-    let app_state = depot.obtain::<std::sync::Arc<AppState>>().unwrap();
+    let app_state = depot.get_typed::<std::sync::Arc<AppState>>().unwrap();
     let mut updated_routes = Vec::new();
     let mut errors = Vec::new();
 
@@ -796,7 +796,7 @@ pub async fn bulk_delete_routes(req: &mut Request, depot: &mut Depot, res: &mut 
         return;
     }
 
-    let app_state = depot.obtain::<std::sync::Arc<AppState>>().unwrap();
+    let app_state = depot.get_typed::<std::sync::Arc<AppState>>().unwrap();
     let mut deleted_routes = Vec::new();
     let mut errors = Vec::new();
 
@@ -914,7 +914,7 @@ pub async fn bulk_delete_routes(req: &mut Request, depot: &mut Depot, res: &mut 
 pub async fn get_route_by_id(req: &mut Request, depot: &mut Depot, res: &mut Response) {
     let route_id = req.param::<String>("route_id").unwrap_or_default();
 
-    let app_state = depot.obtain::<std::sync::Arc<AppState>>().unwrap();
+    let app_state = depot.get_typed::<std::sync::Arc<AppState>>().unwrap();
 
     match app_state.routes_store.get_route_by_route_id(&route_id).await {
         Ok(Some(route)) => {
@@ -962,7 +962,7 @@ pub async fn get_route_by_id(req: &mut Request, depot: &mut Depot, res: &mut Res
 pub async fn update_route_by_id(req: &mut Request, depot: &mut Depot, res: &mut Response) {
     let route_id = req.param::<String>("route_id").unwrap_or_default();
 
-    let app_state = depot.obtain::<std::sync::Arc<AppState>>().unwrap();
+    let app_state = depot.get_typed::<std::sync::Arc<AppState>>().unwrap();
 
     // Parse the body first (needed for both create and update)
     let route_dto: RouteDto = match req.parse_json().await {
@@ -1103,7 +1103,7 @@ pub enum RouteStatusPatch {
 pub async fn patch_route_status(req: &mut Request, depot: &mut Depot, res: &mut Response) {
     let route_id = req.param::<String>("route_id").unwrap_or_default();
 
-    let app_state = depot.obtain::<std::sync::Arc<AppState>>().unwrap();
+    let app_state = depot.get_typed::<std::sync::Arc<AppState>>().unwrap();
 
     // Look up the existing route by route_id
     let mut route = match app_state.routes_store.get_route_by_route_id(&route_id).await {
@@ -1195,7 +1195,7 @@ pub async fn patch_route_status(req: &mut Request, depot: &mut Depot, res: &mut 
 pub async fn delete_route_by_id(req: &mut Request, depot: &mut Depot, res: &mut Response) {
     let route_id = req.param::<String>("route_id").unwrap_or_default();
 
-    let app_state = depot.obtain::<std::sync::Arc<AppState>>().unwrap();
+    let app_state = depot.get_typed::<std::sync::Arc<AppState>>().unwrap();
 
     match app_state.routes_store.get_route_by_route_id(&route_id).await {
         Ok(Some(route_to_delete)) => {

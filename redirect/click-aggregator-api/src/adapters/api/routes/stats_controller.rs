@@ -32,7 +32,7 @@ pub async fn get_daily_stats(
     res: &mut Response,
     depot: &mut Depot,
 ) {
-    let app_state = match depot.obtain::<AppState>() {
+    let app_state = match depot.get_typed::<AppState>() {
         Ok(state) => state,
         Err(_) => {
             res.status_code(salvo::http::StatusCode::INTERNAL_SERVER_ERROR);
@@ -87,7 +87,7 @@ pub async fn get_hourly_stats(
     res: &mut Response,
     depot: &mut Depot,
 ) {
-    let app_state = match depot.obtain::<AppState>() {
+    let app_state = match depot.get_typed::<AppState>() {
         Ok(state) => state,
         Err(_) => {
             res.status_code(salvo::http::StatusCode::INTERNAL_SERVER_ERROR);
@@ -142,7 +142,7 @@ pub async fn get_geographic_stats(
     res: &mut Response,
     depot: &mut Depot,
 ) {
-    let app_state = match depot.obtain::<AppState>() {
+    let app_state = match depot.get_typed::<AppState>() {
         Ok(state) => state,
         Err(_) => {
             res.status_code(salvo::http::StatusCode::INTERNAL_SERVER_ERROR);
@@ -197,7 +197,7 @@ pub async fn get_device_stats(
     res: &mut Response,
     depot: &mut Depot,
 ) {
-    let app_state = match depot.obtain::<AppState>() {
+    let app_state = match depot.get_typed::<AppState>() {
         Ok(state) => state,
         Err(_) => {
             res.status_code(salvo::http::StatusCode::INTERNAL_SERVER_ERROR);
@@ -252,7 +252,7 @@ pub async fn get_browser_stats(
     res: &mut Response,
     depot: &mut Depot,
 ) {
-    let app_state = match depot.obtain::<AppState>() {
+    let app_state = match depot.get_typed::<AppState>() {
         Ok(state) => state,
         Err(_) => {
             res.status_code(salvo::http::StatusCode::INTERNAL_SERVER_ERROR);
@@ -308,7 +308,7 @@ pub async fn get_route_performance(
     res: &mut Response,
     depot: &mut Depot,
 ) {
-    let app_state = match depot.obtain::<AppState>() {
+    let app_state = match depot.get_typed::<AppState>() {
         Ok(state) => state,
         Err(_) => {
             res.status_code(salvo::http::StatusCode::INTERNAL_SERVER_ERROR);
@@ -368,7 +368,7 @@ pub async fn get_top_destinations(
     res: &mut Response,
     depot: &mut Depot,
 ) {
-    let app_state = match depot.obtain::<AppState>() {
+    let app_state = match depot.get_typed::<AppState>() {
         Ok(state) => state,
         Err(_) => {
             res.status_code(salvo::http::StatusCode::INTERNAL_SERVER_ERROR);
@@ -425,7 +425,7 @@ pub async fn get_traffic_type_stats(
     res: &mut Response,
     depot: &mut Depot,
 ) {
-    let app_state = match depot.obtain::<AppState>() {
+    let app_state = match depot.get_typed::<AppState>() {
         Ok(state) => state,
         Err(_) => {
             res.status_code(salvo::http::StatusCode::INTERNAL_SERVER_ERROR);
@@ -506,7 +506,7 @@ fn no_state(res: &mut Response) {
     security(("BearerAuth" = []))
 )]
 pub async fn get_summary_stats(req: &mut Request, res: &mut Response, depot: &mut Depot) {
-    let Ok(app_state) = depot.obtain::<AppState>() else { return no_state(res) };
+    let Ok(app_state) = depot.get_typed::<AppState>() else { return no_state(res) };
     let q = PeriodQuery::of(req);
     match app_state.clickstream_store.get_summary_stats(
         q.owner_id.as_deref(), q.workspace_id.as_deref(), q.route_id.as_deref(),
@@ -537,7 +537,7 @@ pub async fn get_summary_stats(req: &mut Request, res: &mut Response, depot: &mu
     security(("BearerAuth" = []))
 )]
 pub async fn get_activity_stats(req: &mut Request, res: &mut Response, depot: &mut Depot) {
-    let Ok(app_state) = depot.obtain::<AppState>() else { return no_state(res) };
+    let Ok(app_state) = depot.get_typed::<AppState>() else { return no_state(res) };
     let q = PeriodQuery::of(req);
     let tz = req.query::<String>("tz").unwrap_or_else(|| "UTC".into());
     match app_state.clickstream_store.get_activity_stats(
@@ -572,7 +572,7 @@ pub async fn get_activity_stats(req: &mut Request, res: &mut Response, depot: &m
     security(("BearerAuth" = []))
 )]
 pub async fn get_sources_stats(req: &mut Request, res: &mut Response, depot: &mut Depot) {
-    let Ok(app_state) = depot.obtain::<AppState>() else { return no_state(res) };
+    let Ok(app_state) = depot.get_typed::<AppState>() else { return no_state(res) };
     let q = PeriodQuery::of(req);
     let limit = req.query::<u32>("limit");
     match app_state.clickstream_store.get_sources_stats(
@@ -602,7 +602,7 @@ pub async fn get_sources_stats(req: &mut Request, res: &mut Response, depot: &mu
     security(("BearerAuth" = []))
 )]
 pub async fn get_variants_stats(req: &mut Request, res: &mut Response, depot: &mut Depot) {
-    let Ok(app_state) = depot.obtain::<AppState>() else { return no_state(res) };
+    let Ok(app_state) = depot.get_typed::<AppState>() else { return no_state(res) };
     let q = PeriodQuery::of(req);
     match app_state.clickstream_store.get_variants_stats(
         q.owner_id.as_deref(), q.workspace_id.as_deref(), q.route_id.as_deref(),

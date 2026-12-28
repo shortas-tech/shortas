@@ -5,7 +5,7 @@
 
 use lazy_static::lazy_static;
 use prometheus::{
-    Histogram, HistogramOpts, IntCounter, Opts,
+    Histogram, HistogramOpts, IntCounter,
     register_histogram, register_int_counter,
 };
 
@@ -100,8 +100,8 @@ impl AggregatorMetrics {
     }
 }
 
-/// Global metrics instance
 lazy_static! {
+    /// Global metrics instance
     pub static ref METRICS: AggregatorMetrics = {
         AggregatorMetrics::new().unwrap_or_else(|e| {
             tracing::warn!("Metrics already registered, using default implementation: {}", e);

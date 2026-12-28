@@ -97,8 +97,6 @@ impl TraceCollector {
     /// Does nothing if no span is in progress.
     pub fn end_span(&mut self) {
         if let Some((name, span_start)) = self.current_span.take() {
-            let start_ms = span_start.duration_since(self.start).as_secs_f64() * 1000.0
-                - span_start.elapsed().as_secs_f64() * 1000.0;
             let duration_ms = span_start.elapsed().as_secs_f64() * 1000.0;
 
             // Calculate start_ms from the trace start

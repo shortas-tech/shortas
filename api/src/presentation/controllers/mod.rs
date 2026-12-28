@@ -17,7 +17,6 @@ pub mod user;
 pub mod users;
 pub mod workspaces;
 
-pub use admin::*;
 pub use billing::*;
 pub use certificates::*;
 pub use clickstream::*;

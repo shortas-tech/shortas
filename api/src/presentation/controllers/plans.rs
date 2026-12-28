@@ -132,7 +132,7 @@ pub async fn swap_member(req: &mut Request, depot: &mut Depot, res: &mut Respons
 
 pub(crate) fn services(depot: &Depot) -> Result<&PlanServices> {
     depot
-        .obtain::<PlanServices>()
+        .get_typed::<PlanServices>()
         .map_err(|_| ApiError::internal("Plan services not found in depot"))
 }
 
@@ -216,8 +216,8 @@ pub(crate) mod tests {
     #[async_trait]
     impl Handler for Inject {
         async fn handle(&self, req: &mut Request, depot: &mut Depot, res: &mut Response, ctrl: &mut FlowCtrl) {
-            depot.inject(self.user.clone());
-            depot.inject(self.services.clone());
+            depot.insert_typed(self.user.clone());
+            depot.insert_typed(self.services.clone());
             ctrl.call_next(req, depot, res).await;
         }
     }

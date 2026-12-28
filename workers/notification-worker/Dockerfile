@@ -1,5 +1,5 @@
 # Multi-stage build for notification-worker
-ARG RUST_VERSION=1.95
+ARG RUST_VERSION=1.100
 ARG DEBIAN_VERSION=trixie
 
 FROM rust:${RUST_VERSION}-slim AS builder

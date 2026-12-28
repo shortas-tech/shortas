@@ -104,7 +104,7 @@ pub async fn store_challenge(req: &mut Request, depot: &mut Depot, res: &mut Res
         ..Default::default()
     };
 
-    let app_state = depot.obtain::<std::sync::Arc<AppState>>().unwrap();
+    let app_state = depot.get_typed::<std::sync::Arc<AppState>>().unwrap();
 
     // Check if route already exists and update or create
     let result = match app_state.routes_store.get_route(&domain, &link).await {
@@ -151,7 +151,7 @@ pub async fn get_challenge(req: &mut Request, depot: &mut Depot, res: &mut Respo
     let domain = req.param::<String>("domain").unwrap_or_default();
     let token = req.param::<String>("token").unwrap_or_default();
 
-    let app_state = depot.obtain::<std::sync::Arc<AppState>>().unwrap();
+    let app_state = depot.get_typed::<std::sync::Arc<AppState>>().unwrap();
 
     let link = challenge_path(&token);
     match app_state.routes_store.get_route(&domain, &link).await {
@@ -215,7 +215,7 @@ pub async fn delete_challenge(req: &mut Request, depot: &mut Depot, res: &mut Re
     let domain = req.param::<String>("domain").unwrap_or_default();
     let token = req.param::<String>("token").unwrap_or_default();
 
-    let app_state = depot.obtain::<std::sync::Arc<AppState>>().unwrap();
+    let app_state = depot.get_typed::<std::sync::Arc<AppState>>().unwrap();
 
     let link = challenge_path(&token);
 

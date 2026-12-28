@@ -53,7 +53,7 @@ async fn store(app_state: &AppState, conversion: &Conversion) -> anyhow::Result<
 )]
 pub async fn put_conversion(req: &mut Request, depot: &mut Depot, res: &mut Response) {
     let public_key = req.param::<String>("public_key").unwrap_or_default();
-    let app_state = depot.obtain::<std::sync::Arc<AppState>>().unwrap();
+    let app_state = depot.get_typed::<std::sync::Arc<AppState>>().unwrap();
 
     let error_response = match req.parse_json::<Conversion>().await {
         Err(e) => invalid("body", format!("Invalid JSON: {e}")),
@@ -82,7 +82,7 @@ pub async fn put_conversion(req: &mut Request, depot: &mut Depot, res: &mut Resp
 )]
 pub async fn delete_conversion(req: &mut Request, depot: &mut Depot, res: &mut Response) {
     let public_key = req.param::<String>("public_key").unwrap_or_default();
-    let app_state = depot.obtain::<std::sync::Arc<AppState>>().unwrap();
+    let app_state = depot.get_typed::<std::sync::Arc<AppState>>().unwrap();
 
     match store(app_state, &Conversion::tombstone(public_key)).await {
         Ok(()) => {

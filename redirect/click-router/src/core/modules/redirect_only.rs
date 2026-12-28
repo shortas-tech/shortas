@@ -151,7 +151,7 @@ mod tests {
 
     #[test]
     fn should_create_redirect_only_module() {
-        let module = RedirectOnlyModule::new();
+        let _module = RedirectOnlyModule::new();
         // Module creation should work
         assert!(true);
     }
@@ -159,7 +159,7 @@ mod tests {
     #[test]
     fn should_clone_redirect_only_module() {
         let module = RedirectOnlyModule::new();
-        let cloned = module.clone();
+        let _cloned = module.clone();
         // Clone should work
         assert!(true);
     }

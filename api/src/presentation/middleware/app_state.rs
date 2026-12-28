@@ -25,7 +25,8 @@ use crate::infrastructure::{
     search::ElasticsearchService,
     storage::MinioService,
 };
-use crate::presentation::controllers::{AdminServices, PlanServices};
+use crate::presentation::controllers::admin::{AdminServices, OverviewCache};
+use crate::presentation::controllers::PlanServices;
 use crate::settings::Settings;
 
 /// Application state containing all services and repositories.
@@ -47,7 +48,7 @@ pub struct AppState {
     /// Users a system admin blocked, cached for the auth middleware.
     pub blocked_users: Arc<BlockedUsers>,
     /// The admin overview, cached for 30 seconds.
-    pub admin_overview: Arc<crate::presentation::controllers::OverviewCache>,
+    pub admin_overview: Arc<OverviewCache>,
     pub invitation_repo: Arc<dyn InvitationRepository>,
     pub notification_repo: Arc<dyn NotificationRepository>,
     pub email_sender: Arc<dyn EmailSender>,
@@ -279,9 +280,9 @@ impl Handler for AppStateMiddleware {
         _res: &mut Response,
         ctrl: &mut FlowCtrl,
     ) {
-        depot.inject(self.app_state.plan_services());
-        depot.inject(self.app_state.admin_services());
-        depot.inject(self.app_state.clone());
+        depot.insert_typed(self.app_state.plan_services());
+        depot.insert_typed(self.app_state.admin_services());
+        depot.insert_typed(self.app_state.clone());
         ctrl.call_next(_req, depot, _res).await;
     }
 }
@@ -293,7 +294,7 @@ pub trait DepotExt {
 
 impl DepotExt for Depot {
     fn app_state(&self) -> anyhow::Result<&AppState> {
-        self.obtain::<AppState>()
+        self.get_typed::<AppState>()
             .map_err(|_| anyhow::anyhow!("AppState not found in depot"))
     }
 }
