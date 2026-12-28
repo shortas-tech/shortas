@@ -51,11 +51,20 @@ The Settings page's Security card SHALL link to the account console page where t
 - **THEN** the Security card shows no Social Logins link
 
 ### Requirement: Footer links
-The dashboard footer SHALL link to the Terms and the Privacy policy. It SHALL NOT link to GitHub.
+The dashboard footer SHALL link to the published Terms and privacy policy. It SHALL NOT link to GitHub. In an environment without a landing site, it SHALL leave out the two links instead of showing links that lead nowhere.
 
 #### Scenario: Footer
 - **WHEN** a member scrolls to the end of any dashboard page
 - **THEN** the footer shows the copyright line, Terms and Privacy, and no GitHub link
+
+#### Scenario: Open the Terms
+- **WHEN** a member clicks Terms in the footer
+- **THEN** the Terms open in a new tab
+
+#### Scenario: No landing site
+- **GIVEN** an environment with no landing address configured
+- **WHEN** a member looks at the footer
+- **THEN** it shows only the copyright line
 
 ### Requirement: Forms use the narrow width
 The route form and the conversion form SHALL limit their content column to 820px, aligned to the shared left edge.
