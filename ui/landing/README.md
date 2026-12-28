@@ -38,7 +38,7 @@ Each file starts with:
 | `updated` | Optional: the date of a correction that doesn't change the meaning |
 | `published` | `true` builds the page and links to it from the footer |
 
-`npm start` and the local Docker stack also show drafts, at `/terms/`, `/privacy/`, `/cookies/` and `/dpa/`. In Docker, the build argument `LEGAL_DRAFTS=true` does this; images that are released are built without it. The build fails if a published page still contains `[TODO`, has no date, or if the company details are marked `"template": true`.
+`npm start` and the local Docker stack also show drafts, at `/terms/`, `/privacy/`, `/cookies/` and `/dpa/`. Every image has a second build with the drafts, which is served only when the container gets `LEGAL_DRAFTS=true`. The build fails if a published page still contains `[TODO`, has no date, or if the company details are marked `"template": true`.
 
 **There is no company yet.** "Shortas Ltd" is a stand-in. Replace it and remove `template` only once a company is registered.
 

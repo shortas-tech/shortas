@@ -5,6 +5,12 @@ set -e
 HTML_DIR="/usr/share/nginx/html"
 ENV_JS="${HTML_DIR}/env.js"
 
+# Test servers and the local stack show the policies before they are published,
+# marked as drafts.
+if [ "${LEGAL_DRAFTS:-}" = true ]; then
+  cp -R /usr/share/nginx/drafts/. "$HTML_DIR/"
+fi
+
 # Escape for use inside a JavaScript string (backslash and double-quote)
 escape_js() {
   printf '%s' "$1" | sed "s/\\\\/\\\\\\\\/g; s/\"/\\\\\"/g"

@@ -59,7 +59,7 @@ The data processing agreement SHALL describe the processing Shortas does for its
 - **THEN** it finds the list of companies that process its visitors' data
 
 ### Requirement: Drafts are not published
-In a released landing site, a policy page SHALL NOT be reachable or linked to while its text is a draft, contains a placeholder, or names template company details.
+Unless an environment is set to show drafts, a policy page SHALL NOT be reachable or linked to while its text is a draft, contains a placeholder, or names template company details.
 
 #### Scenario: Company address is missing
 - **GIVEN** the Terms still contain a placeholder for the company's address
@@ -72,11 +72,11 @@ In a released landing site, a policy page SHALL NOT be reachable or linked to wh
 - **THEN** the build fails and says that the company details are missing
 
 #### Scenario: Reading a draft
-- **WHEN** a developer opens a draft policy page in the local development server or the local Docker stack
+- **WHEN** a developer opens a draft policy page in the local development server, the local Docker stack or a test server that is set to show drafts
 - **THEN** the page is shown with a visible notice that it is a draft
 
 #### Scenario: Release while the texts are drafts
-- **GIVEN** no policy page is marked as published
+- **GIVEN** no policy page is marked as published, and the environment is not set to show drafts
 - **WHEN** the landing site is released
 - **THEN** it has no policy pages and no links to them
 

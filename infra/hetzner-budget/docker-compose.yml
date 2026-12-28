@@ -828,6 +828,7 @@ services:
       REACT_APP_SALES_EMAIL: ${REACT_APP_SALES_EMAIL:-sales@shortas.com}
       REACT_APP_DOCS_URL: https://${DOCS_HOSTNAME}
       REACT_APP_GA_MEASUREMENT_ID: ${REACT_APP_GA_MEASUREMENT_ID:-}
+      LEGAL_DRAFTS: ${LEGAL_DRAFTS:-}
     networks:
       - shortas-net
 
