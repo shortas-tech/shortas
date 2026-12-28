@@ -9,7 +9,7 @@
     "oidc-client-ts": "^3.5.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-router-dom": "^6.8.1"
+    "react-router-dom": "^7.18.8"
   },
   "scripts": {
     "start": "vite",
