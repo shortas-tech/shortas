@@ -80,12 +80,12 @@ lapin = "2.5"
 
 # Utilities and parsing
 uaparser = "0.6.4"
-maxminddb = "0.26.0"
+maxminddb = "0.34.1"
 urlencoding = "2.1.3"
-ulid = "1.1.3"
+ulid = "3.0.0"
 uuid = { version = "1.8.0", features = ["v4", "serde"] }
-rand = "0.9.1"
-base64 = "0.22.0"
+rand = "0.10.5"
+base64 = "0.23.1"
 url = "2.5.0"
 accept-language = "3.1.0"
 string_format = "0.1.0"
@@ -99,18 +99,19 @@ tracing-subscriber = { version = "0.3.20", features = ["env-filter"] }
 tracing-loki = "0.2"
 
 # Monitoring and metrics
-prometheus = { version = "0.13.4", features = ["process"] }
+prometheus = { version = "0.14.0", features = ["process"] }
 lazy_static = "1.4.0"
 
 # Security and crypto
-sha2 = "0.10.8"
-x509-parser = "0.16"
+sha2 = "0.11.3"
+hex = "0.4.3"
+x509-parser = "0.18.1"
 
 # Validation and utilities
 dyn-clone = "1.0.17"
 
 # QR code generation
-qrcode = "0.14.1"
+qrcode = "0.15.0"
 image = "0.25.5"
 
 # Tower ecosystem
@@ -124,5 +125,5 @@ http-body-util = "0.1.1"
 # Search
 
 # Development dependencies
-criterion = { version = "0.6.0", features = ["html_reports", "async_futures"] }
+criterion = { version = "0.8.2", features = ["html_reports", "async_futures"] }
 wiremock = "0.6"

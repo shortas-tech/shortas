@@ -17,7 +17,7 @@ use crate::{
 };
 use chrono::{prelude::*, DateTime, Utc};
 use rand::rng;
-use rand::Rng;
+use rand::RngExt;
 
 use super::language::Language;
 

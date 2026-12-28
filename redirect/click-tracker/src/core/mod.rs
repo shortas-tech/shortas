@@ -286,7 +286,7 @@ pub struct TrackingPipeContext {
 impl TrackingPipeContext {
     pub fn new(hit: Hit) -> Self {
         Self {
-            id: Ulid::new().to_string(),
+            id: Ulid::generate().to_string(),
             hit,
             data: None,  // Lazy initialization - only create HashMap if needed
             client_os: None,

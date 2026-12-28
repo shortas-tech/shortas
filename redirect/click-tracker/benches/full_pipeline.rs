@@ -1,4 +1,6 @@
-use criterion::{black_box, criterion_group, criterion_main, Criterion, BenchmarkId, Throughput};
+use std::hint::black_box;
+
+use criterion::{criterion_group, criterion_main, Criterion, BenchmarkId, Throughput};
 use click_tracker::core::{
     Hit, HitData, Click, HitRoute, TrackingPipeContext, ClickStreamItem,
     UserAgentDetector, Client, Device, OS, UserAgent, Country, Location,

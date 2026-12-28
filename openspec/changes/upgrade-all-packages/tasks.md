@@ -21,12 +21,12 @@ Each group is one pull request on its own branch from `main`. "Rust tests" means
 
 ## 3. Breaking Rust updates: libraries
 
-- [ ] 3.1 Update `sha2`, `hmac`, `base64`, `rand` and `ulid`, and verify that tests with fixed expected values cover signatures and hashes and pass with those values unchanged
-- [ ] 3.2 Update `rcgen` and `x509-parser` and verify the certificate tests of Cert Bot, Click Router and Click Router API
-- [ ] 3.3 Update `validator`, `scraper`, `qrcode` and `mimalloc`, and verify the Rust tests and that a generated QR code can be scanned
-- [ ] 3.4 Update `maxminddb` and verify the location tests with the pinned databases, and that its security alert no longer applies
-- [ ] 3.5 Update `prometheus` and verify that the metric names on each `/metrics` page are unchanged and that `protobuf` 2 is gone from the lock file
-- [ ] 3.6 Update `mockall` and `criterion` and verify that the tests pass and all benchmarks compile
+- [x] 3.1 Update `sha2`, `hmac`, `base64`, `rand` and `ulid`, and verify that tests with fixed expected values cover signatures and hashes and pass with those values unchanged
+- [x] 3.2 Update `rcgen` and `x509-parser` and verify the certificate tests of Cert Bot, Click Router and Click Router API
+- [x] 3.3 Update `validator`, `scraper`, `qrcode` and `mimalloc`, and verify the Rust tests and that a generated QR code can be scanned
+- [x] 3.4 Update `maxminddb` and verify the location tests with the pinned databases, and that its security alert no longer applies
+- [x] 3.5 Update `prometheus` and verify that the metric names on each `/metrics` page are unchanged and that `protobuf` 2 is gone from the lock file
+- [x] 3.6 Update `mockall` and `criterion` and verify that the tests pass and all benchmarks compile
 
 ## 4. Breaking Rust updates: HTTP and services
 

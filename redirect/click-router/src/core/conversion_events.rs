@@ -110,7 +110,7 @@ pub fn read(
     body: &Map<String, Value>,
     now: DateTime<Utc>,
 ) -> (ConversionRecord, Option<Rejection>) {
-    let id = Ulid::new().to_string();
+    let id = Ulid::generate().to_string();
     let mut record = ConversionRecord {
         event_id: id.clone(),
         id,

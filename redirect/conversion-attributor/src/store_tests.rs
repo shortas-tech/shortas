@@ -44,14 +44,14 @@ impl Db {
         Self {
             store: ConversionStore::new(&config),
             client,
-            workspace: ulid::Ulid::new().to_string(),
+            workspace: ulid::Ulid::generate().to_string(),
             clicks: Mutex::default(),
         }
     }
 
     /// A record of this test's workspace, with a click ID of its own.
     fn event(&self, click: &str) -> ConversionRecord {
-        let mut r = record(&ulid::Ulid::new().to_string());
+        let mut r = record(&ulid::Ulid::generate().to_string());
         r.workspace_id = self.workspace.clone();
         r.click_id = Some(self.click_id(click));
         r
@@ -61,7 +61,7 @@ impl Db {
         let mut clicks = self.clicks.lock().unwrap();
         clicks
             .entry(click.into())
-            .or_insert_with(|| ulid::Ulid::new().to_string())
+            .or_insert_with(|| ulid::Ulid::generate().to_string())
             .clone()
     }
 
@@ -360,7 +360,7 @@ async fn both_passes_run_over_the_whole_table() {
     reconcile(&db.store, Utc::now()).await.unwrap();
     recheck_late(&db.store, Utc::now()).await.unwrap();
     assert_eq!(db.event_row().await, "attributed  route 49");
-    let metrics: Vec<_> = prometheus::gather().into_iter().map(|m| m.get_name().to_string()).collect();
+    let metrics: Vec<_> = prometheus::gather().into_iter().map(|m| m.name().to_string()).collect();
     assert!(metrics.iter().any(|m| m == "conversion_events_late"), "{metrics:?}");
 }
 
@@ -511,7 +511,7 @@ async fn refunds_reduce_revenue_up_to_the_original() {
     assert_eq!(db.refunds().await, "f1 20,f2 29 exceeds_original");
 
     let mut repeated = partial.clone();
-    repeated.id = ulid::Ulid::new().to_string();
+    repeated.id = ulid::Ulid::generate().to_string();
     repeated.value = Some("5".into());
     repeated.received_at += Duration::seconds(5);
     db.store(&[repeated, other_currency, unknown]).await;

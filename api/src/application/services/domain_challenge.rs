@@ -5,7 +5,7 @@
 //! with empty databases, gives the same TXT record. It is keyed with a server
 //! secret so the public record cannot be tested against a list of emails.
 
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit, Mac};
 use sha2::Sha256;
 
 /// Prefix of every challenge value.

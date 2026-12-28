@@ -82,7 +82,7 @@ impl App {
         change(&mut active);
         let mut other = conversion();
         other.public_key = "pk_other".into();
-        other.secret_hash = format!("{:x}", Sha256::digest("sk_other_secret"));
+        other.secret_hash = hex::encode(Sha256::digest("sk_other_secret"));
 
         let mut settings = Conversions::default();
         configure(&mut settings);
