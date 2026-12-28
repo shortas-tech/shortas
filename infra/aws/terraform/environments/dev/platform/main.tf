@@ -52,6 +52,11 @@ variable "terms_version" {
   default = ""
 }
 
+variable "ga_measurement_id" {
+  type    = string
+  default = ""
+}
+
 variable "test_link" {
   type    = string
   default = ""
@@ -82,6 +87,7 @@ module "platform" {
 
   policies_published = var.policies_published
   terms_version      = var.terms_version
+  ga_measurement_id  = var.ga_measurement_id
 
   sizes = {
     database_min_capacity = 0.5

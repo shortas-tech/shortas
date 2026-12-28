@@ -8,6 +8,7 @@ declare global {
       REACT_APP_DASHBOARD_URL?: string;
       REACT_APP_SALES_EMAIL?: string;
       REACT_APP_DOCS_URL?: string;
+      REACT_APP_GA_MEASUREMENT_ID?: string;
     };
   }
 }
@@ -26,6 +27,15 @@ export const getDashboardUrl = (): string =>
 
 /** The customer guide, without a slash at the end. Empty when this environment has none. */
 export const getDocsUrl = (): string => getRuntimeEnv('REACT_APP_DOCS_URL').replace(/\/+$/, '');
+
+/** What the example files have instead of an ID. */
+const MEASUREMENT_ID_TEMPLATE = 'G-XXXXXXXXXX';
+
+/** The Google Analytics measurement ID. Empty, which turns analytics off, if it isn't one. */
+export const getMeasurementId = (): string => {
+  const id = getRuntimeEnv('REACT_APP_GA_MEASUREMENT_ID').trim();
+  return /^G-[A-Z0-9]+$/.test(id) && id !== MEASUREMENT_ID_TEMPLATE ? id : '';
+};
 
 export const DEFAULT_SALES_EMAIL = 'sales@shortas.com';
 

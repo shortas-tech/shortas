@@ -57,14 +57,22 @@
   margin-bottom: 8px;
 }
 
-.footer-section a {
+.footer-section a,
+.footer-section button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
   border-radius: 4px;
   font-size: 0.875rem;
   color: var(--color-text-secondary);
   text-decoration: none;
 }
 
-.footer-section a:hover {
+.footer-section a:hover,
+.footer-section button:hover {
   color: var(--color-primary);
 }
 

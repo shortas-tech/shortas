@@ -3,6 +3,7 @@ import './Pricing.css';
 import { ArrowRightIcon, CheckIcon, MinusIcon } from './Icons';
 import SectionHead from './SectionHead';
 import { getDashboardUrl, getSalesEmail } from '../config/runtimeEnv';
+import { track } from '../consent/analytics';
 
 interface PlanItem {
   label: string;
@@ -108,20 +109,20 @@ const Pricing: React.FC = () => {
     switch (option.id) {
       case 'free':
         return (
-          <a href={dashboardUrl} className="btn btn-secondary">
+          <a href={dashboardUrl} className="btn btn-secondary" onClick={() => track('select_plan', { plan: 'free' })}>
             Get started
           </a>
         );
       case 'pro':
         return (
-          <a href={buyUrl('pro')} className="btn btn-brand">
+          <a href={buyUrl('pro')} className="btn btn-brand" onClick={() => track('select_plan', { plan: 'pro' })}>
             Get Pro
             <ArrowRightIcon width={16} height={16} />
           </a>
         );
       case 'agency':
         return (
-          <a href={buyUrl('agency')} className="btn btn-secondary">
+          <a href={buyUrl('agency')} className="btn btn-secondary" onClick={() => track('select_plan', { plan: 'agency' })}>
             Get Agency
           </a>
         );

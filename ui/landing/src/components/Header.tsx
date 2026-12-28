@@ -3,6 +3,7 @@ import './Header.css';
 import { MenuIcon, CloseIcon } from './Icons';
 import BrandMark from './BrandMark';
 import { getDashboardUrl } from '../config/runtimeEnv';
+import { track } from '../consent/analytics';
 import { EXTERNAL, getGuideLink } from '../config/links';
 
 const SECTIONS = [
@@ -57,7 +58,7 @@ const Header: React.FC = () => {
           </nav>
 
           <div className="header-actions">
-            <a href={getDashboardUrl()} className="btn btn-primary header-cta">
+            <a href={getDashboardUrl()} className="btn btn-primary header-cta" onClick={() => track('start_free', { place: 'header' })}>
               Start free
             </a>
             <button

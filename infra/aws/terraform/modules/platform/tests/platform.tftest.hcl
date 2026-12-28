@@ -509,7 +509,7 @@ run "policies_are_off_by_default" {
   command = plan
 
   assert {
-    condition     = local.sites.dashboard.env.REACT_APP_LANDING_URL == "" && local.sites.docs.env.REACT_APP_LANDING_URL == "" && output.platform.terms_version == ""
+    condition     = local.sites.dashboard.env.REACT_APP_LANDING_URL == "" && local.sites.docs.env.REACT_APP_LANDING_URL == "" && local.sites.landing.env.REACT_APP_GA_MEASUREMENT_ID == "" && output.platform.terms_version == ""
     error_message = "Nothing may link to policies, or ask for them, before they are published."
   }
 }
@@ -525,6 +525,27 @@ run "policies" {
     condition     = alltrue([for site in ["dashboard", "docs"] : local.sites[site].env.REACT_APP_LANDING_URL == "https://${var.domain}"]) && output.platform.terms_version == "2027-01-15"
     error_message = "The dashboard and the guide link to the policies, and the services know the version."
   }
+}
+
+run "analytics" {
+  command = plan
+  variables {
+    policies_published = true
+    ga_measurement_id  = "G-TEST000000"
+  }
+
+  assert {
+    condition     = [for name, site in local.sites : name if contains(keys(site.env), "REACT_APP_GA_MEASUREMENT_ID")] == ["landing"] && local.sites.landing.env.REACT_APP_GA_MEASUREMENT_ID == "G-TEST000000"
+    error_message = "Only the landing site gets the measurement ID."
+  }
+}
+
+run "analytics_needs_published_policies" {
+  command = plan
+  variables {
+    ga_measurement_id = "G-TEST000000"
+  }
+  expect_failures = [var.ga_measurement_id]
 }
 
 run "terms_need_published_policies" {

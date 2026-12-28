@@ -1,5 +1,6 @@
 import React from 'react';
 import './App.css';
+import ConsentBanner from './components/ConsentBanner';
 import Header from './components/Header';
 import Hero from './components/Hero';
 import Conversions from './components/Conversions';
@@ -15,6 +16,7 @@ import Footer from './components/Footer';
 function App() {
   return (
     <div className="App">
+      <ConsentBanner />
       <Header />
       <Hero />
       <Conversions />

@@ -124,6 +124,20 @@ variable "terms_version" {
   }
 }
 
+variable "ga_measurement_id" {
+  description = "Google Analytics on the landing site, after visitors accept it. Empty for none."
+  type        = string
+  default     = ""
+  validation {
+    condition     = var.ga_measurement_id == "" || can(regex("^G-[A-Z0-9]+$", var.ga_measurement_id))
+    error_message = "Must be empty or a measurement ID such as G-XXXXXXXXXX."
+  }
+  validation {
+    condition     = var.ga_measurement_id == "" || var.policies_published
+    error_message = "The banner links to the cookie policy: publish the policies first, and set policies_published."
+  }
+}
+
 variable "log_retention_days" {
   type = number
 }
