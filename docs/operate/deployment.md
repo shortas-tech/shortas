@@ -78,6 +78,19 @@ All of this is off until you turn it on.
 | Hetzner, both | `REACT_APP_LANDING_URL=https://<landing host>` in `.env`, then redeploy |
 | Local | `REACT_APP_LANDING_URL=http://localhost:3002` |
 
+### Try it before publishing
+
+A test server can show the drafts. Each page then says that it is a draft, and search engines are told not to list it. On the budget Hetzner server, set these in `.env` and run `docker compose up -d`:
+
+```bash
+LEGAL_DRAFTS=true
+REACT_APP_LANDING_URL=https://<landing host>
+TERMS_VERSION=2027-01-15                   # any date
+REACT_APP_GA_MEASUREMENT_ID=G-TEST000000   # made up: shows the cookie banner
+```
+
+The local stack always shows the drafts. AWS and the setup with four servers never do. Don't use this where real customers sign up: they would accept Terms that don't apply.
+
 ### Ask users to accept
 
 Do this only once the Terms are published, because the dashboard links to them. The version must be the `version` in `terms.md`: compare it with the date on `/terms/`.

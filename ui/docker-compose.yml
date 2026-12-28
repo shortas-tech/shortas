@@ -54,15 +54,14 @@ services:
     build:
       context: ./landing
       dockerfile: Dockerfile
-      args:
-        # Show the policies before they are published, marked as drafts.
-        LEGAL_DRAFTS: "true"
     container_name: shortas-landing
     ports:
       - "3002:80"
     environment:
       REACT_APP_DASHBOARD_URL: ${REACT_APP_DASHBOARD_URL:-http://localhost:3000}
       REACT_APP_SALES_EMAIL: ${REACT_APP_SALES_EMAIL:-sales@shortas.com}
+      # Show the policies before they are published, marked as drafts.
+      LEGAL_DRAFTS: "true"
       REACT_APP_DOCS_URL: ${REACT_APP_DOCS_URL:-http://localhost:3004}
       REACT_APP_GA_MEASUREMENT_ID: ${REACT_APP_GA_MEASUREMENT_ID:-}
     networks:
