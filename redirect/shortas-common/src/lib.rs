@@ -21,5 +21,5 @@ pub use route::*;
 /// so RabbitMQ and Redis clients panic when connecting over TLS unless one is
 /// chosen. Call it first in `main`; further calls change nothing.
 pub fn install_crypto_provider() {
-    let _ = rustls::crypto::ring::default_provider().install_default();
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
 }

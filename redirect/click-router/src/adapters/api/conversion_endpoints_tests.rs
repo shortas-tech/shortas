@@ -16,6 +16,8 @@ use crate::{
 };
 
 const SECRET: &str = "sk_abc_secret";
+/// SHA-256 of `SECRET`, as the Management API stores it.
+const SECRET_HASH: &str = "9ea3b72ce619e15ec91dbad431fe2e2ca24a7833b72071c2bc5b38efd48cfc8d";
 
 #[derive(Default)]
 struct FakeStream {
@@ -76,7 +78,7 @@ impl App {
         store_down: bool,
     ) -> Self {
         let mut active = conversion();
-        active.secret_hash = format!("{:x}", Sha256::digest(SECRET));
+        active.secret_hash = SECRET_HASH.into();
         change(&mut active);
         let mut other = conversion();
         other.public_key = "pk_other".into();
@@ -162,7 +164,7 @@ async fn script_is_cacheable_and_configured() {
     assert_eq!(headers[CACHE_CONTROL], SCRIPT_CACHE);
     assert!(body.contains(r#"{"key":"pk_abc","windowDays":30}"#));
     assert!(!body.contains("__CONFIG__"));
-    assert!(!body.contains(&format!("{:x}", Sha256::digest(SECRET))));
+    assert!(!body.contains(SECRET_HASH));
 }
 
 #[tokio::test]

@@ -15,7 +15,7 @@ pub struct PageClient {
 impl Default for PageClient {
     fn default() -> Self {
         let https = HttpsConnectorBuilder::new()
-            .with_native_roots()
+            .with_provider_and_native_roots(rustls::crypto::aws_lc_rs::default_provider())
             .expect("no native root CA certificates found")
             .https_or_http()
             .enable_all_versions()
@@ -54,7 +54,7 @@ mod tests {
     #[tokio::test]
     async fn should_fetch_the_page() {
         let _ = rustls::crypto::CryptoProvider::install_default(
-            rustls::crypto::ring::default_provider(),
+            rustls::crypto::aws_lc_rs::default_provider(),
         );
         let server = MockServer::start().await;
         Mock::given(method("GET"))

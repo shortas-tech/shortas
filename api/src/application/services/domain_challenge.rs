@@ -51,6 +51,15 @@ mod tests {
         assert_eq!(normalize_domain_name("  Example.COM "), "example.com");
     }
 
+    /// Customers keep this value in their DNS, so it must never change.
+    #[test]
+    fn value_stays_the_same_between_releases() {
+        assert_eq!(
+            txt_challenge_value(SECRET, "go.example.com", "a@example.com"),
+            "shortas-verify=c10647c8417242fad5a186abf18fea00",
+        );
+    }
+
     #[test]
     fn same_inputs_give_same_value() {
         assert_eq!(

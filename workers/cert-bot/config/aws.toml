@@ -10,7 +10,6 @@ timeout_seconds = 30
 
 [rabbitmq]
 domain_exchange = "domain.state.changed"
-certificate_exchange = "cache.invalidation.certificates"
 reconnect_seconds = 5
 
 [worker]

@@ -122,6 +122,15 @@ mod tests {
         assert_ne!(token, hash);
     }
 
+    /// Hashes in the database must still match after an update.
+    #[test]
+    fn a_token_keeps_its_hash_between_releases() {
+        assert_eq!(
+            WorkspaceInvitation::hash_token("invite-token"),
+            "f9e3c47d452a8fab2dc56ef07d766534cb2cd31c5f63de7107412acc65daa5b8"
+        );
+    }
+
     #[test]
     fn test_pending_and_expired() {
         let mut invite = WorkspaceInvitation::new(

@@ -18,7 +18,6 @@ authors = ["Max Cechina <max@cechina.tech>"]
 license = "MIT"
 repository = "https://github.com/FlyingCow/shortas"
 homepage = "https://shortas.work/"
-documentation = "https://shortas.work/"
 
 [workspace.dependencies]
 # Local crates
@@ -68,8 +67,6 @@ uuid = { version = "1.8.0", features = ["v4", "serde"] }
 rand = "0.9.1"
 base64 = "0.22.0"
 url = "2.5.0"
-validator = "0.20.0"
-derive_more = { version = "2.0.1", features = ["full"] }
 
 # Logging and tracing
 tracing = "0.1.40"
@@ -100,15 +97,13 @@ moka = { version = "0.12.7", features = ["future"] }
 # Workers (moved from the redirect workspace)
 aws-sdk-dynamodb = { version = "1.25.0", default-features = false, features = ["default-https-client", "rt-tokio"] }
 dyn-clone = "1.0.17"
-env_logger = "0.11.3"
 hickory-resolver = "0.26.3"
-instant-acme = { version = "0.8.5", default-features = false, features = ["ring", "hyper-rustls"] }
+instant-acme = { version = "0.8.5", default-features = false, features = ["aws-lc-rs", "hyper-rustls"] }
 mongodb = "3.3.0"
 rcgen = "0.13"
 rustls = "0.23.9"
 scraper = "0.22.0"
 serde_derive = "1.0.200"
-tokio-graceful-shutdown = "0.16.0"
 tracing-loki = "0.2"
 urlencoding = "2.1.3"
 x509-parser = "0.16"
