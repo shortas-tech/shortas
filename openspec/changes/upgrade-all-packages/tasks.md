@@ -15,7 +15,7 @@ Each group is one pull request on its own branch from `main`. "Rust tests" means
 
 - [x] 2.1 Remove the five unused Rust packages from all manifests and verify that both workspaces build, including tests and benchmarks
 - [x] 2.2 Update both lock files to the latest compatible versions and verify that packages used by both workspaces have the same version, and that the Rust tests pass
-- [ ] 2.3 Update the CI actions to their latest major versions after reading their breaking changes, and verify that the documentation, guide and Terraform workflows pass on the pull request
+- [x] 2.3 Update the CI actions to their latest major versions after reading their breaking changes, and verify that the documentation, guide and Terraform workflows pass on the pull request
 - [ ] 2.4 List which updated actions run only after a merge or a release (`rust.yml`, `docker-publish.yml`, `release-aws.yml`) in the pull request, and verify the first two on the next merge
 - [x] 2.5 Update the two fonts of the customer guide and verify that `npm run build` and `npm test` pass in `ui/docs`
 
@@ -70,5 +70,5 @@ Each group is one pull request on its own branch from `main`. "Rust tests" means
 - [x] 8.2 Update Recharts and React Simple Maps in the dashboard, and verify the charts and map in a browser on desktop and mobile
 - [x] 8.3 Update `lucide-react` and verify that no icon is missing or renamed in the admin panel and dashboard
 - [x] 8.4 Remove `date-fns` and `react-bootstrap` from the dashboard and update `bootstrap` and `web-vitals`, and verify that the build and tests pass
-- [ ] 8.5 Compare all packages with their latest versions once more, and verify that each one still behind is listed with a reason in the pull request
+- [x] 8.5 Compare all packages with their latest versions once more, and verify that each one still behind is listed with a reason in the pull request
 - [x] 8.6 Run all Rust and web tests, build every image and start the local stack, and verify that the check from 4.9 and the check from 6.3 still pass
