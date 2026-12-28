@@ -94,12 +94,35 @@ resource "aws_cloudfront_function" "images" {
   JS
 }
 
-data "aws_cloudfront_cache_policy" "optimized" {
-  name = "Managed-CachingOptimized"
+# Like Managed-CachingOptimized, but `t` and `v` count: the dashboard changes
+# them when an icon or a logo was replaced at the same address.
+resource "aws_cloudfront_cache_policy" "images" {
+  name        = "${local.prefix}-images"
+  min_ttl     = 1
+  default_ttl = 86400
+  max_ttl     = 31536000
+
+  parameters_in_cache_key_and_forwarded_to_origin {
+    enable_accept_encoding_brotli = true
+    enable_accept_encoding_gzip   = true
+    cookies_config {
+      cookie_behavior = "none"
+    }
+    headers_config {
+      header_behavior = "none"
+    }
+    query_strings_config {
+      query_string_behavior = "whitelist"
+      query_strings {
+        items = ["t", "v"]
+      }
+    }
+  }
 }
 
+# With CORS, because the QR designer reads the saved logo with a script.
 data "aws_cloudfront_response_headers_policy" "images" {
-  name = "Managed-SecurityHeadersPolicy"
+  name = "Managed-CORS-and-SecurityHeadersPolicy"
 }
 
 resource "aws_cloudfront_distribution" "images" {
@@ -122,7 +145,7 @@ resource "aws_cloudfront_distribution" "images" {
     allowed_methods            = ["GET", "HEAD"]
     cached_methods             = ["GET", "HEAD"]
     compress                   = true
-    cache_policy_id            = data.aws_cloudfront_cache_policy.optimized.id
+    cache_policy_id            = aws_cloudfront_cache_policy.images.id
     response_headers_policy_id = data.aws_cloudfront_response_headers_policy.images.id
     function_association {
       event_type   = "viewer-request"
