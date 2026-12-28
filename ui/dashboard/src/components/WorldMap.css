@@ -1,0 +1,24 @@
+.world-map-country {
+  fill: var(--country-fill);
+  stroke: var(--border-primary);
+  stroke-width: 0.5;
+  outline: none;
+  transition: fill 160ms ease, stroke 160ms ease, filter 160ms ease;
+}
+
+.world-map-country.highlighted {
+  stroke: #f59e0b;
+  stroke-width: 1.8;
+  filter: brightness(1.12);
+}
+
+.world-map-country:hover {
+  stroke: #1e40af;
+  stroke-width: 1.5;
+  cursor: pointer;
+  filter: brightness(1.1);
+}
+
+.world-map-country:active {
+  filter: none;
+}

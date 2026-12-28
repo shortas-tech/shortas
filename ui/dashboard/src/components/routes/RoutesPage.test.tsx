@@ -733,7 +733,9 @@ describe('RoutesPage selection and comparison', () => {
     await screen.findByText('first');
     fireEvent.click(box('first'));
     fireEvent.click(box('second'));
+    // The filter hides the routes from the list; they can still be fetched.
     mockedApi.routes.list.mockResolvedValue({ data: [] });
+    mockedApi.routes.get.mockImplementation((id: string) => Promise.resolve(id === 'r1' ? listedRoute : second));
     fireEvent.click(screen.getByRole('button', { name: /All statuses/ }));
     fireEvent.click(await screen.findByRole('button', { name: 'Blocked' }));
     await waitFor(() =>

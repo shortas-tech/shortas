@@ -1,10 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  Facebook,
   Ghost,
   Globe,
-  Instagram,
-  Linkedin,
   Link2,
   LucideIcon,
   MessageCircle,
@@ -13,7 +10,6 @@ import {
   Navigation,
   Pin,
   Share2,
-  Twitter,
 } from 'lucide-react';
 import {
   apiService,
@@ -26,6 +22,7 @@ import {
   VariantsStatsDto,
 } from '../../services/api';
 import { formatRate, periodDates, shortDate } from '../conversions/analyticsFormat';
+import { Facebook, Instagram, Linkedin, Twitter } from '../BrandIcons';
 import { browserIcon, UserAgentIcon } from '../UserAgentIcons';
 import LedgerSection from '../LedgerSection';
 import './ClickInsights.css';
