@@ -2,7 +2,7 @@ import { renderHook } from '@testing-library/react';
 import { useEntitlement, useWorkspaceSuspended } from './useEntitlement';
 
 let mockState: any = {};
-jest.mock('../contexts/WorkspaceContext', () => ({ useWorkspace: () => mockState }));
+vi.mock('../contexts/WorkspaceContext', () => ({ useWorkspace: () => mockState }));
 
 const values = { conversions: false, custom_domains: 2, workspaces: 1, workspace_members: null };
 

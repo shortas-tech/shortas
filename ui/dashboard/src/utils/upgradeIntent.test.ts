@@ -1,6 +1,6 @@
 import { captureUpgradeIntent, peekUpgradeIntent, takeUpgradeIntent } from './upgradeIntent';
 
-beforeEach(() => sessionStorage.clear());
+beforeEach(() => { sessionStorage.clear(); });
 
 describe('upgrade intent', () => {
   it('is captured from ?upgrade= and consumed once', () => {

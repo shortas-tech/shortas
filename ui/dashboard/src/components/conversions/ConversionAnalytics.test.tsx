@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import React from 'react';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import ConversionAnalytics from './ConversionAnalytics';
@@ -12,26 +13,26 @@ import {
 } from '../../services/api';
 
 // Recharts measures its container, which is 0x0 in jsdom.
-jest.mock('recharts', () => {
-  const actual = jest.requireActual('recharts');
-  const R = jest.requireActual('react');
+vi.mock('recharts', async () => {
+  const actual = await vi.importActual<typeof import('recharts')>('recharts');
+  const R = await vi.importActual<typeof import('react')>('react');
   return {
     ...actual,
     ResponsiveContainer: ({ children }: any) => <div>{R.cloneElement(children, { width: 600, height: 220 })}</div>,
   };
 });
 
-jest.mock('../WorldMap', () => ({ __esModule: true, default: () => <div data-testid="world-map" /> }));
+vi.mock('../WorldMap', () => ({ __esModule: true, default: () => <div data-testid="world-map" /> }));
 
-jest.mock('../../services/api', () => ({
+vi.mock('../../services/api', () => ({
   apiService: {
-    conversions: { stats: jest.fn() },
-    routes: { list: jest.fn() },
+    conversions: { stats: vi.fn() },
+    routes: { list: vi.fn() },
   },
 }));
 
-const stats = apiService.conversions.stats as jest.Mock;
-const routesList = apiService.routes.list as jest.Mock;
+const stats = apiService.conversions.stats as Mock;
+const routesList = apiService.routes.list as Mock;
 
 const conversion = (change: Partial<ConversionDto> = {}): ConversionDto => ({
   id: 'c1',
@@ -124,7 +125,7 @@ const respond = (overrides: Record<string, unknown> = {}) =>
   stats.mockImplementation(async (_w: string, _c: string, kind: string) => ({ ...DATA, ...overrides })[kind]);
 
 beforeEach(() => {
-  jest.clearAllMocks();
+  vi.clearAllMocks();
   respond();
   routesList.mockResolvedValue({ data: [{ id: 'r1', link: 'go.example/a' }, { id: 'r2', link: 'go.example/b' }], pagination: {} });
 });

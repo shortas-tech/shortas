@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import FiguresChart, { ChartMode, dailyPoints, Figure, formatAxisNumber, Metric } from './FiguresChart';
 
 // Each chart type prints what it is and the values it draws.
-jest.mock('recharts', () => {
+vi.mock('recharts', () => {
   const chart = (type: string) => ({ data, children }: any) => {
     const series = [children].flat(3).find((c: any) => c?.props?.name);
     return (

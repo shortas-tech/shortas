@@ -2,7 +2,7 @@ import { describeChange } from './auditChange';
 import { ACTION_LABELS } from './components/AuditHistory';
 import { entry, PLANS } from './testUtils';
 
-jest.mock('./config/auth', () => ({ currentUser: () => ({}), signOut: jest.fn(), token: async () => 'token' }));
+vi.mock('./config/auth', () => ({ currentUser: () => ({}), signOut: vi.fn(), token: async () => 'token' }));
 
 const plan = { key: 'pro', name: 'Pro', isDefault: false, entitlements: { routes: 50, mcp: false } };
 const route = { adminBlocked: false, adminBlockReason: null, status: 'Active', statusReason: null };

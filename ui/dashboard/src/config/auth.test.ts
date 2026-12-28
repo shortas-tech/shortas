@@ -1,15 +1,15 @@
 export {}; // mark this file as a module for --isolatedModules
 
 const mockManager = {
-  getUser: jest.fn(),
-  signinRedirect: jest.fn(() => Promise.resolve()),
-  signinRedirectCallback: jest.fn(),
-  signinSilent: jest.fn(),
-  signoutRedirect: jest.fn(() => Promise.resolve()),
-  removeUser: jest.fn(() => Promise.resolve()),
+  getUser: vi.fn(),
+  signinRedirect: vi.fn(() => Promise.resolve()),
+  signinRedirectCallback: vi.fn(),
+  signinSilent: vi.fn(),
+  signoutRedirect: vi.fn(() => Promise.resolve()),
+  removeUser: vi.fn(() => Promise.resolve()),
 };
-// A plain constructor: CRA resets jest.fn implementations between tests.
-jest.mock('oidc-client-ts', () => ({
+// A plain constructor: mockReset resets vi.fn implementations between tests.
+vi.mock('oidc-client-ts', () => ({
   UserManager: function UserManager() {
     return mockManager;
   },
@@ -32,27 +32,26 @@ const env = (vars: Record<string, string>) => {
   window.__APP_ENV__ = vars;
 };
 
-function freshAuth(): typeof import('./auth') {
-  jest.resetModules();
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  return require('./auth');
+async function freshAuth(): Promise<typeof import('./auth')> {
+  vi.resetModules();
+  return import('./auth');
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
+  vi.clearAllMocks();
   sessionStorage.clear();
   window.history.replaceState({}, '', '/dashboard');
   env({});
 });
 
 describe('settings', () => {
-  it('keeps working from the old Keycloak variables alone', () => {
+  it('keeps working from the old Keycloak variables alone', async () => {
     env({
       REACT_APP_KEYCLOAK_URL: 'https://auth.shortas.work/',
       REACT_APP_KEYCLOAK_REALM: 'shortas',
       REACT_APP_KEYCLOAK_CLIENT_ID: 'shortas-dashboard',
     });
-    expect(freshAuth().authSettings()).toEqual({
+    expect((await freshAuth()).authSettings()).toEqual({
       provider: 'keycloak',
       authority: 'https://auth.shortas.work/realms/shortas',
       clientId: 'shortas-dashboard',
@@ -60,7 +59,7 @@ describe('settings', () => {
     });
   });
 
-  it('treats the empty AUTH_* values the entrypoint writes as unset', () => {
+  it('treats the empty AUTH_* values the entrypoint writes as unset', async () => {
     env({
       REACT_APP_KEYCLOAK_URL: 'https://auth.shortas.work',
       REACT_APP_KEYCLOAK_REALM: 'shortas',
@@ -70,21 +69,21 @@ describe('settings', () => {
       REACT_APP_AUTH_CLIENT_ID: '',
       REACT_APP_AUTH_COGNITO_DOMAIN: '',
     });
-    expect(freshAuth().authSettings()).toMatchObject({
+    expect((await freshAuth()).authSettings()).toMatchObject({
       provider: 'keycloak',
       authority: 'https://auth.shortas.work/realms/shortas',
       clientId: 'shortas-dashboard',
     });
   });
 
-  it('reads the Cognito pool, client and login domain', () => {
+  it('reads the Cognito pool, client and login domain', async () => {
     env({
       REACT_APP_AUTH_PROVIDER: 'cognito',
       REACT_APP_AUTH_AUTHORITY: 'https://cognito-idp.eu-west-1.amazonaws.com/eu-west-1_abc',
       REACT_APP_AUTH_CLIENT_ID: 'dash123',
       REACT_APP_AUTH_COGNITO_DOMAIN: 'https://prod-shortas-auth.auth.eu-west-1.amazoncognito.com/',
     });
-    expect(freshAuth().authSettings()).toEqual({
+    expect((await freshAuth()).authSettings()).toEqual({
       provider: 'cognito',
       authority: 'https://cognito-idp.eu-west-1.amazonaws.com/eu-west-1_abc',
       clientId: 'dash123',
@@ -92,8 +91,8 @@ describe('settings', () => {
     });
   });
 
-  it('signs in with the code flow and comes back to /callback on either provider', () => {
-    const { userManagerSettings } = freshAuth();
+  it('signs in with the code flow and comes back to /callback on either provider', async () => {
+    const { userManagerSettings } = await freshAuth();
     const s = userManagerSettings(
       { provider: 'cognito', authority: 'https://pool', clientId: 'c', cognitoDomain: 'https://login' },
       'https://app.shortas.com'
@@ -108,8 +107,8 @@ describe('settings', () => {
     });
   });
 
-  it('builds the Cognito logout URL, which discovery does not publish', () => {
-    const { cognitoLogoutUrl } = freshAuth();
+  it('builds the Cognito logout URL, which discovery does not publish', async () => {
+    const { cognitoLogoutUrl } = await freshAuth();
     expect(
       cognitoLogoutUrl(
         { provider: 'cognito', authority: 'https://pool', clientId: 'dash 1', cognitoDomain: 'https://login.example' },
@@ -120,8 +119,8 @@ describe('settings', () => {
 });
 
 describe('who the user is', () => {
-  it('takes Keycloak roles from realm_access and nothing else', () => {
-    const { userInfoOf } = freshAuth();
+  it('takes Keycloak roles from realm_access and nothing else', async () => {
+    const { userInfoOf } = await freshAuth();
     expect(userInfoOf('keycloak', user())).toEqual({
       sub: 'u1',
       username: 'ana',
@@ -133,8 +132,8 @@ describe('who the user is', () => {
     expect(userInfoOf('keycloak', groupsOnly).roles).toEqual([]);
   });
 
-  it('takes Cognito roles from the groups in the access token', () => {
-    const { userInfoOf } = freshAuth();
+  it('takes Cognito roles from the groups in the access token', async () => {
+    const { userInfoOf } = await freshAuth();
     const cognito = user({
       access_token: jwt({ sub: 'u2', 'cognito:groups': ['admin', 'user'], realm_access: { roles: ['x'] } }),
       profile: { sub: 'u2', email: 'root@example.com', 'cognito:username': 'root' },
@@ -148,8 +147,8 @@ describe('who the user is', () => {
     });
   });
 
-  it('has no roles when signed out', () => {
-    expect(freshAuth().userInfoOf('cognito', null)).toEqual({ roles: [] });
+  it('has no roles when signed out', async () => {
+    expect((await freshAuth()).userInfoOf('cognito', null)).toEqual({ roles: [] });
   });
 });
 
@@ -157,7 +156,7 @@ describe('starting the session', () => {
   it('finishes a sign-in that came back and goes on to where the user was going', async () => {
     window.history.replaceState({}, '', '/callback?code=c&state=s');
     mockManager.signinRedirectCallback.mockResolvedValue(user({ state: `${window.location.origin}/routes` }));
-    const auth = freshAuth();
+    const auth = await freshAuth();
     await expect(auth.initAuth()).resolves.toBe(true);
     expect(window.location.pathname).toBe('/routes');
     expect(auth.getToken()).toBe(user().access_token);
@@ -166,18 +165,18 @@ describe('starting the session', () => {
 
   it('restores the session of this tab', async () => {
     mockManager.getUser.mockResolvedValue(user());
-    const auth = freshAuth();
+    const auth = await freshAuth();
     await expect(auth.initAuth()).resolves.toBe(true);
     expect(mockManager.signinRedirect).not.toHaveBeenCalled();
   });
 
   it('checks Keycloak single sign-on once per tab, like check-sso', async () => {
     mockManager.getUser.mockResolvedValue(null);
-    await freshAuth().initAuth();
+    await (await freshAuth()).initAuth();
     expect(mockManager.signinRedirect).toHaveBeenCalledWith(expect.objectContaining({ prompt: 'none' }));
 
     mockManager.signinRedirect.mockClear();
-    await expect(freshAuth().initAuth()).resolves.toBe(false);
+    await expect((await freshAuth()).initAuth()).resolves.toBe(false);
     expect(mockManager.signinRedirect).not.toHaveBeenCalled();
   });
 
@@ -185,7 +184,7 @@ describe('starting the session', () => {
     window.history.replaceState({}, '', '/callback?error=login_required&state=s');
     mockManager.signinRedirectCallback.mockRejectedValue(new Error('login_required'));
     sessionStorage.setItem('auth.ssoChecked', '1');
-    const auth = freshAuth();
+    const auth = await freshAuth();
     await expect(auth.initAuth()).resolves.toBe(false);
     expect(window.location.pathname).toBe('/dashboard');
     expect(mockManager.signinRedirect).not.toHaveBeenCalled();
@@ -194,20 +193,20 @@ describe('starting the session', () => {
   it('shows the signed-out state on Cognito without a silent check', async () => {
     env({ REACT_APP_AUTH_PROVIDER: 'cognito', REACT_APP_AUTH_AUTHORITY: 'https://pool', REACT_APP_AUTH_CLIENT_ID: 'c' });
     mockManager.getUser.mockResolvedValue(null);
-    await expect(freshAuth().initAuth()).resolves.toBe(false);
+    await expect((await freshAuth()).initAuth()).resolves.toBe(false);
     expect(mockManager.signinRedirect).not.toHaveBeenCalled();
   });
 
   it('sends the visitor to sign in when sign-in is required', async () => {
     mockManager.getUser.mockResolvedValue(null);
-    await expect(freshAuth().initAuth(true)).resolves.toBe(false);
+    await expect((await freshAuth()).initAuth(true)).resolves.toBe(false);
     expect(mockManager.signinRedirect).toHaveBeenCalledWith({ state: `${window.location.origin}/dashboard` });
   });
 
   it('renews an expired session with the refresh token', async () => {
     mockManager.getUser.mockResolvedValue(user({ expired: true }));
     mockManager.signinSilent.mockResolvedValue(user());
-    await expect(freshAuth().initAuth()).resolves.toBe(true);
+    await expect((await freshAuth()).initAuth()).resolves.toBe(true);
     expect(mockManager.signinSilent).toHaveBeenCalled();
   });
 });
@@ -215,7 +214,7 @@ describe('starting the session', () => {
 describe('tokens and signing out', () => {
   it('renews only when the token expires within minValidity', async () => {
     mockManager.getUser.mockResolvedValue(user({ expires_in: 300 }));
-    const auth = freshAuth();
+    const auth = await freshAuth();
     await auth.initAuth();
     await expect(auth.updateToken(30)).resolves.toBe(false);
     mockManager.signinSilent.mockResolvedValue(user({ access_token: 'new' }));
@@ -225,7 +224,7 @@ describe('tokens and signing out', () => {
 
   it('signs out of Keycloak through its end-session endpoint', async () => {
     mockManager.getUser.mockResolvedValue(user());
-    const auth = freshAuth();
+    const auth = await freshAuth();
     await auth.initAuth();
     await auth.logout();
     expect(mockManager.signoutRedirect).toHaveBeenCalledWith({ id_token_hint: 'id-token' });
@@ -240,13 +239,13 @@ describe('tokens and signing out', () => {
       REACT_APP_AUTH_COGNITO_DOMAIN: 'https://login.example',
     });
     mockManager.getUser.mockResolvedValue(user());
-    const assign = jest.fn();
+    const assign = vi.fn();
     const original = window.location;
     // @ts-expect-error - jsdom location isn't directly reassignable
     delete window.location;
-    window.location = { ...original, assign } as unknown as Location;
+    window.location = { ...original, assign } as unknown as string & Location;
     try {
-      const auth = freshAuth();
+      const auth = await freshAuth();
       await auth.initAuth();
       await auth.logout();
       expect(mockManager.signoutRedirect).not.toHaveBeenCalled();
@@ -254,7 +253,7 @@ describe('tokens and signing out', () => {
         `https://login.example/logout?client_id=c&logout_uri=${encodeURIComponent(`${original.origin}/logged-out`)}`
       );
     } finally {
-      window.location = original;
+      window.location = original as unknown as string & Location;
     }
   });
 });

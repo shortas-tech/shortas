@@ -3,7 +3,7 @@ import { useAnalyticsPaused } from './useAnalyticsPaused';
 import { UPGRADE_REQUIRED_EVENT } from '../utils/plans';
 
 let mockState: any = {};
-jest.mock('../contexts/WorkspaceContext', () => ({ useWorkspace: () => mockState }));
+vi.mock('../contexts/WorkspaceContext', () => ({ useWorkspace: () => mockState }));
 
 const workspace = (used: number | null, limit: number | null = 10_000) => ({
   currentWorkspaceId: 'ws1',

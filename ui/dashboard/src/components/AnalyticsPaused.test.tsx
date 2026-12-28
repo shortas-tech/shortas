@@ -4,9 +4,9 @@ import Dashboard from './DashboardUnified';
 import Clickstream from './ClickstreamUnified';
 
 // Never settles: only what renders before data arrives matters here.
-const pending = () => jest.fn(() => new Promise(() => {}));
+const pending = vi.hoisted(() => () => vi.fn(() => new Promise(() => {})));
 
-jest.mock('../services/api', () => ({
+vi.mock('../services/api', () => ({
   apiService: {
     workspaces: { getStats: pending() },
     domains: { getAttention: pending() },
@@ -24,10 +24,10 @@ jest.mock('../services/api', () => ({
   },
 }));
 
-jest.mock('./WorldMap', () => ({ __esModule: true, default: () => null }));
+vi.mock('./WorldMap', () => ({ __esModule: true, default: () => null }));
 
 let mockState: any = {};
-jest.mock('../contexts/WorkspaceContext', () => ({ useWorkspace: () => mockState }));
+vi.mock('../contexts/WorkspaceContext', () => ({ useWorkspace: () => mockState }));
 
 const workspace = (used: number) => ({
   workspaces: [{ id: 'ws1', name: 'w', userRole: 'Owner' }],

@@ -1,31 +1,32 @@
+import type { Mock } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import InviteAccept from './InviteAccept';
 import { apiService } from '../services/api';
 import { login } from '../config/auth';
 
-const mockNavigate = jest.fn();
+const mockNavigate = vi.fn();
 
-jest.mock('react-router-dom', () => ({
+vi.mock('react-router-dom', () => ({
   useParams: () => ({ token: 'tok-123' }),
   useNavigate: () => mockNavigate,
 }));
 
-jest.mock('../services/api', () => ({
+vi.mock('../services/api', () => ({
   apiService: {
     invitations: {
-      previewByToken: jest.fn(),
-      acceptByToken: jest.fn(),
+      previewByToken: vi.fn(),
+      acceptByToken: vi.fn(),
     },
   },
 }));
 
-jest.mock('../config/auth', () => ({
+vi.mock('../config/auth', () => ({
   __esModule: true,
-  login: jest.fn(),
+  login: vi.fn(),
 }));
 
-const mockPreview = apiService.invitations.previewByToken as jest.Mock;
-const mockAccept = apiService.invitations.acceptByToken as jest.Mock;
+const mockPreview = apiService.invitations.previewByToken as Mock;
+const mockAccept = apiService.invitations.acceptByToken as Mock;
 
 function previewDto(overrides = {}) {
   return {
@@ -40,7 +41,7 @@ function previewDto(overrides = {}) {
 
 describe('InviteAccept', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   it('shows a loading state while the preview is being fetched', () => {
@@ -84,7 +85,7 @@ describe('InviteAccept', () => {
   });
 
   it('shows a retryable network error when the request never completes', async () => {
-    const consoleSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     mockPreview.mockRejectedValueOnce(new Error('network down'));
     render(<InviteAccept authenticated={true} />);
 
@@ -99,7 +100,7 @@ describe('InviteAccept', () => {
   });
 
   it('shows an unexpected-HTTP-error message with a retry option for other status codes', async () => {
-    const consoleSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     mockPreview.mockRejectedValue({ response: { status: 500 } });
     render(<InviteAccept authenticated={true} />);
 
@@ -119,7 +120,7 @@ describe('InviteAccept', () => {
   });
 
   it('accepts the invitation and navigates to /workspaces after a short delay', async () => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     mockPreview.mockResolvedValue(previewDto());
     mockAccept.mockResolvedValue(undefined);
 
@@ -135,15 +136,15 @@ describe('InviteAccept', () => {
     expect(mockNavigate).not.toHaveBeenCalled();
 
     await act(async () => {
-      jest.advanceTimersByTime(1500);
+      vi.advanceTimersByTime(1500);
     });
     expect(mockNavigate).toHaveBeenCalledWith('/workspaces');
 
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   it('shows a server error message when accepting fails, without navigating away', async () => {
-    const consoleSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     mockPreview.mockResolvedValue(previewDto());
     mockAccept.mockRejectedValue({ response: { data: { message: 'Invite already used' } } });
 

@@ -1,10 +1,11 @@
+import type { Mock } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import RouteForm from './RouteForm';
 import { RouteDto } from '../services/api';
 
-jest.mock('../services/api', () => ({ apiService: {} }));
-jest.mock('../contexts/WorkspaceContext', () => ({ useWorkspace: () => ({ currentWorkspaceId: 'w1' }) }));
+vi.mock('../services/api', () => ({ apiService: {} }));
+vi.mock('../contexts/WorkspaceContext', () => ({ useWorkspace: () => ({ currentWorkspaceId: 'w1' }) }));
 
 const route = (properties: object): RouteDto =>
   ({
@@ -17,12 +18,12 @@ const domains: any[] = [{ id: 'd1', name: 'go.example.com', verificationStatus: 
 const label = 'Exclude from conversion tracking';
 
 function open(properties: object) {
-  const onSave = jest.fn().mockResolvedValue(undefined);
-  render(<RouteForm route={route(properties)} domains={domains} onSave={onSave} onCancel={jest.fn()} />);
+  const onSave = vi.fn().mockResolvedValue(undefined);
+  render(<RouteForm route={route(properties)} domains={domains} onSave={onSave} onCancel={vi.fn()} />);
   return onSave;
 }
 
-async function save(onSave: jest.Mock) {
+async function save(onSave: Mock) {
   fireEvent.click(screen.getByRole('button', { name: 'Update Route' }));
   await waitFor(() => expect(onSave).toHaveBeenCalled());
   return onSave.mock.calls[0][0].properties.conversionOptOut;
@@ -213,7 +214,7 @@ describe('creating a route', () => {
   const address = () => screen.getByTestId('short-address');
 
   it('shows the short address as the domain and link change', () => {
-    render(<RouteForm domains={two} onSave={jest.fn()} onCancel={jest.fn()} />);
+    render(<RouteForm domains={two} onSave={vi.fn()} onCancel={vi.fn()} />);
     expect(screen.getByRole('heading', { name: 'Create New Route' })).toBeInTheDocument();
     expect(address()).toHaveTextContent('Select a domain first');
     fireEvent.click(screen.getByRole('button', { name: /^Domain:/ }));
@@ -223,7 +224,7 @@ describe('creating a route', () => {
   });
 
   it('moves to the first field that needs a correction', () => {
-    render(<RouteForm domains={domains} onSave={jest.fn()} onCancel={jest.fn()} />);
+    render(<RouteForm domains={domains} onSave={vi.fn()} onCancel={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Create Route' }));
     expect(screen.getByLabelText(/Short Link/)).toHaveFocus();
     expect(screen.getByLabelText(/Short Link/)).toHaveAccessibleDescription('Short link is required');
@@ -238,8 +239,8 @@ describe('editing a route', () => {
         domains={domains}
         workspaces={[{ id: 'w1', name: 'Northwind' }]}
         showWorkspace
-        onSave={jest.fn()}
-        onCancel={jest.fn()}
+        onSave={vi.fn()}
+        onCancel={vi.fn()}
       />
     );
     for (const value of ['Northwind', 'go.example.com', 'promo']) {
@@ -269,8 +270,8 @@ describe('form sections', () => {
       <RouteForm
         route={{ ...route({ workspaceId: 'w1', tags: ['sale'], allowDebug: true }), code: 301, conditions } as RouteDto}
         domains={domains}
-        onSave={jest.fn()}
-        onCancel={jest.fn()}
+        onSave={vi.fn()}
+        onCancel={vi.fn()}
       />
     );
     setOpen('Conditional Routes', false);
@@ -339,7 +340,7 @@ describe('rules of a condition', () => {
 
   it('keep showing a saved value that is no longer offered', () => {
     const conditions = [{ dest: 'https://a.example', condition: { country: { eq: 'UK' } } }];
-    render(<RouteForm route={{ ...route({ workspaceId: 'w1' }), conditions } as any} domains={domains} onSave={jest.fn()} onCancel={jest.fn()} />);
+    render(<RouteForm route={{ ...route({ workspaceId: 'w1' }), conditions } as any} domains={domains} onSave={vi.fn()} onCancel={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Expand' }));
     expect(screen.getByRole('button', { name: 'Country: UK' })).toBeInTheDocument();
   });
@@ -364,11 +365,11 @@ describe('order of conditions', () => {
 
 describe('Escape', () => {
   it('leaves the form, but not while a menu is open over it', () => {
-    const onCancel = jest.fn();
+    const onCancel = vi.fn();
     render(
       <>
         <button aria-haspopup="menu" aria-expanded="true">Account</button>
-        <RouteForm route={route({ workspaceId: 'w1' })} domains={domains} onSave={jest.fn()} onCancel={onCancel} />
+        <RouteForm route={route({ workspaceId: 'w1' })} domains={domains} onSave={vi.fn()} onCancel={onCancel} />
       </>
     );
     fireEvent.keyDown(document, { key: 'Escape' });
@@ -395,12 +396,12 @@ describe('two conditions', () => {
   });
 
   it('of an existing route can be edited and reordered', async () => {
-    const onSave = jest.fn().mockResolvedValue(undefined);
+    const onSave = vi.fn().mockResolvedValue(undefined);
     const conditions = [
       { condition: { country: { eq: 'DE' } }, dest: 'https://example.com/de' },
       { condition: { os: { eq: 'iOS' } }, dest: 'https://example.com/ios' },
     ];
-    render(<RouteForm route={{ ...route({ workspaceId: 'w1' }), conditions } as any} domains={domains} onSave={onSave} onCancel={jest.fn()} />);
+    render(<RouteForm route={{ ...route({ workspaceId: 'w1' }), conditions } as any} domains={domains} onSave={onSave} onCancel={vi.fn()} />);
     fireEvent.change(at(2).getByLabelText('Destination URL of condition 2'), { target: { value: 'https://example.com/iphone' } });
     fireEvent.click(screen.getByRole('button', { name: 'Move condition 2 up' }));
     fireEvent.click(screen.getByRole('button', { name: 'Update Route' }));

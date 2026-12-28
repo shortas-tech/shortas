@@ -22,7 +22,7 @@ declare global {
 function env(key: EnvKey): string {
   const runtime = typeof window !== 'undefined' ? window.__APP_ENV__?.[key] : undefined;
   if (runtime) return runtime;
-  return process.env[key] || '';
+  return import.meta.env[key] || '';
 }
 
 export const keycloakUrl = (): string => env('REACT_APP_KEYCLOAK_URL') || 'http://localhost:8080';

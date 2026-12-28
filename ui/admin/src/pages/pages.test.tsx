@@ -1,25 +1,26 @@
+import type { Mocked } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
 import { AdminRoutes } from '../App';
 import { AdminRoute, api, Page } from '../api';
 import { entry, flaggedRoute, MALWARE, overview, page, PLANS, renderAt, route, userDetail, userPlan } from '../testUtils';
 
-jest.mock('../config/auth', () => ({
+vi.mock('../config/auth', () => ({
   currentUser: () => ({ id: 'admin-1', email: 'alice@shortas.com' }),
-  signOut: jest.fn(),
+  signOut: vi.fn(),
   token: async () => 'token',
 }));
 
-jest.mock('../api', () => {
-  const actual = jest.requireActual('../api');
+vi.mock('../api', async () => {
+  const actual = await vi.importActual<typeof import('../api')>('../api');
   const fns = [
     'overview', 'users', 'user', 'userPlan', 'plans', 'setPlan', 'setGrant', 'deleteGrant', 'blockUser',
     'unblockUser', 'routes', 'route', 'blockRoute', 'unblockRoute', 'audit', 'reviews', 'keepBlocked',
   ];
-  return { ...actual, api: Object.fromEntries(fns.map((f) => [f, jest.fn()])) };
+  return { ...actual, api: Object.fromEntries(fns.map((f) => [f, vi.fn()])) };
 });
 
-const mocked = api as jest.Mocked<typeof api>;
+const mocked = api as Mocked<typeof api>;
 
 beforeEach(() => {
   mocked.overview.mockResolvedValue(overview());

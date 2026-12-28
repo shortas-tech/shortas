@@ -1,20 +1,21 @@
+import type { Mock } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import LoggedOut from './LoggedOut';
 import { login } from '../config/auth';
 
-jest.mock('../config/auth', () => ({
+vi.mock('../config/auth', () => ({
   __esModule: true,
-  login: jest.fn(),
+  login: vi.fn(),
 }));
 
 describe('LoggedOut', () => {
   afterEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   it('starts sign-in when clicking Sign In', async () => {
-    (login as jest.Mock).mockResolvedValue(undefined);
-    render(<LoggedOut onLogin={jest.fn()} />);
+    (login as Mock).mockResolvedValue(undefined);
+    render(<LoggedOut onLogin={vi.fn()} />);
 
     fireEvent.click(screen.getByRole('button', { name: /sign in to dashboard/i }));
 
@@ -24,10 +25,10 @@ describe('LoggedOut', () => {
   });
 
   it('logs an error when sign-in fails to start', async () => {
-    const consoleSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
-    (login as jest.Mock).mockRejectedValue(new Error('popup blocked'));
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    (login as Mock).mockRejectedValue(new Error('popup blocked'));
 
-    render(<LoggedOut onLogin={jest.fn()} />);
+    render(<LoggedOut onLogin={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: /sign in to dashboard/i }));
 
     await waitFor(() => expect(consoleSpy).toHaveBeenCalledWith('Login failed:', expect.any(Error)));
@@ -38,12 +39,12 @@ describe('LoggedOut', () => {
     const original = window.location;
     // @ts-expect-error - jsdom location isn't directly reassignable
     delete window.location;
-    window.location = { ...original, href: '' } as Location;
+    window.location = { ...original, href: '' } as unknown as string & Location;
 
-    render(<LoggedOut onLogin={jest.fn()} />);
+    render(<LoggedOut onLogin={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: /visit landing page/i }));
 
     expect(window.location.href).toBe('https://shortas.com');
-    window.location = original;
+    window.location = original as unknown as string & Location;
   });
 });

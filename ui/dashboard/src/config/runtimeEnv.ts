@@ -25,7 +25,7 @@ function getRuntimeEnv(key: keyof NonNullable<Window['__APP_ENV__']>): string {
     const v = window.__APP_ENV__[key];
     if (typeof v === 'string') return v;
   }
-  const buildEnv = process.env[key];
+  const buildEnv = import.meta.env[key];
   return typeof buildEnv === 'string' ? buildEnv : '';
 }
 

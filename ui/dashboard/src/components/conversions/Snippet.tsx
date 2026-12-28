@@ -22,7 +22,6 @@ const Snippet: React.FC<{ label: string; code: string }> = ({ label, code }) => 
         </button>
       </div>
       {/* Focusable, so that the keyboard can scroll it. */}
-      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
       <pre role="region" aria-label={label} tabIndex={0}>{code}</pre>
     </div>
   );

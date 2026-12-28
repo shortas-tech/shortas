@@ -3,11 +3,11 @@ import { ThemeProvider, useTheme } from './ThemeContext';
 
 function mockMatchMedia(prefersDark: boolean) {
   const listeners: Array<(e: MediaQueryListEvent) => void> = [];
-  window.matchMedia = jest.fn().mockImplementation((query: string) => ({
+  window.matchMedia = vi.fn().mockImplementation((query: string) => ({
     matches: prefersDark,
     media: query,
     addEventListener: (_: string, cb: (e: MediaQueryListEvent) => void) => listeners.push(cb),
-    removeEventListener: jest.fn(),
+    removeEventListener: vi.fn(),
   })) as any;
   return {
     fireChange: (matches: boolean) => listeners.forEach((cb) => cb({ matches } as MediaQueryListEvent)),
@@ -23,7 +23,7 @@ describe('ThemeContext', () => {
 
   it('throws when useTheme is used outside a ThemeProvider', () => {
     // Suppress the expected React error-boundary console noise for this one case.
-    const spy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     expect(() => renderHook(() => useTheme())).toThrow(/must be used within a ThemeProvider/);
     spy.mockRestore();
   });

@@ -1,8 +1,8 @@
 // Development configuration
-export const isDevelopment = process.env.NODE_ENV === 'development';
+export const isDevelopment = import.meta.env.MODE === 'development';
 
 // Mock data flag - set to true to use mock data instead of real API calls
-export const useMockData = process.env.REACT_APP_USE_MOCK_DATA === 'true' || false;
+export const useMockData = import.meta.env.REACT_APP_USE_MOCK_DATA === 'true' || false;
 
 // Mock analytics data for development
 export const mockAnalytics = {

@@ -2,7 +2,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import InitializationWizard from './InitializationWizard';
 
-jest.mock('../services/api', () => ({
+vi.mock('../services/api', () => ({
   apiService: { domains: { listShared: () => Promise.resolve([{ name: 'shrt.as' }]) } },
 }));
 
@@ -10,7 +10,7 @@ describe('skip domain', () => {
   it('toggles from its label text and disables the domain input', async () => {
     render(
       <MemoryRouter>
-        <InitializationWizard onComplete={jest.fn()} />
+        <InitializationWizard onComplete={vi.fn()} />
       </MemoryRouter>
     );
     const box = await screen.findByRole('checkbox', { name: /use shrt\.as for now/ });

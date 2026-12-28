@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import ConversionsTile from './ConversionsTile';
@@ -5,11 +6,11 @@ import { ConversionsOffer, WorkspaceConversionStats } from './ConversionStats';
 import { useWorkspaceConversions } from './useConversions';
 import { apiService, WorkspaceConversionSummary } from '../../services/api';
 
-jest.mock('../../services/api', () => ({
-  apiService: { conversions: { workspaceSummary: jest.fn() } },
+vi.mock('../../services/api', () => ({
+  apiService: { conversions: { workspaceSummary: vi.fn() } },
 }));
 
-const workspaceSummary = apiService.conversions.workspaceSummary as jest.Mock;
+const workspaceSummary = apiService.conversions.workspaceSummary as Mock;
 
 const item = (id: string, name: string, conversions: number, rate: number | null) => ({
   conversion: { id, name, status: 'Active', currency: 'EUR' },
@@ -53,7 +54,7 @@ const settled = async () => {
   await new Promise((r) => setTimeout(r, 0));
 };
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => { vi.clearAllMocks(); });
 
 test('12 conversions: key figures with revenue per currency, and the busiest conversions', async () => {
   workspaceSummary.mockResolvedValue({

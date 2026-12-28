@@ -1,3 +1,4 @@
+import type { Mock, MockInstance } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import QRCodeDesigner from './QRCodeDesigner';
 import { apiService } from '../services/api';
@@ -5,34 +6,34 @@ import QRCodeStyling from 'qr-code-styling';
 
 let mockQrInstance: any;
 
-// CRA's Jest config sets `resetMocks: true`, which wipes any
-// `mockImplementation` set inside a `jest.mock(...)` factory before the
+// The Vitest config sets `mockReset: true`, which wipes any
+// `mockImplementation` set inside a `vi.mock(...)` factory before the
 // first test even runs - so the constructor mock's behavior is (re)applied
 // in `beforeEach` instead of baked into the factory here.
-jest.mock('qr-code-styling', () => jest.fn());
+vi.mock('qr-code-styling', () => ({ default: vi.fn() }));
 
-const mockShowToast = jest.fn();
-jest.mock('../contexts/AlertContext', () => ({
+const mockShowToast = vi.fn();
+vi.mock('../contexts/AlertContext', () => ({
   useAlert: () => ({ showToast: mockShowToast }),
 }));
 
-jest.mock('../services/api', () => ({
+vi.mock('../services/api', () => ({
   apiService: {
     routes: {
       qr: {
-        getSettings: jest.fn(),
-        updateSettings: jest.fn(),
-        getUploadUrl: jest.fn(),
-        getLogoUploadUrl: jest.fn(),
+        getSettings: vi.fn(),
+        updateSettings: vi.fn(),
+        getUploadUrl: vi.fn(),
+        getLogoUploadUrl: vi.fn(),
       },
     },
   },
 }));
 
-const mockGetSettings = apiService.routes.qr.getSettings as jest.Mock;
-const mockUpdateSettings = apiService.routes.qr.updateSettings as jest.Mock;
-const mockGetUploadUrl = apiService.routes.qr.getUploadUrl as jest.Mock;
-const mockGetLogoUploadUrl = apiService.routes.qr.getLogoUploadUrl as jest.Mock;
+const mockGetSettings = apiService.routes.qr.getSettings as Mock;
+const mockUpdateSettings = apiService.routes.qr.updateSettings as Mock;
+const mockGetUploadUrl = apiService.routes.qr.getUploadUrl as Mock;
+const mockGetLogoUploadUrl = apiService.routes.qr.getLogoUploadUrl as Mock;
 
 const DRAWING = '<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024"><rect width="5"/></svg>';
 
@@ -65,11 +66,11 @@ const saveButton = () => screen.getByRole('button', { name: /^save$/i });
 const loaded = () => waitFor(() => expect(screen.queryByText('Loading settings...')).not.toBeInTheDocument());
 const lastDrawing = () => {
   const updates = mockQrInstance.update.mock.calls;
-  return updates.length ? updates[updates.length - 1][0] : (QRCodeStyling as unknown as jest.Mock).mock.calls[0][0];
+  return updates.length ? updates[updates.length - 1][0] : (QRCodeStyling as unknown as Mock).mock.calls[0][0];
 };
 
 describe('QRCodeDesigner', () => {
-  let consoleError: jest.SpyInstance;
+  let consoleError: MockInstance;
   afterEach(() => {
     global.Image = RealImage;
     consoleError.mockRestore();
@@ -80,23 +81,23 @@ describe('QRCodeDesigner', () => {
     urls.clear();
     global.Image = FakeImage as any;
     Blob.prototype.text = function text(this: Blob) { return readBlob(this); };
-    consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
-    HTMLAnchorElement.prototype.click = jest.fn();
-    (QRCodeStyling as unknown as jest.Mock).mockImplementation(() => {
+    consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    HTMLAnchorElement.prototype.click = vi.fn();
+    (QRCodeStyling as unknown as Mock).mockImplementation(function () {
       mockQrInstance = {
-        append: jest.fn(),
-        update: jest.fn(),
-        getRawData: jest.fn().mockResolvedValue(new Blob([DRAWING], { type: 'image/svg+xml' })),
+        append: vi.fn(),
+        update: vi.fn(),
+        getRawData: vi.fn().mockResolvedValue(new Blob([DRAWING], { type: 'image/svg+xml' })),
       };
       return mockQrInstance;
     });
-    global.URL.createObjectURL = jest.fn((blob: Blob) => {
+    global.URL.createObjectURL = vi.fn((blob: Blob) => {
       const url = `blob:${urls.size + 1}`;
       urls.set(url, blob);
       return url;
     }) as any;
-    global.URL.revokeObjectURL = jest.fn();
-    global.fetch = jest.fn().mockResolvedValue({ ok: true, blob: () => Promise.resolve(new Blob(['logo'])) });
+    global.URL.revokeObjectURL = vi.fn();
+    global.fetch = vi.fn().mockResolvedValue({ ok: true, blob: () => Promise.resolve(new Blob(['logo'])) });
   });
 
   it('defaults content to the example URL, editable when no url prop is given', () => {
@@ -208,7 +209,7 @@ describe('QRCodeDesigner', () => {
     fireEvent.click(saveButton());
     await waitFor(() => expect(mockUpdateSettings).toHaveBeenCalled());
     expect(mockGetLogoUploadUrl).toHaveBeenCalledWith('r1', extension);
-    expect((global.fetch as jest.Mock).mock.calls[0][1].headers).toEqual({ 'Content-Type': type });
+    expect((global.fetch as Mock).mock.calls[0][1].headers).toEqual({ 'Content-Type': type });
   });
 
   it('has no Save button when no routeId is given', () => {
@@ -323,7 +324,7 @@ describe('QRCodeDesigner', () => {
     fireEvent.click(saveButton());
 
     await waitFor(() => expect(mockUpdateSettings).toHaveBeenCalled());
-    const file = await readBlob((global.fetch as jest.Mock).mock.calls[0][1].body);
+    const file = await readBlob((global.fetch as Mock).mock.calls[0][1].body);
     expect(file).toContain('width="400" height="400" viewBox="0 0 1024 1024"');
   });
 
@@ -353,7 +354,7 @@ describe('QRCodeDesigner', () => {
       ['is missing', () => Promise.resolve({ ok: false, status: 404 })],
       ['cannot be reached', () => Promise.reject(new TypeError('Failed to fetch'))],
     ])('draws the code without a logo that %s, and saves once it is removed', async (_, answer) => {
-      (global.fetch as jest.Mock).mockImplementationOnce(answer);
+      (global.fetch as Mock).mockImplementationOnce(answer);
       await open();
       expect(screen.getByRole('alert')).toHaveTextContent('could not be loaded');
       expect(lastDrawing().image).toBeUndefined();
@@ -366,7 +367,7 @@ describe('QRCodeDesigner', () => {
     });
 
     it('can replace a logo that is missing', async () => {
-      (global.fetch as jest.Mock).mockResolvedValueOnce({ ok: false, status: 404 });
+      (global.fetch as Mock).mockResolvedValueOnce({ ok: false, status: 404 });
       await open();
       pick('new.png');
       await screen.findByText('new.png');
@@ -387,7 +388,7 @@ describe('QRCodeDesigner', () => {
       await open();
       pick('new.png');
       await screen.findByText('new.png');
-      const fetchMock = global.fetch as jest.Mock;
+      const fetchMock = global.fetch as Mock;
       fetchMock.mockImplementation((url: string) => Promise.resolve({ ok: !url.endsWith(`/${refused}`), status: 403 }));
       fireEvent.click(saveButton());
       await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith('Failed to save QR code settings', 'error'));
@@ -403,7 +404,7 @@ describe('QRCodeDesigner', () => {
 
     it('ignores the logo of a route that is no longer shown', async () => {
       let answer: (v: any) => void = () => {};
-      (global.fetch as jest.Mock).mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
+      (global.fetch as Mock).mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
       mockGetSettings.mockResolvedValueOnce({ ...settings, centerImageUrl: LOGO }).mockResolvedValueOnce({ ...settings, size: 320 });
       const { rerender } = render(<QRCodeDesigner routeId="r1" />);
       await waitFor(() => expect(global.fetch).toHaveBeenCalled());

@@ -4,9 +4,9 @@ import RoutesList, { pageWindow } from './RoutesList';
 import { DEFAULT_ROUTES_QUERY, RoutesQuery } from './routeHelpers';
 import { RouteClicks } from './useRoutesPage';
 
-jest.mock('../../services/api', () => ({ apiService: {} }));
+vi.mock('../../services/api', () => ({ apiService: {} }));
 
-jest.mock('../../config/runtimeEnv', () => ({
+vi.mock('../../config/runtimeEnv', () => ({
   getRouteImagesBaseUrl: () => 'http://images.test',
 }));
 
@@ -28,13 +28,13 @@ const route = (id: string, link: string, extra: any = {}): any => ({
 const longDest = `https://shop.example.com/${'category/'.repeat(35)}item`;
 
 function renderList(props: Partial<React.ComponentProps<typeof RoutesList>> = {}) {
-  const onQueryChange = jest.fn();
-  const onPeriodChange = jest.fn();
-  const onOpen = jest.fn();
-  const onLayoutChange = jest.fn();
-  const onToggleSelect = jest.fn();
-  const onClearSelection = jest.fn();
-  const onCompare = jest.fn();
+  const onQueryChange = vi.fn();
+  const onPeriodChange = vi.fn();
+  const onOpen = vi.fn();
+  const onLayoutChange = vi.fn();
+  const onToggleSelect = vi.fn();
+  const onClearSelection = vi.fn();
+  const onCompare = vi.fn();
   const utils = render(
     <MemoryRouter>
       <RoutesList
@@ -42,7 +42,7 @@ function renderList(props: Partial<React.ComponentProps<typeof RoutesList>> = {}
         totalCount={2}
         loading={false}
         error={null}
-        onRetry={jest.fn()}
+        onRetry={vi.fn()}
         query={DEFAULT_ROUTES_QUERY}
         onQueryChange={onQueryChange}
         period="7d"
@@ -118,7 +118,7 @@ describe('RoutesList cards', () => {
   });
 
   it('offers a retry when the page failed to load', () => {
-    const onRetry = jest.fn();
+    const onRetry = vi.fn();
     renderList({ error: 'Failed to load routes. Please try again.', onRetry });
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(onRetry).toHaveBeenCalled();

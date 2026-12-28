@@ -51,12 +51,12 @@ Each group is one pull request on its own branch from `main`. "Rust tests" means
 
 ## 6. Web build: admin panel and dashboard
 
-- [ ] 6.1 Move the admin panel in the same way, and verify that 182 tests pass, the image builds with Node 26 and `npm ci`, and an administrator can sign in
-- [ ] 6.2 Move the dashboard in the same way, including its proxy and the `d3-color` override, and verify that 752 tests pass and the image builds with Node 26 and `npm ci`
-- [ ] 6.3 Verify in a browser that the dashboard signs in with Keycloak, creates a link, and shows statistics, the map and a QR code
-- [ ] 6.4 Move the customer guide's image and workflow to Node 26 and verify that its build and tests pass
-- [ ] 6.5 Remove the overrides that are no longer needed, and verify with `npm audit` that no finding comes from `react-scripts`
-- [ ] 6.6 Update the commands and Node version in `docs/develop/contributing.md`, the READMEs of the web apps and `.claude/skills/agy-explore/SKILL.md`, and verify that each command runs as written
+- [x] 6.1 Move the admin panel in the same way, and verify that 182 tests pass, the image builds with Node 26 and `npm ci`, and an administrator can sign in
+- [x] 6.2 Move the dashboard in the same way, including its proxy and the `d3-color` override, and verify that 752 tests pass and the image builds with Node 26 and `npm ci`
+- [x] 6.3 Verify in a browser that the dashboard signs in with Keycloak, creates a link, and shows statistics, the map and a QR code
+- [x] 6.4 Move the customer guide's image and workflow to Node 26 and verify that its build and tests pass
+- [x] 6.5 Remove the overrides that are no longer needed, and verify with `npm audit` that no finding comes from `react-scripts`
+- [x] 6.6 Update the commands and Node version in `docs/develop/contributing.md`, the READMEs of the web apps and `.claude/skills/agy-explore/SKILL.md`, and verify that each command runs as written
 
 ## 7. Web packages: TypeScript and React
 

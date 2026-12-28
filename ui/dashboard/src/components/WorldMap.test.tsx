@@ -11,7 +11,7 @@ const FAKE_FEATURES = [
   { properties: { name: 'atlantis' }, rsmKey: 'geo-atlantis' },
 ];
 
-jest.mock('react-simple-maps', () => ({
+vi.mock('react-simple-maps', () => ({
   ComposableMap: ({ children }: any) => <svg>{children}</svg>,
   Geographies: ({ children }: any) => children({ geographies: FAKE_FEATURES }),
   Geography: ({ geography, onMouseEnter, onMouseLeave, style }: any) => (
@@ -24,7 +24,7 @@ jest.mock('react-simple-maps', () => ({
   ),
 }));
 
-jest.mock('../data/world-110m.json', () => ({}), { virtual: true });
+vi.mock('../data/world-110m.json', () => ({ default: {} }));
 
 describe('WorldMap', () => {
   it('colors the country with the most clicks the darkest shade', () => {
@@ -87,8 +87,8 @@ describe('WorldMap', () => {
 
     it("uses the container's measured height rather than the height prop", () => {
       // A narrow map: 160px wide renders 80px tall even though height=400.
-      const widthSpy = jest.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(160);
-      const heightSpy = jest.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(80);
+      const widthSpy = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(160);
+      const heightSpy = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(80);
       try {
         render(<WorldMap data={[{ name: 'us', clicks: 10, percentage: 100 }]} height={400} />);
         // The stubbed Geography reports the pointer at (100, 50); the container rect is at 0,0 in jsdom.
@@ -111,7 +111,7 @@ describe('WorldMap', () => {
       fireEvent.mouseEnter(screen.getByTestId('geo-united states of america'));
       const tooltip = screen.getByTestId('world-map-tooltip');
       expect(tooltip.style.maxWidth).toBe('calc(100% - 20px)');
-      expect(tooltip.style.minWidth).toBe('min(180px, calc(100% - 20px))');
+      expect(tooltip.style.minWidth).toBe('min(180px, 100% - 20px)');
     });
   });
 });

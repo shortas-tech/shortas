@@ -1,27 +1,28 @@
+import type { Mocked } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { api } from '../api';
 import { domain, overview, page, PLANS, renderAt, route, SHARED, userDetail, userPlan, workspace } from '../testUtils';
 
-jest.mock('../config/auth', () => ({
+vi.mock('../config/auth', () => ({
   currentUser: () => ({ id: 'admin-1', email: 'alice@shortas.com' }),
-  signOut: jest.fn(),
+  signOut: vi.fn(),
   token: async () => 'token',
 }));
 
-jest.mock('../api', () => {
-  const actual = jest.requireActual('../api');
+vi.mock('../api', async () => {
+  const actual = await vi.importActual<typeof import('../api')>('../api');
   const fns = [
     'domains', 'domain', 'workspaces', 'workspace', 'members', 'invitations',
     'overview', 'user', 'userPlan', 'plans', 'routes', 'route', 'audit',
   ];
-  return { ...actual, api: Object.fromEntries(fns.map((f) => [f, jest.fn()])) };
+  return { ...actual, api: Object.fromEntries(fns.map((f) => [f, vi.fn()])) };
 });
 
-const mocked = api as jest.Mocked<typeof api>;
+const mocked = api as Mocked<typeof api>;
 const member = { userId: 'u1', email: 'owner@acme.com', role: 'Owner', joinedAt: '2026-12-01T00:00:00Z', planSuspended: false };
 
 beforeEach(() => {
-  jest.clearAllMocks();
+  vi.clearAllMocks();
   mocked.domains.mockResolvedValue(page([domain()]));
   mocked.domain.mockResolvedValue(domain());
   mocked.workspaces.mockResolvedValue(page([workspace()]));

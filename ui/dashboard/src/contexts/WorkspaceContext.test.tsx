@@ -1,22 +1,23 @@
+import type { Mock } from 'vitest';
 import { renderHook, waitFor, act } from '@testing-library/react';
 import { WorkspaceProvider, useWorkspace } from './WorkspaceContext';
 import { apiService, WorkspaceDto } from '../services/api';
 
-jest.mock('../services/api', () => ({
+vi.mock('../services/api', () => ({
   apiService: {
     workspaces: {
-      list: jest.fn(),
+      list: vi.fn(),
     },
     plans: {
-      mine: jest.fn(),
-      forWorkspace: jest.fn(),
+      mine: vi.fn(),
+      forWorkspace: vi.fn(),
     },
   },
 }));
 
-const mockList = apiService.workspaces.list as jest.Mock;
-const mockMine = apiService.plans.mine as jest.Mock;
-const mockForWorkspace = apiService.plans.forWorkspace as jest.Mock;
+const mockList = apiService.workspaces.list as Mock;
+const mockMine = apiService.plans.mine as Mock;
+const mockForWorkspace = apiService.plans.forWorkspace as Mock;
 
 const values = (conversions: boolean) => ({
   planKey: conversions ? 'pro' : 'free',
@@ -45,7 +46,7 @@ describe('WorkspaceContext', () => {
   });
 
   it('throws when useWorkspace is used outside a WorkspaceProvider', () => {
-    const spy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     expect(() => renderHook(() => useWorkspace())).toThrow(/must be used within a WorkspaceProvider/);
     spy.mockRestore();
   });
@@ -94,7 +95,7 @@ describe('WorkspaceContext', () => {
   });
 
   it('stops loading and logs when the API call fails', async () => {
-    const consoleSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     mockList.mockRejectedValue(new Error('network down'));
 
     const { result } = renderHook(() => useWorkspace(), { wrapper: WorkspaceProvider });

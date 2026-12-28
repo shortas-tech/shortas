@@ -1,10 +1,11 @@
+import type { Mock } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import CheckoutReturn, { CONFIRM_POLL_MS, CONFIRM_TIMEOUT_MS } from './CheckoutReturn';
 import { apiService } from '../../services/api';
 
-jest.mock('../../services/api', () => ({ apiService: { plans: { mine: jest.fn() } } }));
-const mine = apiService.plans.mine as jest.Mock;
+vi.mock('../../services/api', () => ({ apiService: { plans: { mine: vi.fn() } } }));
+const mine = apiService.plans.mine as Mock;
 
 const free = { plan: { key: 'free' }, billing: { enabled: true, purchasable: ['pro'], subscription: null } };
 const pro = {
@@ -22,7 +23,7 @@ const Search = () => {
   return null;
 };
 
-function mountAt(url: string, onConfirmed = jest.fn()) {
+function mountAt(url: string, onConfirmed = vi.fn()) {
   render(
     <MemoryRouter initialEntries={[url]}>
       <Routes>
@@ -36,16 +37,16 @@ function mountAt(url: string, onConfirmed = jest.fn()) {
 /** Let pending promises settle, then move the clock. */
 async function advance(ms: number) {
   await act(async () => {
-    jest.advanceTimersByTime(ms);
+    vi.advanceTimersByTime(ms);
     await Promise.resolve();
   });
 }
 
 beforeEach(() => {
-  jest.useFakeTimers();
+  vi.useFakeTimers();
   mine.mockReset();
 });
-afterEach(() => jest.useRealTimers());
+afterEach(() => { vi.useRealTimers(); });
 
 describe('CheckoutReturn', () => {
   it('renders nothing without a checkout id', () => {

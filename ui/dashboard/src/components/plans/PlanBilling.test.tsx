@@ -1,15 +1,16 @@
+import type { Mock } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import PlanBilling from './PlanBilling';
 import { apiService, BillingDto, SubscriptionSummaryDto } from '../../services/api';
 
-jest.mock('../../services/api', () => ({
-  apiService: { billing: { checkout: jest.fn(), portal: jest.fn() } },
+vi.mock('../../services/api', () => ({
+  apiService: { billing: { checkout: vi.fn(), portal: vi.fn() } },
 }));
 
-const checkout = apiService.billing.checkout as jest.Mock;
-const portal = apiService.billing.portal as jest.Mock;
+const checkout = apiService.billing.checkout as Mock;
+const portal = apiService.billing.portal as Mock;
 
-const assign = jest.fn();
+const assign = vi.fn();
 const originalLocation = window.location;
 beforeAll(() => {
   Object.defineProperty(window, 'location', { configurable: true, value: { ...originalLocation, assign } });
@@ -17,7 +18,7 @@ beforeAll(() => {
 afterAll(() => {
   Object.defineProperty(window, 'location', { configurable: true, value: originalLocation });
 });
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => { vi.clearAllMocks(); });
 
 const sub = (overrides: Partial<SubscriptionSummaryDto> = {}): SubscriptionSummaryDto => ({
   status: 'active',
@@ -135,7 +136,7 @@ describe('PlanBilling', () => {
 
   it('shows the error and reloads the plan when checkout is refused as already subscribed', async () => {
     checkout.mockRejectedValue({ response: { status: 409, data: { message: 'You already have a subscription' } } });
-    const onStale = jest.fn();
+    const onStale = vi.fn();
     render(<PlanBilling billing={billing(null)} planKey="free" onStale={onStale} />);
     fireEvent.click(screen.getByRole('button', { name: 'Upgrade to Pro' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('You already have a subscription');
