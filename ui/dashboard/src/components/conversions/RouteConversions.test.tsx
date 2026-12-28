@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import RouteConversions from './RouteConversions';
@@ -6,11 +7,11 @@ import { useRouteConversions } from './useConversions';
 import { apiService, ConversionFigures, ConversionSummaryItem } from '../../services/api';
 import { periodDates } from './analyticsFormat';
 
-jest.mock('../../services/api', () => ({
-  apiService: { conversions: { routeSummary: jest.fn() } },
+vi.mock('../../services/api', () => ({
+  apiService: { conversions: { routeSummary: vi.fn() } },
 }));
 
-const routeSummary = apiService.conversions.routeSummary as jest.Mock;
+const routeSummary = apiService.conversions.routeSummary as Mock;
 
 const figures = (change: Partial<ConversionFigures> = {}): ConversionFigures => ({
   conversions: 0,
@@ -52,7 +53,7 @@ const settled = async () => {
   await new Promise((r) => setTimeout(r, 0));
 };
 
-beforeEach(() => routeSummary.mockReset());
+beforeEach(() => { routeSummary.mockReset(); });
 
 test('asks for the route period in whole days', async () => {
   routeSummary.mockResolvedValue([]);

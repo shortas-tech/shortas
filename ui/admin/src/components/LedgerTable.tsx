@@ -1,5 +1,4 @@
 /* The roles are stated on purpose: see below. */
-/* eslint-disable jsx-a11y/no-redundant-roles */
 import React from 'react';
 
 export interface Column {

@@ -2,24 +2,24 @@ import { render, screen, waitFor } from '@testing-library/react';
 import App from './App';
 import { captureUpgradeIntent } from './utils/upgradeIntent';
 
-const mockLogin = jest.fn(() => new Promise<void>(() => {}));
-jest.mock('./config/auth', () => ({
+const mockLogin = vi.fn(() => new Promise<void>(() => {}));
+vi.mock('./config/auth', () => ({
   __esModule: true,
   login: (...args: unknown[]) => mockLogin(...(args as [])),
-  initAuth: jest.fn(() => Promise.resolve(false)),
-  getToken: jest.fn(),
-  updateToken: jest.fn(),
-  isAuthenticated: jest.fn(() => false),
-  isInitialized: jest.fn(() => true),
+  initAuth: vi.fn(() => Promise.resolve(false)),
+  getToken: vi.fn(),
+  updateToken: vi.fn(),
+  isAuthenticated: vi.fn(() => false),
+  isInitialized: vi.fn(() => true),
 }));
-jest.mock('./config/development', () => ({ ...jest.requireActual('./config/development'), useMockData: false }));
+vi.mock('./config/development', async () => ({ ...(await vi.importActual<typeof import('./config/development')>('./config/development')), useMockData: false }));
 
 beforeEach(() => {
-  window.matchMedia = jest.fn().mockImplementation((query: string) => ({
+  window.matchMedia = vi.fn().mockImplementation((query: string) => ({
     matches: false,
     media: query,
-    addEventListener: jest.fn(),
-    removeEventListener: jest.fn(),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
   })) as any;
   sessionStorage.clear();
   mockLogin.mockClear();

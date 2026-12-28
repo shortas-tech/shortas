@@ -1,28 +1,29 @@
+import type { Mock } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import Workspaces from './Workspaces';
 import { apiService } from '../services/api';
 
-jest.mock('../services/api', () => ({
+vi.mock('../services/api', () => ({
   apiService: {
-    workspaces: { list: jest.fn(), getMembers: jest.fn() },
-    invitations: { listPending: jest.fn() },
-    users: { search: jest.fn() },
-    plans: { forWorkspace: jest.fn(), swapWorkspace: jest.fn(), swapMember: jest.fn() },
+    workspaces: { list: vi.fn(), getMembers: vi.fn() },
+    invitations: { listPending: vi.fn() },
+    users: { search: vi.fn() },
+    plans: { forWorkspace: vi.fn(), swapWorkspace: vi.fn(), swapMember: vi.fn() },
   },
 }));
-const mockShowToast = jest.fn();
-jest.mock('../contexts/AlertContext', () => ({
-  useAlert: () => ({ showToast: mockShowToast, showConfirm: jest.fn() }),
+const mockShowToast = vi.fn();
+vi.mock('../contexts/AlertContext', () => ({
+  useAlert: () => ({ showToast: mockShowToast, showConfirm: vi.fn() }),
 }));
-jest.mock('../config/auth', () => ({ getUserInfo: () => ({ sub: 'me' }) }));
+vi.mock('../config/auth', () => ({ getUserInfo: () => ({ sub: 'me' }) }));
 let mockPlan: any = null;
-const mockRefreshEntitlements = jest.fn();
-jest.mock('../contexts/WorkspaceContext', () => ({
+const mockRefreshEntitlements = vi.fn();
+vi.mock('../contexts/WorkspaceContext', () => ({
   useWorkspace: () => ({ entitlements: null, plan: mockPlan, refreshEntitlements: mockRefreshEntitlements }),
 }));
 
-const api = apiService as unknown as Record<string, Record<string, jest.Mock>>;
+const api = apiService as unknown as Record<string, Record<string, Mock>>;
 
 const ws = (id: string, name: string, extra: object = {}) =>
   ({ id, name, description: '', workspaceType: 'User', isSystem: false, userRole: 'Owner', ...extra });
@@ -46,7 +47,7 @@ const show = async () => {
 };
 
 beforeEach(() => {
-  jest.resetAllMocks();
+  vi.resetAllMocks();
   mockPlan = null;
   api.workspaces.list.mockResolvedValue([ws('w1', 'Alpha'), ws('w2', 'Beta', { suspendedByPlan: true })]);
   api.workspaces.getMembers.mockResolvedValue([member('me', 'Owner')]);

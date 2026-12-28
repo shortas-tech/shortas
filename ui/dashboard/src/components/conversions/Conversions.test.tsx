@@ -1,38 +1,39 @@
+import type { Mock, Mocked } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import Conversions from './Conversions';
 import { refundSnippet, scriptSnippet, serverSnippet, stepSnippet } from './snippets';
 import { validate } from './validation';
 import { apiService, ConversionDto, ConversionLogItem } from '../../services/api';
 
-jest.mock('../../services/api', () => ({
+vi.mock('../../services/api', () => ({
   apiService: {
     conversions: {
-      list: jest.fn(),
-      get: jest.fn(),
-      create: jest.fn(),
-      update: jest.fn(),
-      changeStatus: jest.fn(),
-      rotateSecret: jest.fn(),
-      domains: jest.fn(),
-      events: jest.fn(),
-      sendTestEvent: jest.fn(),
-      stats: jest.fn(),
+      list: vi.fn(),
+      get: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+      changeStatus: vi.fn(),
+      rotateSecret: vi.fn(),
+      domains: vi.fn(),
+      events: vi.fn(),
+      sendTestEvent: vi.fn(),
+      stats: vi.fn(),
     },
-    routes: { list: jest.fn() },
+    routes: { list: vi.fn() },
   },
 }));
 
-const mockShowConfirm = jest.fn();
-const mockShowToast = jest.fn();
-jest.mock('../../contexts/AlertContext', () => ({
+const mockShowConfirm = vi.fn();
+const mockShowToast = vi.fn();
+vi.mock('../../contexts/AlertContext', () => ({
   useAlert: () => ({ showToast: mockShowToast, showConfirm: mockShowConfirm }),
 }));
 
 let mockRole: string;
 let mockWorkspaces: any[] | null;
 let mockEntitlements: any = null;
-jest.mock('../../contexts/WorkspaceContext', () => ({
+vi.mock('../../contexts/WorkspaceContext', () => ({
   useWorkspace: () => ({
     workspaces: mockWorkspaces ?? [{ id: 'w1', name: 'W', userRole: mockRole }],
     loading: false,
@@ -49,7 +50,7 @@ const ownerPlan = (conversions: boolean, suspended = false) => ({
   memberUsage: { used: 0, suspended: 0 },
 });
 
-const api = apiService.conversions as jest.Mocked<typeof apiService.conversions>;
+const api = apiService.conversions as Mocked<typeof apiService.conversions>;
 const SECRET = 'sk_abc_verysecret';
 
 const conversion = (change: Partial<ConversionDto> = {}): ConversionDto => ({
@@ -87,7 +88,6 @@ function Back() {
 
 // Mounted like App does, under a splat route.
 function open(path: string) {
-  const { Route, Routes } = require('react-router-dom');
   return render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
@@ -105,7 +105,7 @@ const type = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 
 beforeEach(() => {
-  jest.resetAllMocks();
+  vi.resetAllMocks();
   mockRole = 'Admin';
   mockWorkspaces = null;
   mockEntitlements = null;
@@ -116,7 +116,7 @@ beforeEach(() => {
   api.events.mockResolvedValue({ items: [], hasMore: false });
   // Analytics is tested on its own; here it only needs to stay loading.
   api.stats.mockReturnValue(new Promise(() => {}) as any);
-  (apiService.routes.list as jest.Mock).mockResolvedValue({
+  (apiService.routes.list as Mock).mockResolvedValue({
     data: [{ id: 'r1', link: 'promo', domain: { name: 'go.example.com' } }],
     pagination: { page: 1, pageSize: 50, totalCount: 1, totalPages: 1 },
   });
@@ -171,16 +171,16 @@ describe('list', () => {
   });
 
   it('refreshes until an activating conversion is active', async () => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     try {
       api.list.mockResolvedValueOnce([conversion({ status: 'Activating' })]);
       api.list.mockResolvedValue([conversion({ status: 'Active' })]);
       open('/conversions');
       await screen.findByText('Activating');
-      jest.advanceTimersByTime(4000);
+      vi.advanceTimersByTime(4000);
       expect(await screen.findByText('Active')).toBeInTheDocument();
     } finally {
-      jest.useRealTimers();
+      vi.useRealTimers();
     }
   });
 
@@ -235,7 +235,7 @@ describe('list', () => {
 
   it('reports a failure, and asks for a workspace when there is none', async () => {
     api.list.mockRejectedValue(new Error('x'));
-    jest.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
     const { unmount } = open('/conversions');
     expect(await screen.findByText('Failed to load conversions.')).toBeInTheDocument();
     unmount();
@@ -559,7 +559,7 @@ describe('event log', () => {
   });
 
   it('reports a failure', async () => {
-    jest.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
     api.events.mockRejectedValue(new Error('x'));
     await openLog();
     expect(await screen.findByText('Failed to load events.')).toBeInTheDocument();

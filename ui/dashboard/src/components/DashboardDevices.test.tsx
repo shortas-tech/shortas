@@ -16,7 +16,7 @@ let mockConversions: any = null;
 let mockPaused: any = null;
 let mockDomains: { id: string; name: string; verificationStatus: string }[] = [];
 
-jest.mock('../services/api', () => ({
+vi.mock('../services/api', () => ({
   apiService: {
     domains: { getAttention: () => Promise.resolve({ domains: mockDomains, unverifiedCount: mockDomains.length }) },
     workspaces: {
@@ -61,17 +61,17 @@ jest.mock('../services/api', () => ({
   },
 }));
 
-jest.mock('../hooks/useAnalyticsPaused', () => ({ useAnalyticsPaused: () => mockPaused }));
+vi.mock('../hooks/useAnalyticsPaused', () => ({ useAnalyticsPaused: () => mockPaused }));
 
-jest.mock('./WorldMap', () => ({ __esModule: true, default: () => null }));
+vi.mock('./WorldMap', () => ({ __esModule: true, default: () => null }));
 
 // The charts need a measured container.
-jest.mock('recharts', () => {
-  const actual = jest.requireActual('recharts');
+vi.mock('recharts', async () => {
+  const actual = await vi.importActual<typeof import('recharts')>('recharts');
   return { ...actual, ResponsiveContainer: () => null };
 });
 
-jest.mock('../contexts/WorkspaceContext', () => ({
+vi.mock('../contexts/WorkspaceContext', () => ({
   useWorkspace: () => ({
     workspaces: mockWorkspaceId ? [{ id: mockWorkspaceId, userRole: 'Owner' }] : [],
     currentWorkspaceId: mockWorkspaceId,

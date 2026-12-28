@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { apiService, RouteDto } from '../../services/api';
 import {
@@ -14,24 +15,24 @@ import {
 import { clicksByDeviceType } from '../../utils/clickStats';
 import { deviceTypeIcon } from '../UserAgentIcons';
 
-jest.mock('../../services/api', () => ({
+vi.mock('../../services/api', () => ({
   apiService: {
     clickstream: {
-      getActivityStats: jest.fn(),
-      getSourcesStats: jest.fn(),
-      getTopDestinations: jest.fn(),
-      getVariantsStats: jest.fn(),
+      getActivityStats: vi.fn(),
+      getSourcesStats: vi.fn(),
+      getTopDestinations: vi.fn(),
+      getVariantsStats: vi.fn(),
     },
     conversions: {
-      routeSummary: jest.fn(),
-      stats: jest.fn(),
+      routeSummary: vi.fn(),
+      stats: vi.fn(),
     },
   },
 }));
 
 const api = apiService as unknown as {
-  clickstream: Record<string, jest.Mock>;
-  conversions: Record<string, jest.Mock>;
+  clickstream: Record<string, Mock>;
+  conversions: Record<string, Mock>;
 };
 
 const source = (name: string, clicks: number) => ({
@@ -51,7 +52,7 @@ const split: RouteDto = {
   policy: { type: 'Conditional', conditions: [{ key: 'cond-0', condition: { rnd: { gt: 50 } }, dest: 'https://b.example' }] },
 };
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => { vi.clearAllMocks(); });
 
 /** 25 named sites, 100 down to 76 clicks, plus 30 direct and 40 from before recording. */
 const manySources = () => {

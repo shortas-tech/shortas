@@ -1,18 +1,19 @@
+import type { Mock } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { apiService } from '../../services/api';
 import { periodRange, SEARCH_DEBOUNCE_MS, useRoutesPage } from './useRoutesPage';
 import { DEFAULT_ROUTES_QUERY, RoutesQuery } from './routeHelpers';
 
-jest.mock('../../services/api', () => ({
+vi.mock('../../services/api', () => ({
   apiService: {
-    routes: { list: jest.fn() },
-    clickstream: { getRouteClicks: jest.fn() },
+    routes: { list: vi.fn() },
+    clickstream: { getRouteClicks: vi.fn() },
   },
 }));
 
 const mockedApi = apiService as unknown as {
-  routes: { list: jest.Mock };
-  clickstream: { getRouteClicks: jest.Mock };
+  routes: { list: Mock };
+  clickstream: { getRouteClicks: Mock };
 };
 
 const page = (ids: string[], totalCount = ids.length) => ({
@@ -27,13 +28,13 @@ const render = (query: Partial<RoutesQuery> = {}, clicksShown = true, workspaceI
   );
 
 beforeEach(() => {
-  jest.clearAllMocks();
+  vi.clearAllMocks();
   mockedApi.routes.list.mockResolvedValue(page(['r1', 'r2'], 142));
   mockedApi.clickstream.getRouteClicks.mockResolvedValue({ r1: 42 });
 });
 
 afterEach(() => {
-  jest.useRealTimers();
+  vi.useRealTimers();
 });
 
 describe('useRoutesPage', () => {
@@ -82,23 +83,23 @@ describe('useRoutesPage', () => {
   });
 
   it('waits for typing to stop before searching', async () => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     const { rerender } = render();
     await act(async () => {
-      jest.advanceTimersByTime(SEARCH_DEBOUNCE_MS);
+      vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS);
     });
     mockedApi.routes.list.mockClear();
 
     for (const search of ['p', 'pr', 'promo']) {
       rerender({ q: { ...DEFAULT_ROUTES_QUERY, search }, shown: true });
       await act(async () => {
-        jest.advanceTimersByTime(100);
+        vi.advanceTimersByTime(100);
       });
     }
     expect(mockedApi.routes.list).not.toHaveBeenCalled();
 
     await act(async () => {
-      jest.advanceTimersByTime(SEARCH_DEBOUNCE_MS);
+      vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS);
     });
     expect(mockedApi.routes.list).toHaveBeenCalledTimes(1);
     expect(mockedApi.routes.list).toHaveBeenCalledWith(expect.objectContaining({ search: 'promo', page: 1 }));

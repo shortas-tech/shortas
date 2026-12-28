@@ -38,7 +38,7 @@ const mockEvents = [
   { ...mockClick('gone', 'Windows', '11', 'Edge', 'Other'), routeName: null, routeDomainName: null, dest: 'https://gone.example', country: 'GB', location: 'Unknown' },
 ];
 
-jest.mock('../services/api', () => ({
+vi.mock('../services/api', () => ({
   apiService: {
     clickstream: {
       getAll: () => Promise.resolve(mockEvents),
@@ -47,7 +47,7 @@ jest.mock('../services/api', () => ({
   },
 }));
 
-jest.mock('../contexts/WorkspaceContext', () => ({
+vi.mock('../contexts/WorkspaceContext', () => ({
   useWorkspace: () => ({ workspaces: [], currentWorkspaceId: 'ws1', entitlements: null, plan: null }),
 }));
 

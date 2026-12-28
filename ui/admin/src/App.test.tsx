@@ -1,27 +1,28 @@
+import type { Mock } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import App from './App';
 import { isAdmin, signIn } from './config/auth';
 import { api } from './api';
 
-jest.mock('./config/auth', () => ({
-  signIn: jest.fn(),
-  isAdmin: jest.fn(),
-  signOut: jest.fn(),
+vi.mock('./config/auth', () => ({
+  signIn: vi.fn(),
+  isAdmin: vi.fn(),
+  signOut: vi.fn(),
   currentUser: () => ({ id: 'admin-1', email: 'alice@shortas.com' }),
   token: async () => 'token',
 }));
 
-jest.mock('./api', () => ({
-  ...jest.requireActual('./api'),
-  api: { overview: jest.fn() },
+vi.mock('./api', async () => ({
+  ...(await vi.importActual<typeof import('./api')>('./api')),
+  api: { overview: vi.fn() },
 }));
 
-const signedIn = signIn as jest.Mock;
-const admin = isAdmin as jest.Mock;
+const signedIn = signIn as Mock;
+const admin = isAdmin as Mock;
 
 beforeEach(() => {
   signedIn.mockResolvedValue(undefined);
-  (api.overview as jest.Mock).mockResolvedValue({
+  (api.overview as Mock).mockResolvedValue({
     users: 3,
     blockedUsers: 0,
     usersByPlan: [],

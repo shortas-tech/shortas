@@ -1,25 +1,26 @@
+import type { Mock, Mocked } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import Domains from './Domains';
 import { apiService } from '../services/api';
 
-jest.mock('../services/api', () => ({
+vi.mock('../services/api', () => ({
   apiService: {
-    domains: { list: jest.fn(), delete: jest.fn(), listConversions: jest.fn(), getDnsConfig: jest.fn() },
-    plans: { swapDomain: jest.fn() },
+    domains: { list: vi.fn(), delete: vi.fn(), listConversions: vi.fn(), getDnsConfig: vi.fn() },
+    plans: { swapDomain: vi.fn() },
   },
 }));
 let mockPlan: any = null;
-const mockRefreshEntitlements = jest.fn();
-jest.mock('../contexts/WorkspaceContext', () => ({
+const mockRefreshEntitlements = vi.fn();
+vi.mock('../contexts/WorkspaceContext', () => ({
   useWorkspace: () => ({ entitlements: null, plan: mockPlan, refreshEntitlements: mockRefreshEntitlements }),
 }));
-const mockShowConfirm = jest.fn();
-jest.mock('../contexts/AlertContext', () => ({
-  useAlert: () => ({ showToast: jest.fn(), showConfirm: mockShowConfirm }),
+const mockShowConfirm = vi.fn();
+vi.mock('../contexts/AlertContext', () => ({
+  useAlert: () => ({ showToast: vi.fn(), showConfirm: mockShowConfirm }),
 }));
 
-const api = apiService.domains as jest.Mocked<typeof apiService.domains>;
+const api = apiService.domains as Mocked<typeof apiService.domains>;
 
 async function remove(confirmed: boolean) {
   mockShowConfirm.mockResolvedValue(confirmed);
@@ -35,7 +36,7 @@ async function remove(confirmed: boolean) {
 
 describe('removing a domain', () => {
   beforeEach(() => {
-    jest.resetAllMocks();
+    vi.resetAllMocks();
     mockPlan = null;
     api.list.mockResolvedValue({
       data: [{ id: 'd1', name: 'go.example.com', ownerId: 'u', verificationStatus: 'Verified', verificationReason: '' }],
@@ -57,7 +58,7 @@ describe('removing a domain', () => {
   });
 
   it('says so when they cannot be checked', async () => {
-    jest.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
     api.listConversions.mockRejectedValue(new Error('x'));
     expect(await remove(false)).toContain('could not be checked');
   });
@@ -65,7 +66,7 @@ describe('removing a domain', () => {
 
 describe('DNS instructions', () => {
   const VALUE = 'shortas-verify=0123456789abcdef0123456789abcdef';
-  const writeText = jest.fn();
+  const writeText = vi.fn();
 
   function listDomains(domains: object[]) {
     api.list.mockResolvedValue({
@@ -86,7 +87,7 @@ describe('DNS instructions', () => {
   }
 
   beforeEach(() => {
-    jest.resetAllMocks();
+    vi.resetAllMocks();
     mockPlan = null;
     Object.assign(navigator, { clipboard: { writeText } });
     api.getDnsConfig.mockResolvedValue({
@@ -172,7 +173,7 @@ const domain = (id: string, name: string, extra: object = {}) =>
 
 describe('plan', () => {
   beforeEach(() => {
-    jest.resetAllMocks();
+    vi.resetAllMocks();
     api.list.mockResolvedValue({
       data: [domain('d1', 'go.example.com'), domain('d2', 'new.example.com', { suspendedByPlan: true })],
       pagination: { page: 1, pageSize: 100, totalCount: 2, totalPages: 1 },
@@ -200,7 +201,7 @@ describe('plan', () => {
 
   it('marks suspended domains and swaps one in place of an active one', async () => {
     mockPlan = plan(1, 1);
-    (apiService.plans.swapDomain as jest.Mock).mockResolvedValue(undefined);
+    (apiService.plans.swapDomain as Mock).mockResolvedValue(undefined);
     await show();
     expect(screen.getByText('Suspended by plan')).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Make new.example.com active in place of'), { target: { value: 'd1' } });

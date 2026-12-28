@@ -1,19 +1,19 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import Settings from './SettingsUnified';
 
-const mockSetTheme = jest.fn();
+const mockSetTheme = vi.fn();
 let mockTheme = 'light';
 
-jest.mock('../contexts/ThemeContext', () => ({
+vi.mock('../contexts/ThemeContext', () => ({
   useTheme: () => ({ theme: mockTheme, setTheme: mockSetTheme }),
 }));
 
 let mockPlan: any = null;
-jest.mock('../contexts/WorkspaceContext', () => ({ useWorkspace: () => ({ plan: mockPlan, refreshEntitlements: jest.fn() }) }));
+vi.mock('../contexts/WorkspaceContext', () => ({ useWorkspace: () => ({ plan: mockPlan, refreshEntitlements: vi.fn() }) }));
 // The plan card's billing parts have their own tests (components/plans).
-jest.mock('../services/api', () => ({ apiService: { billing: { checkout: jest.fn(), portal: jest.fn() } } }));
-jest.mock('./plans/CheckoutReturn', () => ({ __esModule: true, default: () => null }));
-jest.mock('./plans/PortalReturn', () => ({ __esModule: true, default: () => null }));
+vi.mock('../services/api', () => ({ apiService: { billing: { checkout: vi.fn(), portal: vi.fn() } } }));
+vi.mock('./plans/CheckoutReturn', () => ({ __esModule: true, default: () => null }));
+vi.mock('./plans/PortalReturn', () => ({ __esModule: true, default: () => null }));
 
 describe('SettingsUnified', () => {
   beforeEach(() => {

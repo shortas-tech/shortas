@@ -4,7 +4,7 @@ import AiAssistants from './AiAssistants';
 
 let mockWorkspaceState: any = {};
 
-jest.mock('../contexts/WorkspaceContext', () => ({
+vi.mock('../contexts/WorkspaceContext', () => ({
   useWorkspace: () => mockWorkspaceState,
 }));
 

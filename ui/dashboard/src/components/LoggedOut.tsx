@@ -17,7 +17,7 @@ const LoggedOut: React.FC<LoggedOutProps> = ({ onLogin }) => {
   };
 
   const handleGoToLanding = () => {
-    const landingUrl = process.env.REACT_APP_LANDING_URL || 'https://shortas.com';
+    const landingUrl = import.meta.env.REACT_APP_LANDING_URL || 'https://shortas.com';
     window.location.href = landingUrl;
   };
 

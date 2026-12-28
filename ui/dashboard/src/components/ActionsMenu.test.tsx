@@ -3,7 +3,7 @@ import ActionsMenu from './ActionsMenu';
 
 describe('ActionsMenu', () => {
   const open = () => {
-    render(<ActionsMenu name="promo" groups={[{ actions: [{ key: 'a', label: 'Edit', onSelect: jest.fn() }, { key: 'b', label: 'Delete', danger: true, onSelect: jest.fn() }] }]} />);
+    render(<ActionsMenu name="promo" groups={[{ actions: [{ key: 'a', label: 'Edit', onSelect: vi.fn() }, { key: 'b', label: 'Delete', danger: true, onSelect: vi.fn() }] }]} />);
     const button = screen.getByRole('button', { name: 'Actions for promo' });
     fireEvent.click(button);
     return button;

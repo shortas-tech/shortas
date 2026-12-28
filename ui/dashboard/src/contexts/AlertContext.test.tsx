@@ -22,7 +22,7 @@ function Harness({ onConfirmResult }: { onConfirmResult?: (result: boolean) => v
 
 describe('AlertContext', () => {
   it('throws when useAlert is used outside an AlertProvider', () => {
-    const spy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     expect(() => renderHook(() => useAlert())).toThrow(/must be used within AlertProvider/);
     spy.mockRestore();
   });
@@ -61,7 +61,7 @@ describe('AlertContext', () => {
   });
 
   it('showConfirm resolves true when Confirm is clicked, using custom labels and danger styling', async () => {
-    const onConfirmResult = jest.fn();
+    const onConfirmResult = vi.fn();
     render(
       <AlertProvider>
         <Harness onConfirmResult={onConfirmResult} />
@@ -80,7 +80,7 @@ describe('AlertContext', () => {
   });
 
   it('showConfirm resolves false when Cancel is clicked', async () => {
-    const onConfirmResult = jest.fn();
+    const onConfirmResult = vi.fn();
     render(
       <AlertProvider>
         <Harness onConfirmResult={onConfirmResult} />
@@ -94,7 +94,7 @@ describe('AlertContext', () => {
   });
 
   it('Escape key closes the dialog and resolves confirm false', async () => {
-    const onConfirmResult = jest.fn();
+    const onConfirmResult = vi.fn();
     render(
       <AlertProvider>
         <Harness onConfirmResult={onConfirmResult} />
@@ -109,7 +109,7 @@ describe('AlertContext', () => {
   });
 
   it('Enter key confirms the dialog', async () => {
-    const onConfirmResult = jest.fn();
+    const onConfirmResult = vi.fn();
     render(
       <AlertProvider>
         <Harness onConfirmResult={onConfirmResult} />
@@ -123,7 +123,7 @@ describe('AlertContext', () => {
   });
 
   it('showToast renders a toast that auto-dismisses after 4 seconds', () => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     render(
       <AlertProvider>
         <Harness />
@@ -134,11 +134,11 @@ describe('AlertContext', () => {
     expect(screen.getByText('Saved successfully')).toBeInTheDocument();
 
     act(() => {
-      jest.advanceTimersByTime(4000);
+      vi.advanceTimersByTime(4000);
     });
     expect(screen.queryByText('Saved successfully')).not.toBeInTheDocument();
 
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   it('toast close button dismisses it immediately', () => {

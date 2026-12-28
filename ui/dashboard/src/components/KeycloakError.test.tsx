@@ -6,8 +6,8 @@ describe('KeycloakError', () => {
     render(
       <KeycloakError
         error="Keycloak server is not reachable at http://localhost:8080"
-        onRetry={jest.fn()}
-        onEnableMockData={jest.fn()}
+        onRetry={vi.fn()}
+        onEnableMockData={vi.fn()}
       />
     );
     expect(screen.getByText('Keycloak Server Not Running')).toBeInTheDocument();
@@ -18,8 +18,8 @@ describe('KeycloakError', () => {
     render(
       <KeycloakError
         error="Keycloak realm 'shortas-dev' not found"
-        onRetry={jest.fn()}
-        onEnableMockData={jest.fn()}
+        onRetry={vi.fn()}
+        onEnableMockData={vi.fn()}
       />
     );
     expect(screen.getByText('Keycloak Realm Not Found')).toBeInTheDocument();
@@ -30,8 +30,8 @@ describe('KeycloakError', () => {
     render(
       <KeycloakError
         error="Keycloak client 'shortas-dashboard' is not properly configured"
-        onRetry={jest.fn()}
-        onEnableMockData={jest.fn()}
+        onRetry={vi.fn()}
+        onEnableMockData={vi.fn()}
       />
     );
     expect(screen.getByText('Keycloak Client Not Configured')).toBeInTheDocument();
@@ -39,19 +39,19 @@ describe('KeycloakError', () => {
   });
 
   it('falls back to a general authentication error for unrecognized messages', () => {
-    render(<KeycloakError error="Something unexpected happened" onRetry={jest.fn()} onEnableMockData={jest.fn()} />);
+    render(<KeycloakError error="Something unexpected happened" onRetry={vi.fn()} onEnableMockData={vi.fn()} />);
     expect(screen.getByText('Authentication Error')).toBeInTheDocument();
     expect(screen.getByText(/Check Keycloak server status/)).toBeInTheDocument();
   });
 
   it('always shows the original error message verbatim', () => {
-    render(<KeycloakError error="Something unexpected happened" onRetry={jest.fn()} onEnableMockData={jest.fn()} />);
+    render(<KeycloakError error="Something unexpected happened" onRetry={vi.fn()} onEnableMockData={vi.fn()} />);
     expect(screen.getByText('Something unexpected happened')).toBeInTheDocument();
   });
 
   it('wires up Retry Connection and Use Mock Data Instead buttons', () => {
-    const onRetry = jest.fn();
-    const onEnableMockData = jest.fn();
+    const onRetry = vi.fn();
+    const onEnableMockData = vi.fn();
     render(<KeycloakError error="Something unexpected happened" onRetry={onRetry} onEnableMockData={onEnableMockData} />);
 
     fireEvent.click(screen.getByRole('button', { name: /retry connection/i }));

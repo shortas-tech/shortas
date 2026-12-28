@@ -2,9 +2,9 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import Layout from './Layout';
 
-jest.mock('../config/auth', () => ({
+vi.mock('../config/auth', () => ({
   currentUser: () => ({ id: 'admin-1', name: 'Alice', email: 'alice@shortas.com' }),
-  signOut: jest.fn(),
+  signOut: vi.fn(),
 }));
 
 let resize: (phone: boolean) => void;

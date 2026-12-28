@@ -1,49 +1,50 @@
+import type { Mock, Mocked } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import App from './App';
 import { apiService, ACCOUNT_SUSPENDED_EVENT } from './services/api';
 import { initAuth, updateToken } from './config/auth';
 
-jest.mock('./config/auth', () => ({
+vi.mock('./config/auth', () => ({
   __esModule: true,
-  login: jest.fn(),
-  initAuth: jest.fn(() => Promise.resolve(true)),
-  getToken: jest.fn(),
-  getRefreshToken: jest.fn(),
+  login: vi.fn(),
+  initAuth: vi.fn(() => Promise.resolve(true)),
+  getToken: vi.fn(),
+  getRefreshToken: vi.fn(),
   getUserInfo: () => ({ name: 'Blocked User', email: 'blocked@example.com' }),
   hasRole: () => false,
-  logout: jest.fn(),
-  updateToken: jest.fn(),
-  isAuthenticated: jest.fn(() => true),
-  isInitialized: jest.fn(() => true),
+  logout: vi.fn(),
+  updateToken: vi.fn(),
+  isAuthenticated: vi.fn(() => true),
+  isInitialized: vi.fn(() => true),
 }));
-jest.mock('./config/development', () => ({ ...jest.requireActual('./config/development'), useMockData: false }));
-jest.mock('./services/api', () => {
-  const actual = jest.requireActual('./services/api');
+vi.mock('./config/development', async () => ({ ...(await vi.importActual<typeof import('./config/development')>('./config/development')), useMockData: false }));
+vi.mock('./services/api', async () => {
+  const actual = await vi.importActual<typeof import('./services/api')>('./services/api');
   return {
     ...actual,
     apiService: {
       ...actual.apiService,
-      user: { me: jest.fn(), getInitializationStatus: jest.fn(), initialize: jest.fn() },
-      workspaces: { ...actual.apiService.workspaces, list: jest.fn(() => Promise.resolve([])) },
-      plans: { ...actual.apiService.plans, mine: jest.fn(() => new Promise(() => {})), forWorkspace: jest.fn() },
+      user: { me: vi.fn(), getInitializationStatus: vi.fn(), initialize: vi.fn() },
+      workspaces: { ...actual.apiService.workspaces, list: vi.fn(() => Promise.resolve([])) },
+      plans: { ...actual.apiService.plans, mine: vi.fn(() => new Promise(() => {})), forWorkspace: vi.fn() },
     },
   };
 });
 
-const user = apiService.user as jest.Mocked<typeof apiService.user>;
-const workspaces = apiService.workspaces.list as jest.Mock;
+const user = apiService.user as Mocked<typeof apiService.user>;
+const workspaces = apiService.workspaces.list as Mock;
 
-// react-scripts resets mock implementations before each test.
+// mockReset clears mock implementations before each test.
 beforeEach(() => {
-  (initAuth as jest.Mock).mockResolvedValue(true);
-  (updateToken as jest.Mock).mockResolvedValue(true);
+  (initAuth as Mock).mockResolvedValue(true);
+  (updateToken as Mock).mockResolvedValue(true);
   workspaces.mockResolvedValue([]);
-  (apiService.plans.mine as jest.Mock).mockReturnValue(new Promise(() => {}));
-  window.matchMedia = jest.fn().mockImplementation((query: string) => ({
+  (apiService.plans.mine as Mock).mockReturnValue(new Promise(() => {}));
+  window.matchMedia = vi.fn().mockImplementation((query: string) => ({
     matches: false,
     media: query,
-    addEventListener: jest.fn(),
-    removeEventListener: jest.fn(),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
   })) as any;
   window.history.replaceState(null, '', '/dashboard');
 });

@@ -1,45 +1,42 @@
 export {}; // mark this file as a module for --isolatedModules
 
 describe('development config flags', () => {
-  const originalEnv = { ...process.env };
-
   afterEach(() => {
-    process.env = { ...originalEnv };
-    jest.resetModules();
+    vi.unstubAllEnvs();
+    vi.resetModules();
   });
 
-  it('isDevelopment is true when NODE_ENV is development', () => {
-    jest.resetModules();
-    // NODE_ENV is typed readonly in @types/node; cast to assign it in tests.
-    (process.env as any).NODE_ENV = 'development';
-    const { isDevelopment } = require('./development');
+  it('isDevelopment is true when the mode is development', async () => {
+    vi.resetModules();
+    vi.stubEnv('MODE', 'development');
+    const { isDevelopment } = await import('./development');
     expect(isDevelopment).toBe(true);
   });
 
-  it('isDevelopment is false when NODE_ENV is production', () => {
-    jest.resetModules();
-    (process.env as any).NODE_ENV = 'production';
-    const { isDevelopment } = require('./development');
+  it('isDevelopment is false when the mode is production', async () => {
+    vi.resetModules();
+    vi.stubEnv('MODE', 'production');
+    const { isDevelopment } = await import('./development');
     expect(isDevelopment).toBe(false);
   });
 
-  it('useMockData is true only when REACT_APP_USE_MOCK_DATA is the string "true"', () => {
-    jest.resetModules();
-    process.env.REACT_APP_USE_MOCK_DATA = 'true';
-    expect(require('./development').useMockData).toBe(true);
+  it('useMockData is true only when REACT_APP_USE_MOCK_DATA is the string "true"', async () => {
+    vi.resetModules();
+    vi.stubEnv('REACT_APP_USE_MOCK_DATA', 'true');
+    expect((await import('./development')).useMockData).toBe(true);
 
-    jest.resetModules();
-    process.env.REACT_APP_USE_MOCK_DATA = 'false';
-    expect(require('./development').useMockData).toBe(false);
+    vi.resetModules();
+    vi.stubEnv('REACT_APP_USE_MOCK_DATA', 'false');
+    expect((await import('./development')).useMockData).toBe(false);
 
-    jest.resetModules();
-    delete process.env.REACT_APP_USE_MOCK_DATA;
-    expect(require('./development').useMockData).toBe(false);
+    vi.resetModules();
+    vi.stubEnv('REACT_APP_USE_MOCK_DATA', undefined);
+    expect((await import('./development')).useMockData).toBe(false);
   });
 });
 
-describe('mock fixtures', () => {
-  const { mockAnalytics, mockRoutes, mockUserSettings } = require('./development');
+describe('mock fixtures', async () => {
+  const { mockAnalytics, mockRoutes, mockUserSettings } = await import('./development');
 
   it('mockAnalytics totals are internally consistent with its breakdowns', () => {
     const sumByCountry = mockAnalytics.clicks_by_country.reduce((sum: number, c: any) => sum + c.clicks, 0);

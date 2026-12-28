@@ -1,17 +1,18 @@
+import type { Mock } from 'vitest';
 import { render, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import UpgradeIntent from './UpgradeIntent';
 import { apiService } from '../../services/api';
 import { captureUpgradeIntent, peekUpgradeIntent } from '../../utils/upgradeIntent';
 
-jest.mock('../../services/api', () => ({ apiService: { billing: { checkout: jest.fn() } } }));
+vi.mock('../../services/api', () => ({ apiService: { billing: { checkout: vi.fn() } } }));
 let mockPlan: any = null;
-jest.mock('../../contexts/WorkspaceContext', () => ({ useWorkspace: () => ({ plan: mockPlan }) }));
-const mockShowToast = jest.fn();
-jest.mock('../../contexts/AlertContext', () => ({ useAlert: () => ({ showToast: mockShowToast }) }));
+vi.mock('../../contexts/WorkspaceContext', () => ({ useWorkspace: () => ({ plan: mockPlan }) }));
+const mockShowToast = vi.fn();
+vi.mock('../../contexts/AlertContext', () => ({ useAlert: () => ({ showToast: mockShowToast }) }));
 
-const checkout = apiService.billing.checkout as jest.Mock;
-const assign = jest.fn();
+const checkout = apiService.billing.checkout as Mock;
+const assign = vi.fn();
 const originalLocation = window.location;
 beforeAll(() => {
   Object.defineProperty(window, 'location', { configurable: true, value: { ...originalLocation, assign } });
@@ -43,7 +44,7 @@ const planWith = (billing: any, key = 'free') => ({ plan: { key }, billing });
 const enabled = (subscription: any = null) => ({ enabled: true, purchasable: ['pro', 'agency'], subscription });
 
 beforeEach(() => {
-  jest.clearAllMocks();
+  vi.clearAllMocks();
   sessionStorage.clear();
   captureUpgradeIntent('?upgrade=pro');
 });

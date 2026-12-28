@@ -1,10 +1,11 @@
+import type { Mock } from 'vitest';
 import MockAdapter from 'axios-mock-adapter';
 
-jest.mock('../config/auth', () => ({
-  getToken: jest.fn(),
-  updateToken: jest.fn(),
-  isAuthenticated: jest.fn(),
-  isInitialized: jest.fn(),
+vi.mock('../config/auth', () => ({
+  getToken: vi.fn(),
+  updateToken: vi.fn(),
+  isAuthenticated: vi.fn(),
+  isInitialized: vi.fn(),
 }));
 
 describe('api instance interceptors', () => {
@@ -14,19 +15,17 @@ describe('api instance interceptors', () => {
   let mock: MockAdapter;
   let publicMock: MockAdapter;
 
-  beforeEach(() => {
-    jest.resetModules();
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    auth = require('../config/auth');
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const api = require('./api');
+  beforeEach(async () => {
+    vi.resetModules();
+    auth = await import('../config/auth');
+    const api = await import('./api');
     routerApi = api.routerApi;
     publicApi = api.publicApi;
 
-    (auth.isInitialized as jest.Mock).mockReturnValue(true);
-    (auth.isAuthenticated as jest.Mock).mockReturnValue(true);
-    (auth.getToken as jest.Mock).mockReturnValue('access-token');
-    (auth.updateToken as jest.Mock).mockResolvedValue(true);
+    (auth.isInitialized as Mock).mockReturnValue(true);
+    (auth.isAuthenticated as Mock).mockReturnValue(true);
+    (auth.getToken as Mock).mockReturnValue('access-token');
+    (auth.updateToken as Mock).mockResolvedValue(true);
 
     mock = new MockAdapter(routerApi);
     publicMock = new MockAdapter(publicApi);
@@ -40,7 +39,7 @@ describe('api instance interceptors', () => {
   it('turns a 402 upgrade-required error into a hint naming the entitlement, and announces it', async () => {
     const denial = { key: 'custom_domains', value: 1, usage: 1 };
     mock.onPost('/domains').reply(402, { code: 'UPGRADE_REQUIRED', message: 'raw', entitlement: denial });
-    const heard = jest.fn();
+    const heard = vi.fn();
     const listener = (e: Event) => heard((e as CustomEvent).detail);
     window.addEventListener('shortas:upgrade-required', listener);
 
@@ -56,7 +55,7 @@ describe('api instance interceptors', () => {
 
   it('leaves other errors as they are', async () => {
     mock.onGet('/x').reply(403, { code: 'FORBIDDEN', message: 'nope' });
-    const heard = jest.fn();
+    const heard = vi.fn();
     window.addEventListener('shortas:upgrade-required', heard);
     const err: any = await routerApi.get('/x').catch((e) => e);
     window.removeEventListener('shortas:upgrade-required', heard);
@@ -74,7 +73,7 @@ describe('api instance interceptors', () => {
   });
 
   it('refreshes the token before attaching it, falling back to the current token if refresh fails', async () => {
-    (auth.updateToken as jest.Mock).mockRejectedValue(new Error('refresh failed'));
+    (auth.updateToken as Mock).mockRejectedValue(new Error('refresh failed'));
     mock.onGet('/ping').reply((config) => {
       expect(config.headers?.Authorization).toBe('Bearer access-token');
       return [200, {}];
@@ -85,21 +84,21 @@ describe('api instance interceptors', () => {
   });
 
   it('rejects the request when auth is not initialized', async () => {
-    (auth.isInitialized as jest.Mock).mockReturnValue(false);
+    (auth.isInitialized as Mock).mockReturnValue(false);
     mock.onGet('/ping').reply(200, {});
 
     await expect(routerApi.get('/ping')).rejects.toThrow(/not initialized/);
   });
 
   it('rejects the request when the user is not authenticated', async () => {
-    (auth.isAuthenticated as jest.Mock).mockReturnValue(false);
+    (auth.isAuthenticated as Mock).mockReturnValue(false);
     mock.onGet('/ping').reply(200, {});
 
     await expect(routerApi.get('/ping')).rejects.toThrow(/not authenticated/);
   });
 
   it('rejects the request when no token is available', async () => {
-    (auth.getToken as jest.Mock).mockReturnValue(undefined);
+    (auth.getToken as Mock).mockReturnValue(undefined);
     mock.onGet('/ping').reply(200, {});
 
     await expect(routerApi.get('/ping')).rejects.toThrow(/No authentication token/);
@@ -109,14 +108,14 @@ describe('api instance interceptors', () => {
     const original = window.location;
     // @ts-expect-error - jsdom location isn't directly reassignable
     delete window.location;
-    window.location = { ...original, href: '' } as Location;
+    window.location = { ...original, href: '' } as unknown as string & Location;
 
     mock.onGet('/secure').reply(401, { message: 'unauthorized' });
 
     await expect(routerApi.get('/secure')).rejects.toBeDefined();
     expect(window.location.href).toBe('/logged-out');
 
-    window.location = original;
+    window.location = original as unknown as string & Location;
   });
 
   it('publicApi attaches a token when available but never rejects without one', async () => {
@@ -126,7 +125,7 @@ describe('api instance interceptors', () => {
     });
     await publicApi.get('/public-thing');
 
-    (auth.isAuthenticated as jest.Mock).mockReturnValue(false);
+    (auth.isAuthenticated as Mock).mockReturnValue(false);
     publicMock.onGet('/public-thing-2').reply((config) => {
       expect(config.headers?.Authorization).toBeUndefined();
       return [200, {}];
@@ -140,25 +139,23 @@ describe('apiService (real network path)', () => {
   let api: typeof import('./api');
   let mock: MockAdapter;
 
-  beforeEach(() => {
-    jest.resetModules();
-    process.env.REACT_APP_USE_MOCK_DATA = 'false';
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    auth = require('../config/auth');
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    api = require('./api');
+  beforeEach(async () => {
+    vi.resetModules();
+    vi.stubEnv('REACT_APP_USE_MOCK_DATA', 'false');
+    auth = await import('../config/auth');
+    api = await import('./api');
 
-    (auth.isInitialized as jest.Mock).mockReturnValue(true);
-    (auth.isAuthenticated as jest.Mock).mockReturnValue(true);
-    (auth.getToken as jest.Mock).mockReturnValue('access-token');
-    (auth.updateToken as jest.Mock).mockResolvedValue(true);
+    (auth.isInitialized as Mock).mockReturnValue(true);
+    (auth.isAuthenticated as Mock).mockReturnValue(true);
+    (auth.getToken as Mock).mockReturnValue('access-token');
+    (auth.updateToken as Mock).mockResolvedValue(true);
 
     mock = new MockAdapter(api.routerApi);
   });
 
   afterEach(() => {
     mock.restore();
-    delete process.env.REACT_APP_USE_MOCK_DATA;
+    vi.unstubAllEnvs();
   });
 
   it('routes.list forwards params and returns the server pagination envelope', async () => {
@@ -263,15 +260,14 @@ describe('apiService (real network path)', () => {
 describe('apiService (mock-data path)', () => {
   let api: typeof import('./api');
 
-  beforeEach(() => {
-    jest.resetModules();
-    process.env.REACT_APP_USE_MOCK_DATA = 'true';
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    api = require('./api');
+  beforeEach(async () => {
+    vi.resetModules();
+    vi.stubEnv('REACT_APP_USE_MOCK_DATA', 'true');
+    api = await import('./api');
   });
 
   afterEach(() => {
-    delete process.env.REACT_APP_USE_MOCK_DATA;
+    vi.unstubAllEnvs();
   });
 
   it('routes.list paginates the in-memory mock routes instead of calling the network', async () => {

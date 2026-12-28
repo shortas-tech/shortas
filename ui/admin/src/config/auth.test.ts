@@ -1,15 +1,15 @@
 export {}; // a module, for --isolatedModules
 
 const mockManager = {
-  getUser: jest.fn(),
-  signinRedirect: jest.fn(),
-  signinRedirectCallback: jest.fn(),
-  signinSilent: jest.fn(),
-  signoutRedirect: jest.fn(),
-  removeUser: jest.fn(),
+  getUser: vi.fn(),
+  signinRedirect: vi.fn(),
+  signinRedirectCallback: vi.fn(),
+  signinSilent: vi.fn(),
+  signoutRedirect: vi.fn(),
+  removeUser: vi.fn(),
 };
-// A plain constructor: CRA resets jest.fn implementations between tests.
-jest.mock('oidc-client-ts', () => ({
+// A plain constructor: mockReset clears vi.fn implementations between tests.
+vi.mock('oidc-client-ts', () => ({
   UserManager: function UserManager() {
     return mockManager;
   },
@@ -35,14 +35,13 @@ const cognito = {
   REACT_APP_AUTH_COGNITO_DOMAIN: 'https://login.example',
 };
 
-function freshAuth(): typeof import('./auth') {
-  jest.resetModules();
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  return require('./auth');
+async function freshAuth(): Promise<typeof import('./auth')> {
+  vi.resetModules();
+  return import('./auth');
 }
 
 beforeEach(() => {
-  jest.useFakeTimers();
+  vi.useFakeTimers();
   window.history.replaceState({}, '', '/users');
   env({});
   mockManager.signinRedirect.mockResolvedValue(undefined);
@@ -51,13 +50,13 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  jest.useRealTimers();
+  vi.useRealTimers();
 });
 
 describe('settings', () => {
-  it('keeps working from the old Keycloak variables alone, with the panel’s own client', () => {
+  it('keeps working from the old Keycloak variables alone, with the panel’s own client', async () => {
     env({ REACT_APP_KEYCLOAK_URL: 'https://auth.shortas.work', REACT_APP_KEYCLOAK_REALM: 'shortas', REACT_APP_AUTH_PROVIDER: '' });
-    expect(freshAuth().authSettings()).toEqual({
+    expect((await freshAuth()).authSettings()).toEqual({
       provider: 'keycloak',
       authority: 'https://auth.shortas.work/realms/shortas',
       clientId: 'shortas-admin',
@@ -65,9 +64,9 @@ describe('settings', () => {
     });
   });
 
-  it('reads the Cognito pool and the panel’s app client', () => {
+  it('reads the Cognito pool and the panel’s app client', async () => {
     env(cognito);
-    expect(freshAuth().authSettings()).toEqual({
+    expect((await freshAuth()).authSettings()).toEqual({
       provider: 'cognito',
       authority: 'https://cognito-idp.eu-west-1.amazonaws.com/eu-west-1_abc',
       clientId: 'admin123',
@@ -75,8 +74,8 @@ describe('settings', () => {
     });
   });
 
-  it('builds the Cognito logout URL back to the panel', () => {
-    const { authSettings, cognitoLogoutUrl } = freshAuth();
+  it('builds the Cognito logout URL back to the panel', async () => {
+    const { authSettings, cognitoLogoutUrl } = await freshAuth();
     env(cognito);
     expect(cognitoLogoutUrl(authSettings(), 'https://admin.shortas.com')).toBe(
       'https://login.example/logout?client_id=admin123&logout_uri=https%3A%2F%2Fadmin.shortas.com%2F'
@@ -87,7 +86,7 @@ describe('settings', () => {
 describe('who is an administrator', () => {
   it('is the realm role admin on Keycloak, and only that', async () => {
     mockManager.getUser.mockResolvedValue(session({ realm_access: { roles: ['admin'] } }));
-    const auth = freshAuth();
+    const auth = await freshAuth();
     await auth.signIn();
     expect(auth.isAdmin()).toBe(true);
     expect(auth.rolesOf('keycloak', jwt({ 'cognito:groups': ['admin'] }))).toEqual([]);
@@ -96,7 +95,7 @@ describe('who is an administrator', () => {
   it('is the group admin on Cognito, and only that', async () => {
     env(cognito);
     mockManager.getUser.mockResolvedValue(session({ 'cognito:groups': ['admin'] }));
-    const auth = freshAuth();
+    const auth = await freshAuth();
     await auth.signIn();
     expect(auth.isAdmin()).toBe(true);
     expect(auth.rolesOf('cognito', jwt({ realm_access: { roles: ['admin'] } }))).toEqual([]);
@@ -105,7 +104,7 @@ describe('who is an administrator', () => {
 
   it('names the signed-in user from the ID token', async () => {
     mockManager.getUser.mockResolvedValue(session({}));
-    const auth = freshAuth();
+    const auth = await freshAuth();
     await auth.signIn();
     expect(auth.currentUser()).toEqual({ id: 'a1', email: 'root@example.com', name: 'Root' });
   });
@@ -114,7 +113,7 @@ describe('who is an administrator', () => {
 describe('signing in and out', () => {
   it('sends a visitor who is not signed in to sign in, coming back to the same page', async () => {
     mockManager.getUser.mockResolvedValue(null);
-    const auth = freshAuth();
+    const auth = await freshAuth();
     void auth.signIn(); // never settles: the browser leaves for the sign-in page
     for (let i = 0; i < 10; i++) await Promise.resolve();
     expect(mockManager.signinRedirect).toHaveBeenCalledWith({ state: '/users' });
@@ -123,7 +122,7 @@ describe('signing in and out', () => {
   it('finishes the sign-in that came back and opens the page the administrator wanted', async () => {
     window.history.replaceState({}, '', '/callback?code=c&state=s');
     mockManager.signinRedirectCallback.mockResolvedValue(session({ realm_access: { roles: ['admin'] } }, { state: '/routes?status=admin' }));
-    const auth = freshAuth();
+    const auth = await freshAuth();
     await auth.signIn();
     expect(window.location.pathname + window.location.search).toBe('/routes?status=admin');
     await expect(auth.token()).resolves.toBe(jwt({ realm_access: { roles: ['admin'] } }));
@@ -131,7 +130,7 @@ describe('signing in and out', () => {
 
   it('signs out of Keycloak through its end-session endpoint', async () => {
     mockManager.getUser.mockResolvedValue(session({}));
-    const auth = freshAuth();
+    const auth = await freshAuth();
     await auth.signIn();
     await auth.signOut();
     expect(mockManager.signoutRedirect).toHaveBeenCalledWith({ id_token_hint: 'id-token' });
@@ -141,13 +140,13 @@ describe('signing in and out', () => {
   it('signs out of Cognito through its logout endpoint', async () => {
     env(cognito);
     mockManager.getUser.mockResolvedValue(session({}));
-    const assign = jest.fn();
+    const assign = vi.fn();
     const original = window.location;
     // @ts-expect-error - jsdom location isn't directly reassignable
     delete window.location;
-    window.location = { ...original, assign } as unknown as Location;
+    window.location = { ...original, assign } as unknown as string & Location;
     try {
-      const auth = freshAuth();
+      const auth = await freshAuth();
       await auth.signIn();
       await auth.signOut();
       expect(mockManager.signoutRedirect).not.toHaveBeenCalled();
@@ -155,7 +154,7 @@ describe('signing in and out', () => {
         `https://login.example/logout?client_id=admin123&logout_uri=${encodeURIComponent(`${original.origin}/`)}`
       );
     } finally {
-      window.location = original;
+      window.location = original as unknown as string & Location;
     }
   });
 });

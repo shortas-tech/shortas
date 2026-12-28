@@ -1,33 +1,34 @@
+import type { Mock } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import Layout from './LayoutUnified';
 import { logout, getUserInfo } from '../config/auth';
 
-jest.mock('../config/auth', () => ({
-  logout: jest.fn(),
-  getUserInfo: jest.fn(),
+vi.mock('../config/auth', () => ({
+  logout: vi.fn(),
+  getUserInfo: vi.fn(),
 }));
 
-const mockToggleTheme = jest.fn();
+const mockToggleTheme = vi.fn();
 let mockTheme = 'light';
 
-jest.mock('../contexts/ThemeContext', () => ({
+vi.mock('../contexts/ThemeContext', () => ({
   useTheme: () => ({ theme: mockTheme, toggleTheme: mockToggleTheme }),
 }));
 
-const mockSetCurrentWorkspaceId = jest.fn();
+const mockSetCurrentWorkspaceId = vi.fn();
 let mockWorkspaceState: any = {
   workspaces: [],
   currentWorkspaceId: null,
   setCurrentWorkspaceId: mockSetCurrentWorkspaceId,
-  refreshWorkspaces: jest.fn(),
+  refreshWorkspaces: vi.fn(),
 };
 
-jest.mock('../contexts/WorkspaceContext', () => ({
+vi.mock('../contexts/WorkspaceContext', () => ({
   useWorkspace: () => mockWorkspaceState,
 }));
 
-jest.mock('./NotificationBell', () => ({
+vi.mock('./NotificationBell', () => ({
   __esModule: true,
   default: () => <div data-testid="notification-bell" />,
 }));
@@ -50,15 +51,15 @@ function renderLayout(initialPath = '/dashboard') {
 
 describe('LayoutUnified', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     mockTheme = 'light';
     mockWorkspaceState = {
       workspaces: [],
       currentWorkspaceId: null,
       setCurrentWorkspaceId: mockSetCurrentWorkspaceId,
-      refreshWorkspaces: jest.fn(),
+      refreshWorkspaces: vi.fn(),
     };
-    (getUserInfo as jest.Mock).mockReturnValue({ username: 'jane', email: 'jane@example.com' });
+    (getUserInfo as Mock).mockReturnValue({ username: 'jane', email: 'jane@example.com' });
   });
 
   it('shows the "shortas." wordmark in a logo link named "Shortas"', () => {
@@ -130,13 +131,13 @@ describe('LayoutUnified', () => {
   });
 
   it('falls back to username when no email is available', () => {
-    (getUserInfo as jest.Mock).mockReturnValue({ username: 'jane' });
+    (getUserInfo as Mock).mockReturnValue({ username: 'jane' });
     renderLayout();
     expect(screen.getByText('jane')).toBeInTheDocument();
   });
 
   it("falls back to 'User' when neither email nor username is available", () => {
-    (getUserInfo as jest.Mock).mockReturnValue({});
+    (getUserInfo as Mock).mockReturnValue({});
     renderLayout();
     expect(screen.getAllByText('User').length).toBeGreaterThan(0);
   });

@@ -3,7 +3,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { AnalyticsPausedPanel, OWNER_UPGRADES, UpgradeHint } from './PlanHints';
 
 let mockState: any = {};
-jest.mock('../../contexts/WorkspaceContext', () => ({ useWorkspace: () => mockState }));
+vi.mock('../../contexts/WorkspaceContext', () => ({ useWorkspace: () => mockState }));
 
 const inWorkspaceAs = (userRole: string) => {
   mockState = { workspaces: [{ id: 'ws1', name: 'w', userRole }], currentWorkspaceId: 'ws1' };

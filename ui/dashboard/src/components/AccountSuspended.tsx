@@ -4,7 +4,7 @@ import { logout } from '../config/auth';
 import PageFrame from './PageFrame';
 
 /** Where a suspended user writes to have the block reviewed. */
-export const SUPPORT_EMAIL = process.env.REACT_APP_SUPPORT_EMAIL || 'support@shortas.com';
+export const SUPPORT_EMAIL = import.meta.env.REACT_APP_SUPPORT_EMAIL || 'support@shortas.com';
 
 /**
  * Shown instead of the dashboard when a system administrator blocked the

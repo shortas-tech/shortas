@@ -1,29 +1,30 @@
+import type { Mock } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import NotificationBell from './NotificationBell';
 import { apiService, NotificationDto } from '../services/api';
 
-jest.mock('../services/api', () => ({
+vi.mock('../services/api', () => ({
   apiService: {
-    notifications: { list: jest.fn(), markRead: jest.fn() },
-    invitations: { accept: jest.fn(), decline: jest.fn() },
+    notifications: { list: vi.fn(), markRead: vi.fn() },
+    invitations: { accept: vi.fn(), decline: vi.fn() },
   },
 }));
 
-const mockShowToast = jest.fn();
-const mockRefreshWorkspaces = jest.fn();
+const mockShowToast = vi.fn();
+const mockRefreshWorkspaces = vi.fn();
 
-jest.mock('../contexts/AlertContext', () => ({
+vi.mock('../contexts/AlertContext', () => ({
   useAlert: () => ({ showToast: mockShowToast }),
 }));
 
-jest.mock('../contexts/WorkspaceContext', () => ({
+vi.mock('../contexts/WorkspaceContext', () => ({
   useWorkspace: () => ({ refreshWorkspaces: mockRefreshWorkspaces }),
 }));
 
-const mockList = apiService.notifications.list as jest.Mock;
-const mockAccept = apiService.invitations.accept as jest.Mock;
-const mockDecline = apiService.invitations.decline as jest.Mock;
-const mockMarkRead = apiService.notifications.markRead as jest.Mock;
+const mockList = apiService.notifications.list as Mock;
+const mockAccept = apiService.invitations.accept as Mock;
+const mockDecline = apiService.invitations.decline as Mock;
+const mockMarkRead = apiService.notifications.markRead as Mock;
 
 function joined(overrides: Partial<NotificationDto> = {}): NotificationDto {
   return {
@@ -50,7 +51,7 @@ function notification(overrides: Partial<NotificationDto> = {}): NotificationDto
 
 describe('NotificationBell', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     mockList.mockResolvedValue([]);
     mockMarkRead.mockResolvedValue(undefined);
   });
@@ -246,16 +247,16 @@ describe('NotificationBell', () => {
   });
 
   it('polls for new notifications on an interval', async () => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     render(<NotificationBell />);
 
     await waitFor(() => expect(mockList).toHaveBeenCalledTimes(1));
 
     await act(async () => {
-      jest.advanceTimersByTime(30000);
+      vi.advanceTimersByTime(30000);
     });
     expect(mockList).toHaveBeenCalledTimes(2);
 
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 });

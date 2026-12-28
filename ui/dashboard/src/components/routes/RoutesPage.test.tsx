@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import RoutesPage, { LAYOUT_STORAGE_KEY, parseCompare, parseRoutesPath, routePath } from './RoutesPage';
@@ -6,58 +7,58 @@ import { apiService } from '../../services/api';
 // The conversions covering the shown route; set per test.
 let mockRouteConversions: any[] = [];
 
-jest.mock('../../services/api', () => ({
+vi.mock('../../services/api', () => ({
   apiService: {
     routes: {
-      list: jest.fn(),
-      get: jest.fn(),
-      create: jest.fn(),
-      update: jest.fn(),
-      delete: jest.fn(),
-      search: jest.fn(),
+      list: vi.fn(),
+      get: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+      delete: vi.fn(),
+      search: vi.fn(),
     },
     domains: {
-      list: jest.fn(),
-      listShared: jest.fn(),
+      list: vi.fn(),
+      listShared: vi.fn(),
     },
     plans: {
-      swapRoute: jest.fn(),
+      swapRoute: vi.fn(),
     },
     conversions: {
       routeSummary: () => Promise.resolve(mockRouteConversions),
     },
     clickstream: {
-      getRouteClicks: jest.fn(),
-      getDailyStats: jest.fn(),
-      getGeographicStats: jest.fn(),
-      getDeviceStats: jest.fn(),
-      getBrowserStats: jest.fn(),
-      getTrafficTypeStats: jest.fn(),
-      getSummaryStats: jest.fn(),
-      getActivityStats: jest.fn(),
-      getSourcesStats: jest.fn(),
-      getTopDestinations: jest.fn(),
-      getVariantsStats: jest.fn(),
+      getRouteClicks: vi.fn(),
+      getDailyStats: vi.fn(),
+      getGeographicStats: vi.fn(),
+      getDeviceStats: vi.fn(),
+      getBrowserStats: vi.fn(),
+      getTrafficTypeStats: vi.fn(),
+      getSummaryStats: vi.fn(),
+      getActivityStats: vi.fn(),
+      getSourcesStats: vi.fn(),
+      getTopDestinations: vi.fn(),
+      getVariantsStats: vi.fn(),
     },
   },
 }));
 
-const mockShowConfirm = jest.fn();
-const mockShowToast = jest.fn();
-jest.mock('../../contexts/AlertContext', () => ({
+const mockShowConfirm = vi.fn();
+const mockShowToast = vi.fn();
+vi.mock('../../contexts/AlertContext', () => ({
   useAlert: () => ({ showToast: mockShowToast, showConfirm: mockShowConfirm }),
 }));
 
 let mockWorkspaceState: any = { workspaces: [], currentWorkspaceId: 'ws1' };
-jest.mock('../../contexts/WorkspaceContext', () => ({
+vi.mock('../../contexts/WorkspaceContext', () => ({
   useWorkspace: () => mockWorkspaceState,
 }));
 
-jest.mock('../../config/runtimeEnv', () => ({
+vi.mock('../../config/runtimeEnv', () => ({
   getRouteImagesBaseUrl: () => 'http://images.test',
 }));
 
-jest.mock('../RouteForm', () => ({
+vi.mock('../RouteForm', () => ({
   __esModule: true,
   default: ({ route, onSave, onCancel }: any) => (
     <div data-testid="route-form" data-route-id={route?.id ?? ''}>
@@ -67,26 +68,26 @@ jest.mock('../RouteForm', () => ({
   ),
 }));
 
-jest.mock('../QRCodeDesigner', () => ({
+vi.mock('../QRCodeDesigner', () => ({
   __esModule: true,
   default: ({ url }: { url: string }) => <div data-testid="qr-designer">{url}</div>,
 }));
 
-jest.mock('../WorldMap', () => ({
+vi.mock('../WorldMap', () => ({
   __esModule: true,
   default: () => <div data-testid="world-map" />,
 }));
 
-jest.mock('recharts', () => {
-  const actual = jest.requireActual('recharts');
+vi.mock('recharts', async () => {
+  const actual = await vi.importActual<typeof import('recharts')>('recharts');
   return { ...actual, ResponsiveContainer: () => null };
 });
 
 const mockedApi = apiService as unknown as {
-  routes: Record<string, jest.Mock>;
-  domains: Record<string, jest.Mock>;
-  clickstream: Record<string, jest.Mock>;
-  plans: Record<string, jest.Mock>;
+  routes: Record<string, Mock>;
+  domains: Record<string, Mock>;
+  clickstream: Record<string, Mock>;
+  plans: Record<string, Mock>;
 };
 
 const makeRoute = (id: string, link: string): any => ({
@@ -132,7 +133,7 @@ const pageRoot = (container: HTMLElement) =>
   container.querySelector('.routes-page') as HTMLElement;
 
 beforeEach(() => {
-  jest.clearAllMocks();
+  vi.clearAllMocks();
   localStorage.clear();
   mockWorkspaceState = { workspaces: [], currentWorkspaceId: 'ws1' };
   mockRouteConversions = [];
@@ -529,7 +530,7 @@ describe('RoutesPage row actions', () => {
   });
 
   it('copies the short URL', async () => {
-    const writeText = jest.fn().mockResolvedValue(undefined);
+    const writeText = vi.fn().mockResolvedValue(undefined);
     Object.assign(navigator, { clipboard: { writeText } });
     renderAt('/routes');
     fireEvent.click(within(await openMenu('first')).getByRole('menuitem', { name: 'Copy URL' }));
@@ -655,7 +656,7 @@ describe('RoutesPage selection and comparison', () => {
     expect(currentSearch()).toBe('?compare=r2,r1,r3');
     expect(await screen.findByRole('heading', { name: 'second' })).toBeInTheDocument();
     expect(railLinks()).toEqual(['second', 'first', 'third']);
-    expect(within(rail()).getByRole('link', { name: /^second\b/ })).toHaveAttribute('aria-current', 'page');
+    expect(within(rail()).getByRole('link', { name: /^second/ })).toHaveAttribute('aria-current', 'page');
   });
 
   it('shows no rail beside a single route, a form or the QR designer', async () => {
@@ -681,7 +682,7 @@ describe('RoutesPage selection and comparison', () => {
   it('shows each compared route with status and short URL but no destination', async () => {
     renderAt(compareUrl);
     await screen.findByRole('heading', { name: 'first' });
-    const card = within(rail()).getByRole('link', { name: /^second\b/ });
+    const card = within(rail()).getByRole('link', { name: /^second/ });
     expect(within(card).getByText('Active')).toBeInTheDocument();
     expect(within(card).getByText('sho.rt/second')).toBeInTheDocument();
     expect(within(card).queryByText(/example\.com/)).toBeNull();
@@ -691,12 +692,12 @@ describe('RoutesPage selection and comparison', () => {
     const { container } = renderAt(compareUrl);
     await screen.findByRole('heading', { name: 'first' });
     expect(pageRoot(container)).toHaveClass('with-rail');
-    fireEvent.click(within(rail()).getByRole('link', { name: /^second\b/ }));
+    fireEvent.click(within(rail()).getByRole('link', { name: /^second/ }));
     expect(currentPath()).toBe('/routes/r2');
     expect(currentSearch()).toBe('?compare=r1,r2');
     expect(await screen.findByRole('heading', { name: 'second' })).toBeInTheDocument();
     expect(railLinks()).toEqual(['first', 'second']);
-    expect(within(rail()).getByRole('link', { name: /^second\b/ })).toHaveAttribute('aria-current', 'page');
+    expect(within(rail()).getByRole('link', { name: /^second/ })).toHaveAttribute('aria-current', 'page');
   });
 
   it('offers no search or Load more in the comparison rail', async () => {
@@ -759,7 +760,7 @@ describe('RoutesPage selection and comparison', () => {
 
   it.each(['/routes/r1/edit', '/routes/r1/qr'])('is dimmed and inert on %s in a comparison', async (path) => {
     renderAt(`${path}?compare=r1,r2`);
-    const link = await within(await screen.findByTestId('routes-rail')).findByRole('link', { name: /^second\b/ });
+    const link = await within(await screen.findByTestId('routes-rail')).findByRole('link', { name: /^second/ });
     expect(rail()).toHaveClass('inert');
     fireEvent.click(link);
     expect(currentPath()).toBe(path);
@@ -812,7 +813,7 @@ describe('RoutesPage selection and comparison', () => {
     await act(async () => pending.r1(day(11)));
     await waitFor(() => expect(totalClicks()).toBe('11'));
 
-    fireEvent.click(within(rail()).getByRole('link', { name: /^second\b/ }));
+    fireEvent.click(within(rail()).getByRole('link', { name: /^second/ }));
     expect(await screen.findByRole('heading', { name: 'second' })).toBeInTheDocument();
     // No spinner in place of the figures: the page keeps its height.
     expect(screen.queryByText('Loading analytics...')).toBeNull();
@@ -845,7 +846,7 @@ describe('RoutesPage selection and comparison', () => {
       ['first', ['1Germany880%', '2France220%']],
       ['second', ['1United States550%', '2Spain110%']],
     ] as const) {
-      fireEvent.click(within(rail()).getByRole('link', { name: new RegExp(`^${link}\\b`) }));
+      fireEvent.click(within(rail()).getByRole('link', { name: new RegExp(`^${link}`) }));
       await waitFor(() => expect(countries()).toEqual(expected));
     }
   });
@@ -854,7 +855,7 @@ describe('RoutesPage selection and comparison', () => {
     renderAt(compareUrl);
     fireEvent.click(await screen.findByRole('button', { name: /^Visitors/ }));
     expect(screen.getByRole('heading', { name: 'Visitors Over Time' })).toBeInTheDocument();
-    fireEvent.click(within(rail()).getByRole('link', { name: /^second\b/ }));
+    fireEvent.click(within(rail()).getByRole('link', { name: /^second/ }));
     await waitFor(() => expect(screen.getByTestId('route-short-url')).toHaveTextContent('second'));
     expect(screen.getByRole('button', { name: /^Visitors/ })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('heading', { name: 'Visitors Over Time' })).toBeInTheDocument();
@@ -875,7 +876,7 @@ describe('RoutesPage selection and comparison', () => {
     renderAt(compareUrl);
     await waitFor(() => expect(pending.r1).toBeDefined());
     const firstAnswer = pending.r1;
-    fireEvent.click(within(rail()).getByRole('link', { name: /^second\b/ }));
+    fireEvent.click(within(rail()).getByRole('link', { name: /^second/ }));
     await waitFor(() => expect(pending.r2).toBeDefined());
     await act(async () => pending.r2(day(22)));
     await waitFor(() => expect(totalClicks()).toBe('22'));
@@ -906,7 +907,7 @@ describe('RoutesPage route analytics header', () => {
   });
 
   it('copies the full destination and confirms it', async () => {
-    const writeText = jest.fn().mockResolvedValue(undefined);
+    const writeText = vi.fn().mockResolvedValue(undefined);
     Object.assign(navigator, { clipboard: { writeText } });
     mockedApi.routes.list.mockResolvedValue({ data: [{ ...listedRoute, dest: longDest }] });
     renderAt('/routes/r1');
@@ -916,7 +917,7 @@ describe('RoutesPage route analytics header', () => {
   });
 
   it('shows the short URL with copy and open controls', async () => {
-    const writeText = jest.fn().mockResolvedValue(undefined);
+    const writeText = vi.fn().mockResolvedValue(undefined);
     Object.assign(navigator, { clipboard: { writeText } });
     renderAt('/routes/r1');
     const short = await screen.findByTestId('route-short-url');
@@ -981,7 +982,7 @@ describe('RoutesPage and the route limit', () => {
   const owner = (routes: { used: number; suspended: number }, role = 'Owner') => ({
     workspaces: [{ id: 'ws1', name: 'w', userRole: role }],
     currentWorkspaceId: 'ws1',
-    refreshEntitlements: jest.fn().mockResolvedValue(undefined),
+    refreshEntitlements: vi.fn().mockResolvedValue(undefined),
     entitlements: {
       workspaceId: 'ws1',
       entitlements: { planKey: 'free', values: { routes: 2 } },

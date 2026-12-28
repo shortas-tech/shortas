@@ -1,10 +1,11 @@
+import type { Mock } from 'vitest';
 import { act, render, waitFor } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import PortalReturn from './PortalReturn';
 import { apiService } from '../../services/api';
 
-jest.mock('../../services/api', () => ({ apiService: { plans: { mine: jest.fn() } } }));
-const mine = apiService.plans.mine as jest.Mock;
+vi.mock('../../services/api', () => ({ apiService: { plans: { mine: vi.fn() } } }));
+const mine = apiService.plans.mine as Mock;
 
 let search = '';
 let hash = '';
@@ -12,7 +13,7 @@ const Where = () => {
   ({ search, hash } = useLocation());
   return null;
 };
-const onSynced = jest.fn();
+const onSynced = vi.fn();
 const renderAt = (url: string) =>
   render(
     <MemoryRouter initialEntries={[url]}>
@@ -21,17 +22,17 @@ const renderAt = (url: string) =>
     </MemoryRouter>
   );
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => { vi.clearAllMocks(); });
 
 describe('PortalReturn', () => {
   it('re-reads the subscription once and reloads the plan', async () => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     mine.mockResolvedValue({});
     renderAt('/settings?billing=return#plan');
     await act(async () => {
-      jest.advanceTimersByTime(120_000);
+      vi.advanceTimersByTime(120_000);
     });
-    jest.useRealTimers();
+    vi.useRealTimers();
     expect(mine).toHaveBeenCalledTimes(1);
     expect(mine).toHaveBeenCalledWith({ sync: true });
     expect(onSynced).toHaveBeenCalledTimes(1);
