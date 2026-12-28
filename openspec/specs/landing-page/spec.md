@@ -58,11 +58,15 @@ The features section SHALL cover conditional routing, custom domains with automa
 - **THEN** they see that colors, dot style and a logo can be chosen
 
 ### Requirement: AI assistants section
-The landing page SHALL have an AI assistants section reachable at `#ai`. It SHALL name supported assistants, link to the dashboard's AI assistants page and to the setup guide, and be marked as included in Pro.
+The landing page SHALL have an AI assistants section reachable at `#ai`. It SHALL name supported assistants, link to the dashboard's AI assistants page, and be marked as included in Pro. It SHALL link to the setup guide once the guide has that page.
 
 #### Scenario: Connect an assistant
 - **WHEN** a visitor chooses to connect an assistant
 - **THEN** they go to the dashboard's AI assistants page
+
+#### Scenario: Guide page not published
+- **WHEN** the guide's AI assistants page is still a draft
+- **THEN** the landing page shows no link to it
 
 ### Requirement: Steps describe the hosted service
 The "How it works" section SHALL describe starting with hosted Shortas in three steps: add a domain, create a link, see results. It SHALL NOT ask the visitor to install or deploy anything.
@@ -121,7 +125,7 @@ The header SHALL link to the conversion tracking, agencies, features, pricing an
 - **THEN** the menu closes and the page scrolls to the FAQ
 
 ### Requirement: Footer
-The footer SHALL group links to the product sections, contact and documentation, and to the published policy pages. It SHALL show the configured sales address.
+The footer SHALL group links to the product sections, contact and documentation, and to the published policy pages. Its documentation links SHALL lead only to pages for customers. It SHALL show the configured sales address.
 
 #### Scenario: Contact from the footer
 - **WHEN** a visitor looks for a contact in the footer
@@ -131,6 +135,10 @@ The footer SHALL group links to the product sections, contact and documentation,
 - **GIVEN** the policy pages are published
 - **WHEN** a visitor looks at the footer
 - **THEN** they find links to Terms, Privacy, Cookies and Data processing agreement
+
+#### Scenario: Documentation in the footer
+- **WHEN** a visitor looks at the documentation links in the footer
+- **THEN** they find conversion tracking, the API and, once its page is published, AI assistants, and no link about the architecture
 
 ### Requirement: Honest claims
 The landing page SHALL only claim what the hosted service does today. It SHALL NOT show customer logos, testimonials or usage figures that are not real, promise an uptime, or claim legal compliance. Figures in illustrations SHALL be marked as examples. It SHALL NOT name the provider of link checks.
@@ -256,3 +264,14 @@ The landing site SHALL be served at the environment's main domain. Where a `www.
 - **GIVEN** a visitor who made a cookie choice at the main domain
 - **WHEN** they later open the `www.` address
 - **THEN** they are not asked again
+
+### Requirement: Documentation links lead to the customer guide
+Every documentation link on the landing page SHALL lead to the customer guide of the same environment. An environment that has no guide configured SHALL show no documentation links.
+
+#### Scenario: Guide of the same environment
+- **WHEN** a visitor of the `dev` landing page chooses "Docs"
+- **THEN** the guide at `dev`'s own `docs` address opens
+
+#### Scenario: No guide configured
+- **WHEN** the landing page runs without a configured guide address
+- **THEN** the header, the sections and the footer show no documentation link
