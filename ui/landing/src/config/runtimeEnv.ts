@@ -1,6 +1,6 @@
 /**
  * Runtime config from env.js (injected by Docker entrypoint from Compose env).
- * Falls back to process.env (build-time) when not set at runtime.
+ * Falls back to import.meta.env (build-time) when not set at runtime.
  */
 declare global {
   interface Window {
@@ -17,7 +17,7 @@ function getRuntimeEnv(key: keyof NonNullable<Window['__APP_ENV__']>): string {
     const v = window.__APP_ENV__[key];
     if (typeof v === 'string') return v;
   }
-  const buildEnv = process.env[key];
+  const buildEnv = import.meta.env[key];
   return typeof buildEnv === 'string' ? buildEnv : '';
 }
 

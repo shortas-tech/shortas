@@ -42,12 +42,12 @@ Each group is one pull request on its own branch from `main`. "Rust tests" means
 
 ## 5. Web build: landing page
 
-- [ ] 5.1 Record the test count, the file list and the size of the current build, and verify that the 113 tests pass before the change
-- [ ] 5.2 Replace `react-scripts` with Vite as described in design.md, and verify that `npm run build` writes hashed files to `build/static` and that `env.js` loads before the app
-- [ ] 5.3 Move the tests to Vitest and verify that 113 tests pass with unchanged assertions
-- [ ] 5.4 Add the type check to `build` and a `lint` script with the React Hooks rules, and verify that each fails on a deliberate mistake
-- [ ] 5.5 Move the image to Node 26 and verify that it builds, that settings from the environment reach the page, and that the page matches the old one in a browser on desktop and mobile
-- [ ] 5.6 Run `infra/aws/scripts/tests/publish_site_test.sh` and the function tests of the Terraform site module, and verify that the new file layout fits both
+- [x] 5.1 Record the test count, the file list and the size of the current build, and verify that the 113 tests pass before the change
+- [x] 5.2 Replace `react-scripts` with Vite as described in design.md, and verify that `npm run build` writes hashed files to `build/static` and that `env.js` loads before the app
+- [x] 5.3 Move the tests to Vitest and verify that 113 tests pass with unchanged assertions
+- [x] 5.4 Add the type check to `build` and a `lint` script with the React Hooks rules, and verify that each fails on a deliberate mistake
+- [x] 5.5 Move the image to Node 26 and verify that it builds, that settings from the environment reach the page, and that the page matches the old one in a browser on desktop and mobile
+- [x] 5.6 Run `infra/aws/scripts/tests/publish_site_test.sh` and the function tests of the Terraform site module, and verify that the new file layout fits both
 
 ## 6. Web build: admin panel and dashboard
 
