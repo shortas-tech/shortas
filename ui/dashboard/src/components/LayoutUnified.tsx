@@ -16,7 +16,8 @@ import {
   Menu,
   Target,
   Bot,
-  X
+  X,
+  KeyRound,
 } from 'lucide-react';
 import { logout, getUserInfo } from '../config/auth';
 import { useTheme } from '../contexts/ThemeContext';
@@ -63,6 +64,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
 
   const conversionsLocked = useEntitlement('conversions').locked;
   const mcpLocked = useEntitlement('mcp').locked;
+  const apiLocked = useEntitlement('api').locked;
   const navigation: { name: string; href: string; icon: typeof Home; shortcut?: string; locked?: EntitlementKey }[] = [
     { name: 'Dashboard', href: '/dashboard', icon: Home, shortcut: 'Alt+1' },
     { name: 'Routes', href: '/routes', icon: LinkIcon, shortcut: 'Alt+2' },
@@ -71,6 +73,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
     { name: 'Clickstream', href: '/clickstream', icon: Activity, shortcut: 'Alt+5' },
     { name: 'Conversions', href: '/conversions', icon: Target, shortcut: 'Alt+7', locked: conversionsLocked ? 'conversions' : undefined },
     { name: 'AI assistants', href: '/ai', icon: Bot, shortcut: 'Alt+8', locked: mcpLocked ? 'mcp' : undefined },
+    { name: 'API keys', href: '/api-keys', icon: KeyRound, shortcut: 'Alt+9', locked: apiLocked ? 'api' : undefined },
   ];
 
   const userDisplay = userInfo?.email || userInfo?.username || 'User';
@@ -151,6 +154,9 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
           e.preventDefault();
         } else if (n === 8) {
           navigate('/ai');
+          e.preventDefault();
+        } else if (n === 9) {
+          navigate('/api-keys');
           e.preventDefault();
         } else if (n >= 1 && n <= 5) {
           const item = navigation[n - 1];

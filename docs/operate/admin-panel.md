@@ -82,6 +82,8 @@ A block takes effect within a minute.
 - **Block a link:** visitors see the blocked page. The owner sees that an administrator blocked it, and can't undo that.
 - **Block a user:** all links in workspaces they own are blocked, and the API refuses their requests. They can still sign in, and the dashboard tells them to contact support, at the address in its setting `REACT_APP_SUPPORT_EMAIL`.
 
+Blocking a user also stops their API keys, within 30 seconds. Disabling their sign-in in Keycloak or Cognito doesn't: their keys keep working. So block them here when someone must lose all access.
+
 Administrators can't be blocked. Take the role away first; on AWS, wait until that has taken effect.
 
 ## Plans

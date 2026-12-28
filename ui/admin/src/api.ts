@@ -196,6 +196,7 @@ export interface AuditEntry {
 export type EntitlementKey =
   | 'conversions'
   | 'mcp'
+  | 'api'
   | 'custom_domains'
   | 'workspaces'
   | 'workspace_members'
@@ -209,6 +210,7 @@ export type EntitlementValue = boolean | number | null;
 export const ENTITLEMENT_KINDS: Record<EntitlementKey, 'flag' | 'limit'> = {
   conversions: 'flag',
   mcp: 'flag',
+  api: 'flag',
   custom_domains: 'limit',
   workspaces: 'limit',
   workspace_members: 'limit',
@@ -278,7 +280,7 @@ export interface AdminPlan extends Plan {
 }
 
 type Resources = Record<'routes' | 'domains' | 'workspaces' | 'members' | 'conversions', number>;
-type Features = Record<'conversions' | 'mcp', number>;
+type Features = Record<'conversions' | 'mcp' | 'api', number>;
 
 /** What storing new values for a plan would do to the users on it. */
 export interface PlanImpact {

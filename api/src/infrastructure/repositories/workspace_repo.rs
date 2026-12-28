@@ -339,6 +339,14 @@ impl WorkspaceRepository for PgWorkspaceRepository {
             .await
             .map_err(|e| ApiError::internal(e.to_string()))?;
 
+        // Otherwise they would work again if the person came back.
+        sqlx::query("DELETE FROM api_keys WHERE workspace_id = $1 AND user_id = $2")
+            .bind(workspace_id)
+            .bind(user_id)
+            .execute(&mut *tx)
+            .await
+            .map_err(|e| ApiError::internal(e.to_string()))?;
+
         sqlx::query(
             "UPDATE workspace_stats SET member_count = GREATEST(member_count - 1, 0), updated_at = NOW() WHERE workspace_id = $1",
         )

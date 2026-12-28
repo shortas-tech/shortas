@@ -308,7 +308,7 @@ fn new_secret(public_key: &str) -> (String, String) {
 }
 
 /// Alphanumeric characters from a cryptographically secure generator.
-fn random_string(length: usize) -> String {
+pub(super) fn random_string(length: usize) -> String {
     rand::rng()
         .sample_iter(Alphanumeric)
         .take(length)

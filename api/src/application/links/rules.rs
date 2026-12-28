@@ -1,4 +1,5 @@
-//! Conditional rules on a link, as the MCP tools take and show them.
+//! Conditional rules on a link, as the MCP tools and the public API take and
+//! show them.
 //!
 //! A rule sends the clicks that match it to its own destination. Rules are
 //! checked in order and the first match wins; a click that matches no rule goes
@@ -307,6 +308,16 @@ pub fn policy_for(rules: &[LinkRule], check_destination: impl Fn(&str) -> Result
 /// (challenge, file, mirroring) are set up outside the tools and kept.
 pub fn rules_editable(policy: &RoutingPolicy) -> bool {
     matches!(policy, RoutingPolicy::Basic | RoutingPolicy::Conditional { .. })
+}
+
+/// A link's rules, if its routing is nothing but rules a [`LinkRule`] can
+/// express. `None` for any other routing.
+pub fn link_rules(policy: &RoutingPolicy) -> Option<Vec<LinkRule>> {
+    match policy {
+        RoutingPolicy::Basic => Some(Vec::new()),
+        RoutingPolicy::Conditional { conditions } => conditions.iter().map(LinkRule::from_routing).collect(),
+        _ => None,
+    }
 }
 
 /// A link's rules as tools show them. A rule set up in the dashboard that a

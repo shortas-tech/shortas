@@ -518,7 +518,7 @@ mod tests {
         let impact: Value = res.take_json().await.unwrap();
         assert_eq!((&impact["users"], &impact["affectedUsers"], &impact["routesStopping"]), (&json!(120), &json!(14), &json!(230)));
         assert_eq!(impact["suspends"], json!({ "routes": 210, "domains": 0, "workspaces": 0, "members": 0, "conversions": 0 }));
-        assert_eq!(impact["losing"], json!({ "conversions": 0, "mcp": 0 }));
+        assert_eq!(impact["losing"], json!({ "conversions": 0, "mcp": 0, "api": 0 }));
 
         let res = TestClient::post(format!("{BASE}/plans/{}/preview", Uuid::new_v4())).json(&body).send(&service).await;
         assert_eq!(res.status_code, Some(StatusCode::NOT_FOUND));

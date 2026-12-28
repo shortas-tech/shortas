@@ -1,6 +1,6 @@
 # Management API
 
-How the API behaves beyond what Swagger shows: plans, administration, blocks, reviews, the audit log and conversion figures. Customers read [their own page](../../ui/docs/src/content/docs/api.md). Locally the API runs at `http://localhost:8090`.
+How the API behaves beyond what Swagger shows: plans, administration, blocks, reviews, the audit log and conversion figures. Customers use the [public API](#public-api). Locally the API runs at `http://localhost:8090`.
 
 Endpoints are generated from the code and always current:
 
@@ -21,10 +21,12 @@ All paths are under `/api/v1`.
 | `domains` | Custom domains, DNS instructions, verification, shared domains |
 | `workspaces` | Workspaces, members and roles, invitations |
 | `workspaces/{id}/conversions` | Conversions: definition, lifecycle, keys and statistics |
+| `workspaces/{id}/api-keys` | Keys for the public API: create, list, rotate, revoke |
 | `invitations` | Accept or decline an invitation |
 | `notifications` | In-app notification list and read state |
 | `certificates` | TLS certificates issued for your domains |
-| `clickstream` | Analytics: time series, geography, devices, top routes and destinations |
+| `stats` | Analytics: totals, time series, geography, devices, sources, top routes and destinations |
+| `clickstream` | Single clicks |
 | `user`, `users` | Your profile and onboarding; user search for invites |
 | `user/plan`, `workspaces/{id}/entitlements` | Plans: what your plan allows, swapping suspended resources |
 | `admin` | System administration: plans, users, routes, blocks and the audit log ([Administration](#administration)) |
@@ -43,9 +45,9 @@ Only a system administrator can lift a block. There is no unblock endpoint for l
 
 ## Plans
 
-Each user has one plan. A plan sets a value for each **entitlement**: a flag (`conversions`, `mcp`) or a limit (`custom_domains`, `workspaces`, `workspace_members`; `null` means unlimited). An admin can give a user a **grant** that replaces the plan's value for one key, more or less generous. New users get the default plan. Prices here are only shown to people. What is charged is set in Polar: see [Billing](../../api/README.md#billing).
+Each user has one plan. A plan sets a value for each **entitlement**: a flag (`conversions`, `mcp`, `api`) or a limit (`custom_domains`, `workspaces`, `workspace_members`; `null` means unlimited). An admin can give a user a **grant** that replaces the plan's value for one key, more or less generous. New users get the default plan. Prices here are only shown to people. What is charged is set in Polar: see [Billing](../../api/README.md#billing).
 
-Entitlements follow the owner: inside a workspace, its Owner's plan applies, whoever is acting. The exception is `mcp`, use of the [MCP server](../../ui/docs/src/content/docs/ai-assistants.md): it follows the plan of the user calling it, whichever workspace the call acts in. A domain uses its owner's plan. Your personal workspace and shared domains never count toward a limit.
+Entitlements follow the owner: inside a workspace, its Owner's plan applies, whoever is acting. The exception is `mcp`, use of the [MCP server](../../ui/docs/src/content/docs/ai-assistants.md): it follows the plan of the user calling it, whichever workspace the call acts in. `api`, use of the public API with keys, follows the Owner like the rest, whoever created the key. A domain uses its owner's plan. Your personal workspace and shared domains never count toward a limit.
 
 | Method | Path | Who | Does |
 |---|---|---|---|
@@ -108,8 +110,8 @@ The preview counts what that re-check would do, with each user's grants taken in
   "restores": { "routes": 0, "domains": 0, "workspaces": 0, "members": 0, "conversions": 0 },
   "routesStopping": 230,
   "routesStarting": 0,
-  "losing": { "conversions": 0, "mcp": 9 },
-  "gaining": { "conversions": 0, "mcp": 0 }
+  "losing": { "conversions": 0, "mcp": 9, "api": 0 },
+  "gaining": { "conversions": 0, "mcp": 0, "api": 0 }
 }
 ```
 
@@ -318,6 +320,34 @@ curl "$API/api/v1/workspaces/$WORKSPACE/conversions/routes/$ROUTE/summary" \
 Receiving events from sites and servers is described in [Conversion tracking](../../ui/docs/src/content/docs/conversion-tracking.md).
 
 AI assistants such as Claude and Cursor can use Shortas through its remote MCP server at `/mcp`; see [Use Shortas from AI assistants](../../ui/docs/src/content/docs/ai-assistants.md).
+
+## Public API
+
+Customers' programs use a small API of its own at `/public/v1`, with keys instead of access tokens. The guide describes its requests: [Getting started](../../ui/docs/src/content/docs/api/index.md). Swagger doesn't show it.
+
+### Keys
+
+A key looks like `shortas_<id>_<secret>` and is sent as `Authorization: Bearer`. It acts as the person who created it, in one workspace. We store its ID and a hash of its secret, never the key.
+
+- Keys don't work under `/api/v1` or at `/mcp`, and access tokens don't work under `/public/v1`.
+- Every request checks the key, whether its creator is blocked, the Terms, their membership and the Owner's `api` entitlement, in this order. The usual checks of roles and limits follow.
+- After a rotation the old secret works for 24 hours, unless the creator stops it at once.
+- Removing someone from a workspace deletes their keys there.
+- A person's keys share one allowance, of the same size as the dashboard's but separate from it.
+- There are no CORS headers, so browsers on other sites can't use keys.
+
+### What counts as a breaking change
+
+Programs depend on the format, so it has its own types in `api/src/presentation/public_api`. Requests, parameters and fields are named like the dashboard's, in camel case. Adding a request, an optional field of a request or a field of an answer is fine. Removing or renaming one, changing its meaning or type, or making a field required breaks programs and needs `/public/v2`.
+
+### Add a request
+
+1. Write the handler, and take the workspace from `KeyContext`. Load anything by ID through the functions there, which answer 404 outside the key's workspace.
+2. Add it to `requests()` in `public_api/mod.rs`, with its query parameters. Others are refused.
+3. Describe it in the guide's API section, with the method and path as code in a heading.
+4. Add its case to the test that uses a key with another workspace's IDs.
+
+Tests fail and name the request if you forget step 3 or 4.
 
 ## Internal APIs
 

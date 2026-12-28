@@ -113,6 +113,22 @@ describe('LayoutUnified', () => {
     expect(screen.queryByTestId('plan-lock-mcp')).toBeNull();
   });
 
+  it("marks API keys locked only when the Owner's plan lacks the API", () => {
+    const owner = (api: boolean) => ({
+      workspaceId: 'w', suspended: false, memberUsage: { used: 0, suspended: 0 },
+      entitlements: { planKey: 'x', values: { api } },
+    });
+    mockWorkspaceState = { ...mockWorkspaceState, entitlements: owner(false) };
+    const { unmount } = renderLayout();
+    expect(screen.getByRole('link', { name: /api keys/i })).toHaveAttribute('href', '/api-keys');
+    expect(screen.getByTestId('plan-lock-api')).toBeInTheDocument();
+    unmount();
+
+    mockWorkspaceState = { ...mockWorkspaceState, entitlements: owner(true) };
+    renderLayout();
+    expect(screen.queryByTestId('plan-lock-api')).toBeNull();
+  });
+
   it('renders the page content passed as children', () => {
     renderLayout();
     expect(screen.getByText('page content')).toBeInTheDocument();
@@ -236,6 +252,12 @@ describe('LayoutUnified', () => {
       renderLayout();
       fireEvent.keyDown(document, { key: '8', altKey: true });
       expect(screen.getByTestId('current-path')).toHaveTextContent('/ai');
+    });
+
+    it('Alt+9 navigates to API keys', () => {
+      renderLayout();
+      fireEvent.keyDown(document, { key: '9', altKey: true });
+      expect(screen.getByTestId('current-path')).toHaveTextContent('/api-keys');
     });
 
     it('ignores Alt+number shortcuts while an input is focused', () => {

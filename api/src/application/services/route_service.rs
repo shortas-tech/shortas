@@ -888,6 +888,13 @@ fn check_preview(route: &Route) -> Result<()> {
     Ok(())
 }
 
+/// The checks of a new route that need nothing but the route.
+pub fn check_new_route(route: &Route) -> Result<()> {
+    check_not_reserved(route)?;
+    check_destinations(route, None)?;
+    check_preview(route)
+}
+
 fn check_not_reserved(route: &Route) -> Result<()> {
     if route.link_is_reserved() {
         return Err(ApiError::validation(

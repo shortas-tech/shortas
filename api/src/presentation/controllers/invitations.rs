@@ -786,6 +786,7 @@ mod tests {
             admin: Arc::new(crate::domain::traits::MockAdminRepository::new()),
             route_safety: Arc::new(crate::domain::traits::MockRouteSafetyRepository::new()),
             terms: Arc::new(crate::domain::traits::MockTermsRepository::new()),
+            api_key: Arc::new(crate::domain::traits::MockApiKeyRepository::new()),
         };
         let app = AppState::assemble(settings, repos, Arc::new(MockEmailSender::new()), None)
             .await

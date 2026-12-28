@@ -3,6 +3,7 @@
 //! These are management API's own domain entities.
 //! Use shortas-common types only when communicating with underlying APIs.
 
+pub mod api_key;
 pub mod audit;
 pub mod condition;
 pub mod conversion;
@@ -39,6 +40,7 @@ pub use route::{
 };
 
 // Re-export outbox, plan and user types
+pub use api_key::*;
 pub use audit::{actions, Actor, AuditEntry, AuditTarget};
 pub use outbox::*;
 pub use plan::*;

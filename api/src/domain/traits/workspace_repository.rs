@@ -63,7 +63,7 @@ pub trait WorkspaceRepository: Send + Sync {
     /// Add user to workspace.
     async fn add_member(&self, membership: &UserWorkspace) -> Result<UserWorkspace>;
 
-    /// Remove user from workspace.
+    /// Remove user from workspace, with their API keys for it.
     async fn remove_member(&self, workspace_id: Uuid, user_id: &str) -> Result<()>;
 
     /// Get user's membership in workspace.

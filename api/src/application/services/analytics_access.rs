@@ -158,13 +158,6 @@ impl AnalyticsAccess {
         self.entitlements.require_analytics(owner).await
     }
 
-    /// Access, then the click-limit gate, for one route's analytics: the
-    /// caller must own the route or be a member of its workspace, as for
-    /// `?routeId=` on the stats endpoints.
-    pub async fn authorize_route(&self, user_id: &str, route_id: &str) -> Result<()> {
-        self.resolve_owner_filter(user_id, Some(route_id), &None).await.map(|_| ())
-    }
-
     /// Access, then the click-limit gate, for one workspace's analytics: the
     /// caller must be a member of the workspace.
     pub async fn authorize_workspace(&self, user_id: &str, workspace_id: &str) -> Result<()> {
@@ -260,11 +253,9 @@ mod tests {
 
         let blocked = scope(over, under, route_in(over, "over"));
         assert!(is_click_limit(blocked.resolve_owner_filter("viewer", Some(&route_id), &None).await.unwrap_err()));
-        assert!(is_click_limit(blocked.authorize_route("viewer", &route_id).await.unwrap_err()), "legacy path");
 
         let open = scope(over, under, route_in(under, "under"));
         open.resolve_owner_filter("viewer", Some(&route_id), &None).await.unwrap();
-        open.authorize_route("viewer", &route_id).await.unwrap();
     }
 
     #[tokio::test]
@@ -273,24 +264,24 @@ mod tests {
         let scope = scope(over, under, route_in(over, "over"));
         assert!(is_click_limit(scope.resolve_owner_filter("viewer", None, &None).await.unwrap_err()));
         assert_eq!(scope.resolve_owner_filter("under", None, &None).await.unwrap(), Some("under"));
-        assert!(is_click_limit(scope.authorize_workspace("viewer", &over.to_string()).await.unwrap_err()), "legacy path");
+        assert!(is_click_limit(scope.authorize_workspace("viewer", &over.to_string()).await.unwrap_err()));
         scope.authorize_workspace("viewer", &under.to_string()).await.unwrap();
     }
 
     #[tokio::test]
-    async fn legacy_endpoints_refuse_callers_outside_the_workspace() {
+    async fn callers_outside_the_workspace_are_refused() {
         let (over, under) = (Uuid::new_v4(), Uuid::new_v4());
         let route_id = Uuid::new_v4().to_string();
         // Within the click limit, so only access can refuse.
         let scope = scope(over, under, route_in(under, "under"));
 
-        let err = scope.authorize_route("stranger", &route_id).await.unwrap_err();
+        let err = scope.resolve_owner_filter("stranger", Some(&route_id), &None).await.unwrap_err();
         assert_eq!(err.code, ErrorCode::Forbidden);
         let err = scope.authorize_workspace("stranger", &under.to_string()).await.unwrap_err();
         assert_eq!(err.code, ErrorCode::Forbidden);
 
         // The route's owner keeps access without being looked up as a member.
-        scope.authorize_route("under", &route_id).await.unwrap();
+        scope.resolve_owner_filter("under", Some(&route_id), &None).await.unwrap();
         let err = scope.authorize_workspace("viewer", "not-a-uuid").await.unwrap_err();
         assert_eq!(err.code, ErrorCode::ValidationError);
     }

@@ -13,6 +13,7 @@ description: What each plan includes, and what happens when you reach a limit.
 | Members per workspace, besides you | 2 | 10 | 50 |
 | [Conversion tracking](/conversion-tracking/) | No | Yes | Yes |
 | [AI assistants](/ai-assistants/) | No | Yes | Yes |
+| [API](/api/) | No | Yes | Yes |
 
 QR codes, previews, routing rules and statistics are part of every plan. If you need more than Agency, contact sales.
 

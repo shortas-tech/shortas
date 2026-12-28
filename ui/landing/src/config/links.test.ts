@@ -29,8 +29,12 @@ describe('getGuideLink', () => {
   });
 
   it.each(Object.entries(GUIDE_PAGES))('knows whether the guide has the page %s', (_, { path, published }) => {
-    const file = join(__dirname, '../../../docs/src/content/docs', `${path.replace(/\//g, '') || 'index'}.md`);
-    expect(existsSync(file)).toBe(true);
-    expect(!/^draft: true$/m.test(readFileSync(file, 'utf8'))).toBe(published);
+    const name = path.replace(/\//g, '') || 'index';
+    // A section's first page is the index of its folder.
+    const file = [`${name}.md`, `${name}/index.md`]
+      .map((candidate) => join(__dirname, '../../../docs/src/content/docs', candidate))
+      .find(existsSync);
+    expect(file).toBeDefined();
+    expect(!/^draft: true$/m.test(readFileSync(file!, 'utf8'))).toBe(published);
   });
 });

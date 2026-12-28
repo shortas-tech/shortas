@@ -180,8 +180,8 @@ describe('apiService (real network path)', () => {
   it('clickstream.getRouteClicks asks for the given routes and keys clicks by route id', async () => {
     const from = new Date('2026-12-01T00:00:00Z');
     const to = new Date('2026-12-08T00:00:00Z');
-    mock.onGet('/clickstream/workspaces/ws-1/top-routes').reply((config) => {
-      expect(config.params).toEqual({ routeIds: 'r1,r2', from: from.toISOString(), to: to.toISOString() });
+    mock.onGet('/stats/top-routes').reply((config) => {
+      expect(config.params).toEqual({ workspaceId: 'ws-1', routeIds: 'r1,r2', fromDate: '2026-12-01', toDate: '2026-12-08' });
       return [200, [{ route_id: 'r1', link: 'a', clicks: 42 }]];
     });
 

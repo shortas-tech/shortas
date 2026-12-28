@@ -67,6 +67,7 @@ pub struct ResourceCounts {
 pub struct FeatureCounts {
     pub conversions: u64,
     pub mcp: u64,
+    pub api: u64,
 }
 
 /// What storing new values for a plan would do to the users on it.

@@ -31,7 +31,14 @@ export default defineConfig({
         { label: 'Links', items: [page('links'), page('domains'), page('routing-rules'), page('blocked-links')] },
         { label: 'Results', items: [page('statistics'), page('conversion-tracking', 'Pro')] },
         { label: 'Account', items: [page('workspaces'), page('plans')] },
-        { label: 'Connect', items: [page('ai-assistants', 'Pro'), page('api')] },
+        { label: 'Connect', items: [page('ai-assistants', 'Pro')] },
+        {
+          label: 'API',
+          items: [
+            page('api', 'Pro'),
+            ...['keys', 'routes', 'statistics', 'conversions', 'workspace', 'errors'].map((name) => page(`api/${name}`)),
+          ],
+        },
       ],
       plugins: [linksValidator()],
     }),

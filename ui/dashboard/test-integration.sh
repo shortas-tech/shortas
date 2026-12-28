@@ -63,7 +63,7 @@ else
 fi
 
 # Test stats endpoint
-STATS_RESPONSE=$(curl -s -w "%{http_code}" "$API_URL/api/v1/clickstream/stats")
+STATS_RESPONSE=$(curl -s -w "%{http_code}" "$API_URL/api/v1/stats")
 HTTP_CODE="${STATS_RESPONSE: -3}"
 
 if [ "$HTTP_CODE" = "401" ]; then

@@ -26,6 +26,7 @@ Shortas makes short links on your own domain and shows the clicks, conversions a
 | See who clicks, from where and on what | [Statistics](/statistics/) |
 | Know which links bring in sign-ups and sales | [Conversion tracking](/conversion-tracking/) |
 | Manage links from Claude, Cursor or another assistant | [AI assistants](/ai-assistants/) |
+| Manage links from your own programs | [API](/api/) |
 | Work with colleagues or clients | [Workspaces and roles](/workspaces/) |
 | Know what your plan includes | [Plans and limits](/plans/) |
 | Find out why a link stopped working | [Blocked links](/blocked-links/) |

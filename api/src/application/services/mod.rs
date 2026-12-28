@@ -1,6 +1,7 @@
 //! Application services orchestrating business logic.
 
 pub mod analytics_access;
+pub mod api_key_service;
 pub mod billing_service;
 pub mod blocked_users;
 pub mod conversion_service;
@@ -17,6 +18,7 @@ pub mod webhook_signature;
 pub mod workspace_access;
 
 pub use analytics_access::*;
+pub use api_key_service::*;
 pub use billing_service::*;
 pub use blocked_users::*;
 pub use conversion_service::*;

@@ -267,50 +267,6 @@ pub struct ClickStreamResponse {
     pub has_more: bool,
 }
 
-// ============================================================================
-// Legacy DTOs for backwards compatibility with clickstream controller
-// ============================================================================
-
-/// Click statistics response (aggregated from daily/hourly stats).
-#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-pub struct ClickStats {
-    pub total_clicks: i64,
-    pub unique_clicks: i64,
-    pub qr_scans: i64,
-}
-
-/// Time series data point.
-#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-pub struct TimeSeriesPoint {
-    pub timestamp: String,
-    pub clicks: i64,
-    pub unique_clicks: i64,
-}
-
-/// Geographic distribution.
-#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-pub struct GeoDistribution {
-    pub country: String,
-    pub clicks: i64,
-    pub percentage: f64,
-}
-
-/// Device distribution.
-#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-pub struct DeviceDistribution {
-    pub device_type: String,
-    pub clicks: i64,
-    pub percentage: f64,
-}
-
-/// Browser distribution.
-#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-pub struct BrowserDistribution {
-    pub browser: String,
-    pub clicks: i64,
-    pub percentage: f64,
-}
-
 /// Top routes by clicks.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct TopRoute {
@@ -768,218 +724,19 @@ impl ClickAggregatorClient {
         self.handle_response(response).await
     }
 
-    // ========================================================================
-    // Legacy methods for backwards compatibility with clickstream controller
-    // ========================================================================
-
-    /// Get click statistics for a route (legacy method).
-    pub async fn get_route_stats(
-        &self,
-        route_id: &str,
-        from: Option<DateTime<Utc>>,
-        to: Option<DateTime<Utc>>,
-    ) -> anyhow::Result<ClickStats> {
-        let from_date = from.map(|dt| dt.date_naive());
-        let to_date = to.map(|dt| dt.date_naive());
-
-        let daily_stats = self
-            .get_daily_stats(None, None, Some(route_id), from_date, to_date)
-            .await?;
-
-        let total_clicks: i64 = daily_stats.iter().map(|s| s.total_clicks).sum();
-        let unique_clicks: i64 = daily_stats.iter().map(|s| s.unique_clicks).sum();
-
-        // QR scans not available from daily stats, would need clickstream query
-        Ok(ClickStats {
-            total_clicks,
-            unique_clicks,
-            qr_scans: 0,
-        })
-    }
-
-    /// Get time series data for a route (legacy method).
-    pub async fn get_route_time_series(
-        &self,
-        route_id: &str,
-        from: DateTime<Utc>,
-        to: DateTime<Utc>,
-        interval: &str,
-    ) -> anyhow::Result<Vec<TimeSeriesPoint>> {
-        match interval {
-            "hour" => {
-                let hourly = self
-                    .get_hourly_stats(None, None, Some(route_id), Some(from), Some(to))
-                    .await?;
-                Ok(hourly
-                    .into_iter()
-                    .map(|h| TimeSeriesPoint {
-                        timestamp: h.hour,
-                        clicks: h.total_clicks,
-                        unique_clicks: h.unique_clicks,
-                    })
-                    .collect())
-            }
-            _ => {
-                let daily = self
-                    .get_daily_stats(
-                        None,
-                        None,
-                        Some(route_id),
-                        Some(from.date_naive()),
-                        Some(to.date_naive()),
-                    )
-                    .await?;
-                Ok(daily
-                    .into_iter()
-                    .map(|d| TimeSeriesPoint {
-                        timestamp: d.date,
-                        clicks: d.total_clicks,
-                        unique_clicks: d.unique_clicks,
-                    })
-                    .collect())
-            }
-        }
-    }
-
-    /// Get geographic distribution for a route (legacy method).
-    pub async fn get_route_geo(
-        &self,
-        route_id: &str,
-        from: Option<DateTime<Utc>>,
-        to: Option<DateTime<Utc>>,
-        limit: Option<i32>,
-    ) -> anyhow::Result<Vec<GeoDistribution>> {
-        let from_date = from.map(|dt| dt.date_naive());
-        let to_date = to.map(|dt| dt.date_naive());
-
-        let geo_stats = self
-            .get_geographic_stats(None, None, Some(route_id), from_date, to_date)
-            .await?;
-
-        let total: i64 = geo_stats.iter().map(|g| g.total_clicks).sum();
-        let mut result: Vec<GeoDistribution> = geo_stats
-            .into_iter()
-            .map(|g| GeoDistribution {
-                country: g.country.unwrap_or_else(|| "Unknown".to_string()),
-                clicks: g.total_clicks,
-                percentage: if total > 0 {
-                    (g.total_clicks as f64 / total as f64) * 100.0
-                } else {
-                    0.0
-                },
-            })
-            .collect();
-
-        if let Some(l) = limit {
-            result.truncate(l as usize);
-        }
-
-        Ok(result)
-    }
-
-    /// Get device distribution for a route (legacy method).
-    pub async fn get_route_devices(
-        &self,
-        route_id: &str,
-        from: Option<DateTime<Utc>>,
-        to: Option<DateTime<Utc>>,
-    ) -> anyhow::Result<Vec<DeviceDistribution>> {
-        let from_date = from.map(|dt| dt.date_naive());
-        let to_date = to.map(|dt| dt.date_naive());
-
-        let device_stats = self
-            .get_device_stats(None, None, Some(route_id), from_date, to_date)
-            .await?;
-
-        let total: i64 = device_stats.iter().map(|d| d.total_clicks).sum();
-        Ok(device_stats
-            .into_iter()
-            .map(|d| DeviceDistribution {
-                device_type: d.device_family.unwrap_or_else(|| "Unknown".to_string()),
-                clicks: d.total_clicks,
-                percentage: if total > 0 {
-                    (d.total_clicks as f64 / total as f64) * 100.0
-                } else {
-                    0.0
-                },
-            })
-            .collect())
-    }
-
-    /// Get browser distribution for a route (legacy method).
-    pub async fn get_route_browsers(
-        &self,
-        route_id: &str,
-        from: Option<DateTime<Utc>>,
-        to: Option<DateTime<Utc>>,
-    ) -> anyhow::Result<Vec<BrowserDistribution>> {
-        let from_date = from.map(|dt| dt.date_naive());
-        let to_date = to.map(|dt| dt.date_naive());
-
-        let browser_stats = self
-            .get_browser_stats(None, None, Some(route_id), from_date, to_date)
-            .await?;
-
-        let total: i64 = browser_stats.iter().map(|b| b.total_clicks).sum();
-        Ok(browser_stats
-            .into_iter()
-            .map(|b| BrowserDistribution {
-                browser: b.user_agent_family.unwrap_or_else(|| "Unknown".to_string()),
-                clicks: b.total_clicks,
-                percentage: if total > 0 {
-                    (b.total_clicks as f64 / total as f64) * 100.0
-                } else {
-                    0.0
-                },
-            })
-            .collect())
-    }
-
-    /// Get workspace statistics (legacy method).
-    pub async fn get_workspace_stats(
-        &self,
-        workspace_id: &str,
-        from: Option<DateTime<Utc>>,
-        to: Option<DateTime<Utc>>,
-    ) -> anyhow::Result<ClickStats> {
-        // Workspace stats require querying clickstream with workspace_id filter
-        let response = self
-            .get_clickstream(
-                None,
-                None,
-                None,
-                Some(workspace_id),
-                from,
-                to,
-                Some(1),
-                None,
-            )
-            .await?;
-
-        // For now return total from clickstream count
-        Ok(ClickStats {
-            total_clicks: response.total,
-            unique_clicks: response.total, // Would need distinct counting
-            qr_scans: 0,
-        })
-    }
-
-    /// Get top routes for workspace (legacy method).
+    /// Get top routes for workspace.
     /// With `route_ids`, returns clicks for those routes only; routes without
     /// clicks in the period are absent.
-    pub async fn get_workspace_top_routes(
+    pub async fn get_top_routes(
         &self,
         workspace_id: &str,
         route_ids: Option<&[Uuid]>,
-        from: Option<DateTime<Utc>>,
-        to: Option<DateTime<Utc>>,
-        limit: Option<i32>,
+        from_date: Option<NaiveDate>,
+        to_date: Option<NaiveDate>,
+        limit: Option<u32>,
     ) -> anyhow::Result<Vec<TopRoute>> {
-        let from_date = from.map(|dt| dt.date_naive());
-        let to_date = to.map(|dt| dt.date_naive());
-
         let performance = self
-            .get_route_performance(None, Some(workspace_id), route_ids, from_date, to_date, limit.map(|l| l as u32))
+            .get_route_performance(None, Some(workspace_id), route_ids, from_date, to_date, limit)
             .await?;
 
         Ok(performance
@@ -1208,7 +965,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_get_workspace_top_routes_maps_route_performance_into_top_routes() {
+    async fn test_get_top_routes_maps_route_performance_into_top_routes() {
         let server = MockServer::start().await;
         let performance = vec![RoutePerformance {
             route_id: "r1".to_string(),
@@ -1230,7 +987,7 @@ mod tests {
 
         let client = test_client(server.uri());
         let top_routes = client
-            .get_workspace_top_routes("ws-1", None, None, None, None)
+            .get_top_routes("ws-1", None, None, None, None)
             .await
             .unwrap();
 
@@ -1241,7 +998,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_get_workspace_top_routes_sends_route_ids() {
+    async fn test_get_top_routes_sends_route_ids() {
         let server = MockServer::start().await;
         let (a, b) = (Uuid::new_v4(), Uuid::new_v4());
         Mock::given(method("GET"))
@@ -1255,7 +1012,7 @@ mod tests {
 
         let client = test_client(server.uri());
         let top_routes = client
-            .get_workspace_top_routes("ws-1", Some(&[a, b]), None, None, None)
+            .get_top_routes("ws-1", Some(&[a, b]), None, None, None)
             .await
             .unwrap();
         assert!(top_routes.is_empty());
