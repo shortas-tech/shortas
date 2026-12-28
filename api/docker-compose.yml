@@ -112,6 +112,8 @@ services:
       - APP__EMAIL__SMTP_PORT=1025
       - APP__EMAIL__FROM_ADDRESS=no-reply@shortas.space
       - APP__EMAIL__DASHBOARD_BASE_URL=http://localhost:3000
+      # Terms users must accept, a date such as 2027-01-15. Empty asks nobody.
+      - APP__TERMS__VERSION=${TERMS_VERSION:-}
       # Paid plans through Polar's sandbox. Off unless POLAR_ACCESS_TOKEN is set in
       # the shell (or infra/custom/.env). Polar can't reach localhost for
       # webhooks; after checkout the dashboard syncs via /user/plan?sync=1.

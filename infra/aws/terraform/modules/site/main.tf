@@ -70,6 +70,11 @@ locals {
     pages = [
       { path = "/env.js", kind = "env" },
       { path = "/_astro/*", kind = "static" },
+      { path = "/static/*", kind = "static" },
+      { path = "/*.png", kind = "icon" },
+      { path = "/*.ico", kind = "icon" },
+      { path = "/*.svg", kind = "icon" },
+      { path = "/manifest.json", kind = "icon" },
     ]
   }[var.kind]
 }

@@ -13,6 +13,7 @@ pub mod plan_repository;
 pub mod route_repository;
 pub mod route_safety_repository;
 pub mod subscription_repository;
+pub mod terms_repository;
 pub mod user_repository;
 pub mod workspace_repository;
 
@@ -29,5 +30,6 @@ pub use plan_repository::*;
 pub use route_repository::*;
 pub use route_safety_repository::*;
 pub use subscription_repository::*;
+pub use terms_repository::*;
 pub use user_repository::*;
 pub use workspace_repository::*;

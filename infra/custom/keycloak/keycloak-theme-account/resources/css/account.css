@@ -14,7 +14,7 @@
    The admin theme (keycloak-theme-admin/resources/css/admin.css) uses the
    same token block: keep the two in step. */
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+@import url('fonts.css');
 
 :root {
   --shortas-primary: #3b82f6;

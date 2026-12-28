@@ -19,6 +19,7 @@ locals {
       env = merge(local.app_env, {
         REACT_APP_AUTH_CLIENT_ID        = aws_cognito_user_pool_client.app["dashboard"].id
         REACT_APP_ROUTE_IMAGES_BASE_URL = "https://images.${var.domain}"
+        REACT_APP_LANDING_URL           = local.policies_url
       })
     }
     admin = {
@@ -32,6 +33,7 @@ locals {
       })
     }
     landing = {
+      kind    = "pages"
       hosts   = [var.domain, "www.${var.domain}"]
       frame   = "SAMEORIGIN"
       headers = { "X-XSS-Protection" = "1; mode=block" }
@@ -51,9 +53,13 @@ locals {
       env = {
         REACT_APP_DASHBOARD_URL = "https://app.${var.domain}"
         REACT_APP_PROXY_API_URL = "https://api.${var.domain}"
+        REACT_APP_LANDING_URL   = local.policies_url
       }
     }
   }
+
+  # Without it, the dashboard and the guide leave their links out.
+  policies_url = var.policies_published ? "https://${var.domain}" : ""
 }
 
 module "site" {

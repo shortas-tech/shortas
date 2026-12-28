@@ -67,3 +67,17 @@ body:has(.frame) { background-color: var(--bg-secondary) !important; }
   padding-top: var(--space-md);
   border-top: 1px solid var(--border-primary);
 }
+
+/* Accepting the Terms: the box beside its text, with links inside the text. */
+.terms-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  margin: var(--space-lg) 0 var(--space-md);
+  font-size: 0.9375rem;
+}
+
+.terms-choice .check { margin-top: 0.125rem; }
+.terms-choice label { cursor: pointer; }
+.frame-body form a:not(.btn) { color: var(--color-primary); text-decoration: underline; text-underline-offset: 3px; }
+.frame-body form .field-error { font-size: 0.875rem; color: var(--ink-error); }

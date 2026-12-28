@@ -16,6 +16,21 @@ export const isAccountSuspended = (error: unknown): boolean =>
   (error as { response?: { status?: number; data?: { code?: string } } })?.response?.status === 403 &&
   (error as { response?: { data?: { code?: string } } }).response?.data?.code === 'ACCOUNT_SUSPENDED';
 
+/** Dispatched on `window` when the API refuses a request because the current Terms have not been accepted. */
+export const TERMS_NOT_ACCEPTED_EVENT = 'shortas:terms-not-accepted';
+
+const isTermsNotAccepted = (error: any): boolean =>
+  error?.response?.status === 403 && error.response.data?.code === 'TERMS_NOT_ACCEPTED';
+
+export interface TermsStatus {
+  /** The current version, a date. */
+  version: string;
+  /** The user has to accept it: the API refuses everything else until then. */
+  required: boolean;
+  /** The user accepted an earlier version. */
+  previously_accepted: boolean;
+}
+
 /** The signed-in user as the API sees them. */
 export interface CurrentUser {
   id: string;
@@ -24,6 +39,8 @@ export interface CurrentUser {
   is_admin: boolean;
   /** A system administrator blocked the account. */
   is_blocked: boolean;
+  /** Absent when this environment has no Terms to accept. */
+  terms?: TermsStatus;
 }
 
 // API base URLs (runtime from env.js when in Docker)
@@ -99,6 +116,10 @@ const createApiInstance = (baseURL: string): AxiosInstance => {
       // suspended screen instead of the dashboard.
       if (isAccountSuspended(error)) {
         window.dispatchEvent(new CustomEvent(ACCOUNT_SUSPENDED_EVENT));
+      }
+      // The Terms changed while the dashboard was open.
+      if (isTermsNotAccepted(error)) {
+        window.dispatchEvent(new CustomEvent(TERMS_NOT_ACCEPTED_EVENT));
       }
       return Promise.reject(error);
     }
@@ -1535,6 +1556,11 @@ export const apiService = {
       }
       const response = await routerApi.get('/user/me');
       return response.data;
+    },
+
+    /** Accept the Terms; 409 if `version` is no longer the current one. */
+    acceptTerms: async (version: string): Promise<void> => {
+      await routerApi.post('/user/terms-acceptance', { version });
     },
 
     initialize: async (): Promise<InitializationResponse> => {

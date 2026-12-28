@@ -42,6 +42,16 @@ variable "shared_domains" {
   type = list(string)
 }
 
+variable "policies_published" {
+  type    = bool
+  default = false
+}
+
+variable "terms_version" {
+  type    = string
+  default = ""
+}
+
 variable "test_link" {
   type    = string
   default = ""
@@ -69,6 +79,9 @@ module "platform" {
 
   log_retention_days = 14
   test_link          = var.test_link
+
+  policies_published = var.policies_published
+  terms_version      = var.terms_version
 
   sizes = {
     database_min_capacity = 0.5

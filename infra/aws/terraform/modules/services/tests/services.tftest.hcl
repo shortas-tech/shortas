@@ -230,6 +230,17 @@ run "services" {
   }
 }
 
+run "terms" {
+  command = plan
+  variables {
+    platform = merge(run.platform.platform, { terms_version = "2027-01-15" })
+  }
+  assert {
+    condition     = local.settings["api"].APP__TERMS__VERSION == "2027-01-15"
+    error_message = "The API asks for the version set in the platform."
+  }
+}
+
 run "without_billing" {
   command = plan
   variables {

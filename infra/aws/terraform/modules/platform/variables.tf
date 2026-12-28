@@ -104,6 +104,26 @@ variable "sales_email" {
   default = ""
 }
 
+variable "policies_published" {
+  description = "The landing site has the Terms and policies: the dashboard and the guide link to them."
+  type        = bool
+  default     = false
+}
+
+variable "terms_version" {
+  description = "Version of the Terms users must accept: the date in ui/landing/legal/terms.md. Empty asks nobody."
+  type        = string
+  default     = ""
+  validation {
+    condition     = var.terms_version == "" || can(regex("^\\d{4}-\\d{2}-\\d{2}$", var.terms_version))
+    error_message = "Must be empty or a date such as 2027-01-15."
+  }
+  validation {
+    condition     = var.terms_version == "" || var.policies_published
+    error_message = "Publish the policies first, and set policies_published."
+  }
+}
+
 variable "log_retention_days" {
   type = number
 }

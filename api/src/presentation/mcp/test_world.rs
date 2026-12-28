@@ -24,7 +24,7 @@ use crate::domain::entities::{
 use crate::domain::traits::{
     MockCertificateRepository, MockClickCounter, MockConversionRepository, MockDomainRepository,
     MockInvitationRepository, MockNotificationRepository, MockOutboxRepository, MockPlanRepository,
-    MockRouteRepository, MockUserRepository, MockWorkspaceRepository, PaginatedResult, UserPlan,
+    MockRouteRepository, MockTermsRepository, MockUserRepository, MockWorkspaceRepository, PaginatedResult, UserPlan,
 };
 use crate::infrastructure::email::MockEmailSender;
 use crate::presentation::middleware::{AppState, AppStateMiddleware, RateLimiter, Repositories};
@@ -32,6 +32,7 @@ use crate::settings::{McpSettings, Settings};
 
 pub const ME: &str = "me";
 pub const BUCKET: &str = "route-images";
+pub const DASHBOARD: &str = "https://app.example.com";
 
 /// What the owners' plans allow and use. The same plan applies to every owner.
 #[derive(Clone)]
@@ -68,6 +69,8 @@ pub struct World {
     pub set_up: bool,
     /// Whether a system admin blocked "me".
     pub blocked: bool,
+    /// The version of the Terms users have to accept, which "me" has not.
+    pub terms: Option<&'static str>,
     /// What the user directory was asked to store: id, email, name, admin.
     pub directory: Arc<Mutex<Vec<(String, String, Option<String>, bool)>>>,
     /// Routes the repository saved, by ID.
@@ -128,6 +131,7 @@ impl Default for World {
             plans: Plans::default(),
             set_up: true,
             blocked: false,
+            terms: None,
             saved: Arc::default(),
             directory: Arc::default(),
         }
@@ -243,6 +247,7 @@ impl World {
             plans: self.plans.clone(),
             set_up: self.set_up,
             blocked: self.blocked,
+            terms: self.terms,
             saved: self.saved.clone(),
             directory: self.directory.clone(),
         }
@@ -359,6 +364,8 @@ impl World {
         settings.minio.access_key = Some("test".into());
         settings.minio.secret_key = Some("test".into());
         settings.minio.bucket = BUCKET.into();
+        settings.terms.version = self.terms.unwrap_or_default().into();
+        settings.email.dashboard_base_url = DASHBOARD.into();
 
         let mut users = MockUserRepository::new();
         let directory = self.directory.clone();
@@ -368,6 +375,9 @@ impl World {
         });
         let blocked = self.blocked;
         users.expect_is_blocked().returning(move |id| Ok(blocked && id == ME));
+        let mut terms = MockTermsRepository::new();
+        terms.expect_accepted_versions().returning(|_| Ok(vec![]));
+        terms.expect_accept().returning(|_, _| Ok(()));
         let mut outbox = MockOutboxRepository::new();
         outbox.expect_create().returning(|m| Ok(m.clone()));
         let mut conversions = MockConversionRepository::new();
@@ -390,6 +400,7 @@ impl World {
             subscription: Arc::new(crate::domain::traits::MockSubscriptionRepository::new()),
             admin: Arc::new(crate::domain::traits::MockAdminRepository::new()),
             route_safety: Arc::new(crate::domain::traits::MockRouteSafetyRepository::new()),
+            terms: Arc::new(terms),
         };
         AppState::assemble(settings, repos, Arc::new(MockEmailSender::new()), Some(Arc::new(clicks)))
             .await

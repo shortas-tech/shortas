@@ -58,6 +58,48 @@ Polar's sandbox and production are separate, so do this in each:
 
 What a customer pays is set in Polar. The price in the admin panel is only shown.
 
+## Terms and policies
+
+The Terms, the privacy policy, the cookie policy and the data processing agreement are pages of the landing site, written in `ui/landing/legal`. Users accept the Terms, which include the agreement, in the dashboard. Until then the API and AI assistants refuse them. Their links keep redirecting.
+
+All of this is off until you turn it on.
+
+### Publish the policies
+
+1. Fill in `ui/landing/legal/company.json` with the registered company, and remove `template`.
+2. Have a lawyer review the four texts. They are drafts, and `[TODO: ...]` marks what has to be decided. Replace each mark.
+3. In each file, set `version` to the date from which it applies, such as `2027-01-15`, and set `published: true`. The build fails if something is still a template.
+4. Release the landing site, and open `/terms/`, `/privacy/`, `/cookies/` and `/dpa/`.
+5. Turn on the links in the dashboard and the guide:
+
+| Target | Setting |
+|---|---|
+| AWS | `policies_published = true` in the platform's `terraform.tfvars`, then apply the platform and release the dashboard and the guide |
+| Hetzner, both | `REACT_APP_LANDING_URL=https://<landing host>` in `.env`, then redeploy |
+| Local | `REACT_APP_LANDING_URL=http://localhost:3002` |
+
+### Ask users to accept
+
+Do this only once the Terms are published, because the dashboard links to them. The version must be the `version` in `terms.md`: compare it with the date on `/terms/`.
+
+| Target | Setting |
+|---|---|
+| AWS | `terms_version = "2027-01-15"` in the platform's `terraform.tfvars`, then apply the platform and the services |
+| Hetzner, both | `TERMS_VERSION=2027-01-15` in `.env`, then redeploy the API. With four servers, do it on both app nodes |
+| Local | `TERMS_VERSION=2027-01-15` |
+
+Users are asked at their next request, also in open tabs. To stop asking, empty the setting. What was accepted stays recorded.
+
+### Release a new version of the Terms
+
+For a correction that changes nothing for users, change the text, set `updated: <date>`, and release the landing site. The page then says when it was corrected. Nobody is asked again.
+
+For anything else:
+
+1. Copy `terms.md` to `legal/terms/<its version>.md`, so the old text stays available. In the copy, replace each `{{company...}}` with what `company.json` says now: the old text must not change with the company.
+2. Change `terms.md` and give it a new `version`, without `updated`. Release the landing site.
+3. Set the new version as above. Everyone is asked again, and told that the Terms have changed.
+
 ## Before going live
 
 ### Certificates

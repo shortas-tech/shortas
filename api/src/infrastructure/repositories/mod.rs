@@ -16,6 +16,7 @@ mod route_coverage;
 pub mod route_repo;
 pub mod route_safety_repo;
 pub mod subscription_repo;
+pub mod terms_repo;
 pub mod user_repo;
 pub mod workspace_repo;
 
@@ -30,5 +31,6 @@ pub use plan_repo::*;
 pub use route_repo::*;
 pub use route_safety_repo::*;
 pub use subscription_repo::*;
+pub use terms_repo::*;
 pub use user_repo::*;
 pub use workspace_repo::*;

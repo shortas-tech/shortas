@@ -4,7 +4,7 @@ import reactHooks from 'eslint-plugin-react-hooks';
 export default [
   { ignores: ['build/'] },
   {
-    files: ['src/**/*.{ts,tsx}'],
+    files: ['{src,pages}/**/*.{ts,tsx}'],
     languageOptions: {
       // Not typescript-eslint: it doesn't support TypeScript 7 yet.
       parser: babelParser,

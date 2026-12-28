@@ -3,7 +3,7 @@
 use salvo::prelude::*;
 
 use crate::application::dto::{
-    CompleteStepDto, InitWorkspaceDto, InitializationResponse, InitializationStatusResponse,
+    AcceptTermsDto, CompleteStepDto, InitWorkspaceDto, InitializationResponse, InitializationStatusResponse,
     OnboardingDto, UserProfileDto, UserSettingsDto,
 };
 use crate::domain::entities::{ApiError, UserOnboarding};
@@ -16,6 +16,7 @@ pub fn user_controller() -> Router {
     Router::with_path("user")
         .options(cors_preflight)
         .push(Router::with_path("me").get(get_current_user).options(cors_preflight))
+        .push(Router::with_path("terms-acceptance").post(accept_terms).options(cors_preflight))
         .push(Router::with_path("initialize").post(initialize_user).options(cors_preflight))
         .push(Router::with_path("initialization-status").get(get_initialization_status).options(cors_preflight))
         .push(Router::with_path("onboarding/complete").post(complete_onboarding_step).options(cors_preflight))
@@ -43,8 +44,39 @@ pub async fn get_current_user(depot: &mut Depot, res: &mut Response) {
     let mut dto = UserProfileDto::from_entity(user_profile.clone());
     if let Ok(state) = depot.app_state() {
         dto.is_blocked = state.blocked_users.is_blocked(&dto.id).await;
+        dto.terms = state.terms.status(&dto.id).await.map(Into::into);
     }
     render_success(res, dto);
+}
+
+/// Accept the current Terms.
+#[endpoint(
+    operation_id = "accept_terms",
+    summary = "Accept the Terms",
+    description = "Record that the current user accepts the Terms. `version` must be the current one, from `GET user/me`; accepting it again changes nothing.",
+    tags("User"),
+    request_body = AcceptTermsDto,
+    responses(
+        (status_code = 204, description = "Accepted"),
+        (status_code = 409, description = "This is not the current version", body = ApiError)
+    )
+)]
+pub async fn accept_terms(req: &mut Request, depot: &mut Depot, res: &mut Response) {
+    let (terms, user_id) = match (depot.app_state(), depot.user_id()) {
+        (Ok(state), Ok(id)) => (state.terms.clone(), id),
+        (Err(e), _) => return render_error(res, ApiError::internal(e.to_string())),
+        (_, Err(e)) => return render_error(res, ApiError::unauthorized(e.to_string())),
+    };
+    let dto: AcceptTermsDto = match req.parse_json().await {
+        Ok(dto) => dto,
+        Err(e) => return render_error(res, ApiError::validation(e.to_string())),
+    };
+    match terms.accept(&user_id, &dto.version).await {
+        Ok(()) => {
+            res.status_code(StatusCode::NO_CONTENT);
+        }
+        Err(e) => render_error(res, e),
+    }
 }
 
 /// Initialize user (create system workspace and user settings if needed).

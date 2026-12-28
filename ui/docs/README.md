@@ -16,7 +16,7 @@ Needs Node 22.23.4 or later. In the local stack it runs at `http://localhost:300
 - Pages are in `src/content/docs`. Each says what the reader can do, the steps, and what to do when it fails, in about 600 words.
 - Use the names shown in the dashboard, and try every step there.
 - Leave out self-hosting, internal services and what only administrators can do. `npm test` looks for them.
-- Pages hold no address of an environment: all of them get the same build. The links to the dashboard and the API reference are filled in from `env.js` (`REACT_APP_DASHBOARD_URL`, `REACT_APP_PROXY_API_URL`), and hidden without it.
+- Pages hold no address of an environment: all of them get the same build. The links to the dashboard, the API reference and the policies are filled in from `env.js` (`REACT_APP_DASHBOARD_URL`, `REACT_APP_PROXY_API_URL`, `REACT_APP_LANDING_URL`), and hidden without it.
 - A page with `draft: true` is left out of the build.
 
 ## Pictures

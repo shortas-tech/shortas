@@ -1,6 +1,9 @@
 import { render, screen, within } from '@testing-library/react';
 import Footer from './Footer';
 import { GUIDE_PAGES } from '../config/links';
+import legalPages from 'virtual:legal-pages';
+
+vi.mock('virtual:legal-pages', () => ({ default: [] }));
 
 describe('Footer', () => {
   const { published } = GUIDE_PAGES.aiAssistants;
@@ -8,6 +11,7 @@ describe('Footer', () => {
   afterEach(() => {
     GUIDE_PAGES.aiAssistants.published = published;
     delete window.__APP_ENV__;
+    legalPages.length = 0;
   });
 
   it('renders the current year in the copyright line', () => {
@@ -65,5 +69,17 @@ describe('Footer', () => {
     window.__APP_ENV__ = { REACT_APP_SALES_EMAIL: 'hello@example.com' };
     render(<Footer />);
     expect(screen.getByRole('link', { name: 'hello@example.com' })).toHaveAttribute('href', 'mailto:hello@example.com');
+  });
+
+  it('links to the published policies', () => {
+    legalPages.push({ path: '/terms/', label: 'Terms' }, { path: '/privacy/', label: 'Privacy' });
+    render(<Footer />);
+    const section = screen.getByRole('heading', { name: 'Legal' }).parentElement as HTMLElement;
+    expect(within(section).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/terms/', '/privacy/']);
+  });
+
+  it('has no group for policies while they are drafts', () => {
+    render(<Footer />);
+    expect(screen.queryByRole('heading', { name: 'Legal' })).toBeNull();
   });
 });

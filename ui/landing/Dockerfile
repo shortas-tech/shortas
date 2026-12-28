@@ -12,8 +12,12 @@ RUN npm ci
 # Copy source code
 COPY . .
 
+# `true` includes draft policies. For the local stack only: never set it for
+# an image that is published.
+ARG LEGAL_DRAFTS=
+
 # Build the application
-RUN npm run build
+RUN LEGAL_DRAFTS="$LEGAL_DRAFTS" npm run build
 
 # Production stage
 FROM nginx:alpine

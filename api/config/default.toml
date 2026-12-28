@@ -62,6 +62,11 @@ names = ["shortas.space"]
 [email]
 dashboard_base_url = "https://app.shortas.space"
 
+# The version of the Terms users must accept: the date in
+# ui/landing/legal/terms.md. Empty asks nobody.
+[terms]
+version = ""
+
 # Remote MCP server (/mcp). Off unless enabled; set resource_url to the
 # public URL of /mcp (APP__MCP__RESOURCE_URL). allowed_hosts defaults to
 # the host of resource_url.

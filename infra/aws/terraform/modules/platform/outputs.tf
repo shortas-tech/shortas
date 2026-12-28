@@ -51,6 +51,7 @@ locals {
     shared_domains   = var.shared_domains
     email_from       = var.email_from
     billing_enabled  = var.billing_enabled
+    terms_version    = var.terms_version
 
     clickhouse_url = "http://${aws_route53_record.clickhouse.name}:8123"
     search_url     = "https://${aws_opensearch_domain.this.endpoint}"
