@@ -7,7 +7,7 @@ const FOCUSABLE = 'a[href], button:not(:disabled), input:not(:disabled), select:
  * one of its fields took it already), Tab stays in it, and closing returns
  * focus to where it was. The dialog element needs tabIndex={-1}.
  */
-export function useDialogFocus(ref: RefObject<HTMLElement>, open = true) {
+export function useDialogFocus(ref: RefObject<HTMLElement | null>, open = true) {
   useEffect(() => {
     if (!open) return;
     const dialog = ref.current;

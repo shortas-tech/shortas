@@ -60,9 +60,9 @@ Each group is one pull request on its own branch from `main`. "Rust tests" means
 
 ## 7. Web packages: TypeScript and React
 
-- [ ] 7.1 Update TypeScript and the type packages in the three web apps, replace compiler options that no longer exist, and verify that the type check and tests pass
-- [ ] 7.2 Update React in the admin panel and dashboard to 19 and in the landing page to the latest version, and verify that the tests pass without new console warnings
-- [ ] 7.3 Update the Testing Library packages in the three web apps and verify that the test counts are unchanged
+- [x] 7.1 Update TypeScript and the type packages in the three web apps, replace compiler options that no longer exist, and verify that the type check and tests pass
+- [x] 7.2 Update React in the admin panel and dashboard to 19 and in the landing page to the latest version, and verify that the tests pass without new console warnings
+- [x] 7.3 Update the Testing Library packages in the three web apps and verify that the test counts are unchanged
 
 ## 8. Web packages: router, charts and the rest
 

@@ -30,7 +30,6 @@ function useIsPhone(): boolean {
 }
 
 /** Out of reach for the keyboard, the mouse and assistive technology. React 18 has no prop for it. */
-const inert = (when: boolean) => (when ? { inert: '' } : {});
 
 const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const me = currentUser();
@@ -69,7 +68,7 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
         id="navigation"
         className={open ? 'app-sidebar is-open' : 'app-sidebar'}
         aria-label="Admin"
-        {...inert(phone && !open)}
+        inert={phone && !open}
       >
         <div className="sidebar-header">
           <Link to="/" className="logo" aria-label="Shortas Admin" onClick={close}>
@@ -104,7 +103,7 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
         </div>
       </nav>
       {open && <div className="app-backdrop" data-testid="backdrop" onClick={close} />}
-      <div className="app-main" {...inert(open)}>
+      <div className="app-main" inert={open}>
         <div className="app-topbar">
           <button
             ref={menuButton}

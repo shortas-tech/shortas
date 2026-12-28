@@ -6,6 +6,7 @@ import {
 } from 'react-simple-maps';
 import worldTopology from '../data/world-110m.json';
 import { getCountryTopologyKey } from '../utils/countries';
+import './WorldMap.css';
 
 interface CountryData {
   name: string;
@@ -29,14 +30,6 @@ interface WorldMapProps {
 /** The ComposableMap viewBox below is 800x400. */
 const MAP_ASPECT_RATIO = '2 / 1';
 const TOOLTIP_INSET = 10;
-
-interface GeographyFeature {
-  properties: {
-    name?: string;
-    [key: string]: any;
-  };
-  rsmKey: string;
-}
 
 /**
  * Place the tooltip in the quadrant opposite the pointer so it never covers
@@ -111,9 +104,9 @@ const WorldMap: React.FC<WorldMapProps> = ({
         style={{ width: '100%', height: '100%' }}
       >
         <Geographies geography={worldTopology as any}>
-          {({ geographies }: { geographies: GeographyFeature[] }) =>
-            geographies.map((geo: GeographyFeature) => {
-              const countryName = geo.properties.name || '';
+          {({ geographies }) =>
+            geographies.map((geo) => {
+              const countryName = geo.properties?.name || '';
               const geoKey = getCountryTopologyKey(countryName);
               const isHighlighted = !!highlightedKey && geoKey === highlightedKey;
               return (
@@ -138,31 +131,8 @@ const WorldMap: React.FC<WorldMapProps> = ({
                     onCountryHover?.(null);
                     setMousePosition(null);
                   }}
-                  style={{
-                    default: {
-                      fill: getCountryColor(countryName),
-                      stroke: isHighlighted ? '#f59e0b' : 'var(--border-primary)',
-                      strokeWidth: isHighlighted ? 1.8 : 0.5,
-                      outline: 'none',
-                      transition: 'fill 160ms ease, stroke 160ms ease, filter 160ms ease',
-                      filter: isHighlighted ? 'brightness(1.12)' : 'none',
-                    },
-                    hover: {
-                      fill: getCountryColor(countryName),
-                      stroke: '#1e40af',
-                      strokeWidth: 1.5,
-                      outline: 'none',
-                      cursor: 'pointer',
-                      filter: 'brightness(1.1)',
-                      transition: 'fill 160ms ease, stroke 160ms ease, filter 160ms ease',
-                    },
-                    pressed: {
-                      fill: getCountryColor(countryName),
-                      stroke: '#1e40af',
-                      strokeWidth: 1.5,
-                      outline: 'none',
-                    },
-                  }}
+                  className={`world-map-country${isHighlighted ? ' highlighted' : ''}`}
+                  style={{ '--country-fill': getCountryColor(countryName) } as React.CSSProperties}
                 />
               );
             })

@@ -17,7 +17,7 @@ vi.mock('react-simple-maps', () => ({
   Geography: ({ geography, onMouseEnter, onMouseLeave, style }: any) => (
     <path
       data-testid={`geo-${geography.properties.name}`}
-      data-fill={style.default.fill}
+      data-fill={style['--country-fill']}
       onMouseEnter={() => onMouseEnter({ clientX: 100, clientY: 50 })}
       onMouseLeave={onMouseLeave}
     />

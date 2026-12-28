@@ -83,11 +83,11 @@ describe('option switches', () => {
     expect(screen.getByRole('switch', { name: label })).toHaveAccessibleDescription(/shortas_cid is added/);
   });
 
-  it('cannot turn on the opt-out switch without a workspace', () => {
+  it('cannot turn on the opt-out switch without a workspace', async () => {
     open({});
     const toggle = screen.getByRole('switch', { name: label });
     expect(toggle).toBeDisabled();
-    userEvent.click(toggle);
+    await userEvent.click(toggle);
     expect(toggle).not.toBeChecked();
   });
 });
