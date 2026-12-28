@@ -108,11 +108,10 @@ LEFT JOIN LATERAL (SELECT uw.user_id FROM user_workspaces uw \
                    WHERE uw.workspace_id = w.id AND uw.role = 'Owner' LIMIT 1) ow ON TRUE \
 LEFT JOIN users o ON o.id = ow.user_id ";
 
-/// Workspace ids of routes are text of any case.
 const WORKSPACE_COUNTS: &str = "\
 (SELECT COUNT(*) FROM user_workspaces m WHERE m.workspace_id = page.id) AS members, \
 (SELECT COUNT(*) FROM route_properties p JOIN routes r ON r.id = p.route_id \
- WHERE LOWER(p.workspace_id) = page.id::text AND r.switch = 'main') AS routes";
+ WHERE p.workspace_id = page.id AND r.switch = 'main') AS routes";
 
 fn workspace_row(row: &PgRow) -> Result<AdminWorkspace> {
     Ok(AdminWorkspace {
@@ -262,14 +261,14 @@ mod tests {
     }
 
     /// A route with a variant, on `domain` and in `workspace` as spelled.
-    async fn route(pool: &PgPool, domain: Option<Uuid>, workspace: Option<String>, owner: &str) {
+    async fn route(pool: &PgPool, domain: Option<Uuid>, workspace: Uuid, owner: &str) {
         let link = Uuid::new_v4().to_string();
         for switch in ["main", "b"] {
             let id = Uuid::new_v4();
             sqlx::query("INSERT INTO routes (id, switch, link, domain_id) VALUES ($1, $2, $3, $4)")
                 .bind(id).bind(switch).bind(&link).bind(domain).execute(pool).await.unwrap();
             sqlx::query("INSERT INTO route_properties (id, route_id, workspace_id, owner_id) VALUES ($1, $2, $3, $4)")
-                .bind(Uuid::new_v4()).bind(id).bind(&workspace).bind(owner).execute(pool).await.unwrap();
+                .bind(Uuid::new_v4()).bind(id).bind(workspace).bind(owner).execute(pool).await.unwrap();
         }
     }
 
@@ -292,8 +291,9 @@ mod tests {
         let (_, elsewhere) = own_domain(&pool, &other, "Failed", 4).await;
         sqlx::query("UPDATE route_domains SET suspended_by_plan = TRUE WHERE name = $1").bind(&failed).execute(&pool).await.unwrap();
         sqlx::query("UPDATE users SET blocked_at = NOW() WHERE id = $1").bind(&owner).execute(&pool).await.unwrap();
-        route(&pool, Some(verified_id), None, &owner).await;
-        route(&pool, Some(verified_id), None, &other).await;
+        for user in [&owner, &other] {
+            route(&pool, Some(verified_id), owned_workspace(&pool, user, "User").await, user).await;
+        }
 
         let all = domains(&pool, &of(&owner)).await.unwrap().items;
         assert_eq!(all.iter().map(|d| &d.name).collect::<Vec<_>>(), [&verified, &failed, &pending], "newest first");
@@ -375,8 +375,8 @@ mod tests {
             .bind(first).bind(&name).execute(&pool).await.unwrap();
         sqlx::query("INSERT INTO user_workspaces (id, user_id, workspace_id, role) VALUES ($1, $2, $3, 'Member')")
             .bind(Uuid::new_v4()).bind(&member).bind(first).execute(&pool).await.unwrap();
-        route(&pool, None, Some(first.to_string()), &owner).await;
-        route(&pool, None, Some(first.to_string().to_uppercase()), &member).await;
+        route(&pool, None, first, &owner).await;
+        route(&pool, None, first, &member).await;
 
         let mine = WorkspaceFilters { owner_id: Some(owner.clone()), limit: 50, ..Default::default() };
         let list = |f: WorkspaceFilters| {
@@ -393,7 +393,7 @@ mod tests {
         assert!(search(&name.replace("100%", "%")).await.is_empty(), "% is taken literally");
 
         let found = workspace(&pool, first).await.unwrap().unwrap();
-        assert_eq!((found.members, found.routes), (2, 2), "ids of any case, variants not counted");
+        assert_eq!((found.members, found.routes), (2, 2), "variants not counted");
         assert_eq!(found.owner_email, Some(format!("{owner}@example.test")));
         assert!(found.plan_suspended && !found.owner_blocked);
         assert!(workspace(&pool, Uuid::new_v4()).await.unwrap().is_none());

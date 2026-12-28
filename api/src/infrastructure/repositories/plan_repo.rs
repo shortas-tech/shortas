@@ -107,7 +107,7 @@ fn preview_routes_sql() -> String {
          domains AS MATERIALIZED (SELECT id, was, suspend FROM ({RANKED_DOMAINS}) d WHERE was <> suspend), \
          own AS MATERIALIZED (SELECT owner_id, id, was, suspend FROM ({routes}) o WHERE was <> suspend), \
          owners AS ( \
-             SELECT DISTINCT ON (workspace_id) workspace_id::text AS workspace, user_id \
+             SELECT DISTINCT ON (workspace_id) workspace_id AS workspace, user_id \
              FROM user_workspaces WHERE role = 'Owner' ORDER BY workspace_id), \
          touched AS (SELECT id FROM own UNION SELECT r.id FROM routes r JOIN domains d ON d.id = r.domain_id), \
          serving AS ( \
@@ -121,7 +121,7 @@ fn preview_routes_sql() -> String {
              LEFT JOIN own o ON o.id = r.id \
              LEFT JOIN domains d ON d.id = r.domain_id \
              LEFT JOIN route_domains rd ON rd.id = r.domain_id \
-             LEFT JOIN owners w ON w.workspace = LOWER(p.workspace_id) \
+             LEFT JOIN owners w ON w.workspace = p.workspace_id \
              LEFT JOIN users u ON u.id = COALESCE(w.user_id, p.owner_id) \
              WHERE r.switch = 'main' AND r.status = 'Active' AND r.admin_blocked_at IS NULL \
                AND u.blocked_at IS NULL) \
@@ -1391,7 +1391,7 @@ pub(crate) mod tests {
         for (user, n) in users.iter().zip([5, 5, 2, 0]) {
             let ws = owned_workspace(&pool, user, "System").await;
             for i in 0..n {
-                insert_owned_route(&pool, Some(ws), user, 20 - i, i == 0).await;
+                insert_owned_route(&pool, ws, user, 20 - i, i == 0).await;
             }
         }
         repo.set_grant(&users[1], EntitlementKey::Routes, EntitlementValue::Limit(Some(500)), &admin()).await.unwrap();
@@ -1429,12 +1429,12 @@ pub(crate) mod tests {
         let domains = insert_domains(&pool, owner, 2).await;
         let mut routes = Vec::new();
         for i in 0..5 {
-            let route = insert_owned_route(&pool, Some(ws), owner, 20 - i, false).await;
+            let route = insert_owned_route(&pool, ws, owner, 20 - i, false).await;
             set_domain(&pool, route, domains[1]).await;
             routes.push(route);
         }
         // On the same domain, in a workspace of someone on another plan.
-        let foreign = insert_owned_route(&pool, Some(elsewhere), &outsider, 1, false).await;
+        let foreign = insert_owned_route(&pool, elsewhere, &outsider, 1, false).await;
         set_domain(&pool, foreign, domains[1]).await;
         // Stopped for another reason already.
         sqlx::query("UPDATE routes SET admin_blocked_at = NOW() WHERE id = $1").bind(routes[4]).execute(&pool).await.unwrap();
@@ -1513,7 +1513,7 @@ pub(crate) mod tests {
                 }
             }
             for i in 0..4 + u {
-                let route = insert_owned_route(&pool, Some(personal), user, 30 - i as i32, i == 1).await;
+                let route = insert_owned_route(&pool, personal, user, 30 - i as i32, i == 1).await;
                 set_domain(&pool, route, domains[i % domains.len()]).await;
                 routes.push(route);
             }
@@ -1620,7 +1620,7 @@ pub(crate) mod tests {
 
     /// A main route (and optionally a variant of it) in `workspace`, created
     /// `age_days` ago.
-    async fn insert_owned_route(pool: &PgPool, workspace: Option<Uuid>, owner: &str, age_days: i32, variant: bool) -> Uuid {
+    async fn insert_owned_route(pool: &PgPool, workspace: Uuid, owner: &str, age_days: i32, variant: bool) -> Uuid {
         let id = Uuid::new_v4();
         let link = id.to_string();
         let switches: &[&str] = if variant { &["main", "b"] } else { &["main"] };
@@ -1632,7 +1632,7 @@ pub(crate) mod tests {
             .bind(row).bind(*switch).bind(&link).bind(age_days)
             .execute(pool).await.unwrap();
             sqlx::query("INSERT INTO route_properties (id, route_id, workspace_id, owner_id) VALUES ($1, $2, $3, $4)")
-                .bind(Uuid::new_v4()).bind(row).bind(workspace.map(|w| w.to_string())).bind(owner)
+                .bind(Uuid::new_v4()).bind(row).bind(workspace).bind(owner)
                 .execute(pool).await.unwrap();
         }
         id
@@ -1649,11 +1649,11 @@ pub(crate) mod tests {
         let team = owned_workspace(&pool, &owner, "User").await;
         let elsewhere = owned_workspace(&pool, &other, "User").await;
 
-        insert_owned_route(&pool, Some(personal), &owner, 3, true).await;
-        let suspended = insert_owned_route(&pool, Some(team), &owner, 2, false).await;
+        insert_owned_route(&pool, personal, &owner, 3, true).await;
+        let suspended = insert_owned_route(&pool, team, &owner, 2, false).await;
         sqlx::query("UPDATE routes SET suspended_by_plan = TRUE WHERE id = $1").bind(suspended).execute(&pool).await.unwrap();
-        insert_owned_route(&pool, None, &owner, 1, false).await;
-        insert_owned_route(&pool, Some(elsewhere), &other, 1, false).await;
+        insert_owned_route(&pool, team, &owner, 1, false).await;
+        insert_owned_route(&pool, elsewhere, &other, 1, false).await;
 
         assert_eq!(repo.route_usage(&owner).await.unwrap(), ResourceUsage { used: 3, suspended: 1 });
         assert_eq!(repo.route_usage(&other).await.unwrap(), ResourceUsage { used: 1, suspended: 0 });
@@ -1682,7 +1682,7 @@ pub(crate) mod tests {
         let mut ids = Vec::new();
         for i in 0..8 {
             let ws = if i % 2 == 0 { personal } else { team };
-            ids.push(insert_owned_route(&pool, Some(ws), &owner, 20 - i, i == 0).await);
+            ids.push(insert_owned_route(&pool, ws, &owner, 20 - i, i == 0).await);
         }
         let suspended = || async {
             sqlx::query_scalar::<_, Uuid>(
@@ -1814,8 +1814,8 @@ pub(crate) mod tests {
         sqlx::query("INSERT INTO user_workspaces (id, user_id, workspace_id, role) VALUES ($1, $2, $3, 'Admin')")
             .bind(Uuid::new_v4()).bind(&admin).bind(team).execute(&pool).await.unwrap();
         let ids = [
-            insert_owned_route(&pool, Some(team), &owner, 3, false).await,
-            insert_owned_route(&pool, Some(team), &owner, 2, false).await,
+            insert_owned_route(&pool, team, &owner, 3, false).await,
+            insert_owned_route(&pool, team, &owner, 2, false).await,
         ];
         repo.apply_suspensions(&owner, &route_limit(Some(1))).await.unwrap();
 
@@ -1875,14 +1875,19 @@ pub(crate) mod tests {
 
     /// A database of its own with the migrations before the Agency plan.
     async fn pool_before_agency() -> PgPool {
+        pool_before(20240118000000).await
+    }
+
+    /// An own database with the migrations before `version`.
+    pub(crate) async fn pool_before(version: i64) -> PgPool {
         let url = std::env::var("TEST_DATABASE_URL").unwrap();
-        let name = format!("agency_{}", Uuid::new_v4().simple());
+        let name = format!("before_{version}_{}", Uuid::new_v4().simple());
         let server = PgPool::connect(&url).await.unwrap();
         sqlx::query(AssertSqlSafe(format!("CREATE DATABASE {name}"))).execute(&server).await.unwrap();
         let options = url.parse::<sqlx::postgres::PgConnectOptions>().unwrap().database(&name);
         let pool = PgPool::connect_with(options).await.unwrap();
         let mut before = sqlx::migrate!("./migrations");
-        before.migrations = before.migrations.iter().filter(|m| m.version < 20240118000000).cloned().collect();
+        before.migrations = before.migrations.iter().filter(|m| m.version < version).cloned().collect();
         before.run(&pool).await.unwrap();
         pool
     }
@@ -1961,9 +1966,10 @@ pub(crate) mod tests {
 
         let pool = pool_before_agency().await;
         let (pro, free) = (insert_pro_user(&pool).await, insert_user(&pool).await);
+        let personal = owned_workspace(&pool, &pro, "System").await;
         let mut newest = Vec::new();
         for age in 0..1_003 {
-            let id = insert_owned_route(&pool, None, &pro, age, false).await;
+            let id = insert_owned_route(&pool, personal, &pro, age, false).await;
             if age < 3 {
                 newest.push(id);
             }

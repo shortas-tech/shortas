@@ -33,7 +33,7 @@ fn context<'a>(req: &Request, depot: &'a Depot) -> Result<Context<'a>> {
     Ok(Context {
         service: &depot.app_state().map_err(|e| ApiError::internal(e.to_string()))?.api_key_service,
         user_id: depot.user_id().map_err(|e| ApiError::unauthorized(e.to_string()))?,
-        workspace_id: req.param::<Uuid>("id").ok_or_else(|| ApiError::validation("Invalid workspace ID"))?,
+        workspace_id: req.param::<Uuid>("workspace_id").ok_or_else(|| ApiError::validation("Invalid workspace ID"))?,
     })
 }
 
@@ -55,7 +55,7 @@ fn with_secret((details, key): (ApiKey, String)) -> ApiKeyWithSecretDto {
     summary = "List API keys",
     description = "All keys of the workspace for its Owner and Admins, their own for Members. Never with the secret.",
     tags("API keys"),
-    parameters(("id" = String, Path, description = "Workspace ID")),
+    parameters(("workspace_id" = String, Path, description = "Workspace ID")),
     responses((status_code = 200, description = "Keys, newest first", body = Vec<ApiKeyDto>))
 )]
 pub async fn list_api_keys(req: &mut Request, depot: &mut Depot, res: &mut Response) {
@@ -75,7 +75,7 @@ pub async fn list_api_keys(req: &mut Request, depot: &mut Depot, res: &mut Respo
     summary = "Create API key",
     description = "The full key is returned only in this response. Members can only create read-only keys.",
     tags("API keys"),
-    parameters(("id" = String, Path, description = "Workspace ID")),
+    parameters(("workspace_id" = String, Path, description = "Workspace ID")),
     request_body(content = CreateApiKeyDto, description = "Name, permission and expiry"),
     responses(
         (status_code = 201, description = "Created", body = ApiKeyWithSecretDto),
@@ -102,7 +102,7 @@ pub async fn create_api_key(req: &mut Request, depot: &mut Depot, res: &mut Resp
     description = "Issue a new secret, returned only in this response. For the key's creator only.",
     tags("API keys"),
     parameters(
-        ("id" = String, Path, description = "Workspace ID"),
+        ("workspace_id" = String, Path, description = "Workspace ID"),
         ("key_id" = String, Path, description = "Key ID")
     ),
     request_body(content = RotateApiKeyDto, description = "Whether the old secret stops now"),
@@ -130,7 +130,7 @@ pub async fn rotate_api_key(req: &mut Request, depot: &mut Depot, res: &mut Resp
     description = "For the key's creator, and the Owner and Admins of the workspace. It stops at once.",
     tags("API keys"),
     parameters(
-        ("id" = String, Path, description = "Workspace ID"),
+        ("workspace_id" = String, Path, description = "Workspace ID"),
         ("key_id" = String, Path, description = "Key ID")
     ),
     responses((status_code = 204, description = "Revoked"))

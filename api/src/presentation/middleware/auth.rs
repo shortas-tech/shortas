@@ -482,7 +482,7 @@ mod tests {
     use serde_json::{json, Value};
     use wiremock::MockServer;
 
-    use crate::presentation::controllers::{routes_controller, user_controller};
+    use crate::presentation::controllers::{in_workspace_controller, user_controller};
     use crate::presentation::mcp::test_support::{jwt_auth, sign, token, AUDIENCE, ISSUER};
     use crate::presentation::mcp::test_world::{World, ME};
     use crate::presentation::middleware::AppStateMiddleware;
@@ -501,10 +501,14 @@ mod tests {
                 .hoop(AppStateMiddleware::new(state))
                 .hoop(jwt_auth())
                 .push(user_controller())
-                .push(routes_controller())
+                .push(in_workspace_controller())
                 .push(Router::with_path("admin").get(reached).push(Router::with_path("users").get(reached)))
                 .push(Router::with_path("administrator").get(reached)),
         )
+    }
+
+    fn routes_url(world: &World) -> String {
+        format!("http://localhost/api/v1/workspaces/{}/routes", world.team.id)
     }
 
     async fn send(service: &Service, req: salvo::test::RequestBuilder) -> (u16, Value) {
@@ -522,10 +526,10 @@ mod tests {
         assert_eq!(status, 200);
         assert_eq!(body["is_blocked"], true);
 
-        let create = TestClient::post("http://localhost/api/v1/routes")
+        let create = TestClient::post(routes_url(&world))
             .json(&json!({ "dest": "https://me.test/x", "domain_id": world.my_domain.id }));
         for (what, req) in [
-            ("list routes", TestClient::get("http://localhost/api/v1/routes")),
+            ("list routes", TestClient::get(routes_url(&world))),
             ("create a route", create),
             ("initialize", TestClient::post("http://localhost/api/v1/user/initialize")),
         ] {
@@ -539,8 +543,8 @@ mod tests {
     const ME_URL: &str = "http://localhost/api/v1/user/me";
     const ACCEPT_URL: &str = "http://localhost/api/v1/user/terms-acceptance";
 
-    fn routes() -> salvo::test::RequestBuilder {
-        TestClient::get("http://localhost/api/v1/routes")
+    fn routes(world: &World) -> salvo::test::RequestBuilder {
+        TestClient::get(routes_url(world))
     }
 
     #[tokio::test]
@@ -553,10 +557,10 @@ mod tests {
         assert_eq!(status, 200);
         assert_eq!(body["terms"], json!({ "version": "2027-01-15", "required": true, "previously_accepted": false }));
 
-        let create = TestClient::post("http://localhost/api/v1/routes")
+        let create = TestClient::post(routes_url(&world))
             .json(&json!({ "dest": "https://me.test/x", "domain_id": world.my_domain.id }));
         for (what, req) in [
-            ("list routes", routes()),
+            ("list routes", routes(&world)),
             ("create a route", create),
             ("initialize", TestClient::post("http://localhost/api/v1/user/initialize")),
             ("a path like the administration's", TestClient::get("http://localhost/api/v1/administrator")),
@@ -569,13 +573,13 @@ mod tests {
 
         let (status, body) = send(&service, TestClient::post(ACCEPT_URL).json(&json!({ "version": "2026-01-01" }))).await;
         assert_eq!((status, &body["code"]), (409, &json!("CONFLICT")), "an outdated version");
-        assert_eq!(send(&service, routes()).await.0, 403);
+        assert_eq!(send(&service, routes(&world)).await.0, 403);
 
         for _ in 0..2 {
             let (status, _) = send(&service, TestClient::post(ACCEPT_URL).json(&json!({ "version": "2027-01-15" }))).await;
             assert_eq!(status, 204);
         }
-        assert_ne!(send(&service, routes()).await.0, 403, "accepting counts at once");
+        assert_ne!(send(&service, routes(&world)).await.0, 403, "accepting counts at once");
         assert_eq!(send(&service, TestClient::get(ME_URL)).await.1["terms"]["required"], false);
     }
 
@@ -595,7 +599,7 @@ mod tests {
         let world = World { terms: Some("2027-01-15"), blocked: true, ..World::default() };
         let server = MockServer::start().await;
         let service = api(&world, &server).await;
-        for req in [routes(), TestClient::post(ACCEPT_URL).json(&json!({ "version": "2027-01-15" }))] {
+        for req in [routes(&world), TestClient::post(ACCEPT_URL).json(&json!({ "version": "2027-01-15" }))] {
             let (status, body) = send(&service, req).await;
             assert_eq!((status, &body["code"]), (403, &json!("ACCOUNT_SUSPENDED")));
         }
@@ -607,7 +611,7 @@ mod tests {
         let server = MockServer::start().await;
         let service = api(&world, &server).await;
         assert_eq!(send(&service, TestClient::get(ME_URL)).await.1.get("terms"), None);
-        assert_ne!(send(&service, routes()).await.0, 403);
+        assert_ne!(send(&service, routes(&world)).await.0, 403);
     }
 
     #[tokio::test]

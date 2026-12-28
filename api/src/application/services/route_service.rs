@@ -63,7 +63,14 @@ impl RouteService {
         }
     }
 
-    /// Get route by ID with ownership validation.
+    /// A route of `workspace`, for any member of it.
+    pub async fn get(&self, workspace: Uuid, id: Uuid, user_id: &str) -> Result<Route> {
+        self.require_member(workspace, user_id).await?;
+        self.route_in(workspace, id).await
+    }
+
+    /// A route in any workspace the user belongs to. For callers that name a
+    /// route without its workspace, such as AI assistants.
     pub async fn get_by_id(&self, id: Uuid, user_id: &str) -> Result<Route> {
         let route = self
             .route_repo
@@ -71,7 +78,7 @@ impl RouteService {
             .await?
             .ok_or_else(|| ApiError::not_found("Route", &id.to_string()))?;
 
-        self.validate_read_access(&route, user_id).await?;
+        self.require_member(route.properties.workspace_id, user_id).await?;
         Ok(route)
     }
 
@@ -89,46 +96,32 @@ impl RouteService {
             .await?
             .ok_or_else(|| ApiError::not_found("Route", &format!("{}/{}", domain, path)))?;
 
-        self.validate_read_access(&route, user_id).await?;
+        self.require_member(route.properties.workspace_id, user_id).await?;
         Ok(route)
     }
 
-    /// List routes with pagination and filters.
+    /// List the routes of `workspace`, whoever created them.
     pub async fn list(
         &self,
+        workspace: Uuid,
         user_id: &str,
         page: i32,
         page_size: i32,
         filters: RouteFilters,
     ) -> Result<PaginatedResult<Route>> {
-        let mut filters = filters;
-
-        // Don't trust a client-supplied workspace_id filter without checking
-        // the caller actually belongs to that workspace.
-        if let Some(workspace_id) = &filters.workspace_id {
-            let workspace_uuid = Uuid::parse_str(workspace_id)
-                .map_err(|_| ApiError::validation("Invalid workspace ID"))?;
-            let has_access = self
-                .workspace_repo
-                .user_has_access(workspace_uuid, user_id)
-                .await
-                .unwrap_or(false);
-            if !has_access {
-                return Err(ApiError::forbidden());
-            }
-            // Inside a shared workspace, routes can belong to any member
-            // (e.g. the owner, when an admin created them) - membership
-            // above is the access check, not per-route ownership.
-        } else if filters.owner_id.is_none() {
-            // No workspace context: default to the caller's own routes.
-            filters.owner_id = Some(user_id.to_string());
-        }
-
+        self.require_member(workspace, user_id).await?;
+        let filters = RouteFilters { workspace_id: Some(workspace), ..filters };
         self.route_repo.list(page, page_size, filters).await
     }
 
-    /// Create a new route.
-    pub async fn create(&self, mut route: Route, user_id: &str) -> Result<Route> {
+    /// Create a new route in `workspace`.
+    ///
+    /// It belongs to the workspace's Owner (so it uses the Owner's domains and
+    /// counts towards their plan) even when an Admin creates it, who is
+    /// recorded as the creator.
+    pub async fn create(&self, workspace: Uuid, mut route: Route, user_id: &str) -> Result<Route> {
+        let owner_id = self.require_admin(workspace, user_id).await?;
+
         // Validate domain access
         let domain_id = route
             .domain_id
@@ -140,18 +133,12 @@ impl RouteService {
             .await?
             .ok_or_else(|| ApiError::not_found("Domain", &domain_id.to_string()))?;
 
-        // If this route is being created inside a shared workspace, it belongs
-        // to the workspace owner's account (so it uses the owner's domains and
-        // shows up under their quota/billing) even when an admin member — not
-        // the owner — is the one creating it. The admin is still recorded as
-        // the creator.
-        let effective_owner_id = self.resolve_route_owner(&route, user_id).await?;
-
-        if !domain.can_use(&effective_owner_id) {
+        if !domain.can_use(&owner_id) {
             return Err(ApiError::forbidden());
         }
 
-        route.properties.owner_id = Some(effective_owner_id);
+        route.properties.workspace_id = workspace;
+        route.properties.owner_id = Some(owner_id);
         route.properties.creator_id = Some(user_id.to_string());
 
         // Generate link if not provided
@@ -206,26 +193,21 @@ impl RouteService {
         }
     }
 
-    /// Update an existing route.
-    pub async fn update(&self, id: Uuid, updated: Route, user_id: &str) -> Result<Route> {
-        let existing = self
-            .route_repo
-            .get_by_id(id)
-            .await?
-            .ok_or_else(|| ApiError::not_found("Route", &id.to_string()))?;
-
-        self.validate_write_access(&existing, user_id).await?;
+    /// Update a route of `workspace`. It stays there: see [`Self::move_to`].
+    pub async fn update(&self, workspace: Uuid, id: Uuid, updated: Route, user_id: &str) -> Result<Route> {
+        self.require_admin(workspace, user_id).await?;
+        let existing = self.route_in(workspace, id).await?;
 
         // Enforce immutable fields
         let mut route = updated;
         route.link = existing.link.clone(); // Link is immutable
         route.domain_id = existing.domain_id; // Domain is immutable
+        route.properties.workspace_id = workspace;
         route.properties.owner_id = existing.properties.owner_id.clone();
         route.properties.creator_id = existing.properties.creator_id.clone();
         route.properties.route_id = existing.properties.route_id.clone();
         // Only safety checks and system admins change a route's status.
         route.status = existing.status.clone();
-        self.check_workspace_move(&existing, &mut route, user_id).await?;
 
         check_destinations(&route, Some(&existing))?;
         check_preview(&route)?;
@@ -235,18 +217,7 @@ impl RouteService {
         // Update in database
         let saved = self.route_repo.update(&route).await?;
 
-        // Get domain for propagation (non-blocking - log errors but don't fail the request)
-        if let Some(domain_id) = saved.domain_id {
-            if let Ok(Some(domain)) = self.domain_repo.get_by_id(domain_id).await {
-                if let Err(e) = self.propagate_route(&saved, &domain).await {
-                    warn!(route_id = %saved.id, error = %e, "Failed to propagate route to click-router");
-                }
-            }
-        }
-
-        // Queue for re-indexing
-        let outbox_msg = OutboxMessage::index_route(saved.id);
-        let _ = self.outbox_repo.create(&outbox_msg).await;
+        self.send_saved(&saved).await;
 
         // Also when none are left, so the former ones are no longer checked
         if destinations_changed {
@@ -256,15 +227,40 @@ impl RouteService {
         Ok(saved)
     }
 
-    /// Delete a route.
-    pub async fn delete(&self, id: Uuid, user_id: &str) -> Result<()> {
-        let route = self
-            .route_repo
-            .get_by_id(id)
-            .await?
-            .ok_or_else(|| ApiError::not_found("Route", &id.to_string()))?;
+    /// Send a changed route to the router and to the search index. It is
+    /// already saved, so a failure is logged and doesn't fail the request.
+    async fn send_saved(&self, route: &Route) {
+        if let Some(domain_id) = route.domain_id {
+            if let Ok(Some(domain)) = self.domain_repo.get_by_id(domain_id).await {
+                if let Err(e) = self.propagate_route(route, &domain).await {
+                    warn!(route_id = %route.id, error = %e, "Failed to propagate route to click-router");
+                }
+            }
+        }
+        let _ = self.outbox_repo.create(&OutboxMessage::index_route(route.id)).await;
+    }
 
-        self.validate_write_access(&route, user_id).await?;
+    /// Move a route of `workspace` to the workspace `target`. The caller needs
+    /// to be Owner or Admin in both. Both need the same Owner: the route keeps
+    /// its Owner, whose plan it counts towards and whose domain it is on.
+    pub async fn move_to(&self, workspace: Uuid, id: Uuid, target: Uuid, user_id: &str) -> Result<Route> {
+        let owner = self.require_admin(workspace, user_id).await?;
+        self.route_in(workspace, id).await?;
+        if target == workspace {
+            return Err(ApiError::validation("The route is already in this workspace"));
+        }
+        if self.require_admin(target, user_id).await? != owner {
+            return Err(ApiError::validation("To move a route, both workspaces need the same Owner"));
+        }
+        let moved = self.route_repo.move_to(id, workspace, target).await?;
+        self.send_saved(&moved).await;
+        Ok(moved)
+    }
+
+    /// Delete a route of `workspace`.
+    pub async fn delete(&self, workspace: Uuid, id: Uuid, user_id: &str) -> Result<()> {
+        self.require_admin(workspace, user_id).await?;
+        let route = self.route_in(workspace, id).await?;
 
         // Delete from database
         self.route_repo.delete(id).await?;
@@ -295,10 +291,9 @@ impl RouteService {
         }
     }
 
-    /// Bulk create routes.
-    pub async fn bulk_create(&self, mut routes: Vec<Route>, user_id: &str) -> Result<Vec<Route>> {
-        // Validate all routes and resolve each one's effective owner (see
-        // `resolve_route_owner` - same shared-workspace rules as `create`).
+    /// Create all of the routes in `workspace`, or none.
+    pub async fn bulk_create(&self, workspace: Uuid, mut routes: Vec<Route>, user_id: &str) -> Result<Vec<Route>> {
+        let owner_id = self.require_admin(workspace, user_id).await?;
         for route in &mut routes {
             route.normalize_link();
             check_not_reserved(route)?;
@@ -314,26 +309,18 @@ impl RouteService {
                 .await?
                 .ok_or_else(|| ApiError::not_found("Domain", &domain_id.to_string()))?;
 
-            let effective_owner_id = self.resolve_route_owner(route, user_id).await?;
-
-            if !domain.can_use(&effective_owner_id) {
+            if !domain.can_use(&owner_id) {
                 return Err(ApiError::forbidden());
             }
 
-            route.properties.owner_id = Some(effective_owner_id);
+            route.properties.workspace_id = workspace;
+            route.properties.owner_id = Some(owner_id.clone());
             route.properties.creator_id = Some(user_id.to_string());
         }
 
-        // Create all routes, or none if any Owner would pass their limit
-        let mut limits = std::collections::BTreeMap::new();
-        for route in &routes {
-            if let Some(owner) = route.properties.owner_id.clone() {
-                if !limits.contains_key(&owner) {
-                    let limit = self.route_limit(route).await?;
-                    limits.insert(owner, limit);
-                }
-            }
-        }
+        // Create all routes, or none if the Owner would pass their limit
+        let limit = self.entitlements.limit(&owner_id, EntitlementKey::Routes).await?;
+        let limits = [(owner_id, limit)].into();
         let created = self.route_repo.bulk_create(&routes, &limits).await?;
 
         // Propagate each to click-router (TODO: batch this)
@@ -356,61 +343,12 @@ impl RouteService {
         Ok(created)
     }
 
-    /// Bulk update routes.
-    pub async fn bulk_update(&self, mut routes: Vec<Route>, user_id: &str) -> Result<Vec<Route>> {
-        // Validate ownership of all routes, as stored and as sent
-        for route in &mut routes {
-            let existing = self
-                .route_repo
-                .get_by_id(route.id)
-                .await?
-                .ok_or_else(|| ApiError::not_found("Route", &route.id.to_string()))?;
-            self.validate_write_access(&existing, user_id).await?;
-            self.validate_write_access(route, user_id).await?;
-            // Only safety checks and system admins change a route's status.
-            route.status = existing.status;
-            check_destinations(route, None)?;
-            check_preview(route)?;
-        }
-
-        let updated = self.route_repo.bulk_update(&routes).await?;
-
-        // Propagate and queue for re-indexing
-        for route in &updated {
-            if let Some(domain_id) = route.domain_id {
-                if let Ok(Some(domain)) = self.domain_repo.get_by_id(domain_id).await {
-                    let _ = self.propagate_route(route, &domain).await;
-                }
-            }
-
-            let outbox_msg = OutboxMessage::index_route(route.id);
-            let _ = self.outbox_repo.create(&outbox_msg).await;
-
-            self.queue_safety_message(OutboxMessage::check_route_safety(route.id)).await;
-        }
-
-        Ok(updated)
-    }
-
-    /// Bulk delete routes.
-    pub async fn bulk_delete(&self, ids: Vec<Uuid>, user_id: &str) -> Result<()> {
-        // Validate ownership of all routes
+    /// Delete routes of `workspace`: all of them, or none if one isn't there.
+    pub async fn bulk_delete(&self, workspace: Uuid, ids: Vec<Uuid>, user_id: &str) -> Result<()> {
+        self.require_admin(workspace, user_id).await?;
+        let mut routes_to_delete = Vec::with_capacity(ids.len());
         for id in &ids {
-            let route = self
-                .route_repo
-                .get_by_id(*id)
-                .await?
-                .ok_or_else(|| ApiError::not_found("Route", &id.to_string()))?;
-
-            self.validate_write_access(&route, user_id).await?;
-        }
-
-        // Get routes for click-router deletion
-        let mut routes_to_delete = Vec::new();
-        for id in &ids {
-            if let Ok(Some(route)) = self.route_repo.get_by_id(*id).await {
-                routes_to_delete.push(route);
-            }
+            routes_to_delete.push(self.route_in(workspace, *id).await?);
         }
 
         // Delete from database
@@ -532,131 +470,44 @@ impl RouteService {
             .collect()
     }
 
-    /// Validate user ownership of a route.
-    /// Any workspace membership (Owner/Admin/Member) grants read access, in
-    /// addition to the literal creator.
-    async fn validate_read_access(&self, route: &Route, user_id: &str) -> Result<()> {
-        if route.properties.owner_id.as_deref() == Some(user_id) {
-            return Ok(());
-        }
-        if self.has_workspace_membership(route, user_id).await {
-            return Ok(());
-        }
-        Err(ApiError::forbidden())
+    /// The route if it is in `workspace`; one that isn't is not found.
+    async fn route_in(&self, workspace: Uuid, id: Uuid) -> Result<Route> {
+        self.route_repo
+            .get_by_id(id)
+            .await?
+            .filter(|route| route.properties.workspace_id == workspace)
+            .ok_or_else(|| ApiError::not_found("Route", &id.to_string()))
     }
 
-    /// Only the literal creator or a workspace Owner/Admin may mutate a route.
-    /// A plain workspace Member ("User" in the UI) has view-only/stats access.
-    /// Also refused while the route's workspace is suspended by plan.
-    async fn validate_write_access(&self, route: &Route, user_id: &str) -> Result<()> {
-        if route.properties.owner_id.as_deref() != Some(user_id)
-            && !self.has_workspace_admin_access(route, user_id).await
-        {
-            return Err(ApiError::forbidden());
-        }
-        self.require_writable(route).await
-    }
-
-    /// A workspace suspended by its Owner's plan is read-only; its routes
-    /// keep redirecting.
-    async fn require_writable(&self, route: &Route) -> Result<()> {
-        let Some(workspace_id) = route.properties.workspace_id.as_deref().and_then(|w| Uuid::parse_str(w).ok()) else {
-            return Ok(());
-        };
-        match self.workspace_repo.get_by_id(workspace_id).await? {
-            Some(workspace) if workspace.suspended_by_plan => {
-                Err(self.entitlements.workspace_suspended(workspace_id).await)
-            }
-            _ => Ok(()),
+    /// Any member of a workspace may read its routes.
+    async fn require_member(&self, workspace: Uuid, user_id: &str) -> Result<()> {
+        if self.workspace_repo.user_has_access(workspace, user_id).await.unwrap_or(false) {
+            Ok(())
+        } else {
+            Err(ApiError::forbidden())
         }
     }
 
-    async fn has_workspace_membership(&self, route: &Route, user_id: &str) -> bool {
-        let Some(workspace_id) = route.properties.workspace_id.as_deref() else {
-            return false;
-        };
-        let Ok(workspace_uuid) = Uuid::parse_str(workspace_id) else {
-            return false;
-        };
-        self.workspace_repo
-            .user_has_access(workspace_uuid, user_id)
-            .await
-            .unwrap_or(false)
-    }
-
-    async fn has_workspace_admin_access(&self, route: &Route, user_id: &str) -> bool {
-        let Some(workspace_id) = route.properties.workspace_id.as_deref() else {
-            return false;
-        };
-        let Ok(workspace_uuid) = Uuid::parse_str(workspace_id) else {
-            return false;
-        };
-        match self.workspace_repo.get_membership(workspace_uuid, user_id).await {
-            Ok(Some(membership)) => membership.is_admin(),
-            _ => false,
-        }
-    }
-
-    /// A route's clicks and conversions count in its workspace, so only an
-    /// Owner or Admin there may move one in.
-    async fn check_workspace_move(
-        &self,
-        existing: &Route,
-        route: &mut Route,
-        user_id: &str,
-    ) -> Result<()> {
-        let parse = |r: &Route| r.properties.workspace_id.as_deref().map(Uuid::parse_str);
-        let current = parse(existing).and_then(|id| id.ok());
-        let target = match parse(route) {
-            _ if route.properties.workspace_id == existing.properties.workspace_id => return Ok(()),
-            None => return Ok(()),
-            Some(Ok(target)) => target,
-            Some(Err(_)) => return Err(ApiError::validation("Invalid workspace ID")),
-        };
-        route.properties.workspace_id = Some(target.to_string());
-        if current == Some(target) || self.has_workspace_admin_access(route, user_id).await {
-            return self.require_writable(route).await;
-        }
-        Err(ApiError::forbidden())
-    }
-
-    /// Determine who a new route should belong to, and that the caller is
-    /// actually allowed to create one in the given context.
-    ///
-    /// - No workspace on the route: the caller owns it, as before.
-    /// - Workspace given, caller is its owner: unchanged, caller owns it.
-    /// - Workspace given, caller is an admin member (not owner): the route
-    ///   belongs to the workspace owner's account instead — `create()` still
-    ///   records the caller as `creator_id` separately.
-    /// - Workspace given, caller has no admin membership: forbidden. This
-    ///   also closes a gap where any caller could previously tag a new route
-    ///   with an arbitrary `workspace_id` with no membership check at all.
-    async fn resolve_route_owner(&self, route: &Route, user_id: &str) -> Result<String> {
-        let Some(workspace_id) = route.properties.workspace_id.as_deref() else {
-            return Ok(user_id.to_string());
-        };
-        let workspace_uuid = Uuid::parse_str(workspace_id)
-            .map_err(|_| ApiError::validation("Invalid workspace ID"))?;
-
+    /// Only a workspace's Owner and Admins may change its routes, and nobody
+    /// while the Owner's plan suspends it: its routes then keep redirecting,
+    /// but it is read-only. Returns the Owner.
+    async fn require_admin(&self, workspace: Uuid, user_id: &str) -> Result<String> {
         let membership = self
             .workspace_repo
-            .get_membership(workspace_uuid, user_id)
+            .get_membership(workspace, user_id)
             .await?
+            .filter(|membership| membership.is_admin())
             .ok_or_else(ApiError::forbidden)?;
-
-        if !membership.is_admin() {
-            return Err(ApiError::forbidden());
+        if self.workspace_repo.get_by_id(workspace).await?.is_some_and(|w| w.suspended_by_plan) {
+            return Err(self.entitlements.workspace_suspended(workspace).await);
         }
-        self.require_writable(route).await?;
         if membership.is_owner() {
             return Ok(user_id.to_string());
         }
-
-        Ok(self
-            .workspace_repo
-            .get_owner_user_id(workspace_uuid)
+        self.workspace_repo
+            .get_owner_user_id(workspace)
             .await?
-            .unwrap_or_else(|| user_id.to_string()))
+            .ok_or_else(|| ApiError::internal("The workspace has no Owner"))
     }
 
     /// Propagate route to click-router.
@@ -935,7 +786,7 @@ mod tests {
     use super::*;
     use crate::domain::entities::{
         DestinationFormat, RouteDomain, RouteProperties, RouteStatus, RoutingPolicy,
-        RoutingTerminal, UserWorkspace,
+        RoutingTerminal, UserWorkspace, Workspace,
     };
     use crate::domain::traits::{MockDomainRepository, MockOutboxRepository, MockRouteRepository, MockWorkspaceRepository};
     use crate::settings::ClickRouterSettings;
@@ -996,6 +847,20 @@ mod tests {
         )
     }
 
+    /// The workspace of routes that don't name another one.
+    const WS: Uuid = Uuid::nil();
+
+    /// Everyone but "stranger" is the Owner of every workspace.
+    fn workspaces() -> MockWorkspaceRepository {
+        let mut repo = MockWorkspaceRepository::new();
+        repo.expect_user_has_access().returning(|_, user| Ok(user != "stranger"));
+        repo.expect_get_membership().returning(|id, user| {
+            Ok((user != "stranger").then(|| UserWorkspace::new(user.to_string(), id, "Owner".to_string())))
+        });
+        repo.expect_get_by_id().returning(|id| Ok(Some(Workspace { id, ..Default::default() })));
+        repo
+    }
+
     // --- pure helpers ---
 
     #[test]
@@ -1033,7 +898,7 @@ mod tests {
             route_repo,
             domain_repo,
             MockOutboxRepository::new(),
-            MockWorkspaceRepository::new(),
+            workspaces(),
         )
         .await;
 
@@ -1052,7 +917,7 @@ mod tests {
             MockRouteRepository::new(),
             domain_repo,
             MockOutboxRepository::new(),
-            MockWorkspaceRepository::new(),
+            workspaces(),
         )
         .await;
 
@@ -1079,7 +944,7 @@ mod tests {
             route_repo,
             domain_repo,
             MockOutboxRepository::new(),
-            MockWorkspaceRepository::new(),
+            workspaces(),
         )
         .await;
 
@@ -1103,7 +968,7 @@ mod tests {
             route_repo,
             MockDomainRepository::new(),
             MockOutboxRepository::new(),
-            MockWorkspaceRepository::new(),
+            workspaces(),
         )
         .await;
 
@@ -1117,7 +982,7 @@ mod tests {
         let workspace_id = Uuid::new_v4();
         let mut route = route_with_domain(domain_id, "abc");
         route.properties.owner_id = Some("owner-1".to_string());
-        route.properties.workspace_id = Some(workspace_id.to_string());
+        route.properties.workspace_id = workspace_id;
         let route_id = route.id;
 
         let mut route_repo = MockRouteRepository::new();
@@ -1146,7 +1011,7 @@ mod tests {
             route_repo,
             MockDomainRepository::new(),
             MockOutboxRepository::new(),
-            MockWorkspaceRepository::new(),
+            workspaces(),
         )
         .await;
 
@@ -1163,7 +1028,7 @@ mod tests {
             route_repo,
             MockDomainRepository::new(),
             MockOutboxRepository::new(),
-            MockWorkspaceRepository::new(),
+            workspaces(),
         )
         .await;
 
@@ -1182,11 +1047,11 @@ mod tests {
             MockRouteRepository::new(),
             MockDomainRepository::new(),
             MockOutboxRepository::new(),
-            MockWorkspaceRepository::new(),
+            workspaces(),
         )
         .await;
 
-        let err = svc.create(route, "owner-1").await.unwrap_err();
+        let err = svc.create(WS, route, "owner-1").await.unwrap_err();
         assert_eq!(err.code, crate::domain::entities::ErrorCode::ValidationError);
     }
 
@@ -1202,11 +1067,11 @@ mod tests {
             MockRouteRepository::new(),
             domain_repo,
             MockOutboxRepository::new(),
-            MockWorkspaceRepository::new(),
+            workspaces(),
         )
         .await;
 
-        let err = svc.create(route, "owner-1").await.unwrap_err();
+        let err = svc.create(WS, route, "owner-1").await.unwrap_err();
         assert_eq!(err.code, crate::domain::entities::ErrorCode::NotFound);
     }
 
@@ -1225,11 +1090,11 @@ mod tests {
             MockRouteRepository::new(),
             domain_repo,
             MockOutboxRepository::new(),
-            MockWorkspaceRepository::new(),
+            workspaces(),
         )
         .await;
 
-        let err = svc.create(route, "owner-1").await.unwrap_err();
+        let err = svc.create(WS, route, "owner-1").await.unwrap_err();
         assert_eq!(err.code, crate::domain::entities::ErrorCode::Forbidden);
     }
 
@@ -1250,11 +1115,11 @@ mod tests {
             route_repo,
             domain_repo,
             MockOutboxRepository::new(),
-            MockWorkspaceRepository::new(),
+            workspaces(),
         )
         .await;
 
-        let err = svc.create(route, "owner-1").await.unwrap_err();
+        let err = svc.create(WS, route, "owner-1").await.unwrap_err();
         assert_eq!(err.code, crate::domain::entities::ErrorCode::Conflict);
     }
 
@@ -1276,9 +1141,9 @@ mod tests {
         // index_route + check_route_safety (has a web destination)
         outbox_repo.expect_create().times(2).returning(|m| Ok(m.clone()));
 
-        let svc = service(route_repo, domain_repo, outbox_repo, MockWorkspaceRepository::new()).await;
+        let svc = service(route_repo, domain_repo, outbox_repo, workspaces()).await;
 
-        let created = svc.create(route, "owner-1").await.unwrap();
+        let created = svc.create(WS, route, "owner-1").await.unwrap();
         assert_eq!(created.properties.owner_id, Some("owner-1".to_string()));
         assert_eq!(created.properties.creator_id, Some("owner-1".to_string()));
         assert_eq!(created.properties.route_id, Some(created.id.to_string()));
@@ -1321,11 +1186,11 @@ mod tests {
             Arc::new(domain_repo),
             Arc::new(MockOutboxRepository::new()),
             ok_click_router().await,
-            Arc::new(MockWorkspaceRepository::new()),
-            Arc::new(EntitlementService::new(Arc::new(plans), Arc::new(MockWorkspaceRepository::new()))),
+            Arc::new(workspaces()),
+            Arc::new(EntitlementService::new(Arc::new(plans), Arc::new(workspaces()))),
         );
 
-        let err = svc.create(route, "owner-1").await.unwrap_err();
+        let err = svc.create(WS, route, "owner-1").await.unwrap_err();
         assert_eq!(err.code, ErrorCode::UpgradeRequired);
         assert_eq!(err.entitlement.unwrap().key, "routes");
     }
@@ -1334,8 +1199,7 @@ mod tests {
     async fn test_create_in_shared_workspace_assigns_owner_to_workspace_owner() {
         let domain_id = Uuid::new_v4();
         let workspace_id = Uuid::new_v4();
-        let mut route = route_with_domain(domain_id, "abc");
-        route.properties.workspace_id = Some(workspace_id.to_string());
+        let route = route_with_domain(domain_id, "abc");
 
         let mut domain_repo = MockDomainRepository::new();
         // Domain belongs to the workspace owner, not the admin creating it.
@@ -1351,7 +1215,7 @@ mod tests {
         outbox_repo.expect_create().times(2).returning(|m| Ok(m.clone()));
 
         let mut workspace_repo = MockWorkspaceRepository::new();
-        workspace_repo.expect_get_by_id().returning(|id| Ok(Some(crate::domain::entities::Workspace { id, ..Default::default() })));
+        workspace_repo.expect_get_by_id().returning(|id| Ok(Some(Workspace { id, ..Default::default() })));
         let admin_membership = UserWorkspace::new("admin-1".to_string(), workspace_id, "Admin".to_string());
         workspace_repo
             .expect_get_membership()
@@ -1362,7 +1226,7 @@ mod tests {
 
         let svc = service(route_repo, domain_repo, outbox_repo, workspace_repo).await;
 
-        let created = svc.create(route, "admin-1").await.unwrap();
+        let created = svc.create(workspace_id, route, "admin-1").await.unwrap();
         assert_eq!(created.properties.owner_id, Some("workspace-owner".to_string()));
         assert_eq!(created.properties.creator_id, Some("admin-1".to_string()));
     }
@@ -1371,8 +1235,7 @@ mod tests {
     async fn test_create_forbidden_when_no_workspace_membership() {
         let domain_id = Uuid::new_v4();
         let workspace_id = Uuid::new_v4();
-        let mut route = route_with_domain(domain_id, "abc");
-        route.properties.workspace_id = Some(workspace_id.to_string());
+        let route = route_with_domain(domain_id, "abc");
 
         let mut domain_repo = MockDomainRepository::new();
         domain_repo
@@ -1390,7 +1253,7 @@ mod tests {
         )
         .await;
 
-        let err = svc.create(route, "stranger").await.unwrap_err();
+        let err = svc.create(workspace_id, route, "stranger").await.unwrap_err();
         assert_eq!(err.code, crate::domain::entities::ErrorCode::Forbidden);
     }
 
@@ -1424,16 +1287,16 @@ mod tests {
         let mut outbox_repo = MockOutboxRepository::new();
         outbox_repo.expect_create().returning(|m| Ok(m.clone()));
 
-        let svc = service(route_repo, domain_repo, outbox_repo, MockWorkspaceRepository::new()).await;
+        let svc = service(route_repo, domain_repo, outbox_repo, workspaces()).await;
 
-        let saved = svc.update(route_id, attempted_update, "owner-1").await.unwrap();
+        let saved = svc.update(WS, route_id, attempted_update, "owner-1").await.unwrap();
         assert_eq!(saved.link, "original-link");
         assert_eq!(saved.domain_id, Some(domain_id));
         assert_eq!(saved.properties.owner_id, Some("owner-1".to_string()));
     }
 
     /// Only safety checks and system admins change a route's status: an edit
-    /// or bulk edit that sends another status keeps the stored one.
+    /// that sends another status keeps the stored one.
     #[tokio::test]
     async fn owners_cannot_unblock_by_editing() {
         let mut blocked = route_with_domain(Uuid::new_v4(), "spam");
@@ -1443,14 +1306,11 @@ mod tests {
         let stored = blocked.clone();
         route_repo.expect_get_by_id().returning(move |_| Ok(Some(stored.clone())));
         route_repo.expect_update().returning(|r| Ok(r.clone()));
-        route_repo.expect_bulk_update().returning(|r| Ok(r.to_vec()));
         let (svc, _) = recording_service(route_repo).await;
 
         let attempt = Route { status: RouteStatus::Active, ..blocked.clone() };
-        let saved = svc.update(blocked.id, attempt.clone(), "owner-1").await.unwrap();
+        let saved = svc.update(WS, blocked.id, attempt, "owner-1").await.unwrap();
         assert_eq!(saved.status, blocked.status);
-        let saved = svc.bulk_update(vec![attempt], "owner-1").await.unwrap();
-        assert_eq!(saved[0].status, blocked.status);
 
         // Nor block one: a block is a safety check's or an admin's to set.
         let mut active = blocked.clone();
@@ -1459,7 +1319,7 @@ mod tests {
         route_repo.expect_get_by_id().returning(move |_| Ok(Some(active.clone())));
         route_repo.expect_update().returning(|r| Ok(r.clone()));
         let (svc, _) = recording_service(route_repo).await;
-        let saved = svc.update(blocked.id, blocked.clone(), "owner-1").await.unwrap();
+        let saved = svc.update(WS, blocked.id, blocked.clone(), "owner-1").await.unwrap();
         assert!(saved.status.is_active());
     }
 
@@ -1485,7 +1345,7 @@ mod tests {
         });
         let mut domain_repo = MockDomainRepository::new();
         domain_repo.expect_get_by_id().returning(|_| Ok(Some(sample_domain("owner-1"))));
-        (service(route_repo, domain_repo, outbox_repo, MockWorkspaceRepository::new()).await, queued)
+        (service(route_repo, domain_repo, outbox_repo, workspaces()).await, queued)
     }
 
     async fn update_queues_check(existing: Route, updated: Route) -> bool {
@@ -1494,7 +1354,7 @@ mod tests {
         route_repo.expect_get_by_id().returning(move |_| Ok(Some(existing.clone())));
         route_repo.expect_update().returning(|r| Ok(r.clone()));
         let (svc, queued) = recording_service(route_repo).await;
-        svc.update(id, updated, "owner-1").await.unwrap();
+        svc.update(WS, id, updated, "owner-1").await.unwrap();
         let queued = queued.lock().unwrap();
         queued.contains(&"CheckRouteSafety")
     }
@@ -1586,7 +1446,7 @@ mod tests {
 
         let mut updated = with_preview(true, None, Some("No title"), None);
         updated.id = id;
-        let err = svc.update(id, updated, "owner-1").await.unwrap_err();
+        let err = svc.update(WS, id, updated, "owner-1").await.unwrap_err();
         assert_eq!(err.code, crate::domain::entities::ErrorCode::ValidationError);
         assert!(err.message.contains("Preview title"));
     }
@@ -1603,10 +1463,9 @@ mod tests {
         let (svc, queued) = recording_service(route_repo).await;
 
         let errors = [
-            svc.create(bad.clone(), "owner-1").await.unwrap_err(),
-            svc.update(bad.id, bad.clone(), "owner-1").await.unwrap_err(),
-            svc.bulk_create(vec![bad.clone()], "owner-1").await.unwrap_err(),
-            svc.bulk_update(vec![bad], "owner-1").await.unwrap_err(),
+            svc.create(WS, bad.clone(), "owner-1").await.unwrap_err(),
+            svc.update(WS, bad.id, bad.clone(), "owner-1").await.unwrap_err(),
+            svc.bulk_create(WS, vec![bad], "owner-1").await.unwrap_err(),
         ];
         for err in errors {
             assert!(err.message.contains("//evil.example"), "{}", err.message);
@@ -1635,7 +1494,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn bulk_writes_queue_safety_checks_for_conditional_destinations() {
+    async fn bulk_create_queues_safety_checks_for_conditional_destinations() {
         let mut route = route_with_domain(Uuid::new_v4(), "abc");
         route.dest = None;
         route.properties.owner_id = Some("owner-1".to_string());
@@ -1647,15 +1506,10 @@ mod tests {
 
         let mut route_repo = MockRouteRepository::new();
         route_repo.expect_bulk_create().returning(|r, _| Ok(r.to_vec()));
-        route_repo.expect_bulk_update().returning(|r| Ok(r.to_vec()));
-        let stored = route.clone();
-        route_repo.expect_get_by_id().returning(move |_| Ok(Some(stored.clone())));
         let (svc, queued) = recording_service(route_repo).await;
 
-        svc.bulk_create(vec![route.clone(), without_dest], "owner-1").await.unwrap();
+        svc.bulk_create(WS, vec![route, without_dest], "owner-1").await.unwrap();
         assert_eq!(checks(&queued), 1);
-        svc.bulk_update(vec![route], "owner-1").await.unwrap();
-        assert_eq!(checks(&queued), 2);
     }
 
     #[tokio::test]
@@ -1667,12 +1521,12 @@ mod tests {
             route_repo,
             MockDomainRepository::new(),
             MockOutboxRepository::new(),
-            MockWorkspaceRepository::new(),
+            workspaces(),
         )
         .await;
 
         let err = svc
-            .update(Uuid::new_v4(), route_with_domain(Uuid::new_v4(), "abc"), "owner-1")
+            .update(WS, Uuid::new_v4(), route_with_domain(Uuid::new_v4(), "abc"), "owner-1")
             .await
             .unwrap_err();
         assert_eq!(err.code, crate::domain::entities::ErrorCode::NotFound);
@@ -1692,12 +1546,12 @@ mod tests {
             route_repo,
             MockDomainRepository::new(),
             MockOutboxRepository::new(),
-            MockWorkspaceRepository::new(),
+            workspaces(),
         )
         .await;
 
         let err = svc
-            .update(route_id, route_with_domain(domain_id, "abc"), "stranger")
+            .update(WS, route_id, route_with_domain(domain_id, "abc"), "stranger")
             .await
             .unwrap_err();
         assert_eq!(err.code, crate::domain::entities::ErrorCode::Forbidden);
@@ -1725,9 +1579,9 @@ mod tests {
         // delete_route_index + delete_route_safety_check
         outbox_repo.expect_create().times(2).returning(|m| Ok(m.clone()));
 
-        let svc = service(route_repo, domain_repo, outbox_repo, MockWorkspaceRepository::new()).await;
+        let svc = service(route_repo, domain_repo, outbox_repo, workspaces()).await;
 
-        svc.delete(route_id, "owner-1").await.unwrap();
+        svc.delete(WS, route_id, "owner-1").await.unwrap();
     }
 
     // --- workspace moves and conversion coverage ---
@@ -1735,35 +1589,93 @@ mod tests {
     fn in_workspace(workspace: Uuid, owner: &str) -> Route {
         let mut route = route_with_domain(Uuid::new_v4(), "a");
         route.properties.owner_id = Some(owner.into());
-        route.properties.workspace_id = Some(workspace.to_string());
+        route.properties.workspace_id = workspace;
         route
     }
 
-    #[tokio::test]
-    async fn moving_a_route_needs_admin_in_the_target_workspace() {
-        let (from, to) = (Uuid::new_v4(), Uuid::new_v4());
-        for (role, allowed) in [(None, false), (Some("Member"), false), (Some("Admin"), true), (Some("Owner"), true)] {
-            let existing = in_workspace(from, "u");
-            let mut route_repo = MockRouteRepository::new();
-            let found = existing.clone();
-            route_repo.expect_get_by_id().returning(move |_| Ok(Some(found.clone())));
-            route_repo.expect_update().times(usize::from(allowed)).returning(|r| Ok(r.clone()));
-            let mut domain_repo = MockDomainRepository::new();
-            domain_repo.expect_get_by_id().returning(|_| Ok(Some(sample_domain("u"))));
-            let mut outbox = MockOutboxRepository::new();
-            outbox.expect_create().returning(|m| Ok(m.clone()));
-            let mut workspaces = MockWorkspaceRepository::new();
-            workspaces.expect_get_by_id().returning(|id| Ok(Some(crate::domain::entities::Workspace { id, ..Default::default() })));
-            workspaces.expect_get_membership().returning(move |id, user| {
-                assert_eq!(id, to);
-                Ok(role.map(|r| UserWorkspace::new(user.to_string(), id, r.to_string())))
-            });
-            let svc = service(route_repo, domain_repo, outbox, workspaces).await;
+    /// Someone's roles in the workspaces `from` and `to`, whose Owners are "u"
+    /// and `to_owner`. `to` can be suspended. The move is answered by the
+    /// repository when it gets that far.
+    async fn try_move(roles: [Option<&'static str>; 2], to_owner: &'static str, suspended: Option<usize>) -> Result<Route> {
+        let ids = [Uuid::new_v4(), Uuid::new_v4()];
+        let [from, to] = ids;
+        let route = in_workspace(from, "u");
+        let (id, found) = (route.id, route.clone());
+        let mut route_repo = MockRouteRepository::new();
+        route_repo.expect_get_by_id().returning(move |_| Ok(Some(found.clone())));
+        route_repo.expect_move_to().withf(move |r, a, b| (*r, *a, *b) == (id, from, to)).returning(move |_, _, to| {
+            let mut moved = route.clone();
+            moved.properties.workspace_id = to;
+            Ok(moved)
+        });
+        let mut domain_repo = MockDomainRepository::new();
+        domain_repo.expect_get_by_id().returning(|_| Ok(Some(sample_domain("u"))));
+        let mut outbox = MockOutboxRepository::new();
+        outbox.expect_create().returning(|m| Ok(m.clone()));
+        let mut workspaces = MockWorkspaceRepository::new();
+        workspaces.expect_get_by_id().returning(move |id| {
+            let suspended_by_plan = suspended.is_some_and(|i| ids[i] == id);
+            Ok(Some(Workspace { id, suspended_by_plan, ..Default::default() }))
+        });
+        workspaces.expect_get_membership().returning(move |id, user| {
+            let role = roles[usize::from(id == to)];
+            Ok(role.map(|r| UserWorkspace::new(user.to_string(), id, r.to_string())))
+        });
+        workspaces
+            .expect_get_owner_user_id()
+            .returning(move |id| Ok(Some(if id == to { to_owner } else { "u" }.to_string())));
+        service(route_repo, domain_repo, outbox, workspaces).await.move_to(from, id, to, "me").await
+    }
 
-            let mut moved = existing.clone();
-            moved.properties.workspace_id = Some(to.to_string());
-            assert_eq!(svc.update(existing.id, moved, "u").await.is_ok(), allowed, "{role:?}");
+    #[tokio::test]
+    async fn moving_a_route_needs_admin_in_both_workspaces() {
+        use crate::domain::entities::ErrorCode;
+        let admin = Some("Admin");
+        assert!(try_move([admin, admin], "u", None).await.is_ok());
+        for roles in [[admin, None], [admin, Some("Member")], [Some("Member"), admin], [None, admin]] {
+            assert_eq!(try_move(roles, "u", None).await.unwrap_err().code, ErrorCode::Forbidden, "{roles:?}");
         }
+    }
+
+    #[tokio::test]
+    async fn a_route_only_moves_to_a_workspace_with_the_same_owner() {
+        let err = try_move([Some("Admin"), Some("Admin")], "someone", None).await.unwrap_err();
+        assert_eq!(err.code, crate::domain::entities::ErrorCode::ValidationError);
+        assert!(err.message.contains("same Owner"), "{}", err.message);
+    }
+
+    #[tokio::test]
+    async fn suspended_workspaces_neither_lose_nor_get_routes() {
+        for suspended in [0, 1] {
+            let err = try_move([Some("Admin"), Some("Admin")], "u", Some(suspended)).await.unwrap_err();
+            assert_eq!(err.code, crate::domain::entities::ErrorCode::UpgradeRequired, "{suspended}");
+        }
+    }
+
+    /// Whoever may reach a route in its own workspace doesn't find it in
+    /// another one, and nothing is written.
+    #[tokio::test]
+    async fn a_route_is_only_found_in_its_own_workspace() {
+        let (here, there) = (in_workspace(Uuid::new_v4(), "u"), in_workspace(Uuid::new_v4(), "u"));
+        let workspace = here.properties.workspace_id;
+        let mut route_repo = MockRouteRepository::new();
+        let stored = [here.clone(), there.clone()];
+        route_repo.expect_get_by_id().returning(move |id| Ok(stored.iter().find(|r| r.id == id).cloned()));
+        let (svc, queued) = recording_service(route_repo).await;
+
+        assert_eq!(svc.get(workspace, here.id, "u").await.unwrap().id, here.id);
+        assert_eq!(svc.get_by_id(there.id, "u").await.unwrap().id, there.id, "its workspace isn't named");
+        let errors = [
+            svc.get(workspace, there.id, "u").await.unwrap_err(),
+            svc.update(workspace, there.id, there.clone(), "u").await.unwrap_err(),
+            svc.delete(workspace, there.id, "u").await.unwrap_err(),
+            svc.bulk_delete(workspace, vec![here.id, there.id], "u").await.unwrap_err(),
+            svc.move_to(workspace, there.id, Uuid::new_v4(), "u").await.unwrap_err(),
+        ];
+        for err in errors {
+            assert_eq!(err.code, crate::domain::entities::ErrorCode::NotFound);
+        }
+        assert!(queued.lock().unwrap().is_empty());
     }
 
     /// Coverage changing while a route is sent makes it be sent again.
@@ -1778,7 +1690,7 @@ mod tests {
             Arc::new(MockDomainRepository::new()),
             Arc::new(MockOutboxRepository::new()),
             Arc::new(ClickRouterClient::new(&ClickRouterSettings { base_url: server.uri(), timeout_ms: 5000 }).unwrap()),
-            Arc::new(MockWorkspaceRepository::new()),
+            Arc::new(workspaces()),
             crate::application::services::entitlement_service::tests::no_entitlements(),
         );
         let mut route = in_workspace(Uuid::new_v4(), "u");
@@ -1810,7 +1722,7 @@ mod tests {
             Arc::new(domain_repo),
             Arc::new(MockOutboxRepository::new()),
             Arc::new(ClickRouterClient::new(&ClickRouterSettings { base_url: server.uri(), timeout_ms: 5000 }).unwrap()),
-            Arc::new(MockWorkspaceRepository::new()),
+            Arc::new(workspaces()),
             crate::application::services::entitlement_service::tests::no_entitlements(),
         );
         assert_eq!(svc.send_pending_coverage(Uuid::nil()).await.unwrap(), CoverageProgress::Stalled(ids[4]));
@@ -1828,12 +1740,12 @@ mod tests {
             domain_repo.expect_get_by_id().returning(|_| Ok(Some(sample_domain("u"))));
             let mut outbox = MockOutboxRepository::new();
             outbox.expect_create().returning(|m| Ok(m.clone()));
-            let svc = service(route_repo, domain_repo, outbox, MockWorkspaceRepository::new()).await;
+            let svc = service(route_repo, domain_repo, outbox, workspaces()).await;
             let route = route_with_domain(Uuid::new_v4(), "SALE-é");
             let saved = if bulk {
-                svc.bulk_create(vec![route], "u").await.unwrap().remove(0)
+                svc.bulk_create(WS, vec![route], "u").await.unwrap().remove(0)
             } else {
-                svc.create(route, "u").await.unwrap()
+                svc.create(WS, route, "u").await.unwrap()
             };
             assert_eq!(saved.link, "sale-é");
         }
@@ -1882,7 +1794,7 @@ mod tests {
         let mut domain_repo = MockDomainRepository::new();
         domain_repo.expect_get_by_id().returning(|_| Ok(Some(suspended_domain())));
         let mut workspaces = MockWorkspaceRepository::new();
-        workspaces.expect_get_by_id().returning(|id| Ok(Some(crate::domain::entities::Workspace { id, ..Default::default() })));
+        workspaces.expect_get_by_id().returning(|id| Ok(Some(Workspace { id, ..Default::default() })));
         workspaces.expect_get_membership().returning(|w, u| Ok(Some(UserWorkspace::new(u.into(), w, "Owner".into()))));
         let svc = RouteService::new(
             Arc::new(route_repo),
@@ -1914,7 +1826,7 @@ mod tests {
             Arc::new(domain_repo),
             Arc::new(MockOutboxRepository::new()),
             Arc::new(ClickRouterClient::new(&ClickRouterSettings { base_url: server.uri(), timeout_ms: 5000 }).unwrap()),
-            Arc::new(MockWorkspaceRepository::new()),
+            Arc::new(workspaces()),
             crate::application::services::entitlement_service::tests::no_entitlements(),
         );
         svc.sync_domain_routes(Uuid::new_v4()).await.unwrap();
@@ -1946,7 +1858,7 @@ mod tests {
             Arc::new(domain_repo),
             Arc::new(MockOutboxRepository::new()),
             Arc::new(ClickRouterClient::new(&ClickRouterSettings { base_url: server.uri(), timeout_ms: 5000 }).unwrap()),
-            Arc::new(MockWorkspaceRepository::new()),
+            Arc::new(workspaces()),
             crate::application::services::entitlement_service::tests::no_entitlements(),
         )
     }
@@ -2013,7 +1925,7 @@ mod tests {
         let mut domain_repo = MockDomainRepository::new();
         domain_repo.expect_get_by_id().returning(|_| Ok(Some(sample_domain("u"))));
         let mut workspaces = MockWorkspaceRepository::new();
-        workspaces.expect_get_by_id().returning(|id| Ok(Some(crate::domain::entities::Workspace { id, ..Default::default() })));
+        workspaces.expect_get_by_id().returning(|id| Ok(Some(Workspace { id, ..Default::default() })));
         workspaces.expect_get_membership().returning(|w, u| Ok(Some(UserWorkspace::new(u.into(), w, "Owner".into()))));
         RouteService::new(
             Arc::new(route_repo),
@@ -2164,11 +2076,11 @@ mod tests {
             Arc::new(EntitlementService::new(Arc::new(plans), workspaces)),
         );
 
-        let err = svc.update(existing.id, existing.clone(), "admin").await.unwrap_err();
+        let err = svc.update(WS, existing.id, existing.clone(), "admin").await.unwrap_err();
         assert_eq!(err.code, ErrorCode::UpgradeRequired);
         let denial = err.entitlement.unwrap();
         assert_eq!((denial.key.as_str(), denial.usage), ("workspaces", Some(2)));
-        assert_eq!(svc.delete(existing.id, "admin").await.unwrap_err().code, ErrorCode::UpgradeRequired);
+        assert_eq!(svc.delete(WS, existing.id, "admin").await.unwrap_err().code, ErrorCode::UpgradeRequired);
         // Reading still works.
         svc.get_by_id(existing.id, "admin").await.unwrap();
     }

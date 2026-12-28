@@ -121,12 +121,10 @@ impl<'a> Call<'a> {
     async fn route(&self, id: &str) -> Result<Route> {
         let not_found = || ApiError::not_found("Route", id);
         let uuid = uuid::Uuid::parse_str(id).map_err(|_| not_found())?;
-        let route = match self.app.route_service.get_by_id(uuid, &self.key.user_id).await {
-            Err(e) if matches!(e.code, ErrorCode::Forbidden | ErrorCode::NotFound) => return Err(not_found()),
-            other => other?,
-        };
-        let workspace = route.properties.workspace_id.as_deref().and_then(|w| uuid::Uuid::parse_str(w).ok());
-        if workspace == Some(self.key.workspace_id) { Ok(route) } else { Err(not_found()) }
+        match self.app.route_service.get(self.key.workspace_id, uuid, &self.key.user_id).await {
+            Err(e) if matches!(e.code, ErrorCode::Forbidden | ErrorCode::NotFound) => Err(not_found()),
+            other => other,
+        }
     }
 
     /// The route that `route_id` names, if the request has one.

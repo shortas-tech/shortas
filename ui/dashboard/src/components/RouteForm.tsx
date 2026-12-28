@@ -30,14 +30,14 @@ interface RouteFormProps {
   route?: RouteDto | null;
   domains: DomainDto[];
   workspaces?: any[];
-  onSave: (data: CreateRouteDto | UpdateRouteDto) => Promise<void>;
+  /** Saves the route in the workspace `workspaceId`: the one it is in, or the chosen one. */
+  onSave: (data: CreateRouteDto | UpdateRouteDto, workspaceId: string) => Promise<void>;
   onCancel: () => void;
   showWorkspace?: boolean;
 }
 
 /** The properties the API lets a client set. It refuses the others. */
 const settableProperties = (properties: Partial<RouteProperties> | undefined): RoutePropertiesInput => ({
-  workspace_id: properties?.workspace_id,
   scripts: properties?.scripts ?? [],
   tags: properties?.tags ?? [],
   custom: properties?.custom ?? {},
@@ -208,12 +208,11 @@ const RouteForm: React.FC<RouteFormProps> = ({
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [generatingLink, setGeneratingLink] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
-  // Sections that hold something open at first. Options also open to show
-  // why a route without a workspace cannot drive conversions.
+  // Sections that hold something open at first.
   const initialSections = (data: Partial<RouteDto>): Record<SectionKey, boolean> => ({
     redirect: isEdit && !!data.code && data.code !== 302,
     conditions: (data.conditions?.length ?? 0) > 0,
-    options: isEdit && (optionsSummary(data.properties) !== 'Default' || !data.properties?.workspace_id),
+    options: isEdit && optionsSummary(data.properties) !== 'Default',
   });
   const [openSections, setOpenSections] = useState(() => initialSections(formData));
   const toggleSection = (key: SectionKey) => (open: boolean) =>
@@ -246,26 +245,15 @@ const RouteForm: React.FC<RouteFormProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [verifiedDomains, singleDomain]);
 
-  // Default the workspace when creating a new route: prefer whichever
-  // workspace is currently selected app-wide, falling back to the only
-  // workspace available if there's just one.
+  // The workspace a new route is created in: the chosen one, else the one
+  // selected app-wide, else the only one there is.
+  const [chosenWorkspace, setChosenWorkspace] = useState('');
   const singleWorkspace = !isEdit && (workspaces || []).length === 1;
-  useEffect(() => {
-    if (isEdit || formData.properties?.workspace_id) return;
-    if (currentWorkspaceId && (workspaces || []).some((ws: any) => ws.id === currentWorkspaceId)) {
-      setFormData((prev) => ({
-        ...prev,
-        properties: { ...prev.properties, workspace_id: currentWorkspaceId } as any,
-      }));
-    } else if (singleWorkspace) {
-      const wsId = workspaces![0].id;
-      setFormData((prev) => ({
-        ...prev,
-        properties: { ...prev.properties, workspace_id: wsId } as any,
-      }));
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [workspaces, singleWorkspace, currentWorkspaceId]);
+  const defaultWorkspace =
+    (workspaces || []).find((ws: any) => ws.id === currentWorkspaceId)?.id ??
+    (singleWorkspace ? workspaces![0].id : '');
+  const workspaceId: string =
+    (isEdit && route?.properties?.workspace_id) || chosenWorkspace || defaultWorkspace || currentWorkspaceId || '';
 
   // Escape key handler
   useEffect(() => {
@@ -341,6 +329,7 @@ const RouteForm: React.FC<RouteFormProps> = ({
   };
 
   const handleGenerateLink = async () => {
+    if (!workspaceId) return;
     const domainId = formData.domain_id?.trim();
     if (!domainId) {
       setErrors((prev) => ({ ...prev, domain_id: 'Select a domain first to generate a link' }));
@@ -349,7 +338,7 @@ const RouteForm: React.FC<RouteFormProps> = ({
     }
     setGeneratingLink(true);
     try {
-      const result = await apiService.routes.suggestLink(domainId);
+      const result = await apiService.routes.suggestLink(workspaceId, domainId);
       handleChange('link', result.link);
       // Clear link error if present
       setErrors((prev) => {
@@ -409,7 +398,8 @@ const RouteForm: React.FC<RouteFormProps> = ({
       await onSave(
         isEdit
           ? changes
-          : { ...changes, switch: 'main', link: formData.link, domain_id: formData.domain_id }
+          : { ...changes, switch: 'main', link: formData.link, domain_id: formData.domain_id },
+        workspaceId
       );
     } catch (err: any) {
       const message =
@@ -447,7 +437,7 @@ const RouteForm: React.FC<RouteFormProps> = ({
   );
 
   const domainName = availableDomains.find((d) => d.id === formData.domain_id)?.name ?? route?.domain?.name;
-  const workspaceName = (workspaces || []).find((ws: any) => ws.id === formData.properties?.workspace_id)?.name;
+  const workspaceName = (workspaces || []).find((ws: any) => ws.id === workspaceId)?.name;
   const link = (formData.link ?? '').replace(/^\//, '');
   const properties = formData.properties;
 
@@ -492,7 +482,10 @@ const RouteForm: React.FC<RouteFormProps> = ({
                   <dd className="address">{link}</dd>
                 </div>
               </dl>
-              <p className="field-hint">These cannot be changed after creation.</p>
+              <p className="field-hint">
+                The domain and short link cannot be changed after creation. To change the workspace, use Move in the
+                route&apos;s menu in the list.
+              </p>
             </>
           ) : (
             <>
@@ -502,13 +495,13 @@ const RouteForm: React.FC<RouteFormProps> = ({
                   <Dropdown
                     block
                     label="Workspace"
-                    value={properties?.workspace_id || ''}
-                    onChange={(v) => handlePropertyChange('workspace_id', v)}
+                    value={workspaceId}
+                    onChange={setChosenWorkspace}
                     disabled={saving || singleWorkspace}
                     placeholder="Select a workspace..."
                     options={(workspaces || []).map((ws: any) => ({ value: ws.id, label: ws.name }))}
                   />
-                  <p className="field-hint">Workspace cannot be changed later</p>
+                  <p className="field-hint">You can move the route to another workspace of the same Owner later</p>
                 </div>
               )}
 
@@ -724,9 +717,8 @@ const RouteForm: React.FC<RouteFormProps> = ({
             <span className="switch-row-text">
               <span id={`${optId}-cv-optout`}>Exclude from conversion tracking</span>
               <small id={`${optId}-cv-optout-help`}>
-                {formData.properties?.workspace_id
-                  ? 'While a conversion covers this route, shortas_cid is added to its destination. Exclude the route if its destination is signed or rejects unknown parameters.'
-                  : 'This route belongs to no workspace, so it cannot drive conversions.'}
+                While a conversion covers this route, shortas_cid is added to its destination. Exclude the route if its
+                destination is signed or rejects unknown parameters.
               </small>
             </span>
             <input
@@ -737,7 +729,7 @@ const RouteForm: React.FC<RouteFormProps> = ({
               aria-describedby={`${optId}-cv-optout-help`}
               checked={formData.properties?.conversion_opt_out || false}
               onChange={(e) => handlePropertyChange('conversion_opt_out', e.target.checked)}
-              disabled={saving || !formData.properties?.workspace_id}
+              disabled={saving}
             />
           </label>
         </div>
@@ -747,7 +739,7 @@ const RouteForm: React.FC<RouteFormProps> = ({
         <button type="button" className="btn btn-outline" onClick={onCancel} disabled={saving}>
           Cancel
         </button>
-        <button type="submit" className="btn btn-primary" disabled={saving}>
+        <button type="submit" className="btn btn-primary" disabled={saving || !workspaceId}>
           {saving ? 'Saving...' : isEdit ? 'Update Route' : 'Create Route'}
         </button>
       </div>

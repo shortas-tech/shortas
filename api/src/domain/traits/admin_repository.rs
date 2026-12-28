@@ -134,7 +134,7 @@ pub struct AdminUser {
     pub blocked_by_email: Option<String>,
     /// Workspaces they are the Owner of.
     pub owned_workspaces: i64,
-    /// Main routes in those workspaces, plus theirs without a workspace.
+    /// Main routes in those workspaces.
     pub routes: i64,
 }
 
@@ -195,9 +195,9 @@ pub struct AdminRoute {
     pub admin_blocked_by_email: Option<String>,
     /// The Owner of its workspace is blocked.
     pub owner_blocked: bool,
-    pub workspace_id: Option<String>,
-    pub workspace: Option<String>,
-    /// The Owner of its workspace, or its creator without a workspace.
+    pub workspace_id: Uuid,
+    pub workspace: String,
+    /// The Owner of its workspace.
     pub owner_id: Option<String>,
     pub owner_email: Option<String>,
     pub created_at: DateTime<Utc>,

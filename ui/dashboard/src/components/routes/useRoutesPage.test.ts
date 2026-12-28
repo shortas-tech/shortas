@@ -41,12 +41,11 @@ describe('useRoutesPage', () => {
   it('loads one page of 50 with the query as server parameters', async () => {
     const { result } = render({ status: 'blocked', sort: 'link_asc', page: 3 });
     await waitFor(() => expect(result.current.loading).toBe(false));
-    expect(mockedApi.routes.list).toHaveBeenCalledWith({
+    expect(mockedApi.routes.list).toHaveBeenCalledWith('ws1', {
       page: 3,
       page_size: 50,
       sort: 'link_asc',
       status: 'Blocked',
-      workspace_id: 'ws1',
     });
     expect(result.current.routes.map((r) => r.id)).toEqual(['r1', 'r2']);
     expect(result.current.totalCount).toBe(142);
@@ -59,6 +58,14 @@ describe('useRoutesPage', () => {
     expect(workspaceId).toBe('ws1');
     expect(ids).toEqual(['r1', 'r2']);
     expect(Math.round((to.getTime() - from.getTime()) / 86_400_000)).toBe(7);
+  });
+
+  it('asks for nothing until the workspace is known', async () => {
+    const { result } = render({}, true, null);
+    await act(async () => {});
+    expect(result.current.loading).toBe(true);
+    expect(mockedApi.routes.list).not.toHaveBeenCalled();
+    expect(mockedApi.clickstream.getRouteClicks).not.toHaveBeenCalled();
   });
 
   it('does not ask for clicks while they are not shown', async () => {
@@ -102,7 +109,7 @@ describe('useRoutesPage', () => {
       vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS);
     });
     expect(mockedApi.routes.list).toHaveBeenCalledTimes(1);
-    expect(mockedApi.routes.list).toHaveBeenCalledWith(expect.objectContaining({ search: 'promo', page: 1 }));
+    expect(mockedApi.routes.list).toHaveBeenCalledWith('ws1', expect.objectContaining({ search: 'promo', page: 1 }));
   });
 
   it('loads further pages of the same results for the rail', async () => {
@@ -114,7 +121,7 @@ describe('useRoutesPage', () => {
       more = await result.current.loadPage(2);
     });
     expect(more.map((r) => r.id)).toEqual(['r3']);
-    expect(mockedApi.routes.list).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2, status: 'Active' }));
+    expect(mockedApi.routes.list).toHaveBeenLastCalledWith('ws1', expect.objectContaining({ page: 2, status: 'Active' }));
   });
 });
 

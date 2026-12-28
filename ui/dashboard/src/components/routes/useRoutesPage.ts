@@ -72,9 +72,8 @@ export function useRoutesPage(
       sort: query.sort,
       ...(search ? { search } : {}),
       ...(statusParam(query.status) ? { status: statusParam(query.status) } : {}),
-      ...(workspaceId ? { workspace_id: workspaceId } : {}),
     }),
-    [query.sort, query.status, search, workspaceId]
+    [query.sort, query.status, search]
   );
 
   const loadClicks = useCallback(
@@ -95,12 +94,14 @@ export function useRoutesPage(
     [clicksShown, workspaceId, period]
   );
 
+  // Routes are always listed for one workspace: loading until it is known.
   const load = useCallback(async () => {
+    if (!workspaceId) return;
     const request = ++requestRef.current;
     setLoading(true);
     setError(null);
     try {
-      const response = await apiService.routes.list(listParams(query.page));
+      const response = await apiService.routes.list(workspaceId, listParams(query.page));
       if (requestRef.current !== request) return;
       const data = response.data ?? [];
       setRoutes(data);
@@ -113,7 +114,7 @@ export function useRoutesPage(
       setError('Failed to load routes. Please try again.');
       setLoading(false);
     }
-  }, [listParams, query.page, loadClicks]);
+  }, [workspaceId, listParams, query.page, loadClicks]);
 
   useEffect(() => {
     load();
@@ -121,10 +122,11 @@ export function useRoutesPage(
 
   const loadPage = useCallback(
     async (page: number) => {
-      const response = await apiService.routes.list(listParams(page));
+      if (!workspaceId) return [];
+      const response = await apiService.routes.list(workspaceId, listParams(page));
       return response.data ?? [];
     },
-    [listParams]
+    [workspaceId, listParams]
   );
 
   return { routes, totalCount, loading, error, clicks, reload: load, loadPage };

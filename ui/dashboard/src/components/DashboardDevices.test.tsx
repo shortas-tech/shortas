@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import Dashboard from './DashboardUnified';
+import { apiService } from '../services/api';
 
 const mockDevice = (device_family: string, os_family: string, total_clicks: number) => ({
   device_family,
@@ -20,7 +21,7 @@ vi.mock('../services/api', () => ({
   apiService: {
     domains: { getAttention: () => Promise.resolve({ domains: mockDomains, unverified_count: mockDomains.length }) },
     workspaces: {
-      getStats: () =>
+      getCounters: () =>
         Promise.resolve({
           workspace_id: 'w1', route_count: 1, active_route_count: 1, member_count: 1,
           blocked_route_count: mockBlocked.length, blocked_routes: mockBlocked,
@@ -81,7 +82,7 @@ vi.mock('../contexts/WorkspaceContext', () => ({
 }));
 
 beforeEach(() => {
-  mockWorkspaceId = null;
+  mockWorkspaceId = 'w1';
   mockBlocked = [];
   mockDomains = [];
   mockConversions = null;
@@ -94,6 +95,22 @@ const barRows = async (name: string) => {
     .getAllByRole('listitem')
     .map((row) => [row.querySelector('.ci-bar-name')?.textContent, row.querySelector('svg')?.getAttribute('data-icon')]);
 };
+
+it('asks for no figures until the workspace is known', async () => {
+  mockWorkspaceId = null;
+  const daily = vi.spyOn(apiService.clickstream, 'getDailyStats');
+  const counters = vi.spyOn(apiService.workspaces, 'getCounters');
+  const page = <MemoryRouter><Dashboard /></MemoryRouter>;
+  const { rerender } = render(page);
+  expect(await screen.findByText('Loading dashboard...')).toBeInTheDocument();
+  expect(daily).not.toHaveBeenCalled();
+  expect(counters).not.toHaveBeenCalled();
+
+  mockWorkspaceId = 'w1';
+  rerender(<MemoryRouter><Dashboard /></MemoryRouter>);
+  await waitFor(() => expect(daily).toHaveBeenCalledWith('w1', expect.anything()));
+  expect(counters).toHaveBeenCalledWith('w1');
+});
 
 describe('Dashboard Devices and Browsers', () => {
   it('lists clicks per device type, largest first, with an icon per type', async () => {

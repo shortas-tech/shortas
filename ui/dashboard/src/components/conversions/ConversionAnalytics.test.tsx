@@ -231,7 +231,7 @@ describe('key figures', () => {
     fireEvent.change(search, { target: { value: 'far' } });
     expect(await within(menu()).findByText('go.example/far')).toBeInTheDocument();
     expect(within(menu()).queryByText('go.example/a')).toBeNull();
-    expect(routesList).toHaveBeenLastCalledWith(expect.objectContaining({ workspace_id: 'w1', search: 'far' }));
+    expect(routesList).toHaveBeenLastCalledWith('w1', expect.objectContaining({ search: 'far' }));
     fireEvent.keyDown(search, { key: 'Enter' });
     await waitFor(() => expect(stats.mock.calls.some((c) => c[3].route_id === 'r9')).toBe(true));
     expect(panel()).toBeVisible();
@@ -245,7 +245,7 @@ describe('key figures', () => {
     fireEvent.click(field('Route'));
     fireEvent.change(within(menu()).getByRole('searchbox'), { target: { value: 'go' } });
     await waitFor(() =>
-      expect(routesList).toHaveBeenLastCalledWith(expect.objectContaining({ search: 'go', ids: ['r1', 'r2'] }))
+      expect(routesList).toHaveBeenLastCalledWith('w1', expect.objectContaining({ search: 'go', ids: ['r1', 'r2'] }))
     );
     // Default choices (with "All routes") are replaced by the search results.
     await waitFor(() => expect(within(menu()).queryByText('All routes')).toBeNull());
@@ -255,14 +255,14 @@ describe('key figures', () => {
 
   test('route names are looked up by ID, however many routes the workspace has', async () => {
     const many = Array.from({ length: 150 }, (_, i) => row(`id${i}`, 1, '1'));
-    routesList.mockImplementation(async ({ ids }: { ids: string[] }) => ({
+    routesList.mockImplementation(async (_workspace: string, { ids }: { ids: string[] }) => ({
       data: ids.map((id) => ({ id, link: `go.example/${id}` })),
       pagination: {},
     }));
     respond({ routes: many });
     await show();
     await screen.findByText('go.example/id149');
-    const batches = routesList.mock.calls.map((c) => c[0].ids);
+    const batches = routesList.mock.calls.map((c) => c[1].ids);
     expect(batches.map((b: string[]) => b.length)).toEqual([100, 50]);
   });
 

@@ -382,7 +382,7 @@ async fn register_for_safety_checks(
             &route.link,
             destinations,
             route.properties.owner_id.clone(),
-            route.properties.workspace_id.clone(),
+            Some(route.properties.workspace_id.to_string()),
         )
         .await?;
     info!("Registered route {} with route-verifier for safety checks", id);

@@ -35,12 +35,12 @@ pub fn workspaces_controller() -> Router {
         .post(create_workspace)
         .options(cors_preflight)
         .push(
-            Router::with_path("{id}")
+            Router::with_path("{workspace_id}")
                 .get(get_workspace)
                 .put(update_workspace)
                 .delete(delete_workspace)
                 .options(cors_preflight)
-                .push(Router::with_path("stats").get(get_workspace_counters).options(cors_preflight))
+                .push(Router::with_path("counters").get(get_workspace_counters).options(cors_preflight))
                 .push(
                     Router::with_path("members")
                         .get(list_members)
@@ -111,10 +111,12 @@ pub async fn list_workspaces(depot: &mut Depot, res: &mut Response) {
                     Some((role, suspended)) => (Some(role.clone()), *suspended),
                     None => (None, false),
                 };
+                let owner_id = app_state.workspace_repo.get_owner_user_id(ws.id).await.unwrap_or_default();
                 let mut dto = WorkspaceDto::from_entity(ws)
                     .with_counts(member_count, route_count)
                     .with_user_role(user_role);
                 dto.membership_suspended = membership_suspended;
+                dto.owner_id = owner_id;
                 dtos.push(dto);
             }
             render_success(res, dtos);
@@ -130,7 +132,7 @@ pub async fn list_workspaces(depot: &mut Depot, res: &mut Response) {
     description = "Get a workspace by its ID",
     tags("Workspaces"),
     parameters(
-        ("id" = String, Path, description = "Workspace ID")
+        ("workspace_id" = String, Path, description = "Workspace ID")
     ),
     responses(
         (status_code = 200, description = "Workspace details", body = WorkspaceDto),
@@ -154,7 +156,7 @@ pub async fn get_workspace(req: &mut Request, depot: &mut Depot, res: &mut Respo
         }
     };
 
-    let id_str: String = req.param("id").unwrap_or_default();
+    let id_str: String = req.param("workspace_id").unwrap_or_default();
     let id = match Uuid::parse_str(&id_str) {
         Ok(id) => id,
         Err(_) => {
@@ -204,7 +206,7 @@ pub async fn get_workspace(req: &mut Request, depot: &mut Depot, res: &mut Respo
     description = "Get route/member counters for a workspace",
     tags("Workspaces"),
     parameters(
-        ("id" = String, Path, description = "Workspace ID")
+        ("workspace_id" = String, Path, description = "Workspace ID")
     ),
     responses(
         (status_code = 200, description = "Workspace stats", body = WorkspaceStatsDto),
@@ -228,7 +230,7 @@ pub async fn get_workspace_counters(req: &mut Request, depot: &mut Depot, res: &
         }
     };
 
-    let id_str: String = req.param("id").unwrap_or_default();
+    let id_str: String = req.param("workspace_id").unwrap_or_default();
     let id = match Uuid::parse_str(&id_str) {
         Ok(id) => id,
         Err(_) => {
@@ -332,7 +334,7 @@ pub async fn create_workspace(req: &mut Request, depot: &mut Depot, res: &mut Re
     description = "Update an existing workspace",
     tags("Workspaces"),
     parameters(
-        ("id" = String, Path, description = "Workspace ID")
+        ("workspace_id" = String, Path, description = "Workspace ID")
     ),
     request_body(content = UpdateWorkspaceDto, description = "Workspace updates"),
     responses(
@@ -356,7 +358,7 @@ pub async fn update_workspace(req: &mut Request, depot: &mut Depot, res: &mut Re
         }
     };
 
-    let id_str: String = req.param("id").unwrap_or_default();
+    let id_str: String = req.param("workspace_id").unwrap_or_default();
     let id = match Uuid::parse_str(&id_str) {
         Ok(id) => id,
         Err(_) => {
@@ -422,13 +424,14 @@ pub async fn update_workspace(req: &mut Request, depot: &mut Depot, res: &mut Re
 #[endpoint(
     operation_id = "delete_workspace",
     summary = "Delete workspace",
-    description = "Delete a workspace",
+    description = "Delete a workspace that has no routes. Move or delete them first.",
     tags("Workspaces"),
     parameters(
-        ("id" = String, Path, description = "Workspace ID")
+        ("workspace_id" = String, Path, description = "Workspace ID")
     ),
     responses(
-        (status_code = 204, description = "Workspace deleted")
+        (status_code = 204, description = "Workspace deleted"),
+        (status_code = 409, description = "The workspace still has routes")
     )
 )]
 pub async fn delete_workspace(req: &mut Request, depot: &mut Depot, res: &mut Response) {
@@ -448,7 +451,7 @@ pub async fn delete_workspace(req: &mut Request, depot: &mut Depot, res: &mut Re
         }
     };
 
-    let id_str: String = req.param("id").unwrap_or_default();
+    let id_str: String = req.param("workspace_id").unwrap_or_default();
     let id = match Uuid::parse_str(&id_str) {
         Ok(id) => id,
         Err(_) => {
@@ -506,7 +509,7 @@ pub async fn delete_workspace(req: &mut Request, depot: &mut Depot, res: &mut Re
     description = "List all members of a workspace",
     tags("Workspaces"),
     parameters(
-        ("id" = String, Path, description = "Workspace ID")
+        ("workspace_id" = String, Path, description = "Workspace ID")
     ),
     responses(
         (status_code = 200, description = "Members list", body = Vec<WorkspaceMemberDto>)
@@ -529,7 +532,7 @@ pub async fn list_members(req: &mut Request, depot: &mut Depot, res: &mut Respon
         }
     };
 
-    let id_str: String = req.param("id").unwrap_or_default();
+    let id_str: String = req.param("workspace_id").unwrap_or_default();
     let id = match Uuid::parse_str(&id_str) {
         Ok(id) => id,
         Err(_) => {
@@ -581,7 +584,7 @@ pub async fn list_members(req: &mut Request, depot: &mut Depot, res: &mut Respon
     description = "Add a new member to a workspace",
     tags("Workspaces"),
     parameters(
-        ("id" = String, Path, description = "Workspace ID")
+        ("workspace_id" = String, Path, description = "Workspace ID")
     ),
     request_body(content = AddMemberDto, description = "Member to add"),
     responses(
@@ -605,7 +608,7 @@ pub async fn add_member(req: &mut Request, depot: &mut Depot, res: &mut Response
         }
     };
 
-    let id_str: String = req.param("id").unwrap_or_default();
+    let id_str: String = req.param("workspace_id").unwrap_or_default();
     let id = match Uuid::parse_str(&id_str) {
         Ok(id) => id,
         Err(_) => {
@@ -686,7 +689,7 @@ pub async fn add_member(req: &mut Request, depot: &mut Depot, res: &mut Response
     description = "Update a member's role in a workspace",
     tags("Workspaces"),
     parameters(
-        ("id" = String, Path, description = "Workspace ID"),
+        ("workspace_id" = String, Path, description = "Workspace ID"),
         ("user_id" = String, Path, description = "User ID")
     ),
     request_body(content = UpdateMemberRoleDto, description = "New role"),
@@ -711,7 +714,7 @@ pub async fn update_member_role(req: &mut Request, depot: &mut Depot, res: &mut 
         }
     };
 
-    let id_str: String = req.param("id").unwrap_or_default();
+    let id_str: String = req.param("workspace_id").unwrap_or_default();
     let id = match Uuid::parse_str(&id_str) {
         Ok(id) => id,
         Err(_) => {
@@ -785,7 +788,7 @@ pub async fn update_member_role(req: &mut Request, depot: &mut Depot, res: &mut 
     description = "Remove a member from a workspace",
     tags("Workspaces"),
     parameters(
-        ("id" = String, Path, description = "Workspace ID"),
+        ("workspace_id" = String, Path, description = "Workspace ID"),
         ("user_id" = String, Path, description = "User ID")
     ),
     responses(
@@ -809,7 +812,7 @@ pub async fn remove_member(req: &mut Request, depot: &mut Depot, res: &mut Respo
         }
     };
 
-    let id_str: String = req.param("id").unwrap_or_default();
+    let id_str: String = req.param("workspace_id").unwrap_or_default();
     let id = match Uuid::parse_str(&id_str) {
         Ok(id) => id,
         Err(_) => {

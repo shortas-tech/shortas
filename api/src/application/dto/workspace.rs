@@ -35,6 +35,9 @@ pub struct WorkspaceDto {
     /// without an extra per-workspace members fetch.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub user_role: Option<String>,
+    /// Its Owner. Routes can move between workspaces with the same one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub owner_id: Option<String>,
     /// The Owner's plan allows fewer workspaces: read-only.
     #[serde(default)]
     pub suspended_by_plan: bool,
@@ -60,6 +63,7 @@ impl WorkspaceDto {
             member_count: None,
             route_count: None,
             user_role: None,
+            owner_id: None,
         }
     }
 

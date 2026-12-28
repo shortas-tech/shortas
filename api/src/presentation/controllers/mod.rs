@@ -99,12 +99,12 @@ pub(crate) fn guarded_routes(guards: Guards, issuer: String, mcp_settings: McpSe
     let protected_routes = Router::with_path("api/v1")
         .hoop(jwt_auth.clone())
         .hoop(rate_limiter.clone())
-        .push(routes::routes_controller())
+        .push(routes::in_workspace_controller())
         .push(domains::domains_controller())
         .push(workspaces::workspaces_controller())
-        .push(Router::with_path("workspaces/{id}").push(invitations::workspace_invitations_controller()))
-        .push(Router::with_path("workspaces/{id}").push(conversions::conversions_controller()))
-        .push(Router::with_path("workspaces/{id}").push(api_keys::api_keys_controller()))
+        .push(Router::with_path("workspaces/{workspace_id}").push(invitations::workspace_invitations_controller()))
+        .push(Router::with_path("workspaces/{workspace_id}").push(conversions::conversions_controller()))
+        .push(Router::with_path("workspaces/{workspace_id}").push(api_keys::api_keys_controller()))
         .push(plans::plans_controller())
         .push(plan_admin::plan_admin_controller())
         .push(admin::admin_controller())
@@ -112,8 +112,6 @@ pub(crate) fn guarded_routes(guards: Guards, issuer: String, mcp_settings: McpSe
         .push(users::users_controller())
         .push(notifications::notifications_controller())
         .push(certificates::certificates_controller())
-        .push(clickstream::clickstream_controller())
-        .push(clickstream::stats_controller())
         .push(user::user_controller());
     let protected_routes =
         if billing_enabled { protected_routes.push(billing::billing_controller()) } else { protected_routes };
@@ -135,6 +133,9 @@ pub(crate) fn guarded_routes(guards: Guards, issuer: String, mcp_settings: McpSe
         .push(protected_routes);
     Router::new().push(super::public_api::public_api_routes(key_rate_limiter)).push(own_sites)
 }
+
+#[cfg(test)]
+mod workspace_requests_tests;
 
 #[cfg(test)]
 mod tests {

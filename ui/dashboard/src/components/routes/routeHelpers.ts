@@ -1,4 +1,4 @@
-import { RouteDto, RouteSort } from '../../services/api';
+import { RouteDto, WorkspaceDto, RouteSort } from '../../services/api';
 import { getRouteImagesBaseUrl } from '../../config/runtimeEnv';
 
 export const ROUTES_PAGE_SIZE = 50;
@@ -83,3 +83,20 @@ export const faviconUrl = (route: RouteDto, refreshKey: number): string | null =
 
 /** The host and path of a destination, without its scheme. */
 export const displayDest = (dest: string): string => dest.replace(/^https?:\/\//i, '');
+
+/**
+ * The workspaces a route of `currentId` can be moved to: those of the same
+ * Owner in which the user is Owner or Admin, unless a plan suspends them.
+ */
+export const moveTargets = (workspaces: WorkspaceDto[], currentId: string | null): WorkspaceDto[] => {
+  const owner = workspaces.find((w) => w.id === currentId)?.owner_id;
+  if (!owner) return [];
+  return workspaces.filter(
+    (w) =>
+      w.id !== currentId &&
+      w.owner_id === owner &&
+      (w.user_role === 'Owner' || w.user_role === 'Admin') &&
+      !w.suspended_by_plan &&
+      !w.membership_suspended
+  );
+};

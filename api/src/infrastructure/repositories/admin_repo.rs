@@ -38,7 +38,7 @@ struct RouteBlock {
     status_reason: Option<String>,
     admin_block_reason: Option<String>,
     admin_blocked: bool,
-    workspace_id: Option<Uuid>,
+    workspace_id: Uuid,
     safety: Option<RouteSafety>,
 }
 
@@ -47,7 +47,7 @@ impl RouteBlock {
         let row = sqlx::query(
             "SELECT r.status, r.status_reason, r.admin_block_reason, r.admin_blocked_at IS NOT NULL AS admin_blocked, \
                     p.workspace_id \
-             FROM routes r LEFT JOIN route_properties p ON p.route_id = r.id \
+             FROM routes r JOIN route_properties p ON p.route_id = r.id \
              WHERE r.id = $1 AND r.switch = 'main' FOR UPDATE OF r",
         )
         .bind(route_id)
@@ -60,10 +60,7 @@ impl RouteBlock {
             status_reason: row.try_get("status_reason").map_err(db_err)?,
             admin_block_reason: row.try_get("admin_block_reason").map_err(db_err)?,
             admin_blocked: row.try_get("admin_blocked").map_err(db_err)?,
-            workspace_id: row
-                .try_get::<Option<String>, _>("workspace_id")
-                .map_err(db_err)?
-                .and_then(|w| Uuid::parse_str(&w).ok()),
+            workspace_id: row.try_get("workspace_id").map_err(db_err)?,
             safety: safety::load(tx, route_id).await?,
         })
     }
@@ -295,9 +292,7 @@ impl AdminRepository for PgAdminRepository {
         // Workspace stats count the stored status, which only changes here
         // when a safety block is lifted.
         if before.status != "Active" {
-            if let Some(workspace_id) = before.workspace_id {
-                safety::count_status_change(&mut tx, workspace_id, false).await?;
-            }
+            safety::count_status_change(&mut tx, before.workspace_id, false).await?;
         }
         finish(tx, route_id, by, actions::ROUTE_UNBLOCK, &before).await
     }
@@ -638,7 +633,7 @@ mod tests {
         let listed = repo.route(unsafe_route.id).await.unwrap().unwrap();
         assert_eq!(listed.threat.as_deref(), Some("MALWARE"));
         assert_eq!(listed.owner_id.as_deref(), Some(owner.as_str()));
-        assert!(listed.workspace.is_some());
+        assert!(!listed.workspace.is_empty());
         let blocked = repo.route(disabled.id).await.unwrap().unwrap();
         assert_eq!(blocked.admin_block_reason.as_deref(), Some("phishing report"));
         assert_eq!(blocked.admin_blocked_by.as_deref(), Some("admin-1"));

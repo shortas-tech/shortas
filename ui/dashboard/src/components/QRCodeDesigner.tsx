@@ -39,15 +39,16 @@ const LOGO_MARGIN = 15;
 interface QRCodeDesignerProps {
   /** When set, QR content is this URL and the content input is read-only */
   url?: string;
-  /** Route ID for loading/saving settings */
+  /** The route whose settings are loaded and saved, and its workspace. */
   routeId?: string;
+  workspaceId?: string;
   /** Owner ID for storage paths */
   ownerId?: string;
   /** Adds a Cancel button that leaves the designer. */
   onCancel?: () => void;
 }
 
-const QRCodeDesigner: React.FC<QRCodeDesignerProps> = ({ url, routeId, ownerId, onCancel }) => {
+const QRCodeDesigner: React.FC<QRCodeDesignerProps> = ({ url, routeId, workspaceId, ownerId, onCancel }) => {
   const { showToast } = useAlert();
   const id = useId();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -91,12 +92,12 @@ const QRCodeDesigner: React.FC<QRCodeDesignerProps> = ({ url, routeId, ownerId, 
 
   // Load settings when routeId changes
   useEffect(() => {
-    if (!routeId) return;
+    if (!routeId || !workspaceId) return;
 
     let current = true;
     const load = async () => {
       setIsLoading(true);
-      const settings = await apiService.routes.qr.getSettings(routeId).catch(() => null);
+      const settings = await apiService.routes.qr.getSettings(workspaceId, routeId).catch(() => null);
       if (!current) return;
       // Without saved settings the defaults stay.
       if (settings?.dot_style) setDotStyle(settings.dot_style as DotType);
@@ -122,7 +123,7 @@ const QRCodeDesigner: React.FC<QRCodeDesignerProps> = ({ url, routeId, ownerId, 
     };
     load();
     return () => { current = false; };
-  }, [routeId]);
+  }, [routeId, workspaceId]);
 
   /** What the preview shows, at the chosen size. */
   const exportSvg = useCallback(async (): Promise<Blob> => {
@@ -133,7 +134,7 @@ const QRCodeDesigner: React.FC<QRCodeDesignerProps> = ({ url, routeId, ownerId, 
 
   // Save handler
   const handleSave = useCallback(async () => {
-    if (!routeId) return;
+    if (!routeId || !workspaceId) return;
 
     setIsSaving(true);
     try {
@@ -142,13 +143,13 @@ const QRCodeDesigner: React.FC<QRCodeDesignerProps> = ({ url, routeId, ownerId, 
       // 1. Upload logo if changed
       let centerImageUrl = savedLogoUrl;
       if (logoChanged && imageFile) {
-        const logoUpload = await apiService.routes.qr.getLogoUploadUrl(routeId, LOGO_EXTENSIONS[imageFile.type]);
+        const logoUpload = await apiService.routes.qr.getLogoUploadUrl(workspaceId, routeId, LOGO_EXTENSIONS[imageFile.type]);
         await uploadFile(logoUpload.url, imageFile, imageFile.type);
         centerImageUrl = publicUrl(logoUpload.url);
       }
 
       // 2. Upload QR SVG
-      const upload = await apiService.routes.qr.getUploadUrl(routeId);
+      const upload = await apiService.routes.qr.getUploadUrl(workspaceId, routeId);
       await uploadFile(upload.url, svg, 'image/svg+xml');
 
       // 3. Save settings
@@ -159,7 +160,7 @@ const QRCodeDesigner: React.FC<QRCodeDesignerProps> = ({ url, routeId, ownerId, 
         size,
         center_image_url: centerImageUrl,
       };
-      await apiService.routes.qr.updateSettings(routeId, settings);
+      await apiService.routes.qr.updateSettings(workspaceId, routeId, settings);
 
       setSavedLogoUrl(centerImageUrl);
       setLogoChanged(false);
@@ -170,7 +171,7 @@ const QRCodeDesigner: React.FC<QRCodeDesignerProps> = ({ url, routeId, ownerId, 
     } finally {
       setIsSaving(false);
     }
-  }, [routeId, exportSvg, dotStyle, fgColor, bgColor, size, savedLogoUrl, imageFile, logoChanged, showToast]);
+  }, [routeId, workspaceId, exportSvg, dotStyle, fgColor, bgColor, size, savedLogoUrl, imageFile, logoChanged, showToast]);
 
   useEffect(() => {
     if (!containerRef.current) return;

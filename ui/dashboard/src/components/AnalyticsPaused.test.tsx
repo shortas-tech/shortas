@@ -8,7 +8,7 @@ const pending = vi.hoisted(() => () => vi.fn(() => new Promise(() => {})));
 
 vi.mock('../services/api', () => ({
   apiService: {
-    workspaces: { getStats: pending() },
+    workspaces: { getCounters: pending() },
     domains: { getAttention: pending() },
     conversions: { workspaceSummary: pending() },
     clickstream: {

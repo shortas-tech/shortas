@@ -17,21 +17,38 @@ All paths are under `/api/v1`.
 
 | Group | Covers |
 |---|---|
-| `routes` | Create, edit, bulk-edit and search short links; QR settings |
 | `domains` | Custom domains, DNS instructions, verification, shared domains |
 | `workspaces` | Workspaces, members and roles, invitations |
-| `workspaces/{id}/conversions` | Conversions: definition, lifecycle, keys and statistics |
-| `workspaces/{id}/api-keys` | Keys for the public API: create, list, rotate, revoke |
+| `workspaces/{workspace_id}/routes` | Create, edit, move, delete and search short links, one or several at once; QR settings |
+| `workspaces/{workspace_id}/stats` | Click statistics: totals, time series, geography, devices, sources, top routes and destinations |
+| `workspaces/{workspace_id}/clickstream` | Single clicks |
+| `workspaces/{workspace_id}/counters` | How many routes, blocked routes and members the workspace has |
+| `workspaces/{workspace_id}/conversions` | Conversions: definition, lifecycle, keys and statistics |
+| `workspaces/{workspace_id}/api-keys` | Keys for the public API: create, list, rotate, revoke |
 | `invitations` | Accept or decline an invitation |
 | `notifications` | In-app notification list and read state |
 | `certificates` | TLS certificates issued for your domains |
-| `stats` | Analytics: totals, time series, geography, devices, sources, top routes and destinations |
-| `clickstream` | Single clicks |
 | `user`, `users` | Your profile and onboarding; user search for invites |
-| `user/plan`, `workspaces/{id}/entitlements` | Plans: what your plan allows, swapping suspended resources |
+| `user/plan`, `workspaces/{workspace_id}/entitlements` | Plans: what your plan allows, swapping suspended resources |
 | `admin` | System administration: plans, users, routes, blocks and the audit log ([Administration](#administration)) |
 
 Health endpoints live outside `/api/v1`: `/health`, `/health/live`, `/health/ready`.
+
+## Routes and workspaces
+
+Every route belongs to exactly one workspace, and requests for routes, clicks and statistics name it in their path. No answer covers several workspaces.
+
+- **Access.** Members can read. The Owner and Admins can change routes. Someone who isn't a member gets 403.
+- **Routes of another workspace** are answered with 404, also when the caller could reach them there. When routes are created or deleted together, that is all of them or none.
+- **Owner.** A new route belongs to the workspace's Owner, whoever creates it. `workspace_id` in the properties of a request is refused; in answers it says where the route is.
+
+`POST workspaces/{workspace_id}/routes/{route_id}/move` with `{ "workspace_id": "<target>" }` moves a route:
+
+- The caller has to be Owner or Admin in both workspaces (403), and both need the same Owner (400). While the plan suspends either of them the answer is 402.
+- Link, destination and Owner stay the same. The target's conversions cover the route from then on, and conversions of the former workspace that listed it no longer do.
+- A route's statistics include its clicks from before the move. A workspace's totals count each click in the workspace the route was in when it was clicked.
+
+`DELETE workspaces/{workspace_id}` answers 409 while the workspace has routes, blocked and suspended ones included. The message says how many. Move or delete them first.
 
 ## Format
 
@@ -47,7 +64,7 @@ A link stops redirecting when it is blocked, for one of these reasons:
 - **A system administrator** blocked it, or blocked the Owner of its workspace. `admin_blocked` is `true`. The administrator's reason is not shown.
 - **The Owner's plan** allows fewer links. `suspended_by_plan` is `true`.
 
-Only a system administrator can lift a block. There is no unblock endpoint for link owners, and `status` sent in a create, edit or bulk edit is ignored on edits. A blocked link can still be edited and deleted.
+Only a system administrator can lift a block. There is no unblock endpoint for link owners, and `status` sent in an edit is ignored. A blocked link can still be edited and deleted.
 
 ## Plans
 
@@ -58,10 +75,11 @@ Entitlements follow the owner: inside a workspace, its Owner's plan applies, who
 | Method | Path | Who | Does |
 |---|---|---|---|
 | `GET` | `user/plan` | You | Your plan, entitlements after grants, and usage of `custom_domains` and `workspaces` |
-| `GET` | `workspaces/{id}/entitlements` | Members | The Owner's entitlements, whether the workspace is suspended, and member usage |
+| `GET` | `workspaces/{workspace_id}/entitlements` | Members | The Owner's entitlements, whether the workspace is suspended, and member usage |
 | `POST` | `domains/{id}/swap` | Domain owner | Make this suspended domain active in place of `{ "with": "<active domain id>" }` |
-| `POST` | `workspaces/{id}/swap` | Owner | Make this suspended workspace active in place of `{ "with": "<active workspace id>" }` |
-| `POST` | `workspaces/{id}/members/{user_id}/swap` | Owner | Restore this member in place of `{ "with": "<active member's user id>" }` |
+| `POST` | `workspaces/{workspace_id}/routes/{route_id}/swap` | Owner | Make this suspended route active in place of `{ "with": "<active route id>" }`, which can be in another workspace of yours |
+| `POST` | `workspaces/{workspace_id}/swap` | Owner | Make this suspended workspace active in place of `{ "with": "<active workspace id>" }` |
+| `POST` | `workspaces/{workspace_id}/members/{user_id}/swap` | Owner | Restore this member in place of `{ "with": "<active member's user id>" }` |
 
 An action the plan does not allow fails with **402** and a body that names the entitlement:
 
@@ -78,7 +96,7 @@ An action the plan does not allow fails with **402** and a body that names the e
 When a plan or grant shrinks, what no longer fits is **suspended by plan** within a few minutes; the oldest resources stay active and a swap changes which. Nothing the user set is changed, so an upgrade restores exactly what was suspended:
 
 - A suspended domain's links are served as blocked.
-- A suspended workspace is read-only; its links keep working, and its Owner can still delete it.
+- A suspended workspace is read-only; its links keep working, and its Owner can still delete it once it has no routes. To move or delete those, swap it or upgrade first.
 - A suspended member has no access; opening the workspace returns 402.
 - Without `conversions`, conversions keep their status but act as paused (`suspended_by_plan: true`), and links stop adding click IDs.
 
@@ -273,7 +291,7 @@ curl "$API/api/v1/workspaces/$WORKSPACE/conversions/$CONVERSION/events?limit=50&
 - `applied` is the part of a refund that reduces revenue.
 - Repeated events are shown once. Rejected events are kept for 30 days.
 
-`GET workspaces/{id}/conversions/domains` lists the domains Owners and Admins can choose, and for Members those in use. `GET domains/{id}/conversions` lists the running conversions that removing a domain of yours would stop.
+`GET workspaces/{workspace_id}/conversions/domains` lists the domains Owners and Admins can choose, and for Members those in use. `GET domains/{id}/conversions` lists the running conversions that removing a domain of yours would stop.
 
 ### Conversion statistics
 

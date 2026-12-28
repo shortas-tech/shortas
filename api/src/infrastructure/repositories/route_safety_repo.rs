@@ -120,7 +120,7 @@ struct Checked {
     main: bool,
     blocked: bool,
     reason: Option<String>,
-    workspace_id: Option<Uuid>,
+    workspace_id: Uuid,
     route: Route,
 }
 
@@ -128,7 +128,7 @@ impl Checked {
     async fn lock(tx: &mut Transaction<'_, Postgres>, route_id: Uuid) -> Result<Option<Self>> {
         let Some(row) = sqlx::query(
             "SELECT r.switch, r.link, r.dest, r.policy_json, r.status, r.status_reason, p.workspace_id \
-             FROM routes r LEFT JOIN route_properties p ON p.route_id = r.id WHERE r.id = $1 FOR UPDATE OF r",
+             FROM routes r JOIN route_properties p ON p.route_id = r.id WHERE r.id = $1 FOR UPDATE OF r",
         )
         .bind(route_id)
         .fetch_optional(&mut **tx)
@@ -140,7 +140,6 @@ impl Checked {
         let switch: String = row.try_get("switch").map_err(db_err)?;
         let policy: String = row.try_get("policy_json").map_err(db_err)?;
         let status: String = row.try_get("status").map_err(db_err)?;
-        let workspace: Option<String> = row.try_get("workspace_id").map_err(db_err)?;
         let mut route = Route::new(
             switch.clone(),
             row.try_get("link").map_err(db_err)?,
@@ -152,7 +151,7 @@ impl Checked {
             main: switch == "main",
             blocked: status != "Active",
             reason: row.try_get("status_reason").map_err(db_err)?,
-            workspace_id: workspace.and_then(|w| Uuid::parse_str(&w).ok()),
+            workspace_id: row.try_get("workspace_id").map_err(db_err)?,
             route,
         }))
     }
@@ -193,8 +192,8 @@ impl RouteSafetyRepository for PgRouteSafetyRepository {
                     .execute(&mut *tx)
                     .await
                     .map_err(db_err)?;
-                    if let (true, false, Some(workspace)) = (current.main, current.blocked, current.workspace_id) {
-                        count_status_change(&mut tx, workspace, true).await?;
+                    if current.main && !current.blocked {
+                        count_status_change(&mut tx, current.workspace_id, true).await?;
                     }
                     queue_message(&mut tx, &OutboxMessage::sync_route(route_id)).await?;
                 }

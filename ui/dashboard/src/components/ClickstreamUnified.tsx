@@ -52,7 +52,7 @@ const DATE_RANGES = [
 ];
 
 const Clickstream: React.FC = () => {
-  const { currentWorkspaceId } = useWorkspace();
+  const { currentWorkspaceId, loading: workspacesLoading, refreshWorkspaces } = useWorkspace();
   const [events, setEvents] = useState<ClickEvent[]>([]);
   const [filteredEvents, setFilteredEvents] = useState<ClickEvent[]>([]);
   const [loading, setLoading] = useState(true);
@@ -141,6 +141,8 @@ const Clickstream: React.FC = () => {
   }, [dateRange]);
 
   const fetchInitialData = useCallback(async () => {
+    // Clicks are always those of one workspace.
+    if (!currentWorkspaceId) return;
     try {
       setLoading(true);
       setError(null);
@@ -149,14 +151,13 @@ const Clickstream: React.FC = () => {
       const params = {
         from: startDate,
         to: endDate,
-        workspace_id: currentWorkspaceId ?? undefined,
       };
       // The totals count whole days.
       const days = { ...params, from: startDate.slice(0, 10), to: endDate.slice(0, 10) };
 
       const [rawEvents, rawStats] = await Promise.all([
-        apiService.clickstream.getAll(params).catch(() => null),
-        apiService.clickstream.getStats(days).catch(() => null)
+        apiService.clickstream.getAll(currentWorkspaceId, params).catch(() => null),
+        apiService.clickstream.getStats(currentWorkspaceId, days).catch(() => null)
       ]);
 
       const eventList = Array.isArray(rawEvents)
@@ -177,21 +178,20 @@ const Clickstream: React.FC = () => {
   }, [getDateRange, currentWorkspaceId]);
 
   const refreshData = useCallback(async () => {
-    if (!isLive) return;
+    if (!isLive || !currentWorkspaceId) return;
 
     try {
       const { startDate, endDate } = getDateRange();
       const params = {
         from: startDate,
         to: endDate,
-        workspace_id: currentWorkspaceId ?? undefined,
       };
       // The totals count whole days.
       const days = { ...params, from: startDate.slice(0, 10), to: endDate.slice(0, 10) };
 
       const [rawEvents, rawStats] = await Promise.all([
-        apiService.clickstream.getAll(params).catch(() => null),
-        apiService.clickstream.getStats(days).catch(() => null)
+        apiService.clickstream.getAll(currentWorkspaceId, params).catch(() => null),
+        apiService.clickstream.getStats(currentWorkspaceId, days).catch(() => null)
       ]);
 
       const eventList = Array.isArray(rawEvents)
@@ -312,6 +312,14 @@ const Clickstream: React.FC = () => {
       <div className="container">
         <div className="page-header">{title}</div>
         <AnalyticsPausedPanel pause={analyticsPaused} />
+      </div>
+    );
+  }
+
+  if (!currentWorkspaceId && workspacesLoading === false) {
+    return (
+      <div className="container">
+        <LoadError title="Error Loading Clickstream" message="Your workspaces could not be loaded." onRetry={refreshWorkspaces} />
       </div>
     );
   }

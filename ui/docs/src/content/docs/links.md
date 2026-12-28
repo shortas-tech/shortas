@@ -15,7 +15,7 @@ A short link sends its visitors to a destination you choose and can change at an
 
 ![The form for a new route, with the workspace, domain, short link, the resulting short address and the destination URL filled in.](../../assets/screens/new-link.png)
 
-The workspace, domain and short link can't be changed later. The destination can.
+The domain and short link can't be changed later. The destination can, and you can [move the link to another workspace](/workspaces/#move-a-link-to-another-workspace).
 
 ## Permanent or temporary
 

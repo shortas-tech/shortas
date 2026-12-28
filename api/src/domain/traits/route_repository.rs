@@ -11,8 +11,7 @@ use crate::domain::entities::{Result, Route};
 #[derive(Debug, Clone, Default)]
 pub struct RouteFilters {
     pub status: Option<String>,
-    pub owner_id: Option<String>,
-    pub workspace_id: Option<String>,
+    pub workspace_id: Option<Uuid>,
     pub domain_id: Option<Uuid>,
     pub search: Option<String>,
     /// Only these routes.
@@ -140,8 +139,14 @@ pub trait RouteRepository: Send + Sync {
     /// (`None` is unlimited).
     async fn create(&self, route: &Route, route_limit: Option<u64>) -> Result<Route>;
 
-    /// Update an existing route.
+    /// Update an existing route. Not found when it is no longer in the workspace
+    /// that `properties.workspace_id` names; [`Self::move_to`] changes that.
     async fn update(&self, route: &Route) -> Result<Route>;
+
+    /// Move a route from one workspace to another, both of the same Owner.
+    /// Conversions of the old one that list the route lose it. Not found when
+    /// it is not in `from`.
+    async fn move_to(&self, id: Uuid, from: Uuid, to: Uuid) -> Result<Route>;
 
     /// Delete a route by ID.
     async fn delete(&self, id: Uuid) -> Result<()>;
@@ -158,9 +163,6 @@ pub trait RouteRepository: Send + Sync {
     /// limited.
     async fn bulk_create(&self, routes: &[Route], route_limits: &BTreeMap<String, Option<u64>>) -> Result<Vec<Route>>;
 
-    /// Bulk update routes.
-    async fn bulk_update(&self, routes: &[Route]) -> Result<Vec<Route>>;
-
     /// Bulk delete routes by IDs.
     async fn bulk_delete(&self, ids: &[Uuid]) -> Result<()>;
 
@@ -176,9 +178,8 @@ pub trait RouteRepository: Send + Sync {
     /// Get routes by owner ID.
     async fn get_by_owner(&self, owner_id: &str, limit: i32) -> Result<Vec<Route>>;
 
-    /// IDs of the main routes `owner_id` owns: in workspaces they are the
-    /// Owner of, plus their routes without a workspace. Ordered by id, the
-    /// `limit` after `after`.
+    /// IDs of the main routes in workspaces `owner_id` is the Owner of.
+    /// Ordered by id, the `limit` after `after`.
     async fn owned_route_ids(&self, owner_id: &str, after: Option<Uuid>, limit: i64) -> Result<Vec<Uuid>>;
 
     /// Count routes for workspace.

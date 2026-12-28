@@ -19,8 +19,7 @@ const RoutePicker: React.FC<Props> = ({ workspaceId, selected, onChange }) => {
     let current = true;
     const timer = setTimeout(async () => {
       try {
-        const page = await apiService.routes.list({
-          workspace_id: workspaceId,
+        const page = await apiService.routes.list(workspaceId, {
           page: 1,
           page_size: PAGE_SIZE,
           search: search.trim() || undefined,

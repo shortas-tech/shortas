@@ -40,12 +40,12 @@ WITH base AS ( \
            (SELECT au.email FROM users au WHERE au.id = s.decided_by) AS decided_by_email, \
            COALESCE( \
                (SELECT uw.user_id FROM user_workspaces uw \
-                WHERE uw.workspace_id::text = LOWER(p.workspace_id) AND uw.role = 'Owner' LIMIT 1), \
+                WHERE uw.workspace_id = p.workspace_id AND uw.role = 'Owner' LIMIT 1), \
                p.owner_id) AS owner_id \
     FROM routes r \
     JOIN route_properties p ON p.route_id = r.id \
     LEFT JOIN route_domains d ON d.id = r.domain_id \
-    LEFT JOIN workspaces w ON w.id::text = LOWER(p.workspace_id) \
+    JOIN workspaces w ON w.id = p.workspace_id \
     LEFT JOIN route_safety s ON s.route_id = r.id \
     WHERE r.switch = 'main' \
 ), admin_routes AS ( \
@@ -164,9 +164,8 @@ SELECT u.id, u.email, u.name, u.created_at, u.is_admin, u.blocked_at, u.blocked_
         FROM user_entitlement_grants g WHERE g.user_id = u.id) AS grants, \
        (SELECT COUNT(*) FROM user_workspaces uw WHERE uw.user_id = u.id AND uw.role = 'Owner') AS owned_workspaces, \
        (SELECT COUNT(*) FROM routes r JOIN route_properties p ON p.route_id = r.id \
-        WHERE r.switch = 'main' AND ( \
-            LOWER(p.workspace_id) IN (SELECT workspace_id::text FROM user_workspaces WHERE user_id = u.id AND role = 'Owner') \
-            OR (p.workspace_id IS NULL AND p.owner_id = u.id))) AS routes \
+        WHERE r.switch = 'main' AND \
+            p.workspace_id IN (SELECT workspace_id FROM user_workspaces WHERE user_id = u.id AND role = 'Owner')) AS routes \
 FROM users u JOIN plans pl ON pl.id = u.plan_id ";
 
 /// Stored grants, without keys the code no longer knows.
@@ -257,7 +256,7 @@ pub(crate) async fn user(pool: &PgPool, user_id: &str) -> Result<Option<AdminUse
         "SELECT w.id, w.name, w.type, \
                 (SELECT COUNT(*) FROM user_workspaces m WHERE m.workspace_id = w.id) AS members, \
                 (SELECT COUNT(*) FROM routes r JOIN route_properties p ON p.route_id = r.id \
-                 WHERE r.switch = 'main' AND LOWER(p.workspace_id) = w.id::text) AS routes \
+                 WHERE r.switch = 'main' AND p.workspace_id = w.id) AS routes \
          FROM workspaces w JOIN user_workspaces uw ON uw.workspace_id = w.id \
          WHERE uw.user_id = $1 AND uw.role = 'Owner' ORDER BY w.created_at",
     )
@@ -296,7 +295,7 @@ pub(crate) async fn routes(pool: &PgPool, filters: &RouteFiltersAdmin) -> Result
                 OR domain_name || '/' || LTRIM(link, '/') ILIKE $9) \
            AND ($10::text IS NULL OR LOWER(domain_name) = LOWER($10)) \
            AND ($11::boolean IS NULL OR (status = 'Active' AND decision IS NOT DISTINCT FROM 'allowed') = $11) \
-           AND ($12::text IS NULL OR LOWER(workspace_id) = $12) \
+           AND ($12::uuid IS NULL OR workspace_id = $12) \
            AND ($6::timestamptz IS NULL OR (created_at, id) < ($6, $7)) \
          ORDER BY created_at DESC, id DESC LIMIT $8"
     )))
@@ -311,7 +310,7 @@ pub(crate) async fn routes(pool: &PgPool, filters: &RouteFiltersAdmin) -> Result
     .bind(contains(&filters.q.as_deref().and_then(short_url_text)))
     .bind(domain_name)
     .bind(filters.allowed)
-    .bind(filters.workspace_id.map(|w| w.to_string()))
+    .bind(filters.workspace_id)
     .persistent(false)
     .fetch_all(pool)
     .await

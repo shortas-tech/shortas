@@ -245,8 +245,8 @@ export interface RouteProperties {
   og_image_url?: string;
 }
 
-/** The properties a request can set; the API sets the others. */
-export type RoutePropertiesInput = Partial<Omit<RouteProperties, 'route_id' | 'domain_id' | 'owner_id' | 'creator_id'>>;
+/** The properties a request can set; the API sets the others. A route changes its workspace by being moved. */
+export type RoutePropertiesInput = Partial<Omit<RouteProperties, 'route_id' | 'domain_id' | 'owner_id' | 'creator_id' | 'workspace_id'>>;
 
 export interface RouteDto {
   id?: string;
@@ -377,15 +377,6 @@ export interface DailyStatsDto {
   unique_ips: number;
 }
 
-export interface HourlyStatsDto {
-  hour: string;
-  total_clicks: number;
-  unique_clicks: number;
-  bot_clicks: number;
-  human_clicks: number;
-  unique_ips: number;
-}
-
 export interface GeographicStatsDto {
   continent?: string;
   country: string;
@@ -425,12 +416,6 @@ export interface TopDestinationDto {
   dest: string;
   total_clicks: number;
   unique_visitors: number;
-}
-
-export interface TrafficTypeStatsDto {
-  is_bot: boolean;
-  total_clicks: number;
-  unique_ips: number;
 }
 
 /** Totals of a whole period. `unique_clicks` are sessions; `visitors` are distinct IPs over the period. */
@@ -485,10 +470,10 @@ export interface VariantsStatsDto {
   recorded_since: string | null;
 }
 
-/** Workspace, route and period filters of the click statistics. */
+/** Filters of a workspace's clicks and click statistics. */
 export interface StatsPeriodParams {
+  /** Only this route of the workspace. */
   route_id?: string;
-  workspace_id?: string;
   from?: string;
   to?: string;
 }
@@ -506,28 +491,6 @@ export interface QrCodeSettingsDto {
 export interface PresignedUrlResponseDto {
   url: string;
   expires_at: string;
-}
-
-// Route Search Types (Elasticsearch)
-export interface RouteSearchResult {
-  id: string;
-  link: string;
-  switch: string;
-  dest?: string;
-  domain_name?: string;
-  status: string;
-  owner_id?: string;
-  workspace_id?: string;
-}
-
-export interface SearchPaginatedResponse<T> {
-  data: T[];
-  pagination: {
-    page: number;
-    page_size: number;
-    total_count: number;
-    total_pages: number;
-  };
 }
 
 // Domain Types
@@ -903,6 +866,7 @@ export interface WorkspaceDto {
   route_count?: number;
   /** The current user's role in this workspace ("Owner", "Admin", or "Member") */
   user_role?: string;
+  owner_id?: string;
   /** The Owner's plan allows fewer workspaces: read-only. */
   suspended_by_plan?: boolean;
   /** The current user's own membership is suspended by the Owner's plan. */
@@ -916,7 +880,7 @@ export interface BlockedRouteSummaryDto {
 
 // Lightweight workspace counters, maintained incrementally server-side -
 // replaces fetching the full route list just to derive these.
-export interface WorkspaceStatsDto {
+export interface WorkspaceCountersDto {
   workspace_id: string;
   route_count: number;
   active_route_count: number;
@@ -1005,6 +969,10 @@ export interface NotificationDto {
 // Helper function to simulate API delay
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
+/** Where a workspace's routes, clicks and statistics are. */
+const inWorkspace = (workspaceId: string, path: string) =>
+  `/workspaces/${encodeURIComponent(workspaceId)}/${path}`;
+
 // API Methods
 export const apiService = {
   // Routes API
@@ -1013,7 +981,7 @@ export const apiService = {
      * `ids` limits the list to those routes; the API takes at most 100.
      * `sort` defaults to newest first on the server.
      */
-    list: async (params?: { page?: number; page_size?: number; search?: string; status?: string; workspace_id?: string; ids?: string[]; sort?: RouteSort }): Promise<PaginatedResponse<RouteDto>> => {
+    list: async (workspaceId: string, params?: { page?: number; page_size?: number; search?: string; status?: string; ids?: string[]; sort?: RouteSort }): Promise<PaginatedResponse<RouteDto>> => {
       if (useMockData) {
         await delay(500); // Simulate network delay
         const page = params?.page || 1;
@@ -1033,80 +1001,61 @@ export const apiService = {
         };
       }
       const { ids, ...rest } = params ?? {};
-      const response = await routerApi.get('/routes', { params: ids ? { ...rest, ids: ids.join(',') } : rest });
+      const response = await routerApi.get(inWorkspace(workspaceId, 'routes'), { params: ids ? { ...rest, ids: ids.join(',') } : rest });
       return response.data;
     },
 
-    get: async (id: string) => {
-      const response = await routerApi.get(`/routes/${id}`);
+    get: async (workspaceId: string, id: string): Promise<RouteDto> => {
+      const response = await routerApi.get(inWorkspace(workspaceId, `routes/${id}`));
       return response.data;
     },
 
-    // POST /routes responds 201 with the created RouteDto (api crate, render_created).
-    create: async (route: CreateRouteDto): Promise<RouteDto> => {
-      const response = await routerApi.post('/routes', route);
+    // Responds 201 with the created RouteDto (api crate, render_created).
+    create: async (workspaceId: string, route: CreateRouteDto): Promise<RouteDto> => {
+      const response = await routerApi.post(inWorkspace(workspaceId, 'routes'), route);
       return response.data;
     },
 
-    update: async (id: string, route: UpdateRouteDto) => {
-      const response = await routerApi.put(`/routes/${id}`, route);
+    update: async (workspaceId: string, id: string, route: UpdateRouteDto) => {
+      const response = await routerApi.put(inWorkspace(workspaceId, `routes/${id}`), route);
       return response.data;
     },
 
-    delete: async (id: string) => {
-      const response = await routerApi.delete(`/routes/${id}`);
+    /** Move a route to the workspace `targetId`, which has the same Owner. */
+    move: async (workspaceId: string, id: string, targetId: string): Promise<RouteDto> => {
+      const response = await routerApi.post(inWorkspace(workspaceId, `routes/${id}/move`), { workspace_id: targetId });
       return response.data;
     },
 
-    bulkCreate: async (routes: Partial<RouteDto>[]) => {
-      const response = await routerApi.post('/routes/bulk', routes);
+    delete: async (workspaceId: string, id: string) => {
+      const response = await routerApi.delete(inWorkspace(workspaceId, `routes/${id}`));
       return response.data;
     },
 
-    bulkUpdate: async (routes: Partial<RouteDto>[]) => {
-      const response = await routerApi.put('/routes/bulk', routes);
-      return response.data;
-    },
-
-    bulkDelete: async (routeIds: string[]) => {
-      const response = await routerApi.delete('/routes/bulk', { data: routeIds });
-      return response.data;
-    },
-
-    suggestLink: async (domainId: string): Promise<{ link: string }> => {
-      const response = await routerApi.get('/routes/suggest-link', { params: { domain_id: domainId } });
-      return response.data;
-    },
-
-    search: async (params: { q: string; page?: number; page_size?: number; workspace_id?: string }): Promise<SearchPaginatedResponse<RouteSearchResult>> => {
-      const response = await routerApi.get('/routes/search', { params });
-      return response.data;
-    },
-
-    reindex: async (): Promise<{ message: string; count: number }> => {
-      const response = await routerApi.post('/routes/search/reindex');
+    suggestLink: async (workspaceId: string, domainId: string): Promise<{ link: string }> => {
+      const response = await routerApi.get(inWorkspace(workspaceId, 'routes/suggest-link'), { params: { domain_id: domainId } });
       return response.data;
     },
 
     // QR Code Settings API
     qr: {
-      getSettings: async (routeId: string): Promise<QrCodeSettingsDto> => {
-        const response = await routerApi.get(`/routes/${routeId}/qr/settings`);
+      getSettings: async (workspaceId: string, routeId: string): Promise<QrCodeSettingsDto> => {
+        const response = await routerApi.get(inWorkspace(workspaceId, `routes/${routeId}/qr/settings`));
         return response.data;
       },
 
-      updateSettings: async (routeId: string, settings: QrCodeSettingsDto): Promise<QrCodeSettingsDto> => {
-        const response = await routerApi.put(`/routes/${routeId}/qr/settings`, settings);
+      updateSettings: async (workspaceId: string, routeId: string, settings: QrCodeSettingsDto): Promise<QrCodeSettingsDto> => {
+        const response = await routerApi.put(inWorkspace(workspaceId, `routes/${routeId}/qr/settings`), settings);
         return response.data;
       },
 
-      getUploadUrl: async (routeId: string): Promise<PresignedUrlResponseDto> => {
-        const response = await routerApi.post(`/routes/${routeId}/qr/upload-url`);
+      getUploadUrl: async (workspaceId: string, routeId: string): Promise<PresignedUrlResponseDto> => {
+        const response = await routerApi.post(inWorkspace(workspaceId, `routes/${routeId}/qr/upload-url`));
         return response.data;
       },
 
-      getLogoUploadUrl: async (routeId: string, extension: string): Promise<PresignedUrlResponseDto> => {
-        const response = await routerApi.post(`/routes/${routeId}/qr/logo-upload-url`, null, { params: { extension } });
+      getLogoUploadUrl: async (workspaceId: string, routeId: string, extension: string): Promise<PresignedUrlResponseDto> => {
+        const response = await routerApi.post(inWorkspace(workspaceId, `routes/${routeId}/qr/logo-upload-url`), null, { params: { extension } });
         return response.data;
       },
     },
@@ -1186,8 +1135,8 @@ export const apiService = {
     ): Promise<Record<string, number>> => {
       if (routeIds.length === 0) return {};
       const day = (date: Date) => date.toISOString().slice(0, 10);
-      const response = await routerApi.get('/stats/top-routes', {
-        params: { workspace_id: workspaceId, route_ids: routeIds.join(','), from: day(from), to: day(to) },
+      const response = await routerApi.get(inWorkspace(workspaceId, 'stats/top-routes'), {
+        params: { route_ids: routeIds.join(','), from: day(from), to: day(to) },
       });
       const counts: Record<string, number> = {};
       for (const row of (response.data ?? []) as { route_id: string; clicks: number }[]) {
@@ -1196,76 +1145,66 @@ export const apiService = {
       return counts;
     },
 
-    getAll: async (params?: { route_id?: string; workspace_id?: string; from?: string; to?: string }): Promise<ClickStreamEvent[]> => {
-      const response = await routerApi.get('/clickstream', { params });
+    getAll: async (workspaceId: string, params?: StatsPeriodParams): Promise<ClickStreamEvent[]> => {
+      const response = await routerApi.get(inWorkspace(workspaceId, 'clickstream'), { params });
       return response.data;
     },
 
-    getStats: async (params?: { route_id?: string; workspace_id?: string; from?: string; to?: string }): Promise<ClickStreamStats> => {
-      const response = await routerApi.get('/stats', { params });
+    getStats: async (workspaceId: string, params?: StatsPeriodParams): Promise<ClickStreamStats> => {
+      const response = await routerApi.get(inWorkspace(workspaceId, 'stats'), { params });
       return response.data;
     },
 
     // Materialized view statistics endpoints
-    getDailyStats: async (params?: { route_id?: string; workspace_id?: string; from?: string; to?: string }): Promise<DailyStatsDto[]> => {
-      const response = await routerApi.get('/stats/daily', { params });
+    getDailyStats: async (workspaceId: string, params?: StatsPeriodParams): Promise<DailyStatsDto[]> => {
+      const response = await routerApi.get(inWorkspace(workspaceId, 'stats/daily'), { params });
       return response.data;
     },
 
-    getHourlyStats: async (params?: { route_id?: string; workspace_id?: string; from?: string; to?: string }): Promise<HourlyStatsDto[]> => {
-      const response = await routerApi.get('/stats/hourly', { params });
+    getGeographicStats: async (workspaceId: string, params?: StatsPeriodParams): Promise<GeographicStatsDto[]> => {
+      const response = await routerApi.get(inWorkspace(workspaceId, 'stats/geographic'), { params });
       return response.data;
     },
 
-    getGeographicStats: async (params?: { route_id?: string; workspace_id?: string; from?: string; to?: string }): Promise<GeographicStatsDto[]> => {
-      const response = await routerApi.get('/stats/geographic', { params });
+    getDeviceStats: async (workspaceId: string, params?: StatsPeriodParams): Promise<DeviceStatsDto[]> => {
+      const response = await routerApi.get(inWorkspace(workspaceId, 'stats/devices'), { params });
       return response.data;
     },
 
-    getDeviceStats: async (params?: { route_id?: string; workspace_id?: string; from?: string; to?: string }): Promise<DeviceStatsDto[]> => {
-      const response = await routerApi.get('/stats/devices', { params });
+    getBrowserStats: async (workspaceId: string, params?: StatsPeriodParams): Promise<BrowserStatsDto[]> => {
+      const response = await routerApi.get(inWorkspace(workspaceId, 'stats/browsers'), { params });
       return response.data;
     },
 
-    getBrowserStats: async (params?: { route_id?: string; workspace_id?: string; from?: string; to?: string }): Promise<BrowserStatsDto[]> => {
-      const response = await routerApi.get('/stats/browsers', { params });
+    getRoutePerformance: async (workspaceId: string, params?: Omit<StatsPeriodParams, 'route_id'> & { limit?: number }): Promise<RoutePerformanceDto[]> => {
+      const response = await routerApi.get(inWorkspace(workspaceId, 'stats/route-performance'), { params });
       return response.data;
     },
 
-    getRoutePerformance: async (params?: { workspace_id?: string; from?: string; to?: string; limit?: number }): Promise<RoutePerformanceDto[]> => {
-      const response = await routerApi.get('/stats/route-performance', { params });
-      return response.data;
-    },
-
-    getTopDestinations: async (params?: { route_id?: string; workspace_id?: string; from?: string; to?: string; limit?: number }): Promise<TopDestinationDto[]> => {
-      const response = await routerApi.get('/stats/top-destinations', { params });
-      return response.data;
-    },
-
-    getTrafficTypeStats: async (params?: { route_id?: string; workspace_id?: string; from?: string; to?: string }): Promise<TrafficTypeStatsDto[]> => {
-      const response = await routerApi.get('/stats/traffic-types', { params });
+    getTopDestinations: async (workspaceId: string, params?: StatsPeriodParams & { limit?: number }): Promise<TopDestinationDto[]> => {
+      const response = await routerApi.get(inWorkspace(workspaceId, 'stats/top-destinations'), { params });
       return response.data;
     },
 
     /** Period totals, with visitors counted once across the whole period. */
-    getSummaryStats: async (params: StatsPeriodParams): Promise<SummaryStatsDto> => {
-      const response = await routerApi.get('/stats/summary', { params });
+    getSummaryStats: async (workspaceId: string, params: StatsPeriodParams): Promise<SummaryStatsDto> => {
+      const response = await routerApi.get(inWorkspace(workspaceId, 'stats/summary'), { params });
       return response.data;
     },
 
     /** Clicks by weekday and hour in time zone `tz` (IANA). */
-    getActivityStats: async (params: StatsPeriodParams & { tz: string }): Promise<ActivityCellDto[]> => {
-      const response = await routerApi.get('/stats/activity', { params });
+    getActivityStats: async (workspaceId: string, params: StatsPeriodParams & { tz: string }): Promise<ActivityCellDto[]> => {
+      const response = await routerApi.get(inWorkspace(workspaceId, 'stats/activity'), { params });
       return response.data;
     },
 
-    getSourcesStats: async (params: StatsPeriodParams & { limit?: number }): Promise<SourcesStatsDto> => {
-      const response = await routerApi.get('/stats/sources', { params });
+    getSourcesStats: async (workspaceId: string, params: StatsPeriodParams & { limit?: number }): Promise<SourcesStatsDto> => {
+      const response = await routerApi.get(inWorkspace(workspaceId, 'stats/sources'), { params });
       return response.data;
     },
 
-    getVariantsStats: async (params: StatsPeriodParams): Promise<VariantsStatsDto> => {
-      const response = await routerApi.get('/stats/variants', { params });
+    getVariantsStats: async (workspaceId: string, params: StatsPeriodParams): Promise<VariantsStatsDto> => {
+      const response = await routerApi.get(inWorkspace(workspaceId, 'stats/variants'), { params });
       return response.data;
     },
   },
@@ -1494,8 +1433,8 @@ export const apiService = {
       return response.data;
     },
     /** Make suspended `id` active in place of active `withId`. */
-    swapRoute: async (id: string, withId: string): Promise<void> => {
-      await routerApi.post(`/routes/${id}/swap`, { with: withId });
+    swapRoute: async (workspaceId: string, id: string, withId: string): Promise<void> => {
+      await routerApi.post(inWorkspace(workspaceId, `routes/${id}/swap`), { with: withId });
     },
     swapDomain: async (id: string, withId: string): Promise<void> => {
       await routerApi.post(`/domains/${id}/swap`, { with: withId });
@@ -1519,8 +1458,8 @@ export const apiService = {
       return response.data;
     },
 
-    getStats: async (id: string): Promise<WorkspaceStatsDto> => {
-      const response = await routerApi.get(`/workspaces/${id}/stats`);
+    getCounters: async (id: string): Promise<WorkspaceCountersDto> => {
+      const response = await routerApi.get(`/workspaces/${id}/counters`);
       return response.data;
     },
 

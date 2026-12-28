@@ -119,11 +119,11 @@ describe('activityGrid', () => {
 describe('widgets', () => {
   it('asks for activity in the browser time zone', async () => {
     api.clickstream.getActivityStats.mockResolvedValue([{ weekday: 1, hour: 9, total_clicks: 3, unique_clicks: 3 }]);
-    render(<ActivityHeatmap scope={{ routeId: 'r1' }} range="7d" />);
+    render(<ActivityHeatmap scope={{ workspaceId: 'ws1', routeId: 'r1' }} range="7d" />);
     const cell = await screen.findByRole('gridcell', { name: /^Mon 09:00/ });
     expect(cell).toHaveAttribute('data-clicks', '3');
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-    expect(api.clickstream.getActivityStats).toHaveBeenCalledWith(expect.objectContaining({ route_id: 'r1', tz }));
+    expect(api.clickstream.getActivityStats).toHaveBeenCalledWith('ws1', expect.objectContaining({ route_id: 'r1', tz }));
   });
 
   it('shows the clicks of the hour that is pointed at, focused or selected', async () => {
@@ -131,7 +131,7 @@ describe('widgets', () => {
       { weekday: 1, hour: 9, total_clicks: 3, unique_clicks: 3 },
       { weekday: 2, hour: 9, total_clicks: 1, unique_clicks: 1 },
     ]);
-    render(<ActivityHeatmap scope={{ routeId: 'r1' }} range="7d" />);
+    render(<ActivityHeatmap scope={{ workspaceId: 'ws1', routeId: 'r1' }} range="7d" />);
     const cell = (name: RegExp) => screen.getByRole('gridcell', { name });
     const readout = await screen.findByTestId('heatmap-readout');
     expect(readout).toHaveTextContent('Point at or select an hour');
@@ -218,7 +218,7 @@ describe('widgets', () => {
 
   it('hides top destinations of a route that sent clicks to one place', async () => {
     api.clickstream.getTopDestinations.mockResolvedValue([{ dest: 'https://a.example', total_clicks: 9, unique_visitors: 9 }]);
-    const { container } = render(<TopDestinations scope={{ routeId: 'r1' }} range="7d" onlyIfSeveral />);
+    const { container } = render(<TopDestinations scope={{ workspaceId: 'ws1', routeId: 'r1' }} range="7d" onlyIfSeveral />);
     await new Promise((r) => setTimeout(r, 0));
     expect(container).toBeEmptyDOMElement();
   });

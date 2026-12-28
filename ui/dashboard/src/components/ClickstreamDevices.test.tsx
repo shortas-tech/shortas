@@ -43,8 +43,8 @@ const getStats = vi.fn();
 vi.mock('../services/api', () => ({
   apiService: {
     clickstream: {
-      getAll: (params: unknown) => { getAll(params); return Promise.resolve(mockEvents); },
-      getStats: (params: unknown) => { getStats(params); return Promise.resolve({ total_clicks: 5, unique_clicks: 5, bot_clicks: 1 }); },
+      getAll: (workspaceId: string, params: unknown) => { getAll(workspaceId, params); return Promise.resolve(mockEvents); },
+      getStats: (workspaceId: string, params: unknown) => { getStats(workspaceId, params); return Promise.resolve({ total_clicks: 5, unique_clicks: 5, bot_clicks: 1 }); },
     },
   },
 }));
@@ -73,8 +73,8 @@ it('asks for clicks by time and for totals by day', async () => {
   await renderPage();
   const time = expect.stringMatching(/^\d{4}-\d\d-\d\dT.*Z$/);
   const day = expect.stringMatching(/^\d{4}-\d\d-\d\d$/);
-  expect(getAll).toHaveBeenCalledWith({ from: time, to: time, workspace_id: 'ws1' });
-  expect(getStats).toHaveBeenCalledWith({ from: day, to: day, workspace_id: 'ws1' });
+  expect(getAll).toHaveBeenCalledWith('ws1', { from: time, to: time });
+  expect(getStats).toHaveBeenCalledWith('ws1', { from: day, to: day });
 });
 
 describe('Clickstream device column', () => {

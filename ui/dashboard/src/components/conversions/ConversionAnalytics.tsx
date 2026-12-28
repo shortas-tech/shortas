@@ -515,7 +515,7 @@ const ConversionAnalytics: React.FC<{ conversion: ConversionDto }> = ({ conversi
     for (let i = 0; i < missing.length; i += ROUTE_PAGE) {
       const ids = missing.slice(i, i + ROUTE_PAGE);
       apiService.routes
-        .list({ workspace_id: conversion.workspace_id, ids, page_size: ROUTE_PAGE })
+        .list(conversion.workspace_id, { ids, page_size: ROUTE_PAGE })
         .then((page) => addNames(page.data))
         .catch(() => ids.forEach((id) => requestedNames.current.delete(id)));
     }
@@ -537,8 +537,7 @@ const ConversionAnalytics: React.FC<{ conversion: ConversionDto }> = ({ conversi
     const scope = conversion.route_ids;
     const timer = setTimeout(() => {
       apiService.routes
-        .list({
-          workspace_id: conversion.workspace_id,
+        .list(conversion.workspace_id, {
           search: q,
           page_size: ROUTE_SEARCH_PAGE,
           ids: scope && scope.length <= ROUTE_PAGE ? scope : undefined,

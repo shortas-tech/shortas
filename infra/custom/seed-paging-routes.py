@@ -68,7 +68,7 @@ def list_all_routes(args, token, workspace_id):
     while True:
         resp = seed.http_json(
             "GET",
-            f"{args.api_url}/api/v1/routes?workspace_id={workspace_id}&page_size=100&page={page}",
+            f"{args.api_url}/api/v1/workspaces/{workspace_id}/routes?page_size=100&page={page}",
             token,
         ) or {}
         data = resp.get("data", [])
@@ -91,7 +91,6 @@ def create(args, token, workspace_id, domain_id):
             "link": f"{args.prefix}-{i:03d}",
             "dest": destination(i),
             "domain_id": domain_id,
-            "properties": {"workspace_id": workspace_id},
         }
         for i in range(1, args.count + 1)
         if f"{args.prefix}-{i:03d}" not in existing
@@ -100,7 +99,7 @@ def create(args, token, workspace_id, domain_id):
     for start in range(0, len(wanted), BATCH):
         batch = wanted[start:start + BATCH]
         try:
-            seed.http_json("POST", f"{args.api_url}/api/v1/routes/bulk", token, {"routes": batch})
+            seed.http_json("POST", f"{args.api_url}/api/v1/workspaces/{workspace_id}/routes/bulk", token, {"routes": batch})
         except RuntimeError as e:
             if "HTTP 402" in str(e):
                 raise RuntimeError(
@@ -118,7 +117,7 @@ def delete(args, token, workspace_id):
         print("No sample routes to delete")
         return []
     for start in range(0, len(ids), 100):
-        seed.http_json("DELETE", f"{args.api_url}/api/v1/routes/bulk", token, {"ids": ids[start:start + 100]})
+        seed.http_json("DELETE", f"{args.api_url}/api/v1/workspaces/{workspace_id}/routes/bulk", token, {"ids": ids[start:start + 100]})
     print(f"Deleted {len(ids)} sample routes")
     return ids
 
