@@ -325,7 +325,7 @@ impl<'a> FlowRouterContext<'a> {
         response: &'a ResponseType<'a>,
     ) -> Self {
         Self {
-            id: Ulid::new().to_string(),
+            id: Ulid::generate().to_string(),
             utc: Utc::now(),
             data: HashMap::new(),
             client_os: InitOnce::default(None),
@@ -1135,7 +1135,7 @@ impl FlowRouter {
         res: &'a ResponseType<'a>,
     ) -> FlowRouterContext<'a> {
         let mut context = FlowRouterContext {
-            id: Ulid::new().to_string(),
+            id: Ulid::generate().to_string(),
             utc: Utc::now(),
             data: HashMap::new(),
             client_os: InitOnce::default(None),

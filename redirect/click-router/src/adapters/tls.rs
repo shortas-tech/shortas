@@ -504,7 +504,7 @@ mod tests {
     #[tokio::test]
     async fn configured_fallback_is_used_and_bad_paths_fail() {
         let (fallback, pem) = keycert("fallback.test");
-        let dir: PathBuf = std::env::temp_dir().join(format!("shortas-tls-{}", ulid::Ulid::new()));
+        let dir: PathBuf = std::env::temp_dir().join(format!("shortas-tls-{}", ulid::Ulid::generate()));
         fs::create_dir(&dir).unwrap();
         let path = |name: &str| dir.join(name).to_str().unwrap().to_string();
         fs::write(path("cert.pem"), &fallback.cert).unwrap();

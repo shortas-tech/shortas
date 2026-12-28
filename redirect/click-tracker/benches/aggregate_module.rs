@@ -1,4 +1,6 @@
-use criterion::{black_box, criterion_group, criterion_main, Criterion, BenchmarkId};
+use std::hint::black_box;
+
+use criterion::{criterion_group, criterion_main, Criterion};
 use click_tracker::core::{ClickStreamItem, HitRoute, Country, Device, Location, OS, UserAgent};
 use chrono::Utc;
 

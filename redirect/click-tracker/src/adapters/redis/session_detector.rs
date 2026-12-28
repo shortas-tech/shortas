@@ -139,7 +139,7 @@ mod tests {
     #[ignore = "needs Redis over TLS and its CA in SSL_CERT_FILE"]
     async fn sessions_are_detected_over_tls() {
         let detector = connect().await.unwrap();
-        let (route, ip, now) = (ulid::Ulid::new().to_string(), "192.0.2.1".parse().unwrap(), Utc::now());
+        let (route, ip, now) = (ulid::Ulid::generate().to_string(), "192.0.2.1".parse().unwrap(), Utc::now());
         for count in 1..=3 {
             assert_eq!(detector.detect(&route, &ip, &now).await.unwrap().count, count);
         }

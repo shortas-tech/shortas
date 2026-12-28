@@ -1,7 +1,7 @@
 //! Conversion definitions.
 
 use chrono::{DateTime, Utc};
-use rand::{distr::Alphanumeric, Rng};
+use rand::{distr::Alphanumeric, RngExt};
 use rust_decimal::Decimal;
 use salvo::oapi::ToSchema;
 use serde::{Deserialize, Serialize};
@@ -303,7 +303,7 @@ impl Conversion {
 fn new_secret(public_key: &str) -> (String, String) {
     let id = public_key.trim_start_matches("pk_");
     let key = format!("sk_{id}_{}", random_string(43));
-    let hash = format!("{:x}", Sha256::digest(key.as_bytes()));
+    let hash = hex::encode(Sha256::digest(key.as_bytes()));
     (key, hash)
 }
 
@@ -410,7 +410,7 @@ pub(crate) mod tests {
     fn secret_is_returned_once_and_only_its_hash_is_kept() {
         let (mut c, secret) = Conversion::new(Uuid::new_v4(), definition(), "u".into());
         assert!(secret.starts_with(&format!("sk_{}_", &c.public_key[3..])));
-        assert_eq!(c.secret_hash, format!("{:x}", Sha256::digest(secret.as_bytes())));
+        assert_eq!(c.secret_hash, hex::encode(Sha256::digest(secret.as_bytes())));
         assert!(!format!("{c:?}").contains(&secret));
 
         let old_hash = c.secret_hash.clone();

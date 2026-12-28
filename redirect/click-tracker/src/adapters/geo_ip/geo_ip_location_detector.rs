@@ -31,7 +31,7 @@ impl GeoIPLocationDetector {
 impl LocationDetector for GeoIPLocationDetector {
     fn detect(&self, ip_addr: &IpAddr) -> Option<Location> {
         // An unreadable record is an unknown place: it must not cost the click.
-        let record: geoip2::City = self.reader.lookup(*ip_addr).ok()??;
+        let record: geoip2::City = self.reader.lookup(*ip_addr).ok()?.decode().ok()??;
         location_of(&record)
     }
 }
@@ -39,19 +39,10 @@ impl LocationDetector for GeoIPLocationDetector {
 /// The parts of a place `record` knows, or `None` when it knows neither.
 /// A country-only database reads as records without a city.
 fn location_of(record: &geoip2::City) -> Option<Location> {
-    let country = record
-        .country
-        .as_ref()
-        .and_then(|country| known(country.iso_code))
-        .map(|code| Country {
-            iso_code: code.to_ascii_lowercase(),
-        });
-    let city = record
-        .city
-        .as_ref()
-        .and_then(|city| city.names.as_ref())
-        .and_then(|names| known(names.get("en").copied()))
-        .map(str::to_owned);
+    let country = known(record.country.iso_code).map(|code| Country {
+        iso_code: code.to_ascii_lowercase(),
+    });
+    let city = known(record.city.names.english).map(str::to_owned);
 
     (country.is_some() || city.is_some()).then_some(Location { country, city })
 }
@@ -67,23 +58,18 @@ mod tests {
 
     fn record<'a>(country: Option<&'a str>, city: Option<&'a str>) -> geoip2::City<'a> {
         geoip2::City {
-            country: country.map(|code| geoip2::country::Country {
-                iso_code: Some(code),
-                geoname_id: None,
-                is_in_european_union: None,
-                names: None,
-            }),
-            city: city.map(|name| geoip2::city::City {
-                names: Some([("en", name)].into()),
-                geoname_id: None,
-            }),
-            continent: None,
-            location: None,
-            postal: None,
-            registered_country: None,
-            represented_country: None,
-            subdivisions: None,
-            traits: None,
+            country: geoip2::country::Country {
+                iso_code: country,
+                ..Default::default()
+            },
+            city: geoip2::city::City {
+                names: geoip2::Names {
+                    english: city,
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+            ..Default::default()
         }
     }
 

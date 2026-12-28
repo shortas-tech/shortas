@@ -1,6 +1,6 @@
 //! Route service for orchestrating route operations.
 
-use rand::Rng;
+use rand::RngExt;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use tracing::{debug, error, warn};

@@ -1,7 +1,7 @@
 use std::{net::IpAddr, sync::Arc};
 
 use anyhow::{Context, Result};
-use maxminddb::{geoip2, MaxMindDbError, Reader};
+use maxminddb::{geoip2, Reader};
 use tracing::info;
 
 use crate::core::location::{Country, LocationDetector};
@@ -28,24 +28,15 @@ impl GeoIPLocationDetector {
 
 impl LocationDetector for GeoIPLocationDetector {
     fn detect_country(&self, &ip_addr: &IpAddr) -> Option<Country> {
-        let country_detect_result: Result<Option<geoip2::Country>, MaxMindDbError> =
-            self.reader.lookup(ip_addr);
-
-        if country_detect_result.is_err() {
+        // An unreadable record is an unknown place: it must not cost the visit.
+        let record: geoip2::Country = self.reader.lookup(ip_addr).ok()?.decode().ok()??;
+        if record.country.is_empty() {
             return None;
         }
 
-        let country_lookup_result = country_detect_result.unwrap();
-
-        match country_lookup_result {
-            Some(country) => match country.country {
-                Some(country) => Some(Country {
-                    iso_code: country.iso_code.unwrap_or_default().to_ascii_lowercase(),
-                }),
-                None => None,
-            },
-            None => None,
-        }
+        Some(Country {
+            iso_code: record.country.iso_code.unwrap_or_default().to_ascii_lowercase(),
+        })
     }
 }
 

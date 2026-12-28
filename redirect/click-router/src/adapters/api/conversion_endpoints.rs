@@ -389,7 +389,7 @@ async fn authenticate(
         .await?
         .ok_or_else(Failure::unauthorized)?;
 
-    let hash = format!("{:x}", Sha256::digest(secret.as_bytes()));
+    let hash = hex::encode(Sha256::digest(secret.as_bytes()));
     if bool::from(hash.as_bytes().ct_eq(conversion.secret_hash.as_bytes())) {
         Ok(conversion)
     } else {

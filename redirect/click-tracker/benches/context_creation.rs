@@ -1,4 +1,6 @@
-use criterion::{black_box, criterion_group, criterion_main, Criterion, BenchmarkId};
+use std::hint::black_box;
+
+use criterion::{criterion_group, criterion_main, Criterion, BenchmarkId};
 use click_tracker::core::{Hit, HitData, Click, TrackingPipeContext};
 use chrono::Utc;
 use std::net::IpAddr;
@@ -7,7 +9,7 @@ use std::collections::HashMap;
 /// Simulate OLD approach: always allocate HashMap
 fn create_context_with_hashmap(hit: Hit) -> TrackingPipeContextOld {
     TrackingPipeContextOld {
-        id: ulid::Ulid::new().to_string(),
+        id: ulid::Ulid::generate().to_string(),
         utc: Utc::now(),
         hit,
         data: HashMap::new(), // Always allocate
@@ -26,7 +28,7 @@ struct TrackingPipeContextOld {
 
 fn create_test_hit() -> Hit {
     Hit {
-        id: ulid::Ulid::new().to_string(),
+        id: ulid::Ulid::generate().to_string(),
         data: HitData::Click(Click {
             dest: Some("https://example.com".to_string()),
         }),
