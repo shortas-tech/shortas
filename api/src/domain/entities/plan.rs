@@ -46,10 +46,12 @@ pub enum EntitlementKey {
     MonthlyClicks,
     /// Using Shortas from AI assistants through the remote MCP server.
     Mcp,
+    /// Using a workspace from own programs, with API keys.
+    Api,
 }
 
 impl EntitlementKey {
-    pub const ALL: [EntitlementKey; 7] = [
+    pub const ALL: [EntitlementKey; 8] = [
         EntitlementKey::Conversions,
         EntitlementKey::CustomDomains,
         EntitlementKey::Workspaces,
@@ -57,6 +59,7 @@ impl EntitlementKey {
         EntitlementKey::Routes,
         EntitlementKey::MonthlyClicks,
         EntitlementKey::Mcp,
+        EntitlementKey::Api,
     ];
 
     pub fn as_str(&self) -> &'static str {
@@ -68,12 +71,13 @@ impl EntitlementKey {
             EntitlementKey::Routes => "routes",
             EntitlementKey::MonthlyClicks => "monthly_clicks",
             EntitlementKey::Mcp => "mcp",
+            EntitlementKey::Api => "api",
         }
     }
 
     pub fn kind(&self) -> EntitlementKind {
         match self {
-            EntitlementKey::Conversions | EntitlementKey::Mcp => EntitlementKind::Flag,
+            EntitlementKey::Conversions | EntitlementKey::Mcp | EntitlementKey::Api => EntitlementKind::Flag,
             EntitlementKey::CustomDomains
             | EntitlementKey::Workspaces
             | EntitlementKey::WorkspaceMembers

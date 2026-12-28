@@ -29,6 +29,7 @@ describe('Pricing', () => {
     );
     expect(free.getByText('Conversion tracking').closest('li')).toHaveClass('pricing-item-excluded');
     expect(free.getByText('MCP server for AI assistants').closest('li')).toHaveClass('pricing-item-excluded');
+    expect(free.getByText('API access for your own programs').closest('li')).toHaveClass('pricing-item-excluded');
   });
 
   it('shows the Pro plan price and limits', () => {
@@ -40,6 +41,7 @@ describe('Pricing', () => {
     );
     expect(pro.getByText('Conversion tracking').closest('li')).not.toHaveClass('pricing-item-excluded');
     expect(pro.getByText('MCP server for AI assistants').closest('li')).not.toHaveClass('pricing-item-excluded');
+    expect(pro.getByText('API access for your own programs').closest('li')).not.toHaveClass('pricing-item-excluded');
   });
 
   it('shows the Agency plan price and limits', () => {
@@ -51,6 +53,7 @@ describe('Pricing', () => {
     );
     expect(agency.getByText('Conversion tracking').closest('li')).not.toHaveClass('pricing-item-excluded');
     expect(agency.getByText('MCP server for AI assistants').closest('li')).not.toHaveClass('pricing-item-excluded');
+    expect(agency.getByText('API access for your own programs').closest('li')).not.toHaveClass('pricing-item-excluded');
   });
 
   it('sends Agency to the dashboard with an upgrade intent', () => {

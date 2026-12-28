@@ -1,0 +1,30 @@
+name: Public API
+
+# The customer guide has to describe exactly the requests that accept API keys,
+# so this runs for pull requests that change either side.
+on:
+  pull_request:
+    paths:
+      - "api/**"
+      - "Cargo.lock"
+      - "ui/docs/src/content/docs/api/**"
+      - ".github/workflows/public-api.yml"
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
+  CARGO_PROFILE_TEST_DEBUG: 0
+
+jobs:
+  guide:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - name: Compare the guide with the router, and try keys across workspaces
+        run: cargo test -p api --lib presentation::public_api

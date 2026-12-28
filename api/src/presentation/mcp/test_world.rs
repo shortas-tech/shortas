@@ -5,7 +5,7 @@
 //! "me" owns the personal workspace `personal` and is a plain Member of
 //! `team`, which "boss" owns. "stranger" owns `other`, which "me" cannot see.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
 use chrono::Utc;
@@ -18,15 +18,17 @@ use wiremock::MockServer;
 use super::test_support::{jwt_auth, token, AUDIENCE, ISSUER};
 use super::{mcp_routes, McpMount};
 use crate::domain::entities::{
-    ApiError, DomainVerificationStatus, EntitlementKey, EntitlementValue, Plan, ResourceUsage, Route, RouteDomain,
+    ApiError, ApiKey, Conversion, DomainVerificationStatus, EntitlementKey, EntitlementValue, Plan, ResourceUsage, Route, RouteDomain,
     RouteProperties, UserWorkspace, Workspace,
 };
 use crate::domain::traits::{
+    ApiKeyRepository, ListedApiKey,
     MockCertificateRepository, MockClickCounter, MockConversionRepository, MockDomainRepository,
     MockInvitationRepository, MockNotificationRepository, MockOutboxRepository, MockPlanRepository,
     MockRouteRepository, MockTermsRepository, MockUserRepository, MockWorkspaceRepository, PaginatedResult, UserPlan,
 };
 use crate::infrastructure::email::MockEmailSender;
+use crate::presentation::controllers::{guarded_routes, Guards};
 use crate::presentation::middleware::{AppState, AppStateMiddleware, RateLimiter, Repositories};
 use crate::settings::{McpSettings, Settings};
 
@@ -65,6 +67,16 @@ pub struct World {
     pub team_link: Route,
     pub stranger_link: Route,
     pub plans: Plans,
+    /// Owners whose plan has no API access. Can change during a test.
+    pub without_api: Arc<Mutex<HashSet<&'static str>>>,
+    /// My role in `team`. Can change during a test; `None` is not a member.
+    pub team_role: Arc<Mutex<Option<&'static str>>>,
+    /// Whether my missing membership of `team` is suspended by plan.
+    pub membership_suspended: bool,
+    pub keys: Arc<Keys>,
+    pub conversions: Vec<Conversion>,
+    /// Routes the repository deleted.
+    pub deleted: Arc<Mutex<HashSet<Uuid>>>,
     /// Whether "me" has a personal workspace yet.
     pub set_up: bool,
     /// Whether a system admin blocked "me".
@@ -75,6 +87,48 @@ pub struct World {
     pub directory: Arc<Mutex<Vec<(String, String, Option<String>, bool)>>>,
     /// Routes the repository saved, by ID.
     pub saved: Arc<Mutex<HashMap<Uuid, Route>>>,
+}
+
+/// API keys in memory.
+#[derive(Default)]
+pub struct Keys(pub Mutex<HashMap<String, ApiKey>>);
+
+#[async_trait]
+impl ApiKeyRepository for Keys {
+    async fn create(&self, key: &ApiKey) -> Result<(), ApiError> {
+        let mut keys = self.0.lock().unwrap();
+        if keys.values().filter(|k| k.user_id == key.user_id && k.workspace_id == key.workspace_id).count() >= 10 {
+            return Err(ApiError::conflict("You have 10 keys in this workspace"));
+        }
+        keys.insert(key.id.clone(), key.clone());
+        Ok(())
+    }
+    async fn get(&self, id: &str) -> Result<Option<ApiKey>, ApiError> {
+        Ok(self.0.lock().unwrap().get(id).cloned())
+    }
+    async fn list<'a>(&self, workspace_id: Uuid, user_id: Option<&'a str>) -> Result<Vec<ListedApiKey>, ApiError> {
+        let keys = self.0.lock().unwrap();
+        let listed = keys.values().filter(|k| k.workspace_id == workspace_id && user_id.is_none_or(|u| k.user_id == u));
+        Ok(listed.map(|k| ListedApiKey { key: k.clone(), creator_email: None, creator_name: Some(k.user_id.clone()) }).collect())
+    }
+    async fn save_rotation(&self, key: &ApiKey, old_hash: &str) -> Result<bool, ApiError> {
+        let mut keys = self.0.lock().unwrap();
+        let current = keys.get(&key.id).is_some_and(|k| k.secret_hash == old_hash);
+        if current {
+            keys.insert(key.id.clone(), key.clone());
+        }
+        Ok(current)
+    }
+    async fn delete(&self, id: &str) -> Result<(), ApiError> {
+        self.0.lock().unwrap().remove(id);
+        Ok(())
+    }
+    async fn touch(&self, id: &str, now: chrono::DateTime<Utc>) -> Result<(), ApiError> {
+        if let Some(key) = self.0.lock().unwrap().get_mut(id) {
+            key.last_used_at = Some(now);
+        }
+        Ok(())
+    }
 }
 
 fn domain(name: &str, owner: &str, shared: bool, verified: bool) -> RouteDomain {
@@ -129,6 +183,12 @@ impl Default for World {
             team_link,
             stranger_link,
             plans: Plans::default(),
+            without_api: Arc::default(),
+            team_role: Arc::new(Mutex::new(Some("Member"))),
+            membership_suspended: false,
+            keys: Arc::default(),
+            conversions: Vec::new(),
+            deleted: Arc::default(),
             set_up: true,
             blocked: false,
             terms: None,
@@ -145,7 +205,9 @@ impl World {
             if self.set_up {
                 list.push((self.personal.clone(), "Owner"));
             }
-            list.push((self.team.clone(), "Member"));
+            if let Some(role) = *self.team_role.lock().unwrap() {
+                list.push((self.team.clone(), role));
+            }
         }
         if user == "boss" {
             list.push((self.team.clone(), "Owner"));
@@ -170,7 +232,11 @@ impl World {
 
     pub fn routes(&self) -> Vec<Route> {
         let mut routes = vec![self.my_link.clone(), self.team_link.clone(), self.stranger_link.clone()];
-        routes.extend(self.saved.lock().unwrap().values().cloned());
+        let saved = self.saved.lock().unwrap();
+        routes.retain(|r| !saved.contains_key(&r.id));
+        routes.extend(saved.values().cloned());
+        let deleted = self.deleted.lock().unwrap();
+        routes.retain(|r| !deleted.contains(&r.id));
         routes
     }
 
@@ -184,7 +250,7 @@ impl World {
         ]
     }
 
-    fn plan(&self) -> Plan {
+    fn plan(&self, api: bool) -> Plan {
         let p = &self.plans;
         Plan {
             id: Uuid::nil(),
@@ -198,6 +264,7 @@ impl World {
                 (EntitlementKey::WorkspaceMembers, EntitlementValue::Limit(Some(3))),
                 (EntitlementKey::Conversions, EntitlementValue::Flag(p.conversions)),
                 (EntitlementKey::Mcp, EntitlementValue::Flag(p.mcp)),
+                (EntitlementKey::Api, EntitlementValue::Flag(api)),
             ]
             .into(),
             created_at: Utc::now(),
@@ -226,7 +293,8 @@ impl World {
         repo.expect_get_by_id().returning(move |ws| {
             Ok([&w.personal, &w.team, &w.other].into_iter().find(|x| x.id == ws).cloned())
         });
-        repo.expect_is_membership_suspended().returning(|_, _| Ok(false));
+        let suspended = self.membership_suspended;
+        repo.expect_is_membership_suspended().returning(move |_, _| Ok(suspended));
         repo
     }
 
@@ -245,6 +313,12 @@ impl World {
             team_link: self.team_link.clone(),
             stranger_link: self.stranger_link.clone(),
             plans: self.plans.clone(),
+            without_api: self.without_api.clone(),
+            team_role: self.team_role.clone(),
+            membership_suspended: self.membership_suspended,
+            keys: self.keys.clone(),
+            conversions: self.conversions.clone(),
+            deleted: self.deleted.clone(),
             set_up: self.set_up,
             blocked: self.blocked,
             terms: self.terms,
@@ -308,6 +382,11 @@ impl World {
             w.saved.lock().unwrap().insert(route.id, route.clone());
             Ok(route.clone())
         });
+        let deleted = self.deleted.clone();
+        repo.expect_delete().returning(move |id| {
+            deleted.lock().unwrap().insert(id);
+            Ok(())
+        });
         repo.expect_count_by_domain().returning(|_| Ok(10));
         repo.expect_mark_coverage_sent().returning(|_, _| Ok(None));
         let w = world.clone();
@@ -325,6 +404,7 @@ impl World {
     fn domain_repo(&self) -> MockDomainRepository {
         let mut repo = MockDomainRepository::new();
         let domains = self.domains();
+        let domains_by_name = domains.clone();
         let d = domains.clone();
         repo.expect_get_by_ids().returning(move |ids| Ok(d.iter().filter(|x| ids.contains(&x.id)).cloned().collect()));
         let d = domains.clone();
@@ -333,16 +413,20 @@ impl World {
         repo.expect_list_by_owner()
             .returning(move |o| Ok(d.iter().filter(|x| x.owner_id == o && !x.is_shared).cloned().collect()));
         let d = domains;
+        let by_name = domains_by_name;
+        repo.expect_get_by_name().returning(move |name| Ok(by_name.iter().find(|x| x.name == name).cloned()));
         repo.expect_list_shared().returning(move || Ok(d.iter().filter(|x| x.is_shared).cloned().collect()));
         repo
     }
 
     fn plan_repo(&self) -> MockPlanRepository {
         let mut repo = MockPlanRepository::new();
-        let plan = self.plan();
-        let p = plan.clone();
-        repo.expect_user_plan().returning(move |_| Ok(Some(UserPlan { plan: p.clone(), grants: vec![] })));
-        let p = plan;
+        let world = self.snapshot();
+        repo.expect_user_plan().returning(move |user| {
+            let api = !world.without_api.lock().unwrap().contains(user);
+            Ok(Some(UserPlan { plan: world.plan(api), grants: vec![] }))
+        });
+        let p = self.plan(true);
         repo.expect_default_plan().returning(move || Ok(p.clone()));
         let used = self.plans.routes_used;
         repo.expect_route_usage().returning(move |_| Ok(ResourceUsage { used, suspended: 0 }));
@@ -381,7 +465,10 @@ impl World {
         let mut outbox = MockOutboxRepository::new();
         outbox.expect_create().returning(|m| Ok(m.clone()));
         let mut conversions = MockConversionRepository::new();
-        conversions.expect_list().returning(|_| Ok(vec![]));
+        let all = self.conversions.clone();
+        conversions.expect_list().returning(move |ws| Ok(all.iter().filter(|c| c.workspace_id == ws).cloned().collect()));
+        let all = self.conversions.clone();
+        conversions.expect_get().returning(move |ws, id| Ok(all.iter().find(|c| c.workspace_id == ws && c.id == id).cloned()));
         let mut clicks = MockClickCounter::new();
         let used = self.plans.clicks_used;
         clicks.expect_clicks_between().returning(move |_, _, _| Ok(used));
@@ -401,6 +488,7 @@ impl World {
             admin: Arc::new(crate::domain::traits::MockAdminRepository::new()),
             route_safety: Arc::new(crate::domain::traits::MockRouteSafetyRepository::new()),
             terms: Arc::new(terms),
+            api_key: self.keys.clone(),
         };
         AppState::assemble(settings, repos, Arc::new(MockEmailSender::new()), Some(Arc::new(clicks)))
             .await
@@ -418,6 +506,82 @@ impl World {
         let app = self.app_state(server).await;
         Mcp(Service::new(Router::new().hoop(AppStateMiddleware::new(app)).push(mcp_routes(mount))))
     }
+}
+
+impl World {
+    /// The whole API over this world, with these limits for signed-in users
+    /// and for keys, and the state behind it.
+    pub async fn api_with(&self, server: &MockServer, users: RateLimiter, keys: RateLimiter) -> (Api, AppState) {
+        let app = self.app_state(server).await;
+        let guards = Guards { jwt_auth: jwt_auth(), rate_limiter: users, key_rate_limiter: keys };
+        let mcp = McpSettings { enabled: true, resource_url: "http://localhost/mcp".into(), ..Default::default() };
+        let routes = guarded_routes(guards, ISSUER.into(), mcp, false);
+        (Api(Service::new(Router::new().hoop(AppStateMiddleware::new(app.clone())).push(routes))), app)
+    }
+
+    pub async fn api(&self, server: &MockServer) -> Api {
+        self.api_with(server, RateLimiter::new(), RateLimiter::new()).await.0
+    }
+
+    /// A key stored without asking the API, and the full key.
+    pub fn key(&self, user: &str, workspace: &Workspace, can_write: bool) -> (ApiKey, String) {
+        let new = crate::domain::entities::NewApiKey { name: "test".into(), can_write, expires_at: None };
+        let (key, full) = ApiKey::create(workspace.id, user, new, Utc::now()).unwrap();
+        self.keys.0.lock().unwrap().insert(key.id.clone(), key.clone());
+        (key, full)
+    }
+}
+
+pub struct Api(pub Service);
+
+/// An answer: status, headers and JSON body (null if there is none).
+#[derive(Debug)]
+pub struct Answered {
+    pub status: u16,
+    pub headers: salvo::http::HeaderMap,
+    pub body: Value,
+}
+
+impl Answered {
+    #[track_caller]
+    pub fn expect(self, status: u16) -> Value {
+        assert_eq!(self.status, status, "{}", self.body);
+        self.body
+    }
+
+    /// Checks a refusal and returns its body.
+    #[track_caller]
+    pub fn refused(self, status: u16, code: &str) -> Value {
+        assert_eq!((self.status, self.body["code"].as_str()), (status, Some(code)), "{}", self.body);
+        self.body
+    }
+}
+
+impl Api {
+    /// Sends a request with a bearer token: a key, or a user's from `as_user`.
+    pub async fn send(&self, method: &str, path: &str, bearer: &str, body: Option<Value>) -> Answered {
+        let method = salvo::http::Method::from_bytes(method.as_bytes()).unwrap();
+        let mut req = salvo::test::RequestBuilder::new(format!("http://localhost{path}"), method).bearer_auth(bearer);
+        if let Some(body) = body {
+            req = req.json(&body);
+        }
+        let mut res = req.send(&self.0).await;
+        let text = res.take_string().await.unwrap_or_default();
+        Answered {
+            status: res.status_code.map_or(200, |s| s.as_u16()),
+            headers: res.headers().clone(),
+            body: serde_json::from_str(&text).unwrap_or(Value::Null),
+        }
+    }
+
+    pub async fn get(&self, path: &str, bearer: &str) -> Answered {
+        self.send("GET", path, bearer, None).await
+    }
+}
+
+/// An access token of `user`.
+pub fn as_user(user: &str) -> String {
+    token(user, AUDIENCE, 300)
 }
 
 pub struct Mcp(pub Service);

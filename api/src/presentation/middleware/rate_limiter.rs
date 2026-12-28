@@ -10,6 +10,9 @@ use tracing::warn;
 
 use super::auth::UserExt;
 
+/// Whose budget a request draws on, where no signed-in user says so.
+pub struct RateLimitKey(pub String);
+
 /// Rate limit configuration.
 #[derive(Debug, Clone)]
 pub struct RateLimitConfig {
@@ -54,14 +57,15 @@ impl TokenBucket {
         }
     }
 
-    fn try_consume(&mut self) -> bool {
+    /// Takes a token, or says how many seconds until there is one.
+    fn try_consume(&mut self) -> Result<(), f64> {
         self.refill();
 
         if self.tokens >= 1.0 {
             self.tokens -= 1.0;
-            true
+            Ok(())
         } else {
-            false
+            Err((1.0 - self.tokens) / self.refill_rate)
         }
     }
 
@@ -113,8 +117,8 @@ impl RateLimiter {
         Self { config, buckets }
     }
 
-    /// Get or create a bucket for the given key.
-    async fn get_bucket(&self, key: &str) -> bool {
+    /// Takes a token from the key's bucket, creating it if needed.
+    async fn take(&self, key: &str) -> Result<(), f64> {
         let mut buckets = self.buckets.write().await;
 
         let bucket = buckets.entry(key.to_string()).or_insert_with(|| {
@@ -160,11 +164,14 @@ impl Handler for RateLimiter {
         // Get rate limit key (user ID or IP)
         let key = match depot.user_id() {
             Ok(id) => id,
-            Err(_) => format!("{:?}", req.remote_addr()),
+            Err(_) => match depot.get_typed::<RateLimitKey>() {
+                Ok(key) => key.0.clone(),
+                Err(_) => format!("{:?}", req.remote_addr()),
+            },
         };
 
         // Check rate limit
-        if !self.get_bucket(&key).await {
+        if let Err(wait) = self.take(&key).await {
             warn!("Rate limit exceeded for: {}", key);
 
             let remaining = self.get_remaining(&key).await;
@@ -180,7 +187,7 @@ impl Handler for RateLimiter {
             );
             res.headers_mut().insert(
                 "Retry-After",
-                "60".parse().unwrap(),
+                (wait.ceil().max(1.0) as u64).into(),
             );
             res.render(Json(serde_json::json!({
                 "code": "RATE_LIMIT_EXCEEDED",

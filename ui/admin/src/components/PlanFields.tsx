@@ -13,6 +13,7 @@ interface Props {
 const HINTS: Record<EntitlementKey, string> = {
   conversions: 'Conversion tracking',
   mcp: 'Access from AI assistants',
+  api: 'API keys for the workspaces a user owns',
   custom_domains: 'Domains a user can own',
   workspaces: 'Besides the personal workspace',
   workspace_members: 'Per workspace, besides the Owner',

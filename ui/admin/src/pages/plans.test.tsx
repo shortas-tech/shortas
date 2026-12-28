@@ -88,6 +88,7 @@ describe('New plan', () => {
         entitlements: {
           conversions: false,
           mcp: true,
+          api: false,
           custom_domains: 0,
           workspaces: 0,
           workspace_members: 0,
@@ -160,7 +161,7 @@ describe('Plan', () => {
         affectedUsers: 14,
         routesStopping: 230,
         suspends: { routes: 210, domains: 3, workspaces: 0, members: 1, conversions: 0 },
-        losing: { conversions: 0, mcp: 9 },
+        losing: { conversions: 0, mcp: 9, api: 0 },
       })
     );
     expect(await within(dialog()).findByText('14 of 120 users affected.')).toBeInTheDocument();

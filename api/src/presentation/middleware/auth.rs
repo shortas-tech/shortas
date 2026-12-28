@@ -12,7 +12,7 @@ use tokio::sync::RwLock;
 use tracing::{debug, error, warn};
 
 use super::{render_error, DepotExt};
-use crate::domain::entities::{ApiError, UserProfile};
+use crate::domain::entities::{ApiError, UserProfile, API_KEY_PREFIX};
 use crate::settings::{IdentityProvider, JwtSettings};
 
 /// How often to re-upsert a seen user into the local directory table.
@@ -407,6 +407,18 @@ impl Handler for JwtAuth {
                 return;
             }
         };
+
+        // Keys never work here. Say so where a developer would try them first.
+        if token.starts_with(API_KEY_PREFIX) {
+            let message = if req.uri().path().starts_with("/api/v1") {
+                "API keys only work in the public API, at /public/v1"
+            } else {
+                "Invalid or expired token"
+            };
+            render_error(res, ApiError::unauthorized(message));
+            ctrl.skip_rest();
+            return;
+        }
 
         // Validate token
         match self.authenticate(token).await {

@@ -620,6 +620,37 @@ export interface ConversionWithSecretDto extends ConversionDto {
   secretKey: string;
 }
 
+/** A key of the public API. The key itself is only in the answer that made it. */
+export interface ApiKeyDto {
+  id: string;
+  workspaceId: string;
+  name: string;
+  /** The key's first characters. */
+  prefix: string;
+  canWrite: boolean;
+  /** Who created it. */
+  userId: string;
+  creatorEmail?: string | null;
+  creatorName?: string | null;
+  createdAt: string;
+  expiresAt?: string | null;
+  /** Approximate. */
+  lastUsedAt?: string | null;
+  /** After a rotation: until when the key from before it works. */
+  previousWorksUntil?: string | null;
+}
+
+/** Only returned when a key is created or rotated. */
+export interface ApiKeyWithSecretDto extends ApiKeyDto {
+  key: string;
+}
+
+export interface CreateApiKeyDto {
+  name: string;
+  canWrite: boolean;
+  expiresAt?: string;
+}
+
 export interface ConversionDomainDto {
   id: string;
   name: string;
@@ -1290,6 +1321,29 @@ export const apiService = {
 
     deleteCustomPages: async (domainName: string): Promise<void> => {
       await routerApi.delete(`/domains/${encodeURIComponent(domainName)}/custom-pages`);
+    },
+  },
+
+  // Keys of the public API
+  apiKeys: {
+    list: async (workspaceId: string): Promise<ApiKeyDto[]> => {
+      if (useMockData) return [];
+      const response = await routerApi.get(`/workspaces/${workspaceId}/api-keys`);
+      return response.data.map((key: Omit<ApiKeyDto, 'workspaceId'>) => ({ ...key, workspaceId }));
+    },
+
+    create: async (workspaceId: string, input: CreateApiKeyDto): Promise<ApiKeyWithSecretDto> => {
+      const response = await routerApi.post(`/workspaces/${workspaceId}/api-keys`, input);
+      return { ...response.data, workspaceId };
+    },
+
+    rotate: async (workspaceId: string, id: string, stopOldNow: boolean): Promise<ApiKeyWithSecretDto> => {
+      const response = await routerApi.post(`/workspaces/${workspaceId}/api-keys/${id}/rotate`, { stopOldNow });
+      return { ...response.data, workspaceId };
+    },
+
+    revoke: async (workspaceId: string, id: string): Promise<void> => {
+      await routerApi.delete(`/workspaces/${workspaceId}/api-keys/${id}`);
     },
   },
 

@@ -12,12 +12,12 @@ export interface EntitlementState {
   used?: number;
 }
 
-export const WORKSPACE_SCOPED: EntitlementKey[] = ['conversions', 'workspace_members', 'routes', 'monthly_clicks'];
+export const WORKSPACE_SCOPED: EntitlementKey[] = ['conversions', 'api', 'workspace_members', 'routes', 'monthly_clicks'];
 
 /**
  * What the plan allows for `key`, for display. Workspace-scoped keys
- * (`conversions`, `workspace_members`, `routes`, `monthly_clicks`) use the
- * current workspace's Owner's plan; the others use the signed-in user's own
+ * (`conversions`, `api`, `workspace_members`, `routes`, `monthly_clicks`) use
+ * the current workspace's Owner's plan; the others use the signed-in user's own
  * plan, since a domain or a new workspace belongs to the user who creates it.
  *
  * For `monthly_clicks`, `locked` means analytics are paused: clicks exceed

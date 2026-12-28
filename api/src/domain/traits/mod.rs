@@ -1,6 +1,7 @@
 //! Domain traits (ports) for dependency inversion.
 
 pub mod admin_repository;
+pub mod api_key_repository;
 pub mod billing_provider;
 pub mod certificate_repository;
 pub mod click_counter;
@@ -18,6 +19,7 @@ pub mod user_repository;
 pub mod workspace_repository;
 
 pub use admin_repository::*;
+pub use api_key_repository::*;
 pub use billing_provider::*;
 pub use certificate_repository::*;
 pub use click_counter::*;

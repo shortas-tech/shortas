@@ -11,6 +11,10 @@ pub enum ErrorCode {
     ValidationError,
     /// 401 Unauthorized - Authentication required.
     Unauthorized,
+    /// 401 Unauthorized - The API key is unknown, malformed, expired or revoked.
+    ApiKeyInvalid,
+    /// 403 Forbidden - A read-only API key was used to change something.
+    ApiKeyReadOnly,
     /// 403 Forbidden - Insufficient permissions.
     Forbidden,
     /// 403 Forbidden - A system admin blocked this account.
@@ -40,7 +44,8 @@ impl ErrorCode {
     pub fn status_code(&self) -> u16 {
         match self {
             ErrorCode::ValidationError => 400,
-            ErrorCode::Unauthorized => 401,
+            ErrorCode::Unauthorized | ErrorCode::ApiKeyInvalid => 401,
+            ErrorCode::ApiKeyReadOnly => 403,
             ErrorCode::UpgradeRequired => 402,
             ErrorCode::Forbidden => 403,
             ErrorCode::AccountSuspended => 403,
@@ -60,6 +65,8 @@ impl ErrorCode {
         match self {
             ErrorCode::ValidationError => "VALIDATION_ERROR",
             ErrorCode::Unauthorized => "UNAUTHORIZED",
+            ErrorCode::ApiKeyInvalid => "API_KEY_INVALID",
+            ErrorCode::ApiKeyReadOnly => "API_KEY_READ_ONLY",
             ErrorCode::UpgradeRequired => "UPGRADE_REQUIRED",
             ErrorCode::Forbidden => "FORBIDDEN",
             ErrorCode::AccountSuspended => "ACCOUNT_SUSPENDED",

@@ -582,11 +582,12 @@ impl PlanRepository for PgPlanRepository {
             let own = grants.remove(&user).unwrap_or_default();
             let before = Entitlements::resolve(&plan.key, &plan.entitlements, &own);
             let after = Entitlements::resolve(&plan.key, values, &own);
-            let FeatureCounts { conversions: conversions_off, mcp: mcp_off } = &mut impact.losing;
-            let FeatureCounts { conversions: conversions_on, mcp: mcp_on } = &mut impact.gaining;
+            let FeatureCounts { conversions: conversions_off, mcp: mcp_off, api: api_off } = &mut impact.losing;
+            let FeatureCounts { conversions: conversions_on, mcp: mcp_on, api: api_on } = &mut impact.gaining;
             for (key, off, on) in [
                 (EntitlementKey::Conversions, conversions_off, conversions_on),
                 (EntitlementKey::Mcp, mcp_off, mcp_on),
+                (EntitlementKey::Api, api_off, api_on),
             ] {
                 match (before.enabled(key), after.enabled(key)) {
                     (true, false) => *off += 1,
@@ -1312,9 +1313,10 @@ pub(crate) mod tests {
         assert_eq!(counts.get(&empty.id), None);
     }
 
-    const OPEN: [(EntitlementKey, EntitlementValue); 7] = [
+    const OPEN: [(EntitlementKey, EntitlementValue); 8] = [
         (EntitlementKey::Conversions, EntitlementValue::Flag(true)),
         (EntitlementKey::Mcp, EntitlementValue::Flag(true)),
+        (EntitlementKey::Api, EntitlementValue::Flag(true)),
         (EntitlementKey::CustomDomains, EntitlementValue::Limit(None)),
         (EntitlementKey::Workspaces, EntitlementValue::Limit(None)),
         (EntitlementKey::WorkspaceMembers, EntitlementValue::Limit(None)),
@@ -1469,10 +1471,14 @@ pub(crate) mod tests {
 
         let off = with(
             &plan,
-            &[(EntitlementKey::Mcp, EntitlementValue::Flag(false)), (EntitlementKey::Conversions, EntitlementValue::Flag(false))],
+            &[
+                (EntitlementKey::Mcp, EntitlementValue::Flag(false)),
+                (EntitlementKey::Api, EntitlementValue::Flag(false)),
+                (EntitlementKey::Conversions, EntitlementValue::Flag(false)),
+            ],
         );
         let impact = repo.preview(plan.id, &off).await.unwrap();
-        assert_eq!(impact.losing, FeatureCounts { conversions: 3, mcp: 2 });
+        assert_eq!(impact.losing, FeatureCounts { conversions: 3, mcp: 2, api: 3 });
         assert_eq!(impact.gaining, FeatureCounts::default());
         assert_eq!(impact.suspends, ResourceCounts { conversions: 1, ..Default::default() });
         assert_eq!(impact.affected_users, 3);
@@ -1908,7 +1914,7 @@ pub(crate) mod tests {
         add_agency(&pool).await;
         let plan = |price: Option<i64>, default: bool, paid: bool, [routes, clicks, domains, workspaces, members]: [i64; 5]| {
             serde_json::json!({ "price": price, "default": default, "values": {
-                "conversions": paid, "mcp": paid, "routes": routes, "monthly_clicks": clicks,
+                "conversions": paid, "mcp": paid, "api": paid, "routes": routes, "monthly_clicks": clicks,
                 "custom_domains": domains, "workspaces": workspaces, "workspace_members": members,
             } })
         };
@@ -1931,6 +1937,8 @@ pub(crate) mod tests {
         let pro = plan_values(&pool, "pro").await;
         assert_eq!((&pro["values"]["custom_domains"], &pro["values"]["routes"]), (&serde_json::json!(25), &serde_json::json!(1000)));
         assert_eq!(plan_values(&pool, "agency").await, agency, "the administrator's plan is unchanged");
+        assert_eq!(agency["values"].get("api"), None);
+        assert_eq!(pro["values"]["api"], true, "a seeded plan with edited limits still gets the new feature");
     }
 
     #[tokio::test]

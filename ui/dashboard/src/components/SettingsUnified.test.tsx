@@ -25,7 +25,7 @@ describe('SettingsUnified', () => {
   it('shows the plan, its price, entitlements and usage including what is over the limit', () => {
     mockPlan = {
       plan: { id: 'p', key: 'pro', name: 'Pro', isDefault: false, entitlements: {}, price: { amountCents: 900, currency: 'EUR', interval: 'month' } },
-      entitlements: { planKey: 'pro', values: { conversions: true, custom_domains: 1, workspaces: null, workspace_members: 20 } },
+      entitlements: { planKey: 'pro', values: { conversions: true, custom_domains: 1, workspaces: null, workspace_members: 20, api: true } },
       usage: { custom_domains: { used: 1, suspended: 2 }, workspaces: { used: 4, suspended: 0 } },
     };
     render(<Settings />);
@@ -33,6 +33,7 @@ describe('SettingsUnified', () => {
     expect(screen.getByText(/€9\.00 \/ month/)).toBeInTheDocument();
     const row = (label: string) => screen.getByRole('row', { name: new RegExp(label) }).textContent;
     expect(row('Conversion tracking')).toContain('Included');
+    expect(row('API access')).toContain('Included');
     expect(row('Custom domains')).toMatch(/1.*1.*2 suspended/);
     expect(row('^Workspaces')).toContain('Unlimited');
     expect(row('Workspace members')).toContain('20');

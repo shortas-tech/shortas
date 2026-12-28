@@ -30,7 +30,7 @@ export const PLANS: AdminPlan[] = [
     name: 'Free',
     price: null,
     isDefault: true,
-    entitlements: { routes: 50, monthly_clicks: 10000, mcp: false, conversions: false },
+    entitlements: { routes: 50, monthly_clicks: 10000, mcp: false, api: false, conversions: false },
     updatedAt: '2026-12-01T10:00:00.123456Z',
     users: 120,
     linkedToPayment: false,
@@ -41,7 +41,7 @@ export const PLANS: AdminPlan[] = [
     name: 'Pro',
     price: { amountCents: 900, currency: 'EUR', interval: 'month' },
     isDefault: false,
-    entitlements: { routes: 1000, monthly_clicks: 100000, mcp: true, conversions: true },
+    entitlements: { routes: 1000, monthly_clicks: 100000, mcp: true, api: true, conversions: true },
     updatedAt: '2026-12-02T10:00:00.654321Z',
     users: 15,
     linkedToPayment: true,
@@ -57,8 +57,8 @@ export const impact = (over: Partial<PlanImpact> = {}): PlanImpact => ({
   restores: NONE,
   routesStopping: 0,
   routesStarting: 0,
-  losing: { conversions: 0, mcp: 0 },
-  gaining: { conversions: 0, mcp: 0 },
+  losing: { conversions: 0, mcp: 0, api: 0 },
+  gaining: { conversions: 0, mcp: 0, api: 0 },
   ...over,
 });
 
@@ -97,7 +97,7 @@ export const userDetail = (over: Partial<AdminUserDetail> = {}): AdminUserDetail
 
 export const userPlan = (grants: UserPlan['grants'] = []): UserPlan => ({
   plan: PLANS[0],
-  entitlements: { planKey: 'free', values: { routes: 50, mcp: false, conversions: false } },
+  entitlements: { planKey: 'free', values: { routes: 50, mcp: false, api: false, conversions: false } },
   grants,
   managedByBilling: false,
 });

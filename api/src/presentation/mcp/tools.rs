@@ -4,32 +4,26 @@
 //! Every tool goes through the same application services and access checks as
 //! the dashboard's REST endpoints.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::HashMap;
 
-use chrono::{Duration, NaiveDate, Utc};
 use rmcp::model::CallToolResult;
 use rmcp::schemars::{self, JsonSchema};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use uuid::Uuid;
 
-use super::rules::{self, LinkRule};
 use super::ToolCtx;
-use crate::application::services::{personal_workspace_id, require_workspace_member, AnalyticsAccess, StatsParams};
-use crate::domain::entities::{
-    ApiError, BlockedReason, DomainVerificationStatus, EntitlementKey, EntitlementValue, ErrorCode, Route,
-    RouteDomain, RouteStatus,
+use crate::application::links::rules::{self, LinkRule};
+use crate::application::links::{
+    check_destination, clean_tags, entries_message, short_url, status_filter, status_of, top, BatchError, DateRange, DomainRef,
+    LinkChange, LinkDraft, MAX_BATCH, MAX_PAGE_SIZE,
 };
+use crate::application::services::{personal_workspace_id, require_workspace_member, AnalyticsAccess, StatsParams};
+use crate::domain::entities::{ApiError, EntitlementKey, EntitlementValue, ErrorCode, Route};
 use crate::domain::traits::RouteFilters;
 
 pub type ToolResult = Result<CallToolResult, ApiError>;
 
-/// Most results one page of `search_links` returns.
-pub const MAX_PAGE_SIZE: i32 = 100;
-/// Longest date range an analytics tool accepts, in days.
-const MAX_RANGE_DAYS: i64 = 366;
-/// Default date range of analytics tools, in days.
-const DEFAULT_RANGE_DAYS: i64 = 30;
 /// Entries in each stats breakdown.
 const TOP_N: usize = 10;
 
@@ -92,18 +86,6 @@ pub async fn load_link(ctx: &ToolCtx, link_id: &str) -> Result<Route, ApiError> 
     }
 }
 
-async fn domain_names(ctx: &ToolCtx, routes: &[Route]) -> Result<HashMap<Uuid, String>, ApiError> {
-    let ids: Vec<Uuid> = routes.iter().filter_map(|r| r.domain_id).collect::<HashSet<_>>().into_iter().collect();
-    if ids.is_empty() {
-        return Ok(HashMap::new());
-    }
-    Ok(ctx.app.domain_repo.get_by_ids(&ids).await?.into_iter().map(|d| (d.id, d.name)).collect())
-}
-
-pub fn short_url(domain: &str, link: &str) -> String {
-    format!("https://{domain}/{link}")
-}
-
 /// A link as tools return it.
 #[derive(Debug, Serialize)]
 pub struct LinkView {
@@ -129,11 +111,7 @@ pub struct LinkView {
 
 impl LinkView {
     pub fn new(route: &Route, domain: Option<&str>) -> Self {
-        let (status, blocked_reason) = match &route.status {
-            RouteStatus::Active => ("active", None),
-            RouteStatus::Blocked(BlockedReason::Reasoned(reason)) => ("blocked", Some(reason.clone())),
-            RouteStatus::Blocked(BlockedReason::Unknown) => ("blocked", None),
-        };
+        let (status, blocked_reason) = status_of(route);
         Self {
             id: route.id,
             short_url: domain.map(|d| short_url(d, &route.link)),
@@ -152,42 +130,11 @@ impl LinkView {
 }
 
 pub async fn link_views(ctx: &ToolCtx, routes: &[Route]) -> Result<Vec<LinkView>, ApiError> {
-    let names = domain_names(ctx, routes).await?;
+    let names = ctx.app.links().domain_names(routes).await?;
     Ok(routes
         .iter()
         .map(|r| LinkView::new(r, r.domain_id.and_then(|d| names.get(&d)).map(String::as_str)))
         .collect())
-}
-
-/// An inclusive date range; the last 30 days by default.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct DateRange {
-    pub from: NaiveDate,
-    pub to: NaiveDate,
-}
-
-impl DateRange {
-    pub fn parse(from: Option<&str>, to: Option<&str>) -> Result<Self, ApiError> {
-        let date = |value: &str, name: &str| {
-            NaiveDate::parse_from_str(value.trim(), "%Y-%m-%d")
-                .map_err(|_| ApiError::validation(format!("Invalid {name} '{value}': use YYYY-MM-DD")))
-        };
-        let to = match to {
-            Some(v) => date(v, "to")?,
-            None => Utc::now().date_naive(),
-        };
-        let from = match from {
-            Some(v) => date(v, "from")?,
-            None => to - Duration::days(DEFAULT_RANGE_DAYS - 1),
-        };
-        if from > to {
-            return Err(ApiError::validation("from is after to"));
-        }
-        if (to - from).num_days() + 1 > MAX_RANGE_DAYS {
-            return Err(ApiError::validation(format!("The date range is longer than {MAX_RANGE_DAYS} days")));
-        }
-        Ok(Self { from, to })
-    }
 }
 
 fn analytics(ctx: &ToolCtx) -> AnalyticsAccess {
@@ -241,17 +188,12 @@ pub struct WorkspaceArgs {
 
 pub async fn list_domains(ctx: &ToolCtx, args: WorkspaceArgs) -> ToolResult {
     let workspace = resolve_workspace(ctx, args.workspace_id.as_deref()).await?;
-    let owner = ctx.app.entitlement_service.owner_of(workspace).await?;
-    let mut seen = HashSet::new();
     let domains: Vec<Value> = ctx
         .app
-        .domain_repo
-        .list_by_owner(&owner)
+        .links()
+        .usable_domains(workspace)
         .await?
         .into_iter()
-        .chain(ctx.app.domain_repo.list_shared().await?)
-        .filter(|d: &RouteDomain| d.can_use(&owner) && d.verification_status == DomainVerificationStatus::Verified)
-        .filter(|d| seen.insert(d.id))
         .map(|d| json!({ "id": d.id, "host": d.name, "shared": d.is_shared, "status": "verified" }))
         .collect();
     ok(json!({ "workspace_id": workspace, "domains": domains }))
@@ -277,13 +219,7 @@ pub struct SearchLinksArgs {
 
 pub async fn search_links(ctx: &ToolCtx, args: SearchLinksArgs) -> ToolResult {
     let workspace = resolve_workspace(ctx, args.workspace_id.as_deref()).await?;
-    let status = match args.status.as_deref().map(|s| s.trim().to_ascii_lowercase()) {
-        None => None,
-        Some(s) if s.is_empty() => None,
-        Some(s) if s == "active" => Some("Active".to_string()),
-        Some(s) if s == "blocked" => Some("Blocked".to_string()),
-        Some(s) => return Err(ApiError::validation(format!("Invalid status '{s}': use active or blocked"))),
-    };
+    let status = args.status.as_deref().filter(|s| !s.trim().is_empty()).map(status_filter).transpose()?;
     let page = args.page.unwrap_or(1).max(1);
     let page_size = args.page_size.unwrap_or(20).clamp(1, MAX_PAGE_SIZE);
     let filters = RouteFilters {
@@ -357,24 +293,6 @@ pub struct LinkStatsArgs {
     pub to: Option<String>,
 }
 
-#[derive(Debug, Serialize, PartialEq)]
-pub struct Count {
-    pub name: String,
-    pub clicks: i64,
-}
-
-/// Sums clicks per name and keeps the `TOP_N` largest, most first.
-pub fn top(items: impl IntoIterator<Item = (Option<String>, i64)>) -> Vec<Count> {
-    let mut sums: BTreeMap<String, i64> = BTreeMap::new();
-    for (name, clicks) in items {
-        *sums.entry(name.filter(|n| !n.is_empty()).unwrap_or_else(|| "Unknown".into())).or_default() += clicks;
-    }
-    let mut counts: Vec<Count> = sums.into_iter().map(|(name, clicks)| Count { name, clicks }).collect();
-    counts.sort_by(|a, b| b.clicks.cmp(&a.clicks).then_with(|| a.name.cmp(&b.name)));
-    counts.truncate(TOP_N);
-    counts
-}
-
 pub async fn get_link_stats(ctx: &ToolCtx, args: LinkStatsArgs) -> ToolResult {
     let range = DateRange::parse(args.from.as_deref(), args.to.as_deref())?;
     let route = load_link(ctx, &args.link_id).await?;
@@ -402,9 +320,9 @@ pub async fn get_link_stats(ctx: &ToolCtx, args: LinkStatsArgs) -> ToolResult {
         "unique_clicks": daily.iter().map(|d| d.unique_clicks).sum::<i64>(),
         "bot_clicks": daily.iter().map(|d| d.bot_clicks).sum::<i64>(),
         "daily": daily.iter().map(|d| json!({ "date": d.date, "clicks": d.total_clicks, "unique": d.unique_clicks })).collect::<Vec<_>>(),
-        "top_countries": top(geo.into_iter().map(|g| (g.country, g.total_clicks))),
-        "top_devices": top(devices.into_iter().map(|d| (d.device_family, d.total_clicks))),
-        "top_browsers": top(browsers.into_iter().map(|b| (b.user_agent_family, b.total_clicks))),
+        "top_countries": top(geo.into_iter().map(|g| (g.country, g.total_clicks)), TOP_N),
+        "top_devices": top(devices.into_iter().map(|d| (d.device_family, d.total_clicks)), TOP_N),
+        "top_browsers": top(browsers.into_iter().map(|b| (b.user_agent_family, b.total_clicks)), TOP_N),
     }))
 }
 
@@ -425,42 +343,19 @@ pub async fn get_workspace_top_links(ctx: &ToolCtx, args: TopLinksArgs) -> ToolR
     let workspace = resolve_workspace(ctx, args.workspace_id.as_deref()).await?;
     analytics(ctx).authorize_workspace(&ctx.user.id, &workspace.to_string()).await?;
     let limit = args.limit.unwrap_or(10).clamp(1, 50);
-    let mut performance = ctx
+    let links: Vec<Value> = ctx
         .app
-        .click_aggregator
-        .get_route_performance(None, Some(&workspace.to_string()), None, Some(range.from), Some(range.to), Some(limit))
-        .await
-        .map_err(external)?;
-    performance.sort_by(|a, b| b.total_clicks.cmp(&a.total_clicks));
-    performance.truncate(limit as usize);
-    // The click store may not know paths and domains; the route table does.
-    let ids: Vec<Uuid> = performance.iter().filter_map(|p| Uuid::parse_str(&p.route_id).ok()).collect();
-    let infos: HashMap<String, (String, Option<String>)> = ctx
-        .app
-        .route_repo
-        .get_route_info_by_ids(&ids)
-        .await
-        .unwrap_or_default()
+        .links()
+        .ranking(workspace, None, range, limit)
+        .await?
         .into_iter()
-        .map(|i| (i.id.to_string(), (i.link, i.domain_name)))
-        .collect();
-    let links: Vec<Value> = performance
-        .into_iter()
-        .map(|p| {
-            let (path, domain) = match infos.get(&p.route_id) {
-                Some((link, domain)) => (Some(link.clone()), domain.clone()),
-                None => (p.route_name.clone(), p.route_domain_name.clone()),
-            };
-            let url = match (&domain, &path) {
-                (Some(domain), Some(path)) => Some(short_url(domain, path)),
-                _ => None,
-            };
+        .map(|l| {
             json!({
-                "link_id": p.route_id,
-                "short_url": url,
-                "clicks": p.total_clicks,
-                "unique_visitors": p.unique_visitors,
-                "bot_clicks": p.bot_clicks,
+                "link_id": l.id,
+                "short_url": l.short_url,
+                "clicks": l.clicks,
+                "unique_visitors": l.unique_visitors,
+                "bot_clicks": l.bot_clicks,
             })
         })
         .collect();
@@ -549,40 +444,9 @@ pub async fn get_plan_usage(ctx: &ToolCtx, args: WorkspaceArgs) -> ToolResult {
     }))
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn date_range_defaults_to_the_last_30_days() {
-        let range = DateRange::parse(None, Some("2026-03-31")).unwrap();
-        assert_eq!(range.from, NaiveDate::from_ymd_opt(2026, 3, 2).unwrap());
-        assert_eq!((range.to - range.from).num_days() + 1, 30);
-        assert!(DateRange::parse(Some("2026-04-01"), Some("2026-03-31")).is_err());
-        assert!(DateRange::parse(Some("2025-01-01"), Some("2026-03-31")).is_err());
-        assert!(DateRange::parse(Some("31/03/2026"), None).is_err());
-    }
-
-    #[test]
-    fn top_sums_by_name_and_keeps_ten() {
-        let mut items: Vec<(Option<String>, i64)> = (0..15).map(|i| (Some(format!("c{i:02}")), i)).collect();
-        items.push((None, 3));
-        items.push((Some(String::new()), 4));
-        items.push((Some("c00".into()), 100));
-        let counts = top(items);
-        assert_eq!(counts.len(), TOP_N);
-        assert_eq!(counts[0], Count { name: "c00".into(), clicks: 100 });
-        assert_eq!(counts[1], Count { name: "c14".into(), clicks: 14 });
-        assert!(counts.iter().any(|c| c.name == "Unknown" && c.clicks == 7));
-    }
-}
-
 // ---------------------------------------------------------------------------
 // Writes
 // ---------------------------------------------------------------------------
-
-/// Most links one `bulk_create_links` call creates.
-pub const MAX_BATCH: usize = 100;
 
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
 pub struct NewLink {
@@ -629,67 +493,17 @@ pub struct UpdateLinkArgs {
     pub rules: Option<Vec<LinkRule>>,
 }
 
-fn check_destination(destination: &str) -> Result<String, ApiError> {
-    let trimmed = destination.trim();
-    match url::Url::parse(trimmed) {
-        Ok(url) if matches!(url.scheme(), "http" | "https") && url.host_str().is_some() => Ok(trimmed.to_string()),
-        _ => Err(ApiError::validation(format!(
-            "Invalid destination '{destination}': use an absolute http:// or https:// URL"
-        ))),
+impl From<NewLink> for LinkDraft {
+    fn from(link: NewLink) -> Self {
+        Self { destination: link.destination, domain: DomainRef::Id(link.domain_id), path: link.path, tags: link.tags }
     }
-}
-
-fn check_path(path: &str) -> Result<String, ApiError> {
-    let path = path.trim().trim_start_matches('/');
-    if path.is_empty() || path.chars().any(|c| c.is_whitespace() || matches!(c, '?' | '#')) {
-        return Err(ApiError::validation(format!(
-            "Invalid path '{path}': use a non-empty path without spaces, '?' or '#'"
-        )));
-    }
-    Ok(path.to_ascii_lowercase())
-}
-
-fn clean_tags(tags: Option<Vec<String>>) -> Option<Vec<String>> {
-    tags.map(|tags| tags.into_iter().map(|t| t.trim().to_string()).filter(|t| !t.is_empty()).collect())
-}
-
-/// Checks one entry and turns it into a route in `workspace`. The path, when
-/// none is given, is generated later.
-async fn new_route(ctx: &ToolCtx, link: NewLink, workspace: Uuid, owner: &str) -> Result<(Route, RouteDomain), ApiError> {
-    let destination = check_destination(&link.destination)?;
-    let domain_id = parse_uuid(&link.domain_id, "domain_id")?;
-    let domain = ctx
-        .app
-        .domain_repo
-        .get_by_id(domain_id)
-        .await?
-        .filter(|d| d.can_use(owner))
-        .ok_or_else(|| ApiError::not_found("Domain", &link.domain_id))?;
-    let path = link.path.as_deref().map(check_path).transpose()?.unwrap_or_default();
-    let mut route = Route::new(
-        "main".into(),
-        path,
-        Some(destination),
-        crate::domain::entities::RouteProperties {
-            workspace_id: Some(workspace.to_string()),
-            domain_id: Some(domain_id.to_string()),
-            tags: clean_tags(link.tags),
-            ..Default::default()
-        },
-    );
-    route.domain_id = Some(domain_id);
-    Ok((route, domain))
 }
 
 pub async fn create_link(ctx: &ToolCtx, args: CreateLinkArgs) -> ToolResult {
     let workspace = resolve_workspace(ctx, args.workspace_id.as_deref()).await?;
-    let owner = ctx.app.entitlement_service.owner_of(workspace).await?;
-    let (mut route, domain) = new_route(ctx, args.link, workspace, &owner).await?;
-    if let Some(rules) = &args.rules {
-        route.policy = rules::policy_for(rules, check_destination)?;
-    }
-    let created = ctx.app.route_service.create(route, &ctx.user.id).await?;
-    ok(LinkView::new(&created, Some(&domain.name)))
+    let policy = args.rules.as_deref().map(|r| rules::policy_for(r, check_destination)).transpose()?;
+    let (created, domain) = ctx.app.links().create(args.link.into(), policy, workspace, &ctx.user.id).await?;
+    ok(LinkView::new(&created, Some(&domain)))
 }
 
 pub async fn bulk_create_links(ctx: &ToolCtx, args: BulkCreateLinksArgs) -> ToolResult {
@@ -703,80 +517,19 @@ pub async fn bulk_create_links(ctx: &ToolCtx, args: BulkCreateLinksArgs) -> Tool
         )));
     }
     let workspace = resolve_workspace(ctx, args.workspace_id.as_deref()).await?;
-    let owner = ctx.app.entitlement_service.owner_of(workspace).await?;
-
-    // Check every entry first, so the errors name all failing entries.
-    let mut entries = Vec::with_capacity(args.links.len());
-    let mut failures: Vec<Value> = Vec::new();
-    for (index, link) in args.links.into_iter().enumerate() {
-        match new_route(ctx, link, workspace, &owner).await {
-            Ok(entry) => entries.push((index, entry)),
-            Err(e) => failures.push(json!({ "index": index, "code": e.code.as_str(), "message": e.message })),
+    let drafts = args.links.into_iter().map(Into::into).collect();
+    let created = match ctx.app.links().create_many(drafts, workspace, &ctx.user.id).await {
+        Ok(created) => created,
+        Err(BatchError::Request(e)) => return Err(e),
+        Err(BatchError::Entries(entries)) => {
+            return Ok(CallToolResult::structured_error(json!({
+                "code": "VALIDATION_ERROR",
+                "message": entries_message(&entries),
+                "entries": entries,
+            })));
         }
-    }
-
-    // Custom paths must be free on their domain and unique within the batch.
-    let mut taken: HashMap<Uuid, HashSet<String>> = HashMap::new();
-    let mut by_domain: HashMap<Uuid, Vec<String>> = HashMap::new();
-    for (_, (route, domain)) in &entries {
-        if !route.link.is_empty() {
-            by_domain.entry(domain.id).or_default().push(route.link.clone());
-        }
-    }
-    for (domain_id, links) in &by_domain {
-        let existing = ctx.app.route_repo.find_existing_links(*domain_id, links).await?;
-        taken.entry(*domain_id).or_default().extend(existing);
-    }
-    let mut in_batch: HashSet<(Uuid, String)> = HashSet::new();
-    for (index, (route, domain)) in &entries {
-        if route.link.is_empty() {
-            continue;
-        }
-        let conflict = if taken.get(&domain.id).is_some_and(|t| t.contains(&route.link)) {
-            Some(format!("Link '{}' already exists on {}", route.link, domain.name))
-        } else if !in_batch.insert((domain.id, route.link.clone())) {
-            Some(format!("Link '{}' on {} appears more than once in this batch", route.link, domain.name))
-        } else {
-            None
-        };
-        if let Some(message) = conflict {
-            failures.push(json!({ "index": index, "code": "CONFLICT", "message": message }));
-        }
-    }
-    if !failures.is_empty() {
-        failures.sort_by_key(|f| f["index"].as_u64());
-        return Ok(CallToolResult::structured_error(json!({
-            "code": "VALIDATION_ERROR",
-            "message": format!("{} of the links cannot be created, so none was. Fix the entries listed by index and try again.", failures.len()),
-            "entries": failures,
-        })));
-    }
-
-    // Generate the missing paths, avoiding ones taken earlier in the batch.
-    for (_, (route, domain)) in &mut entries {
-        if !route.link.is_empty() {
-            continue;
-        }
-        let mut attempts = 0;
-        route.link = loop {
-            let candidate = ctx.app.route_service.suggest_link(domain.id).await?;
-            if in_batch.insert((domain.id, candidate.clone())) {
-                break candidate;
-            }
-            attempts += 1;
-            if attempts >= 10 {
-                return Err(ApiError::internal("Could not generate unique paths for the batch"));
-            }
-        };
-    }
-
-    let names: HashMap<Uuid, String> = entries.iter().map(|(_, (_, d))| (d.id, d.name.clone())).collect();
-    let routes: Vec<Route> = entries.into_iter().map(|(_, (route, _))| route).collect();
-    let created = ctx.app.route_service.bulk_create(routes, &ctx.user.id).await?;
-    let links: Vec<LinkView> = created
-        .iter()
-        .map(|r| LinkView::new(r, r.domain_id.and_then(|d| names.get(&d)).map(String::as_str)))
-        .collect();
+    };
+    let links: Vec<LinkView> = created.iter().map(|(r, domain)| LinkView::new(r, domain.as_deref())).collect();
     ok(json!({ "workspace_id": workspace, "created": links.len(), "links": links }))
 }
 
@@ -793,18 +546,8 @@ pub async fn update_link(ctx: &ToolCtx, args: UpdateLinkArgs) -> ToolResult {
             existing.policy.policy_type()
         )));
     }
-    // Start from the stored link so everything not given, status included, stays as it is.
-    let mut updated = existing.clone();
-    if let Some(destination) = destination {
-        updated.dest = Some(destination);
-    }
-    if let Some(tags) = clean_tags(args.tags) {
-        updated.properties.tags = Some(tags);
-    }
-    if let Some(policy) = policy {
-        updated.policy = policy;
-    }
-    let saved = ctx.app.route_service.update(existing.id, updated, &ctx.user.id).await?;
+    let change = LinkChange { destination, tags: args.tags.map(clean_tags), policy };
+    let saved = ctx.app.links().update(&existing, change, &ctx.user.id).await?;
     let view = link_views(ctx, std::slice::from_ref(&saved)).await?.pop();
     ok(view)
 }

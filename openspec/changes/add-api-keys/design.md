@@ -76,9 +76,9 @@ A test uses a key of workspace A with IDs of workspace B for every request that 
 
 | Subject | Requests |
 |---|---|
-| Links | `GET`, `POST` `/links`; `POST` `/links/bulk`; `GET`, `PATCH`, `DELETE` `/links/{id}` |
-| Statistics | `GET` `/stats`; `GET` `/stats/{breakdown}` with `countries`, `devices`, `browsers`, `sources` or `links` |
-| Conversions | `GET` `/conversions`, `/conversions/{id}`, `/conversions/{id}/stats` |
+| Routes | `GET`, `POST` `/routes`; `POST` `/routes/bulk`; `GET`, `PATCH`, `DELETE` `/routes/{id}` |
+| Statistics | `GET` `/stats/summary`; `GET` `/stats/{breakdown}` with `geographic`, `devices`, `browsers`, `sources` or `route-performance` |
+| Conversions | `GET` `/conversions`, `/conversions/{id}`, `/conversions/{id}/stats/summary` |
 | Other | `GET` `/domains`, `/workspace` |
 
 ```json
@@ -91,11 +91,11 @@ A test uses a key of workspace A with IDs of workspace B for every request that 
 }
 ```
 
-- **Names** are those of the MCP tools, in snake case: `destination`, `path`, `tags`, `rules`, `short_url`. One vocabulary serves programs and assistants. The exception is `domain`, the host name, because it is easier to write than an ID.
+- **Names** of requests are those of the dashboard's API: `routes`, `stats`, `conversions`. Parameters and fields are in camel case as there: `routeId`, `pageSize`, `shortUrl`. A route's fields keep the simple form of the MCP tools (`destination`, `path`, `tags`, `rules`), because the internal one must not be frozen. `domain` is the host name, because it is easier to write than an ID. The limits of a workspace are named like the entitlements, such as `monthly_clicks`.
 - **`PATCH`** changes only `destination`, `tags` and `rules`. An unknown field is refused with 400 that names it, so a typing mistake doesn't pass unnoticed.
 - **Other routing** than plain or by rules, such as mirroring, can be read as `"rules": []` with `"routing": "other"`. Its rules can't be changed here.
-- **Lists** have `page` and `page_size` (20, at most 100) and answer `data` and `pagination`.
-- **Dates** are UTC days, `from` and `to` included, 30 days by default and 366 at most. Statistics take `link_id` as a filter.
+- **Lists** have `page` and `pageSize` (20, at most 100) and answer `data` and `pagination`.
+- **Dates** are UTC days, `from` and `to` included, 30 days by default and 366 at most. Statistics take `routeId` as a filter, and breakdowns `limit` (10, at most 100).
 - **Errors** have `code` and `message` as in the dashboard's API. Bulk creation adds `entries` with the position of each failing link.
 
 Additions to answers are not a breaking change, and the guide says so. Anything that breaks programs needs `/public/v2`.
@@ -129,12 +129,12 @@ The public router gets its own instance of the existing limiter, with the same s
 |---|---|
 | Getting started | Create a key, first request, address of the API |
 | Keys | Permissions, expiry, rotation, keeping a key safe, what to do after a leak |
-| Links, Statistics, Conversions, Domains and workspace | Each request with fields, an example and its answer |
+| Routes, Statistics, Conversions, Domains and workspace | Each request with fields, an example and its answer |
 | Errors and limits | Codes, pages of lists, allowance |
 
 The API's address differs per environment, so it is filled in from `env.js` as text, and examples use `$SHORTAS_API` and `$SHORTAS_KEY`.
 
-Each request is written as `` `GET /public/v1/links` `` in a heading. The router is built from a list of requests, and a Rust test compares it with these headings, in both directions. It runs for changes to either side.
+Each request is written as `` `GET /public/v1/routes` `` in a heading. The router is built from a list of requests, and a Rust test compares it with these headings, in both directions. It runs for changes to either side.
 
 *Alternative:* generate the pages from the OpenAPI document. It would need curated descriptions in the code, and its present ones are written for us, not for customers.
 
@@ -158,4 +158,10 @@ Each request is written as `` `GET /public/v1/links` `` in a heading. The router
 1. The migration adds the table and the values of `api`. It changes nothing for existing requests.
 2. API, dashboard, guide and landing page are released from one commit, so the guide never describes keys that don't exist.
 
-**Going back:** the earlier version ignores the table, but doesn't know the key `api`. Task 1.2 checks how it reads a plan that has it.
+**Going back:** the earlier version doesn't start while the database lists a migration it doesn't have. That is true for every release with a migration, not only this one. Before starting it:
+
+```sql
+DELETE FROM _sqlx_migrations WHERE version >= 20240120000000;
+```
+
+It then starts, doesn't use the table, and skips the unknown key `api` with a warning. The migrations can run again later without harm. One thing is lost: saving a plan in the admin panel rewrites all its values, so a plan edited in the meantime loses `api` and has to get it back by hand.

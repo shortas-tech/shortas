@@ -1268,6 +1268,9 @@ pub async fn get_top_routes(req: &mut Request, depot: &mut Depot, res: &mut Resp
 #[cfg(test)]
 mod top_routes_tests {
     use super::*;
+    use crate::presentation::mcp::test_world::{as_user, World, ME};
+    use wiremock::matchers::{path, query_param};
+    use wiremock::{Mock, MockServer, ResponseTemplate};
 
     #[test]
     fn absent_route_ids_keep_todays_behaviour() {
@@ -1285,5 +1288,30 @@ mod top_routes_tests {
         let many = (0..=MAX_TOP_ROUTE_IDS).map(|_| Uuid::new_v4().to_string()).collect::<Vec<_>>().join(",");
         assert_eq!(parse_top_route_ids(Some(&many)).unwrap_err().status_code(), 400);
         assert_eq!(parse_top_route_ids(Some("nope")).unwrap_err().status_code(), 400);
+    }
+
+    #[tokio::test]
+    async fn top_routes_take_the_same_filters_as_other_statistics() {
+        let world = World::default();
+        let server = MockServer::start().await;
+        let route = world.my_link.id.to_string();
+        Mock::given(path("/v1/stats/route-performance"))
+            .and(query_param("workspace_id", world.personal.id.to_string()))
+            .and(query_param("route_ids", &route))
+            .and(query_param("from_date", "2026-12-01"))
+            .and(query_param("to_date", "2026-12-08"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!([{
+                "route_id": route, "route_name": "spring", "route_domain_name": null, "total_clicks": 42,
+                "unique_visitors": 1, "bot_clicks": 0, "human_clicks": 42, "countries_reached": 1, "device_types": 1,
+            }])))
+            .mount(&server)
+            .await;
+        let api = world.api(&server).await;
+        let period = format!("routeIds={route}&fromDate=2026-12-01&toDate=2026-12-08");
+        let url = format!("/api/v1/stats/top-routes?workspaceId={}&{period}", world.personal.id);
+        let body = api.get(&url, &as_user(ME)).await.expect(200);
+        assert_eq!(body, serde_json::json!([{ "route_id": route, "link": "spring", "clicks": 42 }]));
+        api.get(&format!("/api/v1/stats/top-routes?{period}"), &as_user(ME)).await.refused(400, "VALIDATION_ERROR");
+        api.get(&url, &as_user("stranger")).await.refused(403, "FORBIDDEN");
     }
 }

@@ -5,20 +5,22 @@ use salvo::prelude::*;
 use sqlx::PgPool;
 use std::sync::Arc;
 
+use crate::application::links::Links;
 use crate::application::services::{
+    ApiKeyService,
     BlockedUsers,
     BillingService, ConversionService, ConversionStatsService, CoverageSignal, CoverageSync, EntitlementService,
     PlanEnforcementService, RouteService, Terms,
 };
 use crate::domain::traits::{
-    AdminRepository, CertificateRepository, ClickCounter, ConversionRepository, DomainRepository, InvitationRepository, NotificationRepository,
+    AdminRepository, ApiKeyRepository, CertificateRepository, ClickCounter, ConversionRepository, DomainRepository, InvitationRepository, NotificationRepository,
     OutboxRepository, PlanRepository, RouteRepository, RouteSafetyRepository, SubscriptionRepository, TermsRepository, UserRepository, WorkspaceRepository,
 };
 use crate::infrastructure::{
     email::{build_email_sender, EmailSender},
     http_clients::{ClickAggregatorClient, ClickRouterClient, DomainVerifierClient, PolarClient, RouteVerifierClient},
     repositories::{
-        PgAdminRepository, PgCertificateRepository, PgConversionRepository, PgDomainRepository, PgInvitationRepository,
+        PgAdminRepository, PgApiKeyRepository, PgCertificateRepository, PgConversionRepository, PgDomainRepository, PgInvitationRepository,
         PgNotificationRepository, PgOutboxRepository, PgPlanRepository, PgRouteRepository,
         PgRouteSafetyRepository, PgSubscriptionRepository, PgTermsRepository, PgUserRepository, PgWorkspaceRepository,
     },
@@ -49,6 +51,8 @@ pub struct AppState {
     pub blocked_users: Arc<BlockedUsers>,
     /// Who accepted the current Terms, cached for the auth middleware.
     pub terms: Arc<Terms>,
+    /// Keys for the public API.
+    pub api_key_service: Arc<ApiKeyService>,
     /// The admin overview, cached for 30 seconds.
     pub admin_overview: Arc<OverviewCache>,
     pub invitation_repo: Arc<dyn InvitationRepository>,
@@ -91,6 +95,7 @@ pub struct Repositories {
     pub admin: Arc<dyn AdminRepository>,
     pub route_safety: Arc<dyn RouteSafetyRepository>,
     pub terms: Arc<dyn TermsRepository>,
+    pub api_key: Arc<dyn ApiKeyRepository>,
 }
 
 impl Repositories {
@@ -111,6 +116,7 @@ impl Repositories {
             admin: Arc::new(PgAdminRepository::new(pool.clone())),
             route_safety: Arc::new(PgRouteSafetyRepository::new(pool.clone())),
             terms: Arc::new(PgTermsRepository::new(pool.clone())),
+            api_key: Arc::new(PgApiKeyRepository::new(pool.clone())),
         }
     }
 }
@@ -145,6 +151,7 @@ impl AppState {
             admin: admin_repo,
             route_safety: route_safety_repo,
             terms: terms_repo,
+            api_key: api_key_repo,
         } = repos;
 
         // Create HTTP clients
@@ -207,6 +214,17 @@ impl AppState {
             None => None,
         };
 
+        let blocked_users = Arc::new(BlockedUsers::new(user_repo.clone()));
+        let terms = Arc::new(Terms::new(terms_repo, settings.terms.current_version()));
+        let api_key_service = Arc::new(ApiKeyService::new(
+            api_key_repo,
+            workspace_repo.clone(),
+            entitlement_service.clone(),
+            blocked_users.clone(),
+            terms.clone(),
+            settings.email.dashboard_base_url.clone(),
+        ));
+
         Ok(Self {
             billing,
             subscription_repo,
@@ -217,8 +235,9 @@ impl AppState {
             workspace_repo,
             certificate_repo,
             outbox_repo,
-            blocked_users: Arc::new(BlockedUsers::new(user_repo.clone())),
-            terms: Arc::new(Terms::new(terms_repo, settings.terms.current_version())),
+            blocked_users,
+            terms,
+            api_key_service,
             admin_overview: Arc::default(),
             user_repo,
             invitation_repo,
@@ -251,6 +270,17 @@ impl AppState {
             plans: self.plan_repo.clone(),
             enforcement: self.plan_enforcement.clone(),
             billing: self.billing.clone(),
+        }
+    }
+
+    /// Links as AI assistants and the public API use them.
+    pub fn links(&self) -> Links {
+        Links {
+            routes: self.route_service.clone(),
+            route_repo: self.route_repo.clone(),
+            domain_repo: self.domain_repo.clone(),
+            entitlements: self.entitlement_service.clone(),
+            clicks: self.click_aggregator.clone(),
         }
     }
 

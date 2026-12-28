@@ -101,24 +101,28 @@ impl Handler for SecurityHeaders {
             "Authorization, Content-Type, Accept, Origin, X-Requested-With".parse().unwrap(),
         );
 
-        // Add security headers
-        res.headers_mut().insert(
-            "X-Content-Type-Options",
-            "nosniff".parse().unwrap(),
-        );
-        res.headers_mut().insert(
-            "X-Frame-Options",
-            "DENY".parse().unwrap(),
-        );
-        res.headers_mut().insert(
-            "X-XSS-Protection",
-            "1; mode=block".parse().unwrap(),
-        );
-        res.headers_mut().insert(
-            "Referrer-Policy",
-            "strict-origin-when-cross-origin".parse().unwrap(),
-        );
+        security_headers(res);
     }
+}
+
+/// Headers for every answer, whoever may read it.
+pub fn security_headers(res: &mut Response) {
+    res.headers_mut().insert(
+        "X-Content-Type-Options",
+        "nosniff".parse().unwrap(),
+    );
+    res.headers_mut().insert(
+        "X-Frame-Options",
+        "DENY".parse().unwrap(),
+    );
+    res.headers_mut().insert(
+        "X-XSS-Protection",
+        "1; mode=block".parse().unwrap(),
+    );
+    res.headers_mut().insert(
+        "Referrer-Policy",
+        "strict-origin-when-cross-origin".parse().unwrap(),
+    );
 }
 
 #[cfg(test)]

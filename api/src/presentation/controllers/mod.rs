@@ -2,6 +2,7 @@
 
 pub mod admin;
 pub mod admin_tenants;
+pub mod api_keys;
 pub mod billing;
 pub mod certificates;
 pub mod clickstream;
@@ -17,6 +18,7 @@ pub mod user;
 pub mod users;
 pub mod workspaces;
 
+pub use api_keys::*;
 pub use billing::*;
 pub use certificates::*;
 pub use clickstream::*;
@@ -56,8 +58,26 @@ fn with_options(router: Router) -> Router {
 
 /// Build all API routes. The billing routes exist only when `billing_enabled`.
 pub fn api_routes(jwt_settings: JwtSettings, mcp_settings: McpSettings, billing_enabled: bool) -> Router {
-    let jwt_auth = JwtAuth::new(jwt_settings.clone());
-    let rate_limiter = RateLimiter::new();
+    let guards = Guards {
+        jwt_auth: JwtAuth::new(jwt_settings.clone()),
+        rate_limiter: RateLimiter::new(),
+        key_rate_limiter: RateLimiter::new(),
+    };
+    guarded_routes(guards, jwt_settings.issuer, mcp_settings, billing_enabled)
+}
+
+/// What checks requests before they reach a handler.
+pub(crate) struct Guards {
+    pub jwt_auth: JwtAuth,
+    /// For signed-in users, in the dashboard and through MCP.
+    pub rate_limiter: RateLimiter,
+    /// For requests with API keys, so that a busy script doesn't lock its
+    /// creator out of the dashboard.
+    pub key_rate_limiter: RateLimiter,
+}
+
+pub(crate) fn guarded_routes(guards: Guards, issuer: String, mcp_settings: McpSettings, billing_enabled: bool) -> Router {
+    let Guards { jwt_auth, rate_limiter, key_rate_limiter } = guards;
 
     // Public routes (no auth required)
     let public_routes = Router::new()
@@ -84,6 +104,7 @@ pub fn api_routes(jwt_settings: JwtSettings, mcp_settings: McpSettings, billing_
         .push(workspaces::workspaces_controller())
         .push(Router::with_path("workspaces/{id}").push(invitations::workspace_invitations_controller()))
         .push(Router::with_path("workspaces/{id}").push(conversions::conversions_controller()))
+        .push(Router::with_path("workspaces/{id}").push(api_keys::api_keys_controller()))
         .push(plans::plans_controller())
         .push(plan_admin::plan_admin_controller())
         .push(admin::admin_controller())
@@ -100,16 +121,17 @@ pub fn api_routes(jwt_settings: JwtSettings, mcp_settings: McpSettings, billing_
     // Remote MCP server: same JWT auth and the same rate-limit buckets as /api/v1.
     let mcp_routes = super::mcp::mcp_routes(super::mcp::McpMount {
         settings: mcp_settings,
-        issuer: jwt_settings.issuer.clone(),
+        issuer,
         jwt_auth: jwt_auth.clone(),
         rate_limiter: rate_limiter.clone(),
     });
 
-    Router::new()
+    let own_sites = Router::new()
         .hoop(SecurityHeaders)
         .push(public_routes)
         .push(mcp_routes)
-        .push(protected_routes)
+        .push(protected_routes);
+    Router::new().push(super::public_api::public_api_routes(key_rate_limiter)).push(own_sites)
 }
 
 #[cfg(test)]

@@ -32,7 +32,7 @@ const NOUNS: [keyof PlanImpact['suspends'], string][] = [
   ['conversions', 'conversion'],
 ];
 
-const FEATURES = ['conversions', 'mcp'] as const;
+const FEATURES = ['conversions', 'mcp', 'api'] as const;
 
 const listed = (resources: PlanImpact['suspends']): string =>
   NOUNS.filter(([key]) => resources[key] > 0)

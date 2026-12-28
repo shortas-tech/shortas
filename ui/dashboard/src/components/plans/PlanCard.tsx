@@ -16,6 +16,7 @@ const ROWS: { key: EntitlementKey; note?: string }[] = [
   { key: 'routes', note: 'Across every workspace you own, your personal one included.' },
   { key: 'monthly_clicks', note: 'Links keep working past the limit; analytics pause until the count resets.' },
   { key: 'mcp', note: 'Manage links from Claude, Cursor and other AI assistants.' },
+  { key: 'api', note: 'API keys for your own programs, in every workspace you own.' },
 ];
 
 function formatCount(n: number): string {
