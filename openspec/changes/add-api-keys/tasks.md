@@ -14,32 +14,36 @@
 - [ ] 2.3 Delete a person's keys when they leave or are removed, in the same transaction, and a workspace's keys with it. Verify with repository tests, including joining again.
 - [ ] 2.4 Add the endpoints to create, list, rotate and revoke keys with the rules for roles and plan. Verify with a test for each scenario of the `api-keys` spec, for Owner, Admin, Member and someone outside.
 
-## 3. Using keys
+## 3. Shared code
 
-- [ ] 3.1 Accept keys in the sign-in middleware: empty roles, email from the directory, no update of the directory, blocked users, Terms, last use, and refusal at `/mcp`. Verify with tests for each, one that an administrator's directory entry is unchanged, and one that no log line contains the key.
-- [ ] 3.2 Add the table of public requests and the middleware that refuses others, read-only writes, missing membership and missing `api`. Verify with a test that goes through every route of the router and finds that each one outside the table refuses keys.
-- [ ] 3.3 Confine requests by path, query and link ID. Verify with the test that uses a key across workspaces for every request in the table, and fails for a request without a case.
-- [ ] 3.4 Confine requests by body: creating, editing and bulk. Verify with tests for another workspace, a cleared workspace, a missing one, and a bulk request with one foreign link.
-- [ ] 3.5 Limit the lists of workspaces and domains, and single domains, to the key's workspace. Verify with a test for an Admin with own domains.
-- [ ] 3.6 Leave out IP addresses in click data read with a key. Verify that the key's answer has none and the dashboard's is unchanged.
-- [ ] 3.7 Generate missing short paths in bulk requests. Verify with a test of several links without paths on one domain, and that the routes limit still refuses all or none.
-- [ ] 3.8 Give keys their own allowance per person and compute `Retry-After`. Verify with tests for two keys, the dashboard beside a busy key, and waiting as told.
-- [ ] 3.9 Describe sign-in with keys, the table of public requests and how to add one in `docs/develop/management-api.md`, and in `docs/operate/admin-panel.md` that blocking a user stops their keys while disabling their sign-in doesn't. Verify with the docs check.
+- [ ] 3.1 Move the form of a link, rules, checks of path and destination, bulk creation and date ranges from `presentation/mcp` to `application/links`, without changing the tools. Verify that the MCP tests pass unchanged, apart from their imports.
 
-## 4. Dashboard
+## 4. Public API
 
-- [ ] 4.1 Add the API keys page with its list, empty state and locked state, and its entry in the navigation. Verify with component tests for Owner, Member and a workspace without `api`, and by looking at it at 360px and 1920px, in light and dark.
-- [ ] 4.2 Add creating, rotating and revoking, with the key shown once, a copy button, and the API's address. Verify with component tests, by keyboard, and by using a created key against the local stack.
+- [ ] 4.1 Add `KeyAuth` with the checks and answers of design decision 3, and last use. Verify with a test for each row of its table, one that an administrator's directory entry is unchanged, and one that no log line contains the key.
+- [ ] 4.2 Add the router at `/public/v1`, built from a list of requests, without CORS. Refuse keys at `/api/v1` with a message about the public API. Verify that a key gets 401 at `/api/v1`, `/api/v1/admin` and `/mcp`, and that a user's token gets 401 at `/public/v1`.
+- [ ] 4.3 Give the public API its own allowance per person and compute `Retry-After`. Verify with tests for two keys, the dashboard beside a busy key, and waiting as told.
+- [ ] 4.4 Add listing, reading, creating, editing and deleting links. Verify with a test for each scenario of the spec, including unknown fields, a domain the workspace can't use, and a link with other routing.
+- [ ] 4.5 Add bulk creation. Verify with tests for failing entries named by position, generated paths, 101 links, and the `routes` limit reached halfway.
+- [ ] 4.6 Add statistics and breakdowns. Verify that the figures equal the dashboard's for the same period, that days without clicks are zero, and the refusal over the click limit.
+- [ ] 4.7 Add conversions, domains and the workspace. Verify that no answer has a secret key, that an Admin's own domains are missing, and the refusal without `conversions`.
+- [ ] 4.8 Add the test that uses a key of one workspace with IDs of another for every request that takes one. Verify that it fails when a request has no case.
+- [ ] 4.9 Describe the public API, what counts as a breaking change and how to add a request in `docs/develop/management-api.md`, and in `docs/operate/admin-panel.md` that blocking a user stops their keys while disabling their sign-in doesn't. Verify with the docs check.
 
-## 5. Guide and landing page
+## 5. Dashboard
 
-- [ ] 5.1 Turn the API page into the section of design decision 9 and remove the link to Swagger. `/api/` keeps working. Verify that the guide builds and its tests pass, with the test for the Swagger link replaced by one that finds no such link.
-- [ ] 5.2 Fill in the API's address from `env.js`, with readable text when it is missing. Verify with a test for both.
-- [ ] 5.3 Add the test that compares the guide with the table of public requests, and run it in CI for changes to `api/` and to the guide. Verify by adding a request on each side and seeing the test fail and name it.
-- [ ] 5.4 Run every example of the section against the local stack and correct what differs. Verify that each command works as written.
-- [ ] 5.5 Add API access to the guide's plan table and to the landing page's pricing. Verify with the landing page's tests and both builds.
+- [ ] 5.1 Add the API keys page with its list, empty state and locked state, and its entry in the navigation. Verify with component tests for Owner, Member and a workspace without `api`, and by looking at it at 360px and 1920px, in light and dark.
+- [ ] 5.2 Add creating, rotating and revoking, with the key shown once, a copy button, and the API's address. Verify with component tests, by keyboard, and by using a created key against the local stack.
 
-## 6. Together
+## 6. Guide and landing page
 
-- [ ] 6.1 On the local stack, follow the guide as a new Pro customer: create a key, create a link, open it, read its statistics, rotate, revoke. Then downgrade the Owner and upgrade again. Verify each step against the specs.
-- [ ] 6.2 Run all tests of the API, dashboard, admin panel, guide and landing page, and `openspec validate add-api-keys --strict`. Verify that everything passes.
+- [ ] 6.1 Turn the API page into the section of design decision 9 and remove the link to Swagger. `/api/` keeps working. Verify that the guide builds and its tests pass, with the test for the Swagger link replaced by one that finds no such link.
+- [ ] 6.2 Fill in the API's address from `env.js`, with readable text when it is missing. Verify with a test for both.
+- [ ] 6.3 Add the test that compares the guide with the router's list of public requests, and run it in CI for changes to `api/` and to the guide. Verify by adding a request on each side and seeing the test fail and name it.
+- [ ] 6.4 Run every example of the section against the local stack and correct what differs. Verify that each command works as written.
+- [ ] 6.5 Add API access to the guide's plan table and to the landing page's pricing. Verify with the landing page's tests and both builds.
+
+## 7. Together
+
+- [ ] 7.1 On the local stack, follow the guide as a new Pro customer: create a key, create a link, open it, read its statistics, rotate, revoke. Then downgrade the Owner and upgrade again. Verify each step against the specs.
+- [ ] 7.2 Run all tests of the API, dashboard, admin panel, guide and landing page, and `openspec validate add-api-keys --strict`. Verify that everything passes.

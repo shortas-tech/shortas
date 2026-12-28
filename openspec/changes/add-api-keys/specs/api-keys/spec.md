@@ -112,7 +112,7 @@ Creating, rotating and using a key SHALL need the `api` entitlement of the works
 - **THEN** the same keys work without being created again
 
 ### Requirement: Keys can't manage keys
-Managing keys SHALL need a signed-in user. A request to create, list, rotate or revoke keys that is made with a key SHALL be refused.
+Managing keys SHALL need a signed-in user. A key SHALL NOT be able to create, list, rotate or revoke keys.
 
 #### Scenario: Leaked key
 - **WHEN** someone uses a leaked key to create another key

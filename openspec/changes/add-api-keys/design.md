@@ -4,10 +4,9 @@
 
 See proposal.md for the motivation. What shapes the approach:
 
-- `JwtAuth` (`api/src/presentation/middleware/auth.rs`) guards both `/api/v1` and `/mcp`. It puts a `UserProfile` in the depot, and every handler works from its user ID. It also refuses blocked users and those who haven't accepted the Terms.
-- Access follows the user, not a workspace. The workspace arrives as a query parameter, a path segment, `properties.workspaceId` in a body, or not at all: requests for one link take only its ID.
-- Without `workspaceId`, lists and statistics cover the caller's own links in all workspaces.
-- An edit can move a link to another workspace, or out of its workspace.
+- The dashboard's endpoints under `/api/v1` send and accept the internal form of a link: `switch`, `terminal`, `policy`, and `properties` with `scripts`, `native` and `bundling`. Documenting it would freeze it.
+- Their access follows the user, not a workspace. The workspace arrives in the query, the path, the body, or not at all, and an edit can move a link to another workspace.
+- The MCP tools (`api/src/presentation/mcp`) already have a simple form of links and rules, all-or-nothing bulk creation that names every failing entry, and statistics by date range.
 - Two identity providers are in use, Keycloak and Cognito. MCP sign-in works only with Keycloak today.
 - Conversion secrets are already stored as SHA-256 hashes of random strings (`domain/entities/conversion.rs`).
 - There are no live customers, so nothing has to be migrated.
@@ -15,12 +14,13 @@ See proposal.md for the motivation. What shapes the approach:
 ## Goals / Non-Goals
 
 **Goals:**
-- A request that nobody thought about refuses keys.
-- Confinement to the workspace is decided in one place, not in each handler.
-- The dashboard's requests behave exactly as before.
+- Keys work nowhere but in the public API, without a check someone could forget.
+- The public format can stay the same while the dashboard and the router change.
+- Links, rules and statistics have one implementation for programs and AI assistants.
 
 **Non-Goals:**
-- A second set of endpoints or a new API version.
+- Everything the dashboard can do.
+- Moving the dashboard to the public API.
 - Protection against someone who holds a valid key, beyond its workspace, permission and allowance.
 
 ## Decisions
@@ -47,66 +47,64 @@ Table `api_keys`:
 
 Revoking deletes the row. Hashes are compared in constant time. Keys are read from the database on every request, by primary key and without a cache, so revoking works at once on every instance.
 
-### 3. Sign-in
+### 3. An API of its own
 
-`JwtAuth` recognises the prefix and hands over to a new `ApiKeyService`. On success the depot gets the same `UserProfile` as before, plus an `ApiKeyScope` with key ID, workspace and permission.
+The public API is a separate router at `/public/v1` on the same host. Keys are checked only there, by a new `KeyAuth`. `JwtAuth` knows nothing about keys, so `/api/v1`, the administration and `/mcp` refuse them like any invalid token. Its only change is the message: at `/api/v1`, a value with the key prefix is told that keys belong to the public API. Tokens of signed-in users aren't accepted at `/public/v1`.
 
-- **Roles are always empty,** so a key of a system administrator isn't an administrator.
-- **Email and name** come from the `users` table.
-- **`touch_user_directory` is skipped.** It stores whether the user is an administrator, and a key would overwrite that with "no".
-- **Blocked users and Terms** use the same two checks as tokens.
-- **`/mcp` refuses keys** with its usual 401. It shares the middleware, so this is a setting of its instance.
+*Alternative:* let keys use the dashboard's endpoints, limited by a list and checked by a middleware. This was the first plan. It needs less new code, but freezes internal fields and has to find the workspace in five different places of a request.
 
-A failed key answers 401 with one message, whatever the reason. Only the ID is logged, never the key.
+`KeyAuth` checks in this order:
 
-### 4. One table of public requests
-
-`public_api.rs` holds the list: method, path, and where the workspace is found. A middleware after sign-in uses it for requests with a key and does nothing for others. In order:
-
-1. Is the request in the table? If not, 403 `API_KEY_NOT_ALLOWED`.
-2. Does it write, with a read-only key? 403 `API_KEY_READ_ONLY`.
-3. Is the person still a member, and not suspended by plan? If not, 401 or 402.
-4. Does the workspace have `api`? If not, 402.
-5. Confine the request, by the kind given in the table:
-
-| Kind | Check |
+| Check | Answer |
 |---|---|
-| Workspace in the path | It must be the key's, otherwise 404 |
-| `workspaceId` in the query | Added when missing. Another one answers 404 |
-| `routeId` in the query | Also loads the link, which must be in the workspace |
-| Link ID in the path | Loads the link, which must be in the workspace, otherwise 404 |
-| In the body | The handler applies `ApiKeyScope`: it fills in the workspace and refuses another one |
-| List of the user's things | The handler applies `ApiKeyScope`: workspaces and domains |
+| Key exists, secret matches, not expired | 401 `API_KEY_INVALID`, the same for every reason |
+| Creator is blocked | 403 `ACCOUNT_SUSPENDED` |
+| Creator hasn't accepted the Terms | 403 `TERMS_NOT_ACCEPTED` |
+| Creator is a member | 401 `API_KEY_INVALID`, or 402 if the membership is suspended by plan |
+| Workspace has `api` | 402 `UPGRADE_REQUIRED` |
+| A read-only key makes a request other than `GET` | 403 `API_KEY_READ_ONLY` |
 
-Only the last two kinds need code in handlers. A test sends a key for workspace A to every request in the table with something of workspace B, and fails for a request it has no case for.
+It then gives handlers a `KeyContext`: workspace, user ID and permission. It carries no roles of the identity provider and doesn't touch the user directory, which stores whether someone is an administrator. Only the key's ID is logged.
 
-*Alternative:* pass the scope through every service. It is the more thorough model, but changes the signature of nearly every service method, and a method that forgets it is open instead of closed.
+### 4. Staying in the workspace
 
-### 5. What is public
+No request has a parameter for the workspace, so none can name another one. Handlers take it from `KeyContext`. A link or conversion ID is loaded through one function that answers 404 unless it is in that workspace, even if the creator could open it in the dashboard. Creating and editing go through `RouteService`, which applies roles, plan limits and checks of destinations as before.
+
+A test uses a key of workspace A with IDs of workspace B for every request that takes one, and fails for a request it has no case for.
+
+### 5. Requests and format
 
 | Subject | Requests |
 |---|---|
-| Links | `GET`, `POST` `/routes`; `GET`, `PUT`, `DELETE` `/routes/{id}`; `POST`, `DELETE` `/routes/bulk`; `GET` `/routes/search` |
-| Statistics | `GET` `/clickstream` and `/clickstream/stats` with everything below it |
-| Conversions | Everything below `/workspaces/{id}/conversions`, except `rotate-secret` |
-| Domains | `GET` `/domains`, `/domains/{id}` |
-| Workspace | `GET` `/workspaces`, `/workspaces/{id}`, `/workspaces/{id}/entitlements` |
+| Links | `GET`, `POST` `/links`; `POST` `/links/bulk`; `GET`, `PATCH`, `DELETE` `/links/{id}` |
+| Statistics | `GET` `/stats`; `GET` `/stats/{breakdown}` with `countries`, `devices`, `browsers`, `sources` or `links` |
+| Conversions | `GET` `/conversions`, `/conversions/{id}`, `/conversions/{id}/stats` |
+| Other | `GET` `/domains`, `/workspace` |
 
-Left out on purpose:
-- **`PUT /routes/bulk`** checks the owner sent in the body, which is hard to confine. Programs can edit links one by one.
-- **`/clickstream/routes/...` and `/clickstream/workspaces/...`** repeat what `stats` gives with a filter.
-- **`rotate-secret`**, because a leaked key must not lead to new secrets. Creating a conversion does return its first secret.
-- **Everything about people and money:** members, invitations, `users/search` (which finds other customers by email), billing and administration.
+```json
+{
+  "destination": "https://example.com/spring-sale",
+  "domain": "go.example.com",
+  "path": "spring",
+  "tags": ["newsletter"],
+  "rules": [{ "countries": ["DE"], "destination": "https://example.com/de" }]
+}
+```
 
-Handlers change in four ways when a key is used:
-- `GET /domains` returns the domains of the workspace's Owner and the shared ones, because those are what its links can use. Today it returns the caller's own.
-- `GET /clickstream` leaves out `ip`.
-- An edit can't change or clear a link's workspace.
-- Creating in bulk gives a link without a name a generated one, as creating a single one does. Today it doesn't. This applies to the dashboard too.
+- **Names** are those of the MCP tools, in snake case: `destination`, `path`, `tags`, `rules`, `short_url`. One vocabulary serves programs and assistants. The exception is `domain`, the host name, because it is easier to write than an ID.
+- **`PATCH`** changes only `destination`, `tags` and `rules`. An unknown field is refused with 400 that names it, so a typing mistake doesn't pass unnoticed.
+- **Other routing** than plain or by rules, such as mirroring, can be read as `"rules": []` with `"routing": "other"`. Its rules can't be changed here.
+- **Lists** have `page` and `page_size` (20, at most 100) and answer `data` and `pagination`.
+- **Dates** are UTC days, `from` and `to` included, 30 days by default and 366 at most. Statistics take `link_id` as a filter.
+- **Errors** have `code` and `message` as in the dashboard's API. Bulk creation adds `entries` with the position of each failing link.
+
+Additions to answers are not a breaking change, and the guide says so. Anything that breaks programs needs `/public/v2`.
+
+The code that MCP and the public API share moves from `presentation/mcp` to `application/links`: the form of a link, rules, checks of path and destination, bulk creation and date ranges. Both keep only what is theirs: arguments and errors. The MCP tests must pass unchanged.
 
 ### 6. Who manages keys
 
-`GET`, `POST` `/workspaces/{id}/api-keys`, `POST .../{key_id}/rotate` and `DELETE .../{key_id}`. None of them accepts a key.
+`GET`, `POST` `/api/v1/workspaces/{id}/api-keys`, `POST .../{key_id}/rotate` and `DELETE .../{key_id}`. They belong to the dashboard's API, so keys can't use them.
 
 - Members create keys for themselves. A Member can't change links, so their keys are read-only. If an Admin becomes a Member, the existing role checks already stop their key from writing.
 - Only the creator rotates a key, because the answer shows the secret. Owners and Admins can revoke any.
@@ -117,11 +115,11 @@ The limit of 10 is checked in the transaction that inserts, under a lock on the 
 
 ### 7. Allowance
 
-The existing limiter gets a second bucket per person, `api:<user id>`, with the same size. All of a person's keys share it, so more keys don't mean more requests. `Retry-After` always says 60 seconds although a request is possible again after a fraction of one. It will give the real time, rounded up.
+The public router gets its own instance of the existing limiter, with the same size and one bucket per person. All of a person's keys share it, so more keys don't mean more requests. `Retry-After` always says 60 seconds although a request is possible again after a fraction of one. It will give the real time, rounded up, for the dashboard too.
 
 ### 8. The entitlement
 
-`api` is one more flag in `EntitlementKey`, checked with `require_workspace_flag`. Nothing is marked as suspended: the check runs on every request, so a downgrade and an upgrade work by themselves. The migration adds the value to the seeded plans only where it is missing. The preview of a plan edit counts who gains and loses `api`, like `mcp`.
+`api` is one more flag in `EntitlementKey`, checked in `KeyAuth` with `require_workspace_flag`. Nothing is marked as suspended: the check runs on every request, so a downgrade and an upgrade work by themselves. The migration adds the value to the seeded plans only where it is missing. The preview of a plan edit counts who gains and loses `api`, like `mcp`.
 
 ### 9. Documentation
 
@@ -131,12 +129,12 @@ The existing limiter gets a second bucket per person, `api:<user id>`, with the 
 |---|---|
 | Getting started | Create a key, first request, address of the API |
 | Keys | Permissions, expiry, rotation, keeping a key safe, what to do after a leak |
-| Links, Statistics, Conversions, Domains and workspaces | Each request with fields, an example and its answer |
+| Links, Statistics, Conversions, Domains and workspace | Each request with fields, an example and its answer |
 | Errors and limits | Codes, pages of lists, allowance |
 
 The API's address differs per environment, so it is filled in from `env.js` as text, and examples use `$SHORTAS_API` and `$SHORTAS_KEY`.
 
-Each request is written as `` `GET /api/v1/routes` `` in a heading. A Rust test compares these headings with the table of decision 4, in both directions, and runs for changes to either side.
+Each request is written as `` `GET /public/v1/links` `` in a heading. The router is built from a list of requests, and a Rust test compares it with these headings, in both directions. It runs for changes to either side.
 
 *Alternative:* generate the pages from the OpenAPI document. It would need curated descriptions in the code, and its present ones are written for us, not for customers.
 
@@ -144,12 +142,15 @@ Each request is written as `` `GET /api/v1/routes` `` in a heading. A Rust test 
 
 ## Risks / Trade-offs
 
-- [A public request leaks another workspace's data] → Requests are closed unless listed, and one test tries every listed request across workspaces.
-- [Someone puts a key in a web page, where it can be read] → The API allows browsers from any site, because the dashboard needs it. The guide says to use keys only on servers, and read-only keys are the default.
+- [A public request leaks another workspace's data] → No request can name a workspace, IDs are loaded in one place, and one test tries every request across workspaces.
+- [Moving code out of the MCP server breaks its tools] → It moves first, on its own, with the MCP tests unchanged.
+- [The first version lacks something customers need] → Requests and fields can be added at any time. Taking them away can't.
+- [A program repeats a creation after a lost answer and gets two links] → With its own `path`, the second attempt answers 409. The guide recommends that for programs that retry.
+- [Someone puts a key in a web page, where it can be read] → `/public/v1` sends no permission for browsers from other sites (CORS), so it fails in development already. The guide says to use keys only on servers, and read-only is the default.
 - [A person is disabled only in Keycloak or Cognito] → Their keys keep working. Blocking them in the admin panel stops them. `docs/operate/admin-panel.md` says so.
 - [An employee leaves and an integration stops] → Expected with keys that belong to a person. The page shows who created each key. Workspace keys can be added later in the same table.
 - [The allowance is counted per API instance] → As today. With several instances, a person may get more than 300 a minute.
-- [Reading the key adds a query to each request] → One lookup by primary key, and only for requests with a key.
+- [Checking the key, membership and plan costs queries on each request] → They are lookups by key in PostgreSQL, and only in the public API.
 - [Links that belong to no workspace] → A key can't reach them. The dashboard and MCP always set one.
 
 ## Migration Plan
