@@ -46,8 +46,12 @@ A JSON request with a field the request doesn't know SHALL be refused with 400 n
 A request with a query parameter it doesn't know SHALL be refused with 400 naming the parameter and the known ones.
 
 #### Scenario: Misspelled workspace filter
-- **WHEN** statistics are requested with `workspaceId` instead of `workspace_id`
-- **THEN** the answer is 400 naming `workspaceId`, and no statistics of other workspaces are returned
+- **WHEN** an administrator lists routes with `workspaceId` instead of `workspace_id`
+- **THEN** the answer is 400 naming `workspaceId`, and no routes of other workspaces are returned
+
+#### Scenario: Workspace as a parameter
+- **WHEN** a workspace's statistics are requested with an additional `workspace_id` parameter
+- **THEN** the answer is 400 naming `workspace_id`, because the path already names the workspace
 
 ### Requirement: Periods
 Every request for a period SHALL take it as `from` and `to`. A value that can't be read as the date or time the request expects SHALL be refused with 400 naming the parameter.

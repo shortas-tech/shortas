@@ -43,21 +43,6 @@ A conversion SHALL have 1 to 20 ordered steps, each with an immutable key, a nam
 - **WHEN** an Admin removes a step that has events
 - **THEN** the step is archived, its events are kept, and new events for it are rejected
 
-### Requirement: Route coverage
-A conversion SHALL cover every route in its workspace unless it has a route filter.
-
-#### Scenario: New route
-- **WHEN** a route is created in a workspace with an active unfiltered conversion
-- **THEN** the route is covered without further setup
-
-#### Scenario: Filtered conversion
-- **WHEN** a conversion lists specific routes
-- **THEN** only those routes are covered
-
-#### Scenario: Route without a workspace
-- **WHEN** a route belongs to no workspace
-- **THEN** the dashboard explains that it cannot drive conversions
-
 ### Requirement: Lifecycle
 A conversion SHALL be draft, activating, active, paused or archived. Only active conversions that are not suspended by plan SHALL accept live events. A conversion suspended by plan SHALL keep its status and behave as paused until the plan allows it again.
 
@@ -143,3 +128,14 @@ The conversion list SHALL let every workspace member open each conversion and re
 #### Scenario: Default view
 - **WHEN** a user opens `/conversions/{id}` without naming a view
 - **THEN** a draft opens on Install and any other conversion opens on Analytics
+
+### Requirement: Routes a conversion covers
+A conversion SHALL cover every route in its workspace unless it has a route filter.
+
+#### Scenario: New route
+- **WHEN** a route is created in a workspace with an active unfiltered conversion
+- **THEN** the route is covered without further setup
+
+#### Scenario: Filtered conversion
+- **WHEN** a conversion lists specific routes
+- **THEN** only those routes are covered
