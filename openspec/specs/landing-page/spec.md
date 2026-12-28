@@ -121,11 +121,16 @@ The header SHALL link to the conversion tracking, agencies, features, pricing an
 - **THEN** the menu closes and the page scrolls to the FAQ
 
 ### Requirement: Footer
-The footer SHALL group links to the product sections, contact and documentation. It SHALL show the configured sales address.
+The footer SHALL group links to the product sections, contact and documentation, and to the published policy pages. It SHALL show the configured sales address.
 
 #### Scenario: Contact from the footer
 - **WHEN** a visitor looks for a contact in the footer
 - **THEN** they find the sales address as a link that opens an email
+
+#### Scenario: Policies from the footer
+- **GIVEN** the policy pages are published
+- **WHEN** a visitor looks at the footer
+- **THEN** they find links to Terms, Privacy, Cookies and Data processing agreement
 
 ### Requirement: Honest claims
 The landing page SHALL only claim what the hosted service does today. It SHALL NOT show customer logos, testimonials or usage figures that are not real, promise an uptime, or claim legal compliance. Figures in illustrations SHALL be marked as examples. It SHALL NOT name the provider of link checks.
@@ -232,3 +237,22 @@ Every external link on the landing page SHALL lead to a page that the public can
 #### Scenario: Documentation link
 - **WHEN** a visitor who is not signed in anywhere opens a documentation link
 - **THEN** the documentation page loads
+
+### Requirement: Unknown addresses
+The landing site SHALL answer an address that has no page with status 404 and a page that leads back to the home page.
+
+#### Scenario: Mistyped address
+- **WHEN** a visitor opens `/pricng`
+- **THEN** they see that the page does not exist and a link to the home page, and the status is 404
+
+### Requirement: One address
+The landing site SHALL be served at the environment's main domain. Where a `www.` address exists, it SHALL redirect permanently to the same page at the main domain, keeping the query.
+
+#### Scenario: Campaign link with www
+- **WHEN** a visitor opens `https://www.shortas.com/?utm_source=news`
+- **THEN** they are sent to `https://shortas.com/?utm_source=news`
+
+#### Scenario: Asked once
+- **GIVEN** a visitor who made a cookie choice at the main domain
+- **WHEN** they later open the `www.` address
+- **THEN** they are not asked again
