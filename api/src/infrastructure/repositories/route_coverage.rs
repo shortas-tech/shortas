@@ -4,7 +4,7 @@
 //! exclusively, so a route saved while a conversion is activated is either
 //! seen by the conversion or sees it. Take the lock before any row lock.
 
-use sqlx::{Postgres, Transaction};
+use sqlx::{AssertSqlSafe, Postgres, Transaction};
 use uuid::Uuid;
 
 use super::conversion_repo::db_err;
@@ -21,12 +21,12 @@ const COVERED: &str = "(NOT p.conversion_opt_out AND EXISTS ( \
 
 async fn lock(
     tx: &mut Transaction<'_, Postgres>,
-    function: &str,
+    function: &'static str,
     workspace_id: &str,
 ) -> Result<()> {
-    sqlx::query(&format!(
+    sqlx::query(AssertSqlSafe(format!(
         "SELECT {function}(hashtextextended('conversion-coverage:' || LOWER($1), 0))"
-    ))
+    )))
     .bind(workspace_id)
     .execute(&mut **tx)
     .await
@@ -55,9 +55,9 @@ pub(super) async fn refresh_route(
     tx: &mut Transaction<'_, Postgres>,
     route_id: Uuid,
 ) -> Result<()> {
-    sqlx::query(&format!(
+    sqlx::query(AssertSqlSafe(format!(
         "UPDATE route_properties p SET track_conversions = {COVERED} WHERE p.route_id = $1"
-    ))
+    )))
     .bind(route_id)
     .execute(&mut **tx)
     .await
@@ -69,10 +69,10 @@ pub(super) async fn refresh_workspace(
     tx: &mut Transaction<'_, Postgres>,
     workspace_id: Uuid,
 ) -> Result<()> {
-    sqlx::query(&format!(
+    sqlx::query(AssertSqlSafe(format!(
         "UPDATE route_properties p SET track_conversions = {COVERED} \
          WHERE LOWER(p.workspace_id) = $1 AND p.track_conversions <> {COVERED}"
-    ))
+    )))
     .bind(workspace_id.to_string())
     .execute(&mut **tx)
     .await

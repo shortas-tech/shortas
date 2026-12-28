@@ -335,14 +335,14 @@ async fn main() {
     // Create routers for HTTP and HTTPS servers
     let app = Router::new()
         .merge(conversion_endpoints)
-        // Axum's "/*rest_path" wildcard requires at least one segment after
+        // Axum's "/{*rest_path}" wildcard requires at least one segment after
         // the slash to capture, so it never matches the bare root path "/" -
         // every domain's index page has been 404ing at this routing layer,
         // before the request ever reaches RootModule. redirect_handler reads
         // the path straight off the request itself rather than a route
         // parameter, so it's safe to register for both patterns unchanged.
         .route("/", get(redirect_handler))
-        .route("/*rest_path", get(redirect_handler))
+        .route("/{*rest_path}", get(redirect_handler))
         .layer(CookieManagerLayer::new())
         .layer(TraceLayer::new_for_http())
         .into_make_service_with_connect_info::<std::net::SocketAddr>();
@@ -398,7 +398,7 @@ async fn main() {
     let app_clone = app.clone();
     tokio::spawn(async move {
         tracing::info!("🔐 HTTPS server listening on https://0.0.0.0:4433");
-        axum_server::bind("0.0.0.0:4433".parse().unwrap())
+        axum_server::bind(std::net::SocketAddr::from(([0, 0, 0, 0], 4433)))
             .acceptor(acceptor)
             .serve(app_clone)
             .await

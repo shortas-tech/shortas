@@ -8,9 +8,10 @@ use lapin::{
         QueueBindOptions, QueueDeclareOptions,
     },
     types::FieldTable,
-    Channel, Connection, ConnectionProperties, Consumer, ExchangeKind,
+    Channel, Consumer, ExchangeKind,
 };
 use serde::{Deserialize, Serialize};
+use std::future::Future;
 use std::sync::Arc;
 use tokio::sync::broadcast;
 use tracing::{error, info, warn};
@@ -18,6 +19,8 @@ use tracing::{error, info, warn};
 use crate::domain::entities::{Finding, Findings, SafetyCheck, SafetyVerdict};
 use crate::domain::traits::{DomainRepository, RouteSafetyRepository};
 use crate::settings::RabbitMqSettings;
+
+use super::connection::{connect, RECONNECT_DELAY};
 
 /// Domain verification message, matching domain-verifier's
 /// `DomainStateChangedMessage` wire format. Unused fields are kept out so a
@@ -126,34 +129,43 @@ async fn handle_route_status(routes: &dyn RouteSafetyRepository, data: &[u8]) ->
     }
 }
 
+async fn handle_domain_status(domains: &dyn DomainRepository, data: &[u8]) -> Handled {
+    let msg = match serde_json::from_slice::<DomainVerificationMessage>(data) {
+        Ok(msg) => msg,
+        Err(e) => {
+            warn!("Failed to parse domain verification message: {}", e);
+            return Handled::Unreadable;
+        }
+    };
+    info!("Processing domain verification: {:?}", msg);
+    match apply_domain_status(domains, &msg).await {
+        Ok(()) => Handled::Done,
+        Err(e) => {
+            error!("Failed to update domain verification: {}", e);
+            Handled::Retry
+        }
+    }
+}
+
 /// RabbitMQ consumer service.
 pub struct RabbitMqConsumer {
-    connection: Connection,
     settings: RabbitMqSettings,
 }
 
 impl RabbitMqConsumer {
-    /// Create a new RabbitMQ consumer.
-    pub async fn new(settings: &RabbitMqSettings) -> anyhow::Result<Self> {
-        let connection = Connection::connect(&settings.url, ConnectionProperties::default()).await?;
-
-        Ok(Self {
-            connection,
-            settings: settings.clone(),
-        })
+    pub fn new(settings: &RabbitMqSettings) -> Self {
+        Self { settings: settings.clone() }
     }
 
-    /// Create a channel, declare a durable queue, and bind it to the given
-    /// fanout exchange. The publishers (domain-verifier, route-verifier)
+    /// Declare a durable queue, bind it to the given fanout exchange and
+    /// consume it. The publishers (domain-verifier, route-verifier)
     /// publish to a fanout exchange rather than directly to a queue, so
     /// without this bind messages are published into the void and silently
     /// dropped - declaring the queue alone is not enough to receive them.
-    async fn setup_queue(&self, queue_name: &str, exchange_name: &str) -> anyhow::Result<(Channel, Consumer)> {
-        let channel = self.connection.create_channel().await?;
-
+    async fn setup_queue(channel: &Channel, queue_name: &str, exchange_name: &str) -> anyhow::Result<Consumer> {
         channel
             .exchange_declare(
-                exchange_name,
+                exchange_name.into(),
                 ExchangeKind::Fanout,
                 ExchangeDeclareOptions {
                     durable: true,
@@ -165,7 +177,7 @@ impl RabbitMqConsumer {
 
         channel
             .queue_declare(
-                queue_name,
+                queue_name.into(),
                 QueueDeclareOptions {
                     durable: true,
                     ..Default::default()
@@ -176,9 +188,9 @@ impl RabbitMqConsumer {
 
         channel
             .queue_bind(
-                queue_name,
-                exchange_name,
-                "",
+                queue_name.into(),
+                exchange_name.into(),
+                "".into(),
                 QueueBindOptions::default(),
                 FieldTable::default(),
             )
@@ -186,123 +198,90 @@ impl RabbitMqConsumer {
 
         let consumer = channel
             .basic_consume(
-                queue_name,
-                "api",
+                queue_name.into(),
+                "api".into(),
                 BasicConsumeOptions::default(),
                 FieldTable::default(),
             )
             .await?;
 
-        Ok((channel, consumer))
+        Ok(consumer)
     }
 
-    /// Start the domain verification consumer.
-    pub async fn start_domain_verification_consumer(
+    /// Consume domain verification results until shutdown.
+    pub async fn run_domain_verification_consumer(
         &self,
         domain_repo: Arc<dyn DomainRepository>,
-        mut shutdown: broadcast::Receiver<()>,
-    ) -> anyhow::Result<()> {
-        let (channel, mut consumer) = self
-            .setup_queue(&self.settings.domain_verification_queue, &self.settings.domain_state_exchange)
-            .await?;
-
-        info!(
-            "Started domain verification consumer on queue: {}",
-            self.settings.domain_verification_queue
-        );
-
-        loop {
-            tokio::select! {
-                _ = shutdown.recv() => {
-                    info!("Shutting down domain verification consumer");
-                    break;
-                }
-                delivery = consumer.next() => {
-                    if let Some(Ok(delivery)) = delivery {
-                        let data = &delivery.data;
-
-                        match serde_json::from_slice::<DomainVerificationMessage>(data) {
-                            Ok(msg) => {
-                                info!("Processing domain verification: {:?}", msg);
-
-                                if let Err(e) = apply_domain_status(domain_repo.as_ref(), &msg).await {
-                                    error!("Failed to update domain verification: {}", e);
-                                    let _ = channel
-                                        .basic_nack(
-                                            delivery.delivery_tag,
-                                            BasicNackOptions { requeue: true, ..Default::default() },
-                                        )
-                                        .await;
-                                    continue;
-                                }
-
-                                let _ = channel
-                                    .basic_ack(delivery.delivery_tag, BasicAckOptions::default())
-                                    .await;
-                            }
-                            Err(e) => {
-                                warn!("Failed to parse domain verification message: {}", e);
-                                // Don't requeue invalid messages
-                                let _ = channel
-                                    .basic_nack(
-                                        delivery.delivery_tag,
-                                        BasicNackOptions { requeue: false, ..Default::default() },
-                                    )
-                                    .await;
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        Ok(())
+        shutdown: broadcast::Receiver<()>,
+    ) {
+        let handle = |data: Vec<u8>| {
+            let domains = domain_repo.clone();
+            async move { handle_domain_status(domains.as_ref(), &data).await }
+        };
+        self.run(&self.settings.domain_verification_queue, &self.settings.domain_state_exchange, shutdown, handle)
+            .await
     }
 
-    /// Start the route status consumer (Safe Browsing results).
-    pub async fn start_route_status_consumer(
+    /// Consume Safe Browsing results until shutdown.
+    pub async fn run_route_status_consumer(
         &self,
         routes: Arc<dyn RouteSafetyRepository>,
-        mut shutdown: broadcast::Receiver<()>,
-    ) -> anyhow::Result<()> {
-        let (channel, mut consumer) = self
-            .setup_queue(&self.settings.route_status_queue, &self.settings.route_status_exchange)
-            .await?;
-
-        info!(
-            "Started route status consumer on queue: {}",
-            self.settings.route_status_queue
-        );
-
-        loop {
-            tokio::select! {
-                _ = shutdown.recv() => {
-                    info!("Shutting down route status consumer");
-                    break;
-                }
-                delivery = consumer.next() => {
-                    if let Some(Ok(delivery)) = delivery {
-                        let tag = delivery.delivery_tag;
-                        let _ = match handle_route_status(routes.as_ref(), &delivery.data).await {
-                            Handled::Done => channel.basic_ack(tag, BasicAckOptions::default()).await,
-                            Handled::Unreadable => {
-                                channel.basic_nack(tag, BasicNackOptions { requeue: false, ..Default::default() }).await
-                            }
-                            Handled::Retry => {
-                                channel.basic_nack(tag, BasicNackOptions { requeue: true, ..Default::default() }).await
-                            }
-                        };
-                    }
-                }
-            }
-        }
-
-        Ok(())
+        shutdown: broadcast::Receiver<()>,
+    ) {
+        let handle = |data: Vec<u8>| {
+            let routes = routes.clone();
+            async move { handle_route_status(routes.as_ref(), &data).await }
+        };
+        self.run(&self.settings.route_status_queue, &self.settings.route_status_exchange, shutdown, handle)
+            .await
     }
 
-    /// Check connection health.
-    pub fn is_connected(&self) -> bool {
-        self.connection.status().connected()
+    /// Consumes `queue` until shutdown, connecting again whenever the
+    /// connection is lost.
+    async fn run<F, Fut>(&self, queue: &str, exchange: &str, mut shutdown: broadcast::Receiver<()>, handle: F)
+    where
+        F: Fn(Vec<u8>) -> Fut,
+        Fut: Future<Output = Handled>,
+    {
+        let consume = async {
+            loop {
+                if let Err(e) = self.consume(queue, exchange, &handle).await {
+                    warn!("Consumer of queue {} stopped, reconnecting: {:#}", queue, e);
+                }
+                tokio::time::sleep(RECONNECT_DELAY).await;
+            }
+        };
+        tokio::select! {
+            _ = shutdown.recv() => info!("Shutting down consumer of queue {}", queue),
+            () = consume => {}
+        }
+    }
+
+    /// Consumes `queue` over one connection, and returns when it is lost.
+    async fn consume<F, Fut>(&self, queue: &str, exchange: &str, handle: &F) -> anyhow::Result<()>
+    where
+        F: Fn(Vec<u8>) -> Fut,
+        Fut: Future<Output = Handled>,
+    {
+        let connection = connect(&self.settings).await?;
+        let channel = connection.create_channel().await?;
+        let mut consumer = Self::setup_queue(&channel, queue, exchange).await?;
+        info!("Consuming queue: {}", queue);
+
+        while let Some(delivery) = consumer.next().await {
+            let delivery = delivery?;
+            let tag = delivery.delivery_tag;
+            match handle(delivery.data).await {
+                Handled::Done => channel.basic_ack(tag, BasicAckOptions::default()).await?,
+                Handled::Unreadable => {
+                    channel.basic_nack(tag, BasicNackOptions { requeue: false, ..Default::default() }).await?
+                }
+                Handled::Retry => {
+                    channel.basic_nack(tag, BasicNackOptions { requeue: true, ..Default::default() }).await?
+                }
+            };
+        }
+        anyhow::bail!("the consumer was closed")
     }
 }
 
@@ -409,5 +388,104 @@ mod tests {
                 .returning(|_, _, _, _| Ok(()));
             apply_domain_status(&domains, &serde_json::from_value(message).unwrap()).await.unwrap();
         }
+    }
+
+    /// Forwards connections to RabbitMQ until it is dropped, which cuts them.
+    async fn proxy(address: std::net::SocketAddr, to: String) -> tokio::task::JoinSet<()> {
+        let listener = tokio::net::TcpListener::bind(address).await.unwrap();
+        let mut tasks = tokio::task::JoinSet::new();
+        tasks.spawn(async move {
+            let mut open = tokio::task::JoinSet::new();
+            loop {
+                let (mut client, _) = listener.accept().await.unwrap();
+                let to = to.clone();
+                open.spawn(async move {
+                    let mut server = tokio::net::TcpStream::connect(to).await.unwrap();
+                    let _ = tokio::io::copy_bidirectional(&mut client, &mut server).await;
+                });
+            }
+        });
+        tasks
+    }
+
+    /// Needs `TEST_RABBITMQ_ADDRESS`, such as `localhost:5672`, with the
+    /// default guest account.
+    #[tokio::test]
+    #[ignore = "needs RabbitMQ"]
+    async fn consumers_and_the_publisher_survive_a_lost_connection() {
+        use crate::infrastructure::messaging::NotificationPublisher;
+        use lapin::options::{BasicGetOptions, BasicPublishOptions};
+
+        let server = std::env::var("TEST_RABBITMQ_ADDRESS").unwrap();
+        let id = uuid::Uuid::new_v4().simple().to_string();
+        let address = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
+        let settings = RabbitMqSettings {
+            url: format!("amqp://guest:guest@{address}/%2f"),
+            route_status_queue: format!("q-{id}"),
+            route_status_exchange: format!("x-{id}"),
+            notifications_exchange: format!("n-{id}"),
+            notifications_queue: format!("n-{id}"),
+            notifications_retry_queue: format!("r-{id}"),
+            notifications_dead_queue: format!("d-{id}"),
+            ..Default::default()
+        };
+        let direct = RabbitMqSettings { url: format!("amqp://guest:guest@{server}/%2f"), ..settings.clone() };
+        let direct = connect(&direct).await.unwrap();
+        let channel = direct.create_channel().await.unwrap();
+
+        let up = proxy(address, server.clone()).await;
+        let publisher = NotificationPublisher::new(&settings).await.unwrap();
+        let (handled, mut results) = tokio::sync::mpsc::unbounded_channel();
+        let mut routes = MockRouteSafetyRepository::new();
+        routes.expect_apply().returning(move |_, _| {
+            handled.send(()).unwrap();
+            Ok(())
+        });
+        let (stop, shutdown) = broadcast::channel(1);
+        let consumer = RabbitMqConsumer::new(&settings);
+        let running = tokio::spawn(async move { consumer.run_route_status_consumer(Arc::new(routes), shutdown).await });
+
+        let send = || async {
+            let body = serde_json::to_vec(&json!({ "route_id": ROUTE, "new_status": "Safe" })).unwrap();
+            let (exchange, options) = (settings.route_status_exchange.as_str(), BasicPublishOptions::default());
+            channel.basic_publish(exchange.into(), "".into(), options, &body, Default::default()).await.unwrap();
+        };
+        let mut wait = async || tokio::time::timeout(std::time::Duration::from_secs(20), results.recv()).await.unwrap();
+        let event = json!({ "notification_id": "test" });
+
+        while channel_consumers(&direct, &settings.route_status_queue).await == 0 {
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
+        send().await;
+        wait().await.unwrap();
+        publisher.publish(&event).await.unwrap();
+
+        drop(up);
+        // The queue keeps what arrives in the meantime.
+        send().await;
+        publisher.publish(&event).await.unwrap_err();
+        let _up = proxy(address, server).await;
+        wait().await.unwrap();
+        publisher.publish(&event).await.unwrap();
+
+        for _ in 0..2 {
+            let get = channel.basic_get(settings.notifications_queue.as_str().into(), BasicGetOptions { no_ack: true });
+            assert!(get.await.unwrap().is_some());
+        }
+        stop.send(()).unwrap();
+        running.await.unwrap();
+        for queue in [&settings.route_status_queue, &settings.notifications_queue, &settings.notifications_retry_queue, &settings.notifications_dead_queue] {
+            channel.queue_delete(queue.as_str().into(), Default::default()).await.unwrap();
+        }
+        for exchange in [settings.route_status_exchange.clone(), settings.notifications_exchange.clone(), format!("{}.retry", settings.notifications_exchange)] {
+            channel.exchange_delete(exchange.into(), Default::default()).await.unwrap();
+        }
+    }
+
+    /// How many consumers `queue` has; 0 while it does not exist.
+    async fn channel_consumers(connection: &lapin::Connection, queue: &str) -> u32 {
+        let channel = connection.create_channel().await.unwrap();
+        let passive = QueueDeclareOptions { passive: true, ..Default::default() };
+        channel.queue_declare(queue.into(), passive, FieldTable::default()).await.map_or(0, |q| q.consumer_count())
     }
 }

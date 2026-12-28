@@ -95,7 +95,7 @@ impl RabbitMqPublisher {
 
         channel
             .exchange_declare(
-                &self.settings.route_status_exchange,
+                self.settings.route_status_exchange.as_str().into(),
                 ExchangeKind::Fanout,
                 ExchangeDeclareOptions {
                     durable: true,
@@ -134,8 +134,8 @@ impl ResultPublisher for RabbitMqPublisher {
         if let Some(ref ch) = *channel {
             match ch
                 .basic_publish(
-                    &self.settings.route_status_exchange,
-                    "",
+                    self.settings.route_status_exchange.as_str().into(),
+                    "".into(),
                     BasicPublishOptions::default(),
                     &payload,
                     properties,

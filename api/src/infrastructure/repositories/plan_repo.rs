@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use sqlx::{postgres::PgRow, PgConnection, PgPool, Postgres, Row, Transaction};
+use sqlx::{postgres::PgRow, AssertSqlSafe, PgConnection, PgPool, Postgres, Row, SqlSafeStr, Transaction};
 use tracing::warn;
 use uuid::Uuid;
 
@@ -162,7 +162,7 @@ impl PreviewLimits {
     }
 
     /// Runs one preview query in what is left of the time.
-    async fn fetch<T>(&self, tx: &mut Transaction<'_, Postgres>, sql: &str, until: Instant) -> Result<Vec<T>>
+    async fn fetch<T>(&self, tx: &mut Transaction<'_, Postgres>, sql: impl SqlSafeStr, until: Instant) -> Result<Vec<T>>
     where
         T: for<'r> sqlx::FromRow<'r, PgRow> + Send + Unpin,
     {
@@ -360,7 +360,7 @@ impl PgPlanRepository {
         Ok(out)
     }
 
-    async fn plans_where(&self, filter: &str, id: Option<Uuid>) -> Result<Vec<Plan>> {
+    async fn plans_where(&self, filter: &'static str, id: Option<Uuid>) -> Result<Vec<Plan>> {
         let mut conn = self.pool.acquire().await.map_err(db_err)?;
         Self::read_plans(&mut conn, filter, id).await
     }
@@ -370,9 +370,9 @@ impl PgPlanRepository {
         Ok(Self::read_plans(conn, "WHERE id = $1", Some(id)).await?.pop())
     }
 
-    async fn read_plans(conn: &mut PgConnection, filter: &str, id: Option<Uuid>) -> Result<Vec<Plan>> {
+    async fn read_plans(conn: &mut PgConnection, filter: &'static str, id: Option<Uuid>) -> Result<Vec<Plan>> {
         let sql = format!("SELECT * FROM plans {filter} ORDER BY price_cents NULLS FIRST, created_at");
-        let rows = sqlx::query(&sql).bind(id).fetch_all(&mut *conn).await.map_err(db_err)?;
+        let rows = sqlx::query(AssertSqlSafe(sql)).bind(id).fetch_all(&mut *conn).await.map_err(db_err)?;
         let ids: Vec<Uuid> = rows.iter().map(|r| r.try_get("id")).collect::<std::result::Result<_, _>>().map_err(db_err)?;
         let mut values = Self::values_of(conn, &ids).await?;
         rows.iter()
@@ -487,8 +487,8 @@ impl PgPlanRepository {
         Ok(saved)
     }
 
-    async fn usage(&self, sql: &str, bind: impl Into<UsageBind>) -> Result<ResourceUsage> {
-        let query = sqlx::query_as::<_, (i64, i64)>(sql);
+    async fn usage(&self, sql: impl SqlSafeStr, bind: impl Into<UsageBind>) -> Result<ResourceUsage> {
+        let query = sqlx::query_as::<Postgres, (i64, i64)>(sql);
         let query = match bind.into() {
             UsageBind::Text(s) => query.bind(s),
             UsageBind::Id(id) => query.bind(id),
@@ -607,7 +607,7 @@ impl PlanRepository for PgPlanRepository {
             (preview_sql(RANKED_MEMBERS), members, &mut back.members),
             (preview_sql(RANKED_CONVERSIONS), conversions, &mut back.conversions),
         ] {
-            let changed: Vec<(Option<String>, i64, i64)> = limits.fetch(&mut tx, &sql, until).await?;
+            let changed: Vec<(Option<String>, i64, i64)> = limits.fetch(&mut tx, AssertSqlSafe(sql), until).await?;
             for (owner, off, on) in changed {
                 let (off, on) = (off.max(0) as u64, on.max(0) as u64);
                 if let Some(owner) = owner {
@@ -806,7 +806,7 @@ impl PlanRepository for PgPlanRepository {
     }
 
     async fn route_usage(&self, owner_id: &str) -> Result<ResourceUsage> {
-        self.usage(&plan_limits::route_usage_sql(), owner_id).await
+        self.usage(AssertSqlSafe(plan_limits::route_usage_sql()), owner_id).await
     }
 
     async fn apply_suspensions(&self, owner_id: &str, entitlements: &Entitlements) -> Result<SuspensionChanges> {
@@ -824,7 +824,7 @@ impl PlanRepository for PgPlanRepository {
                 &mut changes.memberships,
             ),
         ] {
-            *out = sqlx::query_scalar(&sql)
+            *out = sqlx::query_scalar(AssertSqlSafe(sql))
                 .bind(owner_id)
                 .bind(limit(key))
                 .fetch_all(&mut *tx)
@@ -834,7 +834,7 @@ impl PlanRepository for PgPlanRepository {
         for domain in &changes.domains {
             queue_message(&mut tx, &OutboxMessage::sync_domain_routes(*domain)).await?;
         }
-        changes.routes = sqlx::query_scalar(&reconcile_sql("routes", "routes", &ranked_routes()))
+        changes.routes = sqlx::query_scalar(AssertSqlSafe(reconcile_sql("routes", "routes", &ranked_routes())))
             .bind(owner_id)
             .bind(limit(EntitlementKey::Routes))
             .fetch_all(&mut *tx)
@@ -908,7 +908,7 @@ impl PlanRepository for PgPlanRepository {
         };
         let mut tx = self.pool.begin().await.map_err(db_err)?;
         plan_limits::lock(&mut tx, &plan_limits::owner_lock(owner_id)).await?;
-        let rows: Vec<(Uuid, bool, DateTime<Utc>, Option<Uuid>)> = sqlx::query_as(select)
+        let rows: Vec<(Uuid, bool, DateTime<Utc>, Option<Uuid>)> = sqlx::query_as(AssertSqlSafe(select))
             .bind(owner_id)
             .bind(vec![suspended_id, active_id])
             .fetch_all(&mut *tx)
@@ -929,7 +929,7 @@ impl PlanRepository for PgPlanRepository {
         let sql = format!(
             "UPDATE {table} SET plan_order = CASE id WHEN $1 THEN $3 ELSE $4 END WHERE id IN ($1, $2)"
         );
-        sqlx::query(&sql)
+        sqlx::query(AssertSqlSafe(sql))
             .bind(suspended_id)
             .bind(active_id)
             .bind(active.2)
@@ -1872,7 +1872,7 @@ pub(crate) mod tests {
         let url = std::env::var("TEST_DATABASE_URL").unwrap();
         let name = format!("agency_{}", Uuid::new_v4().simple());
         let server = PgPool::connect(&url).await.unwrap();
-        sqlx::query(&format!("CREATE DATABASE {name}")).execute(&server).await.unwrap();
+        sqlx::query(AssertSqlSafe(format!("CREATE DATABASE {name}"))).execute(&server).await.unwrap();
         let options = url.parse::<sqlx::postgres::PgConnectOptions>().unwrap().database(&name);
         let pool = PgPool::connect_with(options).await.unwrap();
         let mut before = sqlx::migrate!("./migrations");

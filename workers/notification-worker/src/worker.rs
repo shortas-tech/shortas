@@ -1,7 +1,6 @@
 //! RabbitMQ consume loop: render + deliver one `NotificationEvent` per
 //! message, across whatever channels its template declares.
 
-use anyhow::Context;
 use std::sync::Arc;
 
 use futures::StreamExt;
@@ -9,7 +8,7 @@ use handlebars::Handlebars;
 use lapin::{
     options::{BasicAckOptions, BasicConsumeOptions, BasicNackOptions, BasicPublishOptions},
     types::{AMQPValue, FieldTable},
-    BasicProperties, Connection, ConnectionProperties,
+    BasicProperties,
 };
 use tokio::sync::broadcast;
 use tracing::{error, info, warn};
@@ -17,7 +16,7 @@ use tracing::{error, info, warn};
 use api::domain::entities::{Notification, NotificationEvent};
 use api::domain::traits::{NotificationRepository, UserRepository};
 use api::infrastructure::email::{EmailMessage, EmailSender};
-use api::infrastructure::messaging::declare_notification_topology;
+use api::infrastructure::messaging::{connect, declare_notification_topology, RECONNECT_DELAY};
 use api::infrastructure::storage::{TemplateSet, TemplateStore};
 use api::settings::RabbitMqSettings;
 
@@ -46,19 +45,34 @@ impl NotificationWorker {
         }
     }
 
-    pub async fn run(&self, mut shutdown: broadcast::Receiver<()>) -> anyhow::Result<()> {
-        let connection =
-            Connection::connect(&self.settings.url, ConnectionProperties::default())
-                .await
-                .context("connecting to RabbitMQ failed")?;
+    /// Consumes notifications until shutdown, connecting again whenever the
+    /// connection is lost.
+    pub async fn run(&self, mut shutdown: broadcast::Receiver<()>) {
+        let consume = async {
+            loop {
+                if let Err(e) = self.consume().await {
+                    warn!("Consumer stopped, reconnecting: {:#}", e);
+                }
+                tokio::time::sleep(RECONNECT_DELAY).await;
+            }
+        };
+        tokio::select! {
+            _ = shutdown.recv() => info!("Shutting down notification worker"),
+            () = consume => {}
+        }
+    }
+
+    /// Consumes over one connection, and returns when it is lost.
+    async fn consume(&self) -> anyhow::Result<()> {
+        let connection = connect(&self.settings).await?;
         let channel = connection.create_channel().await?;
 
         declare_notification_topology(&channel, &self.settings).await?;
 
         let mut consumer = channel
             .basic_consume(
-                &self.settings.notifications_queue,
-                "notification-worker",
+                self.settings.notifications_queue.as_str().into(),
+                "notification-worker".into(),
                 BasicConsumeOptions::default(),
                 FieldTable::default(),
             )
@@ -69,50 +83,41 @@ impl NotificationWorker {
             self.settings.notifications_queue
         );
 
-        loop {
-            tokio::select! {
-                _ = shutdown.recv() => {
-                    info!("Shutting down notification worker");
-                    break;
-                }
-                delivery = consumer.next() => {
-                    let Some(Ok(delivery)) = delivery else { continue };
+        while let Some(delivery) = consumer.next().await {
+            let delivery = delivery?;
 
-                    match serde_json::from_slice::<NotificationEvent>(&delivery.data) {
-                        Ok(event) => {
-                            if let Err(e) = self.handle_event(&event).await {
-                                warn!("Failed to process notification '{}': {}", event.notification_id, e);
-                                let retries = retry_count(&delivery, &self.settings.notifications_queue);
-                                if retries >= self.settings.notifications_max_retries {
-                                    error!(
-                                        "Giving up on notification '{}' ({}) after {} retries",
-                                        event.notification_id, event.idempotency_key, retries
-                                    );
-                                    self.dead_letter(&channel, &delivery.data).await;
-                                    let _ = channel.basic_ack(delivery.delivery_tag, BasicAckOptions::default()).await;
-                                    continue;
-                                }
-                                let _ = channel
-                                    .basic_nack(
-                                        delivery.delivery_tag,
-                                        BasicNackOptions { requeue: false, ..Default::default() },
-                                    )
-                                    .await;
-                                continue;
-                            }
-                            let _ = channel.basic_ack(delivery.delivery_tag, BasicAckOptions::default()).await;
-                        }
-                        Err(e) => {
-                            warn!("Failed to parse notification event, dead-lettering: {}", e);
+            match serde_json::from_slice::<NotificationEvent>(&delivery.data) {
+                Ok(event) => {
+                    if let Err(e) = self.handle_event(&event).await {
+                        warn!("Failed to process notification '{}': {}", event.notification_id, e);
+                        let retries = retry_count(&delivery, &self.settings.notifications_queue);
+                        if retries >= self.settings.notifications_max_retries {
+                            error!(
+                                "Giving up on notification '{}' ({}) after {} retries",
+                                event.notification_id, event.idempotency_key, retries
+                            );
                             self.dead_letter(&channel, &delivery.data).await;
-                            let _ = channel.basic_ack(delivery.delivery_tag, BasicAckOptions::default()).await;
+                            channel.basic_ack(delivery.delivery_tag, BasicAckOptions::default()).await?;
+                            continue;
                         }
+                        channel
+                            .basic_nack(
+                                delivery.delivery_tag,
+                                BasicNackOptions { requeue: false, ..Default::default() },
+                            )
+                            .await?;
+                        continue;
                     }
+                    channel.basic_ack(delivery.delivery_tag, BasicAckOptions::default()).await?;
+                }
+                Err(e) => {
+                    warn!("Failed to parse notification event, dead-lettering: {}", e);
+                    self.dead_letter(&channel, &delivery.data).await;
+                    channel.basic_ack(delivery.delivery_tag, BasicAckOptions::default()).await?;
                 }
             }
         }
-
-        Ok(())
+        anyhow::bail!("the consumer was closed")
     }
 
     /// Publish a message straight to the dead queue (bypassing the
@@ -120,8 +125,8 @@ impl NotificationWorker {
     async fn dead_letter(&self, channel: &lapin::Channel, body: &[u8]) {
         let result = channel
             .basic_publish(
-                "",
-                &self.settings.notifications_dead_queue,
+                "".into(),
+                self.settings.notifications_dead_queue.as_str().into(),
                 BasicPublishOptions::default(),
                 body,
                 BasicProperties::default().with_delivery_mode(2),
@@ -302,15 +307,9 @@ mod tests {
         if let Some(headers) = headers {
             properties = properties.with_headers(headers);
         }
-        Delivery {
-            delivery_tag: 1,
-            exchange: "".into(),
-            routing_key: "".into(),
-            redelivered: false,
-            properties,
-            data: Vec::new(),
-            acker: Default::default(),
-        }
+        let mut delivery = Delivery::mock(1, "".into(), "".into(), false, Vec::new());
+        delivery.properties = properties;
+        delivery
     }
 
     fn death(queue: &str, reason: &str, count: i64) -> AMQPValue {

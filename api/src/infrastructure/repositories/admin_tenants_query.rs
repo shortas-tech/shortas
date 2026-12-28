@@ -4,7 +4,7 @@
 //! the rows on it.
 
 use sqlx::postgres::PgRow;
-use sqlx::{PgPool, Row};
+use sqlx::{AssertSqlSafe, PgPool, Row};
 use uuid::Uuid;
 
 use super::admin_query::{contains, db_err};
@@ -66,7 +66,7 @@ fn domain_row(row: &PgRow) -> Result<AdminDomain> {
 
 pub(crate) async fn domains(pool: &PgPool, filters: &DomainFiltersAdmin) -> Result<Page<AdminDomain>> {
     let limit = filters.limit.clamp(1, 200);
-    let rows = sqlx::query(&format!(
+    let rows = sqlx::query(AssertSqlSafe(format!(
         "WITH page AS ({DOMAINS} \
          WHERE ($1::text IS NULL OR d.name ILIKE $1 OR o.email ILIKE $1) \
            AND ($2::text IS NULL OR s.dns_status = $2) \
@@ -75,7 +75,7 @@ pub(crate) async fn domains(pool: &PgPool, filters: &DomainFiltersAdmin) -> Resu
            AND ($5::timestamptz IS NULL OR (d.created_at, d.id) < ($5, $6)) \
          ORDER BY d.created_at DESC, d.id DESC LIMIT $7) \
          SELECT page.*, {DOMAIN_ROUTES} FROM page ORDER BY created_at DESC, id DESC"
-    ))
+    )))
     .bind(contains(&filters.q))
     .bind(filters.dns_status.map(|s| s.as_str()))
     .bind(filters.suspended)
@@ -90,7 +90,7 @@ pub(crate) async fn domains(pool: &PgPool, filters: &DomainFiltersAdmin) -> Resu
 }
 
 pub(crate) async fn domain(pool: &PgPool, id: Uuid) -> Result<Option<(AdminDomain, Option<String>)>> {
-    sqlx::query(&format!("WITH page AS ({DOMAINS} WHERE d.id = $1) SELECT page.*, {DOMAIN_ROUTES} FROM page"))
+    sqlx::query(AssertSqlSafe(format!("WITH page AS ({DOMAINS} WHERE d.id = $1) SELECT page.*, {DOMAIN_ROUTES} FROM page")))
         .bind(id)
         .fetch_optional(pool)
         .await
@@ -131,7 +131,7 @@ fn workspace_row(row: &PgRow) -> Result<AdminWorkspace> {
 
 pub(crate) async fn workspaces(pool: &PgPool, filters: &WorkspaceFilters) -> Result<Page<AdminWorkspace>> {
     let limit = filters.limit.clamp(1, 200);
-    let rows = sqlx::query(&format!(
+    let rows = sqlx::query(AssertSqlSafe(format!(
         "WITH page AS ({WORKSPACES} \
          WHERE ($1::text IS NULL OR w.name ILIKE $1 OR o.email ILIKE $1) \
            AND ($2::bool IS NULL OR w.suspended_by_plan = $2) \
@@ -139,7 +139,7 @@ pub(crate) async fn workspaces(pool: &PgPool, filters: &WorkspaceFilters) -> Res
            AND ($4::timestamptz IS NULL OR (w.created_at, w.id) < ($4, $5)) \
          ORDER BY w.created_at DESC, w.id DESC LIMIT $6) \
          SELECT page.*, {WORKSPACE_COUNTS} FROM page ORDER BY created_at DESC, id DESC"
-    ))
+    )))
     .bind(contains(&filters.q))
     .bind(filters.suspended)
     .bind(&filters.owner_id)
@@ -153,7 +153,7 @@ pub(crate) async fn workspaces(pool: &PgPool, filters: &WorkspaceFilters) -> Res
 }
 
 pub(crate) async fn workspace(pool: &PgPool, id: Uuid) -> Result<Option<AdminWorkspace>> {
-    sqlx::query(&format!("WITH page AS ({WORKSPACES} WHERE w.id = $1) SELECT page.*, {WORKSPACE_COUNTS} FROM page"))
+    sqlx::query(AssertSqlSafe(format!("WITH page AS ({WORKSPACES} WHERE w.id = $1) SELECT page.*, {WORKSPACE_COUNTS} FROM page")))
         .bind(id)
         .fetch_optional(pool)
         .await

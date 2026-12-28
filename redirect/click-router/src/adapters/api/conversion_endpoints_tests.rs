@@ -96,7 +96,7 @@ impl App {
         let router = ConversionEndpoints::new(&settings, proxies, definitions, stream.clone())
             .unwrap()
             .router()
-            .route("/*rest", get(|| async { "link" }));
+            .route("/{*rest}", get(|| async { "link" }));
         Self { router, stream }
     }
 

@@ -266,11 +266,14 @@ impl OutboxMessage {
 
     /// Create a message to publish a notification event. `idempotency_key`
     /// is set to this outbox message's own id if not already set on `event`.
+    /// Retried until delivered, so a RabbitMQ outage loses no email.
     pub fn publish_notification_event(event: NotificationEvent) -> Self {
-        Self::new(
+        let mut message = Self::new(
             OutboxMessageType::PublishNotificationEvent,
             serde_json::to_value(&event).expect("NotificationEvent always serializes"),
-        )
+        );
+        message.max_retries = i32::MAX;
+        message
     }
 
     /// Convenience constructor: builds the `NotificationEvent` for you,

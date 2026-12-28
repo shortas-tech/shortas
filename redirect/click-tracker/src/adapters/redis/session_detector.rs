@@ -18,7 +18,7 @@ const REDIS_TIMEOUT_SECS: u64 = 5;  // 5 second timeout for Redis operations
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 const CONNECT_RETRIES: usize = 5;
-const MAX_RETRY_DELAY_MILLIS: u64 = 1_000;
+const MAX_RETRY_DELAY: Duration = Duration::from_secs(1);
 
 const LUA_SCRIPT: &str = r#"
     local current = redis.call('GET', KEYS[1]) or 'none'
@@ -62,16 +62,18 @@ impl RedisSessionDetector {
     pub async fn new(settings: &Redis) -> Result<Self> {
         // Without the password, which the address may contain.
         let client = Client::open(settings.host.as_str()).context("the Redis address is invalid")?;
-        let address = client.get_connection_info().addr.to_string();
+        let address = client.get_connection_info().addr().to_string();
         info!("  redis -> connecting to {address}");
 
         // Reconnects by itself once connected. The first connection must
         // fail soon, or a wrong address or certificate would go unnoticed for
         // minutes.
         let config = ConnectionManagerConfig::new()
-            .set_connection_timeout(CONNECT_TIMEOUT)
+            .set_connection_timeout(Some(CONNECT_TIMEOUT))
+            // `detect` has its own, longer limit.
+            .set_response_timeout(None)
             .set_number_of_retries(CONNECT_RETRIES)
-            .set_max_delay(MAX_RETRY_DELAY_MILLIS);
+            .set_max_delay(MAX_RETRY_DELAY);
         let connection_manager = ConnectionManager::new_with_config(client, config)
             .await
             .with_context(|| format!("connecting to Redis at {address} failed"))?;

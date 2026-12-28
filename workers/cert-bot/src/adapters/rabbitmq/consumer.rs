@@ -68,7 +68,7 @@ impl RabbitMqConsumer {
         // Declare exclusive queue for this consumer
         let queue = channel
             .queue_declare(
-                "",
+                "".into(),
                 QueueDeclareOptions {
                     exclusive: true,
                     auto_delete: true,
@@ -81,9 +81,9 @@ impl RabbitMqConsumer {
         // Bind to exchange
         channel
             .queue_bind(
-                queue.name().as_str(),
-                &self.config.exchange,
-                &self.config.routing_key,
+                queue.name().as_str().into(),
+                self.config.exchange.as_str().into(),
+                self.config.routing_key.as_str().into(),
                 QueueBindOptions::default(),
                 FieldTable::default(),
             )
@@ -96,8 +96,8 @@ impl RabbitMqConsumer {
 
         let mut consumer = channel
             .basic_consume(
-                queue.name().as_str(),
-                &self.config.consumer_tag,
+                queue.name().as_str().into(),
+                self.config.consumer_tag.as_str().into(),
                 BasicConsumeOptions::default(),
                 FieldTable::default(),
             )

@@ -89,7 +89,7 @@ impl RabbitMqPublisher {
 
         channel
             .exchange_declare(
-                &self.settings.domain_state_exchange,
+                self.settings.domain_state_exchange.as_str().into(),
                 ExchangeKind::Fanout,
                 ExchangeDeclareOptions {
                     durable: true,
@@ -124,8 +124,8 @@ impl RabbitMqPublisher {
         if let Some(ref ch) = *channel {
             match ch
                 .basic_publish(
-                    &self.settings.domain_state_exchange,
-                    "",
+                    self.settings.domain_state_exchange.as_str().into(),
+                    "".into(),
                     BasicPublishOptions::default(),
                     &payload,
                     properties,

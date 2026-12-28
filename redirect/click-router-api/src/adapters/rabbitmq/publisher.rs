@@ -87,7 +87,7 @@ impl RabbitMqPublisher {
         // Declare fanout exchanges
         channel
             .exchange_declare(
-                &self.settings.route_exchange,
+                self.settings.route_exchange.as_str().into(),
                 ExchangeKind::Fanout,
                 ExchangeDeclareOptions {
                     durable: true,
@@ -99,7 +99,7 @@ impl RabbitMqPublisher {
 
         channel
             .exchange_declare(
-                &self.settings.user_settings_exchange,
+                self.settings.user_settings_exchange.as_str().into(),
                 ExchangeKind::Fanout,
                 ExchangeDeclareOptions {
                     durable: true,
@@ -111,7 +111,7 @@ impl RabbitMqPublisher {
 
         channel
             .exchange_declare(
-                &self.settings.certificate_exchange,
+                self.settings.certificate_exchange.as_str().into(),
                 ExchangeKind::Fanout,
                 ExchangeDeclareOptions {
                     durable: true,
@@ -123,7 +123,7 @@ impl RabbitMqPublisher {
 
         channel
             .exchange_declare(
-                &self.settings.conversion_exchange,
+                self.settings.conversion_exchange.as_str().into(),
                 ExchangeKind::Fanout,
                 ExchangeDeclareOptions {
                     durable: true,
@@ -151,8 +151,8 @@ impl RabbitMqPublisher {
         if let Some(ref ch) = *channel {
             if let Err(e) = ch
                 .basic_publish(
-                    &self.settings.route_exchange,
-                    "",
+                    self.settings.route_exchange.as_str().into(),
+                    "".into(),
                     BasicPublishOptions::default(),
                     &payload,
                     properties,
@@ -211,8 +211,8 @@ impl RabbitMqPublisher {
         if let Some(ref ch) = *channel {
             if let Err(e) = ch
                 .basic_publish(
-                    &self.settings.user_settings_exchange,
-                    "",
+                    self.settings.user_settings_exchange.as_str().into(),
+                    "".into(),
                     BasicPublishOptions::default(),
                     &payload,
                     properties,
@@ -244,8 +244,8 @@ impl RabbitMqPublisher {
         if let Some(ref ch) = *channel {
             if let Err(e) = ch
                 .basic_publish(
-                    &self.settings.certificate_exchange,
-                    "",
+                    self.settings.certificate_exchange.as_str().into(),
+                    "".into(),
                     BasicPublishOptions::default(),
                     &payload,
                     properties,
@@ -274,8 +274,8 @@ impl RabbitMqPublisher {
         if let Some(ref ch) = *channel {
             if let Err(e) = ch
                 .basic_publish(
-                    &self.settings.conversion_exchange,
-                    "",
+                    self.settings.conversion_exchange.as_str().into(),
+                    "".into(),
                     BasicPublishOptions::default(),
                     &payload,
                     properties,

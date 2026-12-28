@@ -27,7 +27,7 @@ pub async fn declare_notification_topology(
 ) -> anyhow::Result<()> {
     channel
         .exchange_declare(
-            &settings.notifications_exchange,
+            settings.notifications_exchange.as_str().into(),
             ExchangeKind::Topic,
             ExchangeDeclareOptions {
                 durable: true,
@@ -43,7 +43,7 @@ pub async fn declare_notification_topology(
     let retry_exchange = format!("{}.retry", settings.notifications_exchange);
     channel
         .exchange_declare(
-            &retry_exchange,
+            retry_exchange.as_str().into(),
             ExchangeKind::Fanout,
             ExchangeDeclareOptions {
                 durable: true,
@@ -60,7 +60,7 @@ pub async fn declare_notification_topology(
     );
     channel
         .queue_declare(
-            &settings.notifications_queue,
+            settings.notifications_queue.as_str().into(),
             QueueDeclareOptions {
                 durable: true,
                 ..Default::default()
@@ -70,9 +70,9 @@ pub async fn declare_notification_topology(
         .await?;
     channel
         .queue_bind(
-            &settings.notifications_queue,
-            &settings.notifications_exchange,
-            "#",
+            settings.notifications_queue.as_str().into(),
+            settings.notifications_exchange.as_str().into(),
+            "#".into(),
             QueueBindOptions::default(),
             FieldTable::default(),
         )
@@ -89,7 +89,7 @@ pub async fn declare_notification_topology(
     );
     channel
         .queue_declare(
-            &settings.notifications_retry_queue,
+            settings.notifications_retry_queue.as_str().into(),
             QueueDeclareOptions {
                 durable: true,
                 ..Default::default()
@@ -99,9 +99,9 @@ pub async fn declare_notification_topology(
         .await?;
     channel
         .queue_bind(
-            &settings.notifications_retry_queue,
-            &retry_exchange,
-            "",
+            settings.notifications_retry_queue.as_str().into(),
+            retry_exchange.as_str().into(),
+            "".into(),
             QueueBindOptions::default(),
             FieldTable::default(),
         )
@@ -109,7 +109,7 @@ pub async fn declare_notification_topology(
 
     channel
         .queue_declare(
-            &settings.notifications_dead_queue,
+            settings.notifications_dead_queue.as_str().into(),
             QueueDeclareOptions {
                 durable: true,
                 ..Default::default()

@@ -1,7 +1,7 @@
 //! Conversion repository implementation using SQLx.
 
 use async_trait::async_trait;
-use sqlx::{postgres::PgRow, PgPool, Postgres, Row, Transaction};
+use sqlx::{postgres::PgRow, AssertSqlSafe, PgPool, Postgres, Row, Transaction};
 use std::collections::HashMap;
 use uuid::Uuid;
 
@@ -127,7 +127,7 @@ impl PgConversionRepository {
 
     async fn write_children(tx: &mut Transaction<'_, Postgres>, c: &Conversion) -> Result<()> {
         for table in ["conversion_steps", "conversion_routes"] {
-            sqlx::query(&format!("DELETE FROM {table} WHERE conversion_id = $1"))
+            sqlx::query(AssertSqlSafe(format!("DELETE FROM {table} WHERE conversion_id = $1")))
                 .bind(c.id)
                 .execute(&mut **tx)
                 .await

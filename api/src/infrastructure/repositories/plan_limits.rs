@@ -1,7 +1,7 @@
 //! Limit checks that run inside a create's own transaction, under an
 //! advisory lock, so concurrent creates cannot both pass.
 
-use sqlx::{Postgres, Transaction};
+use sqlx::{AssertSqlSafe, Postgres, Transaction};
 
 use crate::domain::entities::{ApiError, EntitlementKey, EntitlementValue, Result};
 
@@ -60,7 +60,7 @@ pub(crate) async fn guard_routes(
     if limit.is_none() || adding == 0 {
         return Ok(());
     }
-    let (used, _): (i64, i64) = sqlx::query_as(&route_usage_sql())
+    let (used, _): (i64, i64) = sqlx::query_as(AssertSqlSafe(route_usage_sql()))
         .bind(owner_id)
         .fetch_one(&mut **tx)
         .await

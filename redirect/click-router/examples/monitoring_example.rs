@@ -172,7 +172,7 @@ pub fn integrate_metrics_into_main_app() -> Router {
     // Your main application routes
     let app_router = Router::new()
         .route("/", get(hello_handler))
-        .route("/redirect/:path", get(redirect_handler));
+        .route("/redirect/{path}", get(redirect_handler));
 
     // Metrics routes (typically on a separate port or path)
     let metrics_router = click_router::core::metrics_endpoint::create_metrics_router();

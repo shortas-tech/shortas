@@ -116,39 +116,16 @@ async fn main() -> Result<()> {
     tokio::spawn(async move { coverage_sync.run(coverage_shutdown).await });
 
     // Start RabbitMQ consumers
-    if let Ok(consumer) = RabbitMqConsumer::new(&settings.rabbitmq).await {
-        let consumer = Arc::new(consumer);
+    let consumer = Arc::new(RabbitMqConsumer::new(&settings.rabbitmq));
 
-        // Domain verification consumer
-        let domain_consumer = consumer.clone();
-        let domain_repo = app_state.domain_repo.clone();
-        let domain_shutdown = shutdown_tx.subscribe();
-        tokio::spawn(async move {
-            if let Err(e) = domain_consumer
-                .start_domain_verification_consumer(domain_repo, domain_shutdown)
-                .await
-            {
-                tracing::error!("Domain verification consumer error: {}", e);
-            }
-        });
+    let domain_consumer = consumer.clone();
+    let domain_repo = app_state.domain_repo.clone();
+    let domain_shutdown = shutdown_tx.subscribe();
+    tokio::spawn(async move { domain_consumer.run_domain_verification_consumer(domain_repo, domain_shutdown).await });
 
-        // Route status consumer
-        let status_consumer = consumer.clone();
-        let routes = app_state.route_safety_repo.clone();
-        let status_shutdown = shutdown_tx.subscribe();
-        tokio::spawn(async move {
-            if let Err(e) = status_consumer
-                .start_route_status_consumer(routes, status_shutdown)
-                .await
-            {
-                tracing::error!("Route status consumer error: {}", e);
-            }
-        });
-
-        info!("Started RabbitMQ consumers");
-    } else {
-        tracing::warn!("RabbitMQ not available, consumers not started");
-    }
+    let routes = app_state.route_safety_repo.clone();
+    let status_shutdown = shutdown_tx.subscribe();
+    tokio::spawn(async move { consumer.run_route_status_consumer(routes, status_shutdown).await });
 
     // Build router
     let api_router = api_routes(settings.jwt.clone(), settings.mcp.clone(), settings.billing.enabled());

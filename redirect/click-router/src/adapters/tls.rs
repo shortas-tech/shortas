@@ -308,7 +308,7 @@ mod tests {
                 get(|ConnectInfo(addr): ConnectInfo<SocketAddr>| async move { addr.to_string() }),
             )
             .into_make_service_with_connect_info::<SocketAddr>();
-        tokio::spawn(axum_server::from_tcp(listener).acceptor(acceptor).serve(app));
+        tokio::spawn(axum_server::from_tcp(listener).unwrap().acceptor(acceptor).serve(app));
         addr
     }
 
