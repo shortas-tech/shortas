@@ -133,11 +133,11 @@ Shared domains SHALL be created automatically from the shared domains setting th
 
 #### Scenario: User asks for a shared domain
 - **WHEN** a user adds `bank.example` with a request that asks for it to be shared
-- **THEN** the domain is created unshared, owned by that user, with a challenge value, and must pass the TXT, A and AAAA checks
+- **THEN** the request is refused with 400 naming the field, and no domain is created
 
 #### Scenario: User tries to share an existing domain
 - **WHEN** a user updates their own domain with a request that asks for it to be shared
-- **THEN** the domain stays unshared
+- **THEN** the request is refused with 400 naming the field, and the domain stays unshared
 
 ### Requirement: Shared domains skip DNS checks
 Shared domains SHALL be marked verified with reason `shared_domain` without any DNS lookups and without a challenge value. No other domain SHALL skip the checks, including by name.
