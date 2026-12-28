@@ -13,7 +13,7 @@ import { useLoad } from '../components/useLoad';
 import { dnsReason, nextCheck } from '../dns';
 
 const Dns: React.FC<{ domain: AdminDomainDetail }> = ({ domain: d }) => {
-  if (d.dnsStatus === 'shared') {
+  if (d.dns_status === 'shared') {
     return (
       <>
         <DnsBadge status="shared" />
@@ -25,14 +25,14 @@ const Dns: React.FC<{ domain: AdminDomainDetail }> = ({ domain: d }) => {
   return (
     <>
       <div className="row">
-        <DnsBadge status={d.dnsStatus} />
-        {d.dnsReason && <span>{dnsReason(d.dnsReason)}</span>}
+        <DnsBadge status={d.dns_status} />
+        {d.dns_reason && <span>{dnsReason(d.dns_reason)}</span>}
       </div>
-      {d.dnsStatus === 'failed' && (
+      {d.dns_status === 'failed' && (
         <p className="ledger-detail">Links may still redirect while the domain points at the service.</p>
       )}
       <p className="ledger-detail">
-        Last check: {d.lastCheckAt ? new Date(d.lastCheckAt).toLocaleString() : 'none yet'}
+        Last check: {d.last_check_at ? new Date(d.last_check_at).toLocaleString() : 'none yet'}
         <br />
         Next check: <span className={next.late ? 'strong' : undefined}>{next.text}</span>
       </p>
@@ -41,10 +41,10 @@ const Dns: React.FC<{ domain: AdminDomainDetail }> = ({ domain: d }) => {
 };
 
 const Certificate: React.FC<{ domain: AdminDomainDetail }> = ({ domain: d }) => {
-  const { state, expiresAt } = d.certificate;
+  const { state, expires_at: expiresAt } = d.certificate;
   const date = expiresAt ? new Date(expiresAt).toLocaleDateString() : '';
   // Something in front of the router may serve HTTPS for the service's own domains.
-  const warning = d.dnsStatus !== 'shared' && (state === 'none' || state === 'expired');
+  const warning = d.dns_status !== 'shared' && (state === 'none' || state === 'expired');
   return (
     <>
       {state === 'valid' && <StatusLabel tone="good">Valid until {date}</StatusLabel>}
@@ -70,7 +70,7 @@ const DomainDetail: React.FC = () => {
         address
         back={{ to: '/domains', label: 'Domains' }}
         facts={[
-          `Added ${new Date(d.createdAt).toLocaleDateString()}`,
+          `Added ${new Date(d.created_at).toLocaleDateString()}`,
           <Link to={`/routes?domain=${encodeURIComponent(d.name)}`}>{count(d.routes, 'route')}</Link>,
         ]}
       />
@@ -84,7 +84,7 @@ const DomainDetail: React.FC = () => {
             <Certificate domain={d} />
           </Fact>
           <Fact term="Plan">
-            {d.planSuspended ? (
+            {d.plan_suspended ? (
               <>
                 <PlanSuspended />
                 <p className="ledger-detail">Its links don't redirect until the owner's plan allows the domain.</p>
@@ -95,22 +95,22 @@ const DomainDetail: React.FC = () => {
           </Fact>
           <Fact term="Owner">
             <OwnerLink of={d} none="None: a shared domain" />
-            {d.ownerBlocked && (
+            {d.owner_blocked && (
               <p className="ledger-detail">Links in workspaces they own don't redirect. Others on this domain do.</p>
             )}
           </Fact>
         </dl>
       </LedgerSection>
 
-      {d.dnsStatus !== 'shared' && (
+      {d.dns_status !== 'shared' && (
         <LedgerSection id="domain-records-title" title="DNS records it needs">
           {d.records ? (
             <dl className="facts">
               <Fact term="TXT name">
-                <Address>{d.records.txtName}</Address>
+                <Address>{d.records.txt_name}</Address>
               </Fact>
               <Fact term="TXT value">
-                <Address>{d.records.txtValue ?? '—'}</Address>
+                <Address>{d.records.txt_value ?? '—'}</Address>
               </Fact>
               <Fact term="A, one of">
                 <Address>{d.records.ipv4.join(', ') || '—'}</Address>

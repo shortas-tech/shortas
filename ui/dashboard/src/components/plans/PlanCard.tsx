@@ -29,7 +29,7 @@ function formatIncluded(value: Parameters<typeof formatLimit>[0]): string {
 
 export function formatPrice(price?: PlanPriceDto | null): string {
   if (!price) return 'No charge';
-  const amount = new Intl.NumberFormat('en-US', { style: 'currency', currency: price.currency }).format(price.amountCents / 100);
+  const amount = new Intl.NumberFormat('en-US', { style: 'currency', currency: price.currency }).format(price.amount_cents / 100);
   return `${amount} / ${price.interval}`;
 }
 
@@ -72,8 +72,8 @@ const PlanCard: React.FC = () => {
                       <td role="cell" className="num" data-label="In use">
                         <div>
                         {usage ? formatCount(usage.used) : '—'}
-                        {key === 'monthly_clicks' && plan.clickUsage && (
-                          <div className="plan-note">Resets {formatResetDate(plan.clickUsage.resetsAt)}</div>
+                        {key === 'monthly_clicks' && plan.click_usage && (
+                          <div className="plan-note">Resets {formatResetDate(plan.click_usage.resets_at)}</div>
                         )}
                         {!!usage?.suspended && (
                           <div><span className="status-label wait">{usage.suspended} suspended</span></div>

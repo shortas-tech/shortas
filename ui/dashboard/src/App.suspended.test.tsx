@@ -66,10 +66,10 @@ describe('App, account suspended', () => {
   it('switches to the suspended screen when a later call is refused as suspended', async () => {
     user.me.mockResolvedValue({ id: 'u', is_admin: false, is_blocked: false });
     user.getInitializationStatus.mockResolvedValue({
-      needsInitialization: false,
-      hasWorkspaces: true,
-      hasDomains: true,
-      hasUserSettings: true,
+      needs_initialization: false,
+      has_workspaces: true,
+      has_domains: true,
+      has_user_settings: true,
     });
     render(<App />);
     await waitFor(() => expect(user.getInitializationStatus).toHaveBeenCalled());

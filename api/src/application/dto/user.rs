@@ -51,6 +51,7 @@ impl From<TermsStatus> for TermsStatusDto {
 
 /// Accepts the Terms.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
 pub struct AcceptTermsDto {
     /// The version the user was shown.
     pub version: String,
@@ -93,7 +94,6 @@ impl UserSearchResultDto {
 
 /// Workspace DTO for initialization response.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct InitWorkspaceDto {
     pub id: String,
     pub name: String,
@@ -129,7 +129,6 @@ impl InitWorkspaceDto {
 
 /// User settings DTO for initialization response.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct UserSettingsDto {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub email: Option<String>,
@@ -157,7 +156,6 @@ impl Default for UserSettingsDto {
 
 /// Initialization response DTO (matches C# InitializationResponse).
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct InitializationResponse {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub workspace: Option<InitWorkspaceDto>,
@@ -168,7 +166,6 @@ pub struct InitializationResponse {
 
 /// Initialization status response DTO (matches C# InitializationStatusResponse).
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct InitializationStatusResponse {
     pub needs_initialization: bool,
     pub has_workspaces: bool,
@@ -204,6 +201,7 @@ impl OnboardingDto {
 
 /// Complete onboarding step request DTO.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
 pub struct CompleteStepDto {
     pub step: String,
 }

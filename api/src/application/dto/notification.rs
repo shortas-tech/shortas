@@ -7,7 +7,6 @@ use crate::domain::entities::Notification;
 
 /// Notification response DTO.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct NotificationDto {
     pub id: String,
     #[serde(rename = "type")]

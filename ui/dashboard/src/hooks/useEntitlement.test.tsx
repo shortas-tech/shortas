@@ -15,7 +15,7 @@ describe('useEntitlement', () => {
 
   it('reads workspace keys from the Owner and own keys from the user plan', () => {
     mockState = {
-      entitlements: { entitlements: { values: { ...values, conversions: true } }, memberUsage: { used: 7, suspended: 0 }, suspended: true },
+      entitlements: { entitlements: { values: { ...values, conversions: true } }, member_usage: { used: 7, suspended: 0 }, suspended: true },
       plan: { entitlements: { values }, usage: { custom_domains: { used: 2, suspended: 0 }, workspaces: { used: 0, suspended: 0 } } },
     };
     expect(renderHook(() => useEntitlement('conversions')).result.current.locked).toBe(false);
@@ -29,9 +29,9 @@ describe('useEntitlement', () => {
     const owner = { ...values, routes: 50, monthly_clicks: 10_000 };
     const workspace = (routes: number, clicks: number | null) => ({
       entitlements: { values: owner },
-      memberUsage: { used: 0, suspended: 0 },
-      routeUsage: { used: routes, suspended: 0 },
-      clickUsage: { used: clicks, resetsAt: '2027-01-01T00:00:00Z' },
+      member_usage: { used: 0, suspended: 0 },
+      route_usage: { used: routes, suspended: 0 },
+      click_usage: { used: clicks, resets_at: '2027-01-01T00:00:00Z' },
       suspended: false,
     });
     // The user's own plan would allow nothing: the Owner's counts.

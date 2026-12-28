@@ -34,7 +34,7 @@ const ApiKeys: React.FC = () => {
   const [shown, setShown] = useState<ApiKeyWithSecretDto | null>(null);
 
   const workspace = workspaces.find((ws) => ws.id === currentWorkspaceId);
-  const isMember = workspace?.userRole === 'Member';
+  const isMember = workspace?.user_role === 'Member';
   const me = getUserInfo().sub;
 
   // Answers for a workspace the user has left are dropped.
@@ -73,7 +73,7 @@ const ApiKeys: React.FC = () => {
     );
     if (!confirmed) return;
     try {
-      await apiService.apiKeys.revoke(key.workspaceId, key.id);
+      await apiService.apiKeys.revoke(key.workspace_id, key.id);
       showToast(`${key.name} is revoked`, 'success');
     } catch (err) {
       showToast(errorMessage(err, 'The key could not be revoked. Try again.'), 'error');
@@ -83,7 +83,7 @@ const ApiKeys: React.FC = () => {
 
   const actions = (key: ApiKeyDto): MenuAction[] => [
     // The answer shows the secret, so only its creator can rotate a key.
-    ...(key.userId === me && !locked && !isPast(key.expiresAt)
+    ...(key.user_id === me && !locked && !isPast(key.expires_at)
       ? [{ key: 'rotate', label: 'Rotate', icon: <RotateCw size={14} aria-hidden="true" />, onSelect: () => setRotating(key) }]
       : []),
     { key: 'revoke', label: 'Revoke', icon: <Trash2 size={14} aria-hidden="true" />, danger: true, onSelect: () => revoke(key) },
@@ -153,24 +153,24 @@ const ApiKeys: React.FC = () => {
                       <div>
                         <div className="ak-name">{key.name}</div>
                         <div className="ak-prefix">{key.prefix}…</div>
-                        {key.previousWorksUntil && (
-                          <div className="ak-note">The key before the rotation works until {dateAndTime(key.previousWorksUntil)}</div>
+                        {key.previous_works_until && (
+                          <div className="ak-note">The key before the rotation works until {dateAndTime(key.previous_works_until)}</div>
                         )}
                       </div>
                     </td>
-                    <td role="cell" data-label="Permission">{key.canWrite ? 'Read and write' : 'Read-only'}</td>
+                    <td role="cell" data-label="Permission">{key.can_write ? 'Read and write' : 'Read-only'}</td>
                     <td role="cell" data-label="Created">
                       <div>
-                        {date(key.createdAt)}
-                        <div className="ak-note ak-creator">by {key.userId === me ? 'you' : key.creatorEmail || key.creatorName || 'a member'}</div>
+                        {date(key.created_at)}
+                        <div className="ak-note ak-creator">by {key.user_id === me ? 'you' : key.creator_email || key.creator_name || 'a member'}</div>
                       </div>
                     </td>
                     <td role="cell" data-label="Expires">
-                      {!key.expiresAt ? 'Never' : isPast(key.expiresAt)
+                      {!key.expires_at ? 'Never' : isPast(key.expires_at)
                         ? <span className="status-label wait">Expired</span>
-                        : date(key.expiresAt)}
+                        : date(key.expires_at)}
                     </td>
-                    <td role="cell" data-label="Last used">{key.lastUsedAt ? dateAndTime(key.lastUsedAt) : 'Never'}</td>
+                    <td role="cell" data-label="Last used">{key.last_used_at ? dateAndTime(key.last_used_at) : 'Never'}</td>
                     <td role="cell" className="num"><ActionsMenu name={key.name} groups={[{ actions: actions(key) }]} /></td>
                   </tr>
                 ))}

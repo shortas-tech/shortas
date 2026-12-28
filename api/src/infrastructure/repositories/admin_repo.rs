@@ -87,13 +87,13 @@ impl RouteBlock {
     /// As the audit log records it. The admin's reason is private to admins.
     fn json(&self) -> serde_json::Value {
         json!({
-            "adminBlocked": self.admin_blocked,
-            "adminBlockReason": self.admin_block_reason,
+            "admin_blocked": self.admin_blocked,
+            "admin_block_reason": self.admin_block_reason,
             "status": self.status,
-            "statusReason": self.status_reason,
+            "status_reason": self.status_reason,
             "flagged": self.flagged(),
             "decision": self.safety.as_ref().and_then(|s| s.decision),
-            "decidedFindings": self.safety.as_ref().map(|s| &s.decided_findings),
+            "decided_findings": self.safety.as_ref().map(|s| &s.decided_findings),
         })
     }
 }
@@ -149,7 +149,7 @@ impl UserBlock {
     }
 
     fn json(&self) -> serde_json::Value {
-        json!({ "blocked": self.blocked, "blockedReason": self.reason })
+        json!({ "blocked": self.blocked, "blocked_reason": self.reason })
     }
 }
 
@@ -409,9 +409,9 @@ mod tests {
         assert_eq!(entries[0].actor_id, "admin-1");
         assert_eq!(entries[0].actor_email.as_deref(), Some("admin@example.com"));
         assert_eq!(entries[0].reason.as_deref(), Some("phishing report"));
-        assert_eq!(entries[0].before.as_ref().unwrap()["adminBlocked"], false);
-        assert_eq!(entries[0].after.as_ref().unwrap()["adminBlocked"], true);
-        assert_eq!(entries[0].after.as_ref().unwrap()["adminBlockReason"], "phishing report");
+        assert_eq!(entries[0].before.as_ref().unwrap()["admin_blocked"], false);
+        assert_eq!(entries[0].after.as_ref().unwrap()["admin_blocked"], true);
+        assert_eq!(entries[0].after.as_ref().unwrap()["admin_block_reason"], "phishing report");
         assert_eq!(entries[1].before.as_ref().unwrap()["status"], "Blocked");
         assert_eq!(entries[1].after.as_ref().unwrap()["status"], "Active");
         assert_eq!(entries[1].reason.as_deref(), Some("false positive"));
@@ -520,7 +520,7 @@ mod tests {
         let entries = audit_of(&pool, &user).await;
         assert_eq!(entries.iter().map(|e| e.action.as_str()).collect::<Vec<_>>(), [actions::USER_BLOCK, actions::USER_UNBLOCK]);
         assert_eq!(entries[0].before.as_ref().unwrap()["blocked"], false);
-        assert_eq!(entries[0].after.as_ref().unwrap()["blockedReason"], "spam campaign");
+        assert_eq!(entries[0].after.as_ref().unwrap()["blocked_reason"], "spam campaign");
         assert_eq!(entries[1].after.as_ref().unwrap()["blocked"], false);
         assert_eq!(entries[1].reason.as_deref(), Some("appeal accepted"));
     }
@@ -815,7 +815,8 @@ mod tests {
         assert_eq!(label(AuditTarget::Plan, plan.to_string(), None).await.as_deref(), Some("Test plan"));
         let gone = || Uuid::new_v4().to_string();
         assert_eq!(label(AuditTarget::Route, gone(), None).await, None, "a deleted route");
-        let before = Some(json!({ "name": "Pro" }));
+        // As recorded before details were in snake_case.
+        let before = Some(json!({ "name": "Pro", "isDefault": false, "price": { "amountCents": 900 } }));
         assert_eq!(label(AuditTarget::Plan, gone(), before).await.as_deref(), Some("Pro"), "a deleted plan");
     }
 
@@ -1159,7 +1160,7 @@ mod tests {
         assert_eq!(entries[0].before.as_ref().unwrap()["decision"], serde_json::Value::Null);
         let after = entries[0].after.as_ref().unwrap();
         assert_eq!((&after["decision"], &after["status"]), (&"kept".into(), &"Blocked".into()));
-        assert_eq!(after["decidedFindings"][0]["url"], A);
+        assert_eq!(after["decided_findings"][0]["url"], A);
         assert_eq!(entries[2].before.as_ref().unwrap()["flagged"], serde_json::json!([]));
     }
 

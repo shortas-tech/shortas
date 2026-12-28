@@ -17,7 +17,7 @@ use crate::domain::traits::{
     AdminRepository, AuditFilters, Cursor, DomainFilter, EffectiveStatus, Overview, RouteFiltersAdmin, UserFilters,
 };
 use crate::infrastructure::http_clients::{ClickRouterClient, DomainVerifierClient};
-use crate::presentation::middleware::{render_error, render_no_content};
+use crate::presentation::middleware::{render_error, render_no_content, time_param};
 
 /// How long the overview is served from memory: figures are current to
 /// within a minute without counting every route on every request.
@@ -119,15 +119,26 @@ fn uuid_query(req: &Request, name: &str) -> Result<Option<uuid::Uuid>> {
 }
 
 /// Users, newest first, with their plan, block and what they own. Filters:
-/// `q` (part of the email or name), `plan` (plan id), `blocked` (true or
+/// `q` (part of the email or name), `plan_id`, `blocked` (true or
 /// false), and `cursor` from the previous page.
-#[endpoint(operation_id = "admin_list_users", summary = "List users", tags("Admin"))]
+#[endpoint(
+    operation_id = "admin_list_users",
+    summary = "List users",
+    tags("Admin"),
+    parameters(
+        ("q" = Option<String>, Query, description = "Part of the email or name"),
+        ("plan_id" = Option<String>, Query, description = "Only users on this plan"),
+        ("blocked" = Option<bool>, Query, description = "Only blocked users, or only others"),
+        ("cursor" = Option<String>, Query, description = "`next_cursor` of the previous page"),
+        ("limit" = Option<i64>, Query, description = "Entries on a page: 50, at most 200")
+    )
+)]
 pub async fn list_users(req: &mut Request, depot: &mut Depot, res: &mut Response) {
     let result = async {
         require_admin(depot)?;
         let filters = UserFilters {
             q: text(req, "q"),
-            plan_id: uuid_query(req, "plan")?,
+            plan_id: uuid_query(req, "plan_id")?,
             blocked: flag(req, "blocked")?,
             cursor: text(req, "cursor").map(|c| Cursor::<String>::parse(&c)).transpose()?,
             limit: limit(req),
@@ -152,11 +163,26 @@ pub async fn get_user(req: &mut Request, depot: &mut Depot, res: &mut Response) 
 }
 
 /// Main routes of every workspace, newest first. Filters: `status` (active,
-/// safety, admin or plan), `threat` (such as MALWARE), `owner` (user id),
-/// `domain` (domain name or id), `workspace` (id), `allowed` (true for routes an administrator
+/// safety, admin or plan), `threat` (such as MALWARE), `owner_id`,
+/// `domain` (domain name or id), `workspace_id`, `allowed` (true for routes an administrator
 /// allowed although they are flagged), `q` (part of the short URL or
 /// destination), and `cursor` from the previous page.
-#[endpoint(operation_id = "admin_list_routes", summary = "List routes", tags("Admin"))]
+#[endpoint(
+    operation_id = "admin_list_routes",
+    summary = "List routes",
+    tags("Admin"),
+    parameters(
+        ("status" = Option<String>, Query, description = "active, safety, admin or plan"),
+        ("threat" = Option<String>, Query, description = "Threat type, such as MALWARE"),
+        ("owner_id" = Option<String>, Query, description = "Only routes of this user"),
+        ("domain" = Option<String>, Query, description = "Domain name or ID"),
+        ("workspace_id" = Option<String>, Query, description = "Only routes in this workspace"),
+        ("allowed" = Option<bool>, Query, description = "Only flagged routes an administrator allowed, or only others"),
+        ("q" = Option<String>, Query, description = "Part of the short URL or destination"),
+        ("cursor" = Option<String>, Query, description = "`next_cursor` of the previous page"),
+        ("limit" = Option<i64>, Query, description = "Entries on a page: 50, at most 200")
+    )
+)]
 pub async fn list_routes(req: &mut Request, depot: &mut Depot, res: &mut Response) {
     let result = async {
         require_admin(depot)?;
@@ -169,9 +195,9 @@ pub async fn list_routes(req: &mut Request, depot: &mut Depot, res: &mut Respons
         let filters = RouteFiltersAdmin {
             status,
             threat: text(req, "threat"),
-            owner_id: text(req, "owner"),
+            owner_id: text(req, "owner_id"),
             domain: text(req, "domain").map(|d| DomainFilter::parse(&d)),
-            workspace_id: uuid_query(req, "workspace")?,
+            workspace_id: uuid_query(req, "workspace_id")?,
             allowed: flag(req, "allowed")?,
             q: text(req, "q"),
             cursor: cursor(req)?,
@@ -187,7 +213,15 @@ pub async fn list_routes(req: &mut Request, depot: &mut Depot, res: &mut Respons
 /// longest first, with what was flagged. Routes an administrator stopped,
 /// themselves or through their Owner, are left out. `cursor` from the
 /// previous page.
-#[endpoint(operation_id = "admin_list_reviews", summary = "List safety blocks to review", tags("Admin"))]
+#[endpoint(
+    operation_id = "admin_list_reviews",
+    summary = "List safety blocks to review",
+    tags("Admin"),
+    parameters(
+        ("cursor" = Option<String>, Query, description = "`next_cursor` of the previous page"),
+        ("limit" = Option<i64>, Query, description = "Entries on a page: 50, at most 200")
+    )
+)]
 pub async fn list_reviews(req: &mut Request, depot: &mut Depot, res: &mut Response) {
     let result = async {
         require_admin(depot)?;
@@ -245,6 +279,7 @@ pub async fn unblock_user(req: &mut Request, depot: &mut Depot, res: &mut Respon
 /// Body of a block or unblock: why, 1 to 500 characters. Shown to admins
 /// only; the route's owner and its visitors never see it.
 #[derive(Debug, serde::Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
 pub struct ReasonBody {
     pub reason: String,
 }
@@ -279,6 +314,7 @@ pub async fn block_route(req: &mut Request, depot: &mut Depot, res: &mut Respons
 /// Body of a decision on a safety block: why, and the findings it was made on,
 /// as in the route's `safety.findings`; empty if nothing is flagged any more.
 #[derive(Debug, serde::Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
 pub struct ReviewBody {
     pub reason: String,
     #[salvo(schema(value_type = Option<Vec<Finding>>))]
@@ -326,16 +362,6 @@ pub(super) fn text(req: &Request, name: &str) -> Option<String> {
     req.query::<String>(name).map(|v| v.trim().to_string()).filter(|v| !v.is_empty())
 }
 
-fn time(req: &Request, name: &str) -> Result<Option<DateTime<Utc>>> {
-    text(req, name)
-        .map(|v| {
-            DateTime::parse_from_rfc3339(&v)
-                .map(|t| t.with_timezone(&Utc))
-                .map_err(|_| ApiError::validation(format!("{name} must be an RFC 3339 time")))
-        })
-        .transpose()
-}
-
 pub(super) fn cursor(req: &Request) -> Result<Option<Cursor>> {
     text(req, "cursor").map(|c| Cursor::parse(&c)).transpose()
 }
@@ -344,23 +370,37 @@ pub(super) fn limit(req: &Request) -> i64 {
     req.query::<i64>("limit").unwrap_or(50).clamp(1, 200)
 }
 
-/// Admin changes, newest first. Filters: `actor`, `action`, `targetType`,
-/// `targetId`, `from` and `to` (RFC 3339), and `cursor` from the previous page.
-#[endpoint(operation_id = "admin_list_audit", summary = "List admin changes", tags("Admin"))]
+/// Admin changes, newest first. Filters: `actor_id`, `action`, `target_type`,
+/// `target_id`, `from` and `to` (RFC 3339), and `cursor` from the previous page.
+#[endpoint(
+    operation_id = "admin_list_audit",
+    summary = "List admin changes",
+    tags("Admin"),
+    parameters(
+        ("actor_id" = Option<String>, Query, description = "Only changes by this administrator"),
+        ("action" = Option<String>, Query, description = "Only this kind of change"),
+        ("target_type" = Option<String>, Query, description = "plan, user or route"),
+        ("target_id" = Option<String>, Query, description = "Only changes of this plan, user or route"),
+        ("from" = Option<String>, Query, description = "Start (RFC 3339 time)"),
+        ("to" = Option<String>, Query, description = "End, not included (RFC 3339 time)"),
+        ("cursor" = Option<String>, Query, description = "`next_cursor` of the previous page"),
+        ("limit" = Option<i64>, Query, description = "Entries on a page: 50, at most 200")
+    )
+)]
 pub async fn list_audit(req: &mut Request, depot: &mut Depot, res: &mut Response) {
     let result = async {
         require_admin(depot)?;
-        let target_type = text(req, "targetType");
+        let target_type = text(req, "target_type");
         if target_type.as_deref().is_some_and(|t| AuditTarget::parse(t).is_none()) {
-            return Err(ApiError::validation("targetType must be plan, user or route"));
+            return Err(ApiError::validation("target_type must be plan, user or route"));
         }
         let filters = AuditFilters {
-            actor_id: text(req, "actor"),
+            actor_id: text(req, "actor_id"),
             action: text(req, "action"),
             target_type,
-            target_id: text(req, "targetId"),
-            from: time(req, "from")?,
-            to: time(req, "to")?,
+            target_id: text(req, "target_id"),
+            from: time_param(req, "from")?,
+            to: time_param(req, "to")?,
             cursor: cursor(req)?,
             limit: limit(req),
         };
@@ -521,20 +561,20 @@ pub(crate) mod tests {
                 Ok(Page { items: vec![entry], next_cursor: Some("next".into()) })
             });
         let service = admin_router(profile("admin", true), repo);
-        let mut res = TestClient::get(format!("{BASE}/audit?actor=a2&targetType=route&from=2026-01-01T00:00:00Z&limit=20"))
+        let mut res = TestClient::get(format!("{BASE}/audit?actor_id=a2&target_type=route&from=2026-01-01T00:00:00Z&limit=20"))
             .send(&service)
             .await;
         assert_eq!(res.status_code, Some(StatusCode::OK));
         let body: Value = res.take_json().await.unwrap();
-        assert_eq!(body["items"][0]["actorId"], "a2");
+        assert_eq!(body["items"][0]["actor_id"], "a2");
         assert_eq!(body["items"][0]["action"], "route.block");
-        assert_eq!(body["nextCursor"], "next");
+        assert_eq!(body["next_cursor"], "next");
     }
 
     #[tokio::test]
     async fn audit_rejects_bad_filters() {
         let service = admin_router(profile("admin", true), MockAdminRepository::new());
-        for query in ["targetType=workspace", "from=yesterday", "cursor=nope"] {
+        for query in ["target_type=workspace", "from=yesterday", "cursor=nope"] {
             let res = TestClient::get(format!("{BASE}/audit?{query}")).send(&service).await;
             assert_eq!(res.status_code, Some(StatusCode::BAD_REQUEST), "{query}");
         }
@@ -611,7 +651,7 @@ pub(crate) mod tests {
         let service = admin_router(profile("admin", true), repo);
         let mut res = TestClient::get(format!("{BASE}/reviews?limit=20&cursor={}", at.encode())).send(&service).await;
         assert_eq!(res.status_code, Some(StatusCode::OK));
-        assert_eq!(res.take_json::<Value>().await.unwrap()["nextCursor"], "next");
+        assert_eq!(res.take_json::<Value>().await.unwrap()["next_cursor"], "next");
         let res = TestClient::get(format!("{BASE}/reviews?cursor=nope")).send(&service).await;
         assert_eq!(res.status_code, Some(StatusCode::BAD_REQUEST));
     }
@@ -691,11 +731,11 @@ pub(crate) mod tests {
             assert_eq!(res.status_code, Some(StatusCode::OK));
             let body: Value = res.take_json().await.unwrap();
             assert_eq!(body["users"], 135);
-            assert_eq!(body["usersByPlan"][0]["key"], "free");
-            assert_eq!(body["usersByPlan"][1]["users"], 15);
+            assert_eq!(body["users_by_plan"][0]["key"], "free");
+            assert_eq!(body["users_by_plan"][1]["users"], 15);
             assert_eq!(body["routes"]["active"], 964);
             assert_eq!(body["routes"]["admin"], 2);
-            assert_eq!(body["waitingForReview"], 3);
+            assert_eq!(body["waiting_for_review"], 3);
         }
     }
 
@@ -729,14 +769,14 @@ pub(crate) mod tests {
             })
             .returning(|_| Ok(Page { items: vec![user("spammer", true)], next_cursor: None }));
         let service = admin_router(profile("admin", true), repo);
-        let mut res = TestClient::get(format!("{BASE}/users?q=acme.com&blocked=true&plan={plan}")).send(&service).await;
+        let mut res = TestClient::get(format!("{BASE}/users?q=acme.com&blocked=true&plan_id={plan}")).send(&service).await;
         assert_eq!(res.status_code, Some(StatusCode::OK));
         let body: Value = res.take_json().await.unwrap();
         assert_eq!(body["items"][0]["email"], "spammer@acme.com");
-        assert_eq!(body["items"][0]["blockedReason"], "spam campaign");
+        assert_eq!(body["items"][0]["blocked_reason"], "spam campaign");
         assert_eq!(body["items"][0]["routes"], 40);
         assert_eq!(body["items"][0]["grants"], serde_json::json!([{ "key": "routes", "value": 500 }]));
-        for bad in ["blocked=yes", "plan=free", "cursor=nope"] {
+        for bad in ["blocked=yes", "plan_id=free", "cursor=nope"] {
             let res = TestClient::get(format!("{BASE}/users?{bad}")).send(&service).await;
             assert_eq!(res.status_code, Some(StatusCode::BAD_REQUEST), "{bad}");
         }
@@ -767,7 +807,7 @@ pub(crate) mod tests {
                 .times(1)
                 .returning(|_| Ok(Page { items: vec![], next_cursor: None }));
             let service = admin_router(profile("admin", true), repo);
-            let res = TestClient::get(format!("{BASE}/routes?status={}&owner=u1", status.as_str())).send(&service).await;
+            let res = TestClient::get(format!("{BASE}/routes?status={}&owner_id=u1", status.as_str())).send(&service).await;
             assert_eq!(res.status_code, Some(StatusCode::OK), "{status:?}");
         }
         let mut repo = MockAdminRepository::new();
@@ -793,9 +833,9 @@ pub(crate) mod tests {
             .times(1)
             .returning(|_| Ok(Page { items: vec![], next_cursor: None }));
         let service = admin_router(profile("admin", true), repo);
-        let res = TestClient::get(format!("{BASE}/routes?workspace={workspace}&status=plan")).send(&service).await;
+        let res = TestClient::get(format!("{BASE}/routes?workspace_id={workspace}&status=plan")).send(&service).await;
         assert_eq!(res.status_code, Some(StatusCode::OK));
-        for bad in ["status=blocked", "allowed=yes", "cursor=1_x", "workspace=marketing"] {
+        for bad in ["status=blocked", "allowed=yes", "cursor=1_x", "workspace_id=marketing"] {
             let res = TestClient::get(format!("{BASE}/routes?{bad}")).send(&service).await;
             assert_eq!(res.status_code, Some(StatusCode::BAD_REQUEST), "{bad}");
         }

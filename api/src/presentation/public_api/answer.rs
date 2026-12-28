@@ -112,7 +112,7 @@ impl Page {
     pub fn of(req: &Request) -> Result<Self> {
         Ok(Self {
             page: number(req, "page", 1, i32::MAX)?,
-            size: number(req, "pageSize", DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE)?,
+            size: number(req, "page_size", DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE)?,
         })
     }
 
@@ -123,7 +123,7 @@ impl Page {
             "data": data,
             "pagination": {
                 "page": self.page,
-                "pageSize": self.size,
+                "page_size": self.size,
                 "total": total,
                 "pages": (total + size - 1) / size,
             },

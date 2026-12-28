@@ -40,7 +40,7 @@ const InstallView: React.FC<Props> = ({ conversion, domain, canManage, onChange,
     if (!domain) return;
     setSending(true);
     try {
-      await apiService.conversions.sendTestEvent(domain, conversion.publicKey, step);
+      await apiService.conversions.sendTestEvent(domain, conversion.public_key, step);
       showToast('Test event sent', 'success');
       onTestSent();
     } catch (err) {
@@ -59,7 +59,7 @@ const InstallView: React.FC<Props> = ({ conversion, domain, canManage, onChange,
     if (!confirmed) return;
     setRotating(true);
     try {
-      const { secretKey, ...rotated } = await apiService.conversions.rotateSecret(conversion.workspaceId, conversion.id);
+      const { secret_key: secretKey, ...rotated } = await apiService.conversions.rotateSecret(conversion.workspace_id, conversion.id);
       setSecret(secretKey);
       onChange(rotated);
     } catch (err) {
@@ -73,7 +73,7 @@ const InstallView: React.FC<Props> = ({ conversion, domain, canManage, onChange,
   return (
     <div className="cv-form">
       {!domain && (
-        <div className="alert alert-warning">{conversion.domainId
+        <div className="alert alert-warning">{conversion.domain_id
             ? 'The short domain’s name could not be loaded. Replace YOUR-SHORT-DOMAIN.'
             : 'Choose a short domain to complete these snippets.'}</div>
       )}
@@ -88,7 +88,7 @@ const InstallView: React.FC<Props> = ({ conversion, domain, canManage, onChange,
       </LedgerSection>
       <LedgerSection
         title="3. Server"
-        summary={<>Replace CLICK_ID with shortas.clickId("{conversion.publicKey}"), passed to your server with the form or order, and {SECRET_PLACEHOLDER} with the secret key.</>}
+        summary={<>Replace CLICK_ID with shortas.clickId("{conversion.public_key}"), passed to your server with the form or order, and {SECRET_PLACEHOLDER} with the secret key.</>}
       >
         <Snippet label="server request" code={serverSnippet(conversion, domain)} />
         <Snippet label="refund request" code={refundSnippet(conversion, domain)} />

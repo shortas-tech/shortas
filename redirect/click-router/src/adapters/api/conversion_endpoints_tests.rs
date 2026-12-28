@@ -182,8 +182,8 @@ async fn unknown_or_inactive_script_is_not_found() {
 async fn browser_event_is_published() {
     let app = App::new();
     let (status, headers, body) =
-        app.browser(json!({"key": "pk_abc", "step": "purchase", "eventId": "e1"})).await;
-    assert_eq!((status, body.as_str()), (StatusCode::ACCEPTED, r#"{"eventId":"e1"}"#));
+        app.browser(json!({"key": "pk_abc", "step": "purchase", "event_id": "e1"})).await;
+    assert_eq!((status, body.as_str()), (StatusCode::ACCEPTED, r#"{"event_id":"e1"}"#));
     assert_eq!(headers[ACCESS_CONTROL_ALLOW_ORIGIN], "*");
     assert!(!headers.contains_key("access-control-allow-credentials"));
     let records = app.records();
@@ -227,14 +227,14 @@ async fn unknown_keys_and_deleted_conversions_store_nothing() {
 async fn server_event_and_refund() {
     let app = App::new();
     let (status, headers, body) =
-        app.server("conversions", SECRET, json!({"step": "cart", "clickId": "C"})).await;
+        app.server("conversions", SECRET, json!({"step": "cart", "click_id": "C"})).await;
     assert_eq!(status, StatusCode::ACCEPTED);
     assert!(!headers.contains_key(ACCESS_CONTROL_ALLOW_ORIGIN));
     let records = app.records();
-    assert_eq!(body, json!({"eventId": records[0].event_id}).to_string());
+    assert_eq!(body, json!({"event_id": records[0].event_id}).to_string());
     assert_eq!(records[0].source, Source::Server);
 
-    let refund = json!({"refundId": "f", "externalId": "o", "value": 5});
+    let refund = json!({"refund_id": "f", "external_id": "o", "value": 5});
     assert_eq!(app.server("refunds", SECRET, refund.clone()).await.0, StatusCode::ACCEPTED);
     assert_eq!(app.records()[1].kind, Kind::Refund);
     // Not from browsers

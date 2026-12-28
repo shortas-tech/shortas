@@ -16,7 +16,7 @@ const routeSummary = apiService.conversions.routeSummary as Mock;
 const figures = (change: Partial<ConversionFigures> = {}): ConversionFigures => ({
   conversions: 0,
   clicks: 400,
-  convertingClicks: 0,
+  converting_clicks: 0,
   rate: 0,
   currencies: [],
   unattributed: 0,
@@ -25,7 +25,7 @@ const figures = (change: Partial<ConversionFigures> = {}): ConversionFigures => 
 
 const item = (id: string, name: string, current: Partial<ConversionFigures>, previous: Partial<ConversionFigures> = {}): ConversionSummaryItem => ({
   conversion: { id, name, status: 'Active', currency: 'EUR' },
-  summary: { current: figures(current), previous: figures(previous), incompleteFrom: '2026-11-25' },
+  summary: { current: figures(current), previous: figures(previous), incomplete_from: '2026-11-25' },
 });
 
 /** Route analytics' conversion pieces: the key figure and the card. */
@@ -85,11 +85,11 @@ test('12 conversions: the total, and each conversion with its change, rate and n
       'Purchase',
       {
         conversions: 12,
-        convertingClicks: 12,
+        converting_clicks: 12,
         rate: 0.03,
         currencies: [
-          { currency: 'EUR', conversions: 10, netRevenue: '240', averageValue: '24', revenuePerClick: '0.6' },
-          { currency: 'USD', conversions: 2, netRevenue: '0', averageValue: null, revenuePerClick: null },
+          { currency: 'EUR', conversions: 10, net_revenue: '240', average_value: '24', revenue_per_click: '0.6' },
+          { currency: 'USD', conversions: 2, net_revenue: '0', average_value: null, revenue_per_click: null },
         ],
       },
       { conversions: 8 }

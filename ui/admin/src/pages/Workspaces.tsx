@@ -27,7 +27,7 @@ const Workspaces: React.FC = () => {
   useEffect(() => setDraft(q), [q]);
 
   const { items, error, loading, pager } = useUrlPages(
-    (cursor) => api.workspaces({ q, suspended, owner, cursor }),
+    (cursor) => api.workspaces({ q, suspended, owner_id: owner, cursor }),
     [q, suspended, owner]
   );
 
@@ -61,7 +61,7 @@ const Workspaces: React.FC = () => {
 
       {owner && (
         <FilterNote action="Show every owner" onRemove={() => setFilters({ owner: '' })}>
-          Owned by <Link to={`/users/${encodeURIComponent(owner)}`}>{items?.[0]?.ownerEmail ?? owner}</Link>
+          Owned by <Link to={`/users/${encodeURIComponent(owner)}`}>{items?.[0]?.owner_email ?? owner}</Link>
         </FilterNote>
       )}
 
@@ -86,8 +86,8 @@ const Workspaces: React.FC = () => {
               </Cell>
               <Cell area="members" label="Members" num>{w.members.toLocaleString()}</Cell>
               <Cell area="routes" label="Routes" num>{w.routes.toLocaleString()}</Cell>
-              <Cell area="plan" label="Plan" wide={w.planSuspended}>{w.planSuspended ? <PlanSuspended /> : <None />}</Cell>
-              <Cell area="created" label="Created" className="muted">{new Date(w.createdAt).toLocaleDateString()}</Cell>
+              <Cell area="plan" label="Plan" wide={w.plan_suspended}>{w.plan_suspended ? <PlanSuspended /> : <None />}</Cell>
+              <Cell area="created" label="Created" className="muted">{new Date(w.created_at).toLocaleDateString()}</Cell>
             </Row>
           ))}
         </LedgerTable>

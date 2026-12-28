@@ -31,9 +31,9 @@ function joined(overrides: Partial<NotificationDto> = {}): NotificationDto {
     id: 'j1',
     type: 'workspace.invite_accepted',
     payload: { workspace_id: 'ws-1', workspace_name: 'Marketing', invitee_name: 'Bob' },
-    renderedText: 'Bob joined "Marketing"',
+    rendered_text: 'Bob joined "Marketing"',
     status: 'Unread',
-    createdAt: new Date().toISOString(),
+    created_at: new Date().toISOString(),
     ...overrides,
   };
 }
@@ -44,7 +44,7 @@ function notification(overrides: Partial<NotificationDto> = {}): NotificationDto
     type: 'workspace.invite_created',
     payload: { invitation_id: 'inv-1', workspace_name: 'Acme', inviter_name: 'Jane', role: 'Admin' },
     status: 'Unread',
-    createdAt: new Date().toISOString(),
+    created_at: new Date().toISOString(),
     ...overrides,
   };
 }
@@ -154,8 +154,8 @@ describe('NotificationBell', () => {
 
   it('prefers renderedText, falling back to a generated invite description', async () => {
     mockList.mockResolvedValue([
-      notification({ id: 'n1', renderedText: 'Jane invited you to Acme' }),
-      notification({ id: 'n2', renderedText: undefined, type: 'WorkspaceInvite', payload: { workspace_name: 'Beta', inviter_name: 'Bob', role: 'Member' } }),
+      notification({ id: 'n1', rendered_text: 'Jane invited you to Acme' }),
+      notification({ id: 'n2', rendered_text: undefined, type: 'WorkspaceInvite', payload: { workspace_name: 'Beta', inviter_name: 'Bob', role: 'Member' } }),
     ]);
     render(<NotificationBell />);
     fireEvent.click(screen.getByTitle('Notifications'));
@@ -165,13 +165,13 @@ describe('NotificationBell', () => {
     expect(screen.getByText('Bob invited you to join "Beta" as User')).toBeInTheDocument();
   });
 
-  it('falls back to the camelCase payload keys and defaults when snake_case keys are absent', async () => {
+  it('words an invitation without a rendered text, as Member when it names no role', async () => {
     mockList.mockResolvedValue([
       notification({
         id: 'n1',
-        renderedText: undefined,
+        rendered_text: undefined,
         type: 'WorkspaceInvite',
-        payload: { workspaceName: 'Gamma', inviterName: 'Amy' },
+        payload: { workspace_name: 'Gamma', inviter_name: 'Amy' },
       }),
     ]);
     render(<NotificationBell />);
@@ -181,7 +181,7 @@ describe('NotificationBell', () => {
   });
 
   it('falls back to the raw notification type for unrecognized types', async () => {
-    mockList.mockResolvedValue([notification({ id: 'n1', renderedText: undefined, type: 'SomeOtherType', payload: {} })]);
+    mockList.mockResolvedValue([notification({ id: 'n1', rendered_text: undefined, type: 'SomeOtherType', payload: {} })]);
     render(<NotificationBell />);
     fireEvent.click(screen.getByTitle('Notifications'));
 

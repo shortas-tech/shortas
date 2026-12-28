@@ -8,7 +8,6 @@ use crate::domain::entities::RouteDomain;
 
 /// Domain response DTO.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct DomainDto {
     pub id: String,
     pub name: String,
@@ -56,7 +55,6 @@ impl DomainDto {
 
 /// A minimal domain reference, just enough for a dashboard link.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct DomainSummaryDto {
     pub id: String,
     pub name: String,
@@ -75,7 +73,6 @@ impl DomainSummaryDto {
 
 /// Count and short sample of a user's not-yet-verified domains.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct DomainAttentionDto {
     pub unverified_count: i64,
     pub domains: Vec<DomainSummaryDto>,
@@ -84,9 +81,10 @@ pub struct DomainAttentionDto {
 /// Domain creation request DTO.
 ///
 /// There is no `is_shared`: shared domains come only from the administrators'
-/// `shared_domains` setting. A request that still sends it is accepted and the
-/// field ignored, so the domain is created unshared.
+/// `shared_domains` setting. A request that sends it is refused, like any
+/// other unknown field.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
 pub struct CreateDomainDto {
     pub name: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -108,6 +106,7 @@ impl CreateDomainDto {
 ///
 /// Sharing cannot be changed here; see `CreateDomainDto`.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
 pub struct UpdateDomainDto {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub custom_index_url: Option<String>,
@@ -131,7 +130,6 @@ impl UpdateDomainDto {
 /// to match the dashboard's Custom Pages dialog, which only has the domain
 /// name on hand.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct CustomPagesDto {
     pub domain_name: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -155,7 +153,7 @@ impl CustomPagesDto {
 /// unlike `UpdateDomainDto` this is a full replace of both fields rather
 /// than a merge-patch — no need to distinguish "omitted" from "null".
 #[derive(Debug, Clone, Default, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
+#[serde(deny_unknown_fields)]
 pub struct UpdateCustomPagesDto {
     #[serde(default)]
     pub custom_index_url: Option<String>,
@@ -185,7 +183,6 @@ impl VerifyDomainDto {
 
 /// Pagination metadata matching C# API format.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct DomainPaginationDto {
     pub page: i32,
     pub page_size: i32,
@@ -220,20 +217,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn create_ignores_is_shared() {
-        let dto: CreateDomainDto =
-            serde_json::from_str(r#"{"name":"bank.example","is_shared":true,"isShared":true}"#).unwrap();
-        let domain = dto.to_entity("user-1");
-        assert!(!domain.is_shared);
-        assert_eq!(domain.owner_id, "user-1");
-    }
-
-    #[test]
-    fn update_ignores_is_shared() {
-        let domain = RouteDomain::new("bank.example".into(), "user-1".into());
-        let dto: UpdateDomainDto =
-            serde_json::from_str(r#"{"is_shared":true,"isShared":true}"#).unwrap();
-        assert!(!dto.apply_to(domain).is_shared);
+    fn asking_for_a_shared_domain_is_refused() {
+        let error = serde_json::from_str::<CreateDomainDto>(r#"{"name":"bank.example","is_shared":true}"#).unwrap_err();
+        assert!(error.to_string().contains("`is_shared`"), "{error}");
+        let error = serde_json::from_str::<UpdateDomainDto>(r#"{"is_shared":true}"#).unwrap_err();
+        assert!(error.to_string().contains("`is_shared`"), "{error}");
     }
 
     #[test]
@@ -241,14 +229,14 @@ mod tests {
         let mut domain = RouteDomain::new("example.com".into(), "owner-1".into());
         domain.txt_challenge_value = Some("shortas-verify=0123456789abcdef0123456789abcdef".into());
         let json = serde_json::to_value(DomainDto::from_entity(domain)).unwrap();
-        assert_eq!(json["txtChallengeValue"], "shortas-verify=0123456789abcdef0123456789abcdef");
+        assert_eq!(json["txt_challenge_value"], "shortas-verify=0123456789abcdef0123456789abcdef");
     }
 
     #[test]
     fn domain_dto_omits_missing_txt_challenge_value() {
         let domain = RouteDomain::new("example.com".into(), "owner-1".into());
         let json = serde_json::to_value(DomainDto::from_entity(domain)).unwrap();
-        assert!(json.get("txtChallengeValue").is_none());
+        assert!(json.get("txt_challenge_value").is_none());
     }
 
     #[test]
@@ -260,17 +248,13 @@ mod tests {
             serde_json::to_string(&schema).unwrap(),
             serde_json::to_string(&components).unwrap()
         );
-        assert!(text.contains("txtChallengeValue"), "schema: {text}");
+        assert!(text.contains("txt_challenge_value"), "schema: {text}");
     }
 
     #[test]
-    fn test_update_custom_pages_dto_deserializes_camel_case_body() {
-        // The dashboard sends camelCase JSON (customIndexUrl/customNotFoundUrl).
-        // Without #[serde(rename_all = "camelCase")] these silently fail to
-        // match the snake_case field names and fall back to their #[serde(default)]
-        // of None, so every save would clear both URLs instead of setting them.
+    fn update_custom_pages_reads_the_dashboards_body() {
         let dto: UpdateCustomPagesDto = serde_json::from_str(
-            r#"{"customIndexUrl":"https://example.com/welcome","customNotFoundUrl":null}"#,
+            r#"{"custom_index_url":"https://example.com/welcome","custom_not_found_url":null}"#,
         )
         .unwrap();
         assert_eq!(dto.custom_index_url, Some("https://example.com/welcome".to_string()));

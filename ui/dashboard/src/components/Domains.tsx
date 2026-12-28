@@ -55,7 +55,7 @@ const Domains: React.FC = () => {
     // an edit keep the list on screen instead of flashing the page spinner.
     try {
       setError(null);
-      const response = await apiService.domains.list({ page: 1, pageSize: 100 });
+      const response = await apiService.domains.list({ page: 1, page_size: 100 });
       setDomains(response.data);
     } catch (err) {
       console.error('Failed to fetch domains:', err);
@@ -161,7 +161,7 @@ const Domains: React.FC = () => {
 
   // Shared domains need no DNS setup.
   const isDnsOpen = (domain: DomainDto) =>
-    !domain.isShared && (dnsChoice[domain.id] ?? domain.verificationStatus !== 'Verified');
+    !domain.is_shared && (dnsChoice[domain.id] ?? domain.verification_status !== 'Verified');
   const anyDnsOpen = domains.some(isDnsOpen);
   useEffect(() => {
     if (anyDnsOpen) fetchDnsConfig();
@@ -183,8 +183,8 @@ const Domains: React.FC = () => {
     try {
       const customPages = await apiService.domains.getCustomPages(domain.name);
       setCustomPagesState({
-        indexUrl: customPages.customIndexUrl || '',
-        notFoundUrl: customPages.customNotFoundUrl || '',
+        indexUrl: customPages.custom_index_url || '',
+        notFoundUrl: customPages.custom_not_found_url || '',
       });
     } catch (err) {
       console.error('Failed to load custom pages:', err);
@@ -201,8 +201,8 @@ const Domains: React.FC = () => {
 
     try {
       await apiService.domains.updateCustomPages(selectedDomainForCustomPages.name, {
-        customIndexUrl: customPagesState.indexUrl.trim() || null,
-        customNotFoundUrl: customPagesState.notFoundUrl.trim() || null,
+        custom_index_url: customPagesState.indexUrl.trim() || null,
+        custom_not_found_url: customPagesState.notFoundUrl.trim() || null,
       });
 
       closeCustomPages();
@@ -226,7 +226,7 @@ const Domains: React.FC = () => {
   };
 
   // Own domains the plan keeps active: what a suspended one can swap with.
-  const activeOwn = domains.filter((d) => !d.isShared && !d.suspendedByPlan);
+  const activeOwn = domains.filter((d) => !d.is_shared && !d.suspended_by_plan);
 
   const handleSwap = async (domain: DomainDto, withId: string) => {
     try {
@@ -340,15 +340,15 @@ const Domains: React.FC = () => {
             {dnsRecord(
               'TXT',
               'Ownership verification',
-              copyable(`${config.txtRecordName}.${domain.name}`, `txt-name-${domain.id}`, 'TXT record name'),
-              domain.txtChallengeValue
-                ? copyable(domain.txtChallengeValue, `txt-value-${domain.id}`, 'TXT record value')
+              copyable(`${config.txt_record_name}.${domain.name}`, `txt-name-${domain.id}`, 'TXT record name'),
+              domain.txt_challenge_value
+                ? copyable(domain.txt_challenge_value, `txt-value-${domain.id}`, 'TXT record value')
                 : 'Remove and re-add this domain to get its verification record',
               'dns-txt'
             )}
-            {dnsRecord('A', 'Points the domain to our servers', name, config.allowedIpv4.map((ip, i) => address(ip, 'A', i)), 'dns-a')}
-            {config.allowedIpv6.length > 0 &&
-              dnsRecord('AAAA', 'IPv6 support, optional', name, config.allowedIpv6.map((ip, i) => address(ip, 'AAAA', i)), 'dns-aaaa')}
+            {dnsRecord('A', 'Points the domain to our servers', name, config.allowed_ipv4.map((ip, i) => address(ip, 'A', i)), 'dns-a')}
+            {config.allowed_ipv6.length > 0 &&
+              dnsRecord('AAAA', 'IPv6 support, optional', name, config.allowed_ipv6.map((ip, i) => address(ip, 'AAAA', i)), 'dns-aaaa')}
           </tbody>
         </table>
         <p className="field-hint">
@@ -356,7 +356,7 @@ const Domains: React.FC = () => {
           account email.
         </p>
         <p className="field-hint">
-          {config.allowedIpv4.length > 1
+          {config.allowed_ipv4.length > 1
             ? 'Add an A record for each IP above (recommended, for redundancy), or at least one of them. Verification passes when at least one A record points to one of these IPs.'
             : 'This A record routes traffic to our servers.'}
         </p>
@@ -394,8 +394,8 @@ const Domains: React.FC = () => {
 
   const domainRow = (domain: DomainDto) => {
     const verifying = verifyingDomains.has(domain.id);
-    const reason = domain.verificationStatus !== 'Verified' && domain.verificationReason
-      ? formatVerificationReason(domain.verificationReason)
+    const reason = domain.verification_status !== 'Verified' && domain.verification_reason
+      ? formatVerificationReason(domain.verification_reason)
       : null;
     return (
       <li key={domain.id} className="dom-item">
@@ -403,8 +403,8 @@ const Domains: React.FC = () => {
           <div className="ledger-row-main">
             <div className="ledger-row-head">
               <h4 className="ledger-name address" title={domain.name}>{domain.name}</h4>
-              {statusLabel(domain.verificationStatus)}
-              {domain.suspendedByPlan && (
+              {statusLabel(domain.verification_status)}
+              {domain.suspended_by_plan && (
                 <SuspendedBadge title="Its links are served as blocked: your plan allows fewer custom domains." />
               )}
             </div>
@@ -414,7 +414,7 @@ const Domains: React.FC = () => {
             </div>
           </div>
           <div className="ledger-row-actions">
-            {domain.suspendedByPlan && activeOwn.length > 0 && (
+            {domain.suspended_by_plan && activeOwn.length > 0 && (
               <select
                 className="form-control form-control-sm"
                 aria-label={`Make ${domain.name} active in place of`}
@@ -467,7 +467,7 @@ const Domains: React.FC = () => {
             />
           </div>
         </div>
-        {!domain.isShared && dnsPanel(domain)}
+        {!domain.is_shared && dnsPanel(domain)}
       </li>
     );
   };

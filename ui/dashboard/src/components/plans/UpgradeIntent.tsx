@@ -23,7 +23,7 @@ const UpgradeIntent: React.FC = () => {
     const billing = plan.billing;
     if (!wanted || !billing?.enabled || !billing.purchasable.includes(wanted)) return;
 
-    if (billing.subscription?.givesAccess) {
+    if (billing.subscription?.gives_access) {
       navigate('/settings#plan');
       return;
     }

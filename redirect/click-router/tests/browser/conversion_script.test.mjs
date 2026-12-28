@@ -77,15 +77,15 @@ test("sends an event without preflight or credentials", async () => {
   await context.addCookies([{ name: "session", value: "1", domain: "go.short.test", path: "/" }]);
   await page.goto(shop(`/?shortas_cid=${CID}`));
   await ready();
-  await track("pk_a", "purchase", { value: 49.5, currency: "EUR", externalId: "o1" });
+  await track("pk_a", "purchase", { value: 49.5, currency: "EUR", external_id: "o1" });
   const [event] = await received(1);
   assert.equal(event.key, "pk_a");
   assert.equal(event.step, "purchase");
-  assert.equal(event.clickId, CID);
+  assert.equal(event.click_id, CID);
   assert.equal(event.value, 49.5);
   assert.equal(event.currency, "EUR");
-  assert.equal(event.externalId, "o1");
-  assert.match(event.eventId, /^[0-9a-f]{32}$/);
+  assert.equal(event.external_id, "o1");
+  assert.match(event.event_id, /^[0-9a-f]{32}$/);
   assert.equal(event.headers.origin, shop("").replace(/\/$/, ""));
   assert.equal(event.headers.cookie, undefined);
   assert.equal(preflights, 0);
@@ -103,7 +103,7 @@ test("later pages and subdomains use the stored click ID", async () => {
   await page.goto(shop("/thanks", "checkout.shop.test"));
   await ready();
   await track("pk_a", "purchase");
-  assert.equal((await received(1))[0].clickId, CID);
+  assert.equal((await received(1))[0].click_id, CID);
 });
 
 test("the last click wins and reloading does not extend it", async () => {
@@ -125,7 +125,7 @@ test("ignores malformed click IDs and works without one", async () => {
   await page.goto(shop("/?shortas_cid=x;%20domain=evil"));
   await ready();
   await track("pk_a", "cart");
-  assert.equal((await received(1))[0].clickId, undefined);
+  assert.equal((await received(1))[0].click_id, undefined);
   assert.deepEqual(await cookies(), []);
 });
 
@@ -139,7 +139,7 @@ test("required consent: nothing until given, then held events are sent", async (
   assert.equal(await page.evaluate(() => window.shortas.clickId("pk_a")), null);
 
   await page.evaluate(() => window.shortas.consent(true));
-  assert.equal((await received(1))[0].clickId, CID);
+  assert.equal((await received(1))[0].click_id, CID);
   assert.equal((await cookies()).length, 1);
 
   await page.evaluate(() => window.shortas.consent(false));
@@ -177,7 +177,7 @@ test("several conversions on one page, called before they load", async () => {
   await track("pk_b", "b2");
   const all = (await received(3)).map((e) => `${e.key}:${e.step}`).sort();
   assert.deepEqual(all, ["pk_a:a1", "pk_b:b1", "pk_b:b2"]);
-  assert.ok(events.every((e) => e.clickId === CID));
+  assert.ok(events.every((e) => e.click_id === CID));
   assert.equal((await cookies()).length, 2);
 });
 
@@ -188,7 +188,7 @@ test("temporary failures are retried with the same event ID", async () => {
   await track("pk_a", "cart");
   await page.waitForTimeout(6500);
   const all = await received(3);
-  assert.equal(new Set(all.map((e) => e.eventId)).size, 1);
+  assert.equal(new Set(all.map((e) => e.event_id)).size, 1);
 });
 
 test("refused events are not retried", async () => {

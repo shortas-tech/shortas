@@ -21,7 +21,6 @@ const MAX_BODY: usize = 1024 * 1024;
 
 /// A route in answers.
 #[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
 struct RouteView {
     id: Uuid,
     short_url: Option<String>,
@@ -59,10 +58,9 @@ impl RouteView {
     }
 }
 
-/// A [`LinkRule`] as this API writes it: camel case, and unknown fields are
-/// refused.
+/// A [`LinkRule`] as this API writes it. Unknown fields are refused.
 #[derive(Debug, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[serde(deny_unknown_fields)]
 struct Rule {
     destination: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -108,18 +106,9 @@ macro_rules! same_fields {
 same_fields!(Rule => LinkRule);
 same_fields!(LinkRule => Rule);
 
-/// Errors about rules name the fields as the MCP tools do.
-const RULE_FIELDS: [(&str, &str); 3] =
-    [("operating_systems", "operatingSystems"), ("days_of_week", "daysOfWeek"), ("days_of_month", "daysOfMonth")];
-
 fn policy(rules: Vec<Rule>) -> Result<RoutingPolicy> {
     let rules: Vec<LinkRule> = rules.into_iter().map(Into::into).collect();
-    policy_for(&rules, check_destination).map_err(|mut e| {
-        for (theirs, ours) in RULE_FIELDS {
-            e.message = e.message.replace(theirs, ours);
-        }
-        e
-    })
+    policy_for(&rules, check_destination)
 }
 
 #[derive(Debug, Deserialize)]

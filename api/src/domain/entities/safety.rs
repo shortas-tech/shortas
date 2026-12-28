@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 
 /// A threat found at one of a route's destinations.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
 pub struct Finding {
     pub url: String,
     /// The threat type, such as `MALWARE`.
@@ -70,9 +71,8 @@ pub struct SafetyCheck {
 
 /// The evidence for a safety block or an approval, and the decision on it.
 #[derive(Debug, Clone, PartialEq, Serialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct RouteSafety {
-    /// Every flagged address with its threat types. When `clearedAt` is set,
+    /// Every flagged address with its threat types. When `cleared_at` is set,
     /// what was flagged before. Empty when it isn't known.
     #[salvo(schema(value_type = Vec<Finding>))]
     pub findings: Findings,

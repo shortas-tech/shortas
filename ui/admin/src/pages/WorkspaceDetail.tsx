@@ -24,19 +24,19 @@ const Members: React.FC<{ workspaceId: string }> = ({ workspaceId }) => {
       {items && items.length > 0 && (
         <LedgerTable columns={[{ name: 'Member' }, { name: 'Role' }, { name: 'Joined' }, { name: 'Plan' }]}>
           {items.map((m) => (
-            <Row key={m.userId}>
+            <Row key={m.user_id}>
               <Cell>
                 {m.email ? (
-                  <Link className="ledger-name" to={`/users/${encodeURIComponent(m.userId)}`}>
+                  <Link className="ledger-name" to={`/users/${encodeURIComponent(m.user_id)}`}>
                     {m.email}
                   </Link>
                 ) : (
-                  <span className="muted">{m.userId} (no longer a user)</span>
+                  <span className="muted">{m.user_id} (no longer a user)</span>
                 )}
               </Cell>
               <Cell label="Role">{m.role}</Cell>
-              <Cell label="Joined" className="nowrap muted">{new Date(m.joinedAt).toLocaleDateString()}</Cell>
-              <Cell label="Plan" wide={m.planSuspended}>{m.planSuspended ? <PlanSuspended /> : <None />}</Cell>
+              <Cell label="Joined" className="nowrap muted">{new Date(m.joined_at).toLocaleDateString()}</Cell>
+              <Cell label="Plan" wide={m.plan_suspended}>{m.plan_suspended ? <PlanSuspended /> : <None />}</Cell>
             </Row>
           ))}
         </LedgerTable>
@@ -61,8 +61,8 @@ const Invitations: React.FC<{ workspaceId: string }> = ({ workspaceId }) => {
             <Row key={i.id}>
               <Cell className="strong">{i.email}</Cell>
               <Cell label="Role">{i.role}</Cell>
-              <Cell label="Sent by" wide>{i.invitedByEmail ?? i.invitedBy}</Cell>
-              <Cell label="Expires" wide className="muted">{new Date(i.expiresAt).toLocaleString()}</Cell>
+              <Cell label="Sent by" wide>{i.invited_by_email ?? i.invited_by}</Cell>
+              <Cell label="Expires" wide className="muted">{new Date(i.expires_at).toLocaleString()}</Cell>
             </Row>
           ))}
         </LedgerTable>
@@ -86,11 +86,11 @@ const WorkspaceDetail: React.FC = () => {
         labels={
           <>
             <span className="tag">{w.type}</span>
-            {w.planSuspended && <PlanSuspended />}
+            {w.plan_suspended && <PlanSuspended />}
           </>
         }
         facts={[
-          `Created ${new Date(w.createdAt).toLocaleDateString()}`,
+          `Created ${new Date(w.created_at).toLocaleDateString()}`,
           count(w.members, 'member'),
           <Link to={`/routes?workspace=${w.id}`}>{count(w.routes, 'route')}</Link>,
           <OwnerLink of={w} none="No owner" />,

@@ -10,17 +10,17 @@ const POLL_INTERVAL_MS = 30000;
 // An invitation is any notification that carries the invitation to answer;
 // accept/decline need that id. Others (e.g. "Bob joined") carry none.
 const invitationIdOf = (n: NotificationDto): string | undefined =>
-  n.payload?.invitation_id || n.payload?.invitationId;
+  n.payload?.invitation_id;
 
 const describeNotification = (n: NotificationDto): string => {
-  if (n.renderedText) {
-    return n.renderedText;
+  if (n.rendered_text) {
+    return n.rendered_text;
   }
   // Fallback for notifications created before backend template rendering
   // existed (or any sent outside the templating pipeline).
   if (n.type === 'WorkspaceInvite') {
-    const workspaceName = n.payload?.workspace_name || n.payload?.workspaceName || 'a workspace';
-    const inviterName = n.payload?.inviter_name || n.payload?.inviterName || 'Someone';
+    const workspaceName = n.payload?.workspace_name || 'a workspace';
+    const inviterName = n.payload?.inviter_name || 'Someone';
     const role = n.payload?.role === 'Member' ? 'User' : n.payload?.role || 'Member';
     return `${inviterName} invited you to join "${workspaceName}" as ${role}`;
   }

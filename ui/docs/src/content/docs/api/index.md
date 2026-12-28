@@ -28,10 +28,10 @@ The answer describes the workspace of your key:
 {
   "id": "0b7f0f4e-6a0e-4c55-9d5c-6f1f2f6f7a10",
   "name": "Personal",
-  "suspendedByPlan": false,
+  "suspended_by_plan": false,
   "limits": {
     "routes": { "limit": 1000, "used": 42 },
-    "monthly_clicks": { "limit": 100000, "used": 1830, "resetsAt": "2027-01-01T00:00:00Z" },
+    "monthly_clicks": { "limit": 100000, "used": 1830, "resets_at": "2027-01-01T00:00:00Z" },
     "workspace_members": { "limit": 10, "used": 2 }
   },
   "features": { "conversions": true }

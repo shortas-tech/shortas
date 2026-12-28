@@ -34,7 +34,7 @@ export type StatsRange = '24h' | '7d' | '30d' | '90d' | string;
  * The UTC days of a range, counted like the pages' other click figures: from
  * the same time `range` ago until now.
  */
-export function statsPeriod(range: StatsRange, now = new Date()): { fromDate: string; toDate: string } {
+export function statsPeriod(range: StatsRange, now = new Date()): { from: string; to: string } {
   const start = new Date(now.getTime());
   switch (range) {
     case '24h': start.setHours(start.getHours() - 24); break;
@@ -42,7 +42,7 @@ export function statsPeriod(range: StatsRange, now = new Date()): { fromDate: st
     case '90d': start.setDate(start.getDate() - 90); break;
     default: start.setDate(start.getDate() - 7);
   }
-  return { fromDate: start.toISOString().slice(0, 10), toDate: now.toISOString().slice(0, 10) };
+  return { from: start.toISOString().slice(0, 10), to: now.toISOString().slice(0, 10) };
 }
 
 /** Which clicks: a workspace's, or one route's. */
@@ -53,8 +53,8 @@ export interface StatsScope {
 
 const scopeParams = (scope: StatsScope, range: StatsRange) => ({
   ...statsPeriod(range),
-  workspaceId: scope.workspaceId ?? undefined,
-  routeId: scope.routeId ?? undefined,
+  workspace_id: scope.workspaceId ?? undefined,
+  route_id: scope.routeId ?? undefined,
 });
 
 /** Loads `load` whenever `deps` change; the previous value stays while the next loads. */
@@ -545,7 +545,7 @@ export const RouteVariants: React.FC<{
     return Promise.all(
       items.map(async (item) => ({
         item,
-        rows: await apiService.conversions.stats(workspaceId, item.conversion.id, 'variants', { ...period, routeId }),
+        rows: await apiService.conversions.stats(workspaceId, item.conversion.id, 'variants', { ...period, route_id: routeId }),
       }))
     );
   }, [conditional, routeId, workspaceId, range, refreshKey]);

@@ -19,7 +19,7 @@ vi.mock('../api', async () => {
 });
 
 const mocked = api as Mocked<typeof api>;
-const member = { userId: 'u1', email: 'owner@acme.com', role: 'Owner', joinedAt: '2026-12-01T00:00:00Z', planSuspended: false };
+const member = { user_id: 'u1', email: 'owner@acme.com', role: 'Owner', joined_at: '2026-12-01T00:00:00Z', plan_suspended: false };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -53,7 +53,7 @@ describe('Domains', () => {
   it('lists domains with their DNS status, suspension and owner', async () => {
     mocked.domains.mockResolvedValue(
       page([
-        domain({ dnsStatus: 'failed', dnsReason: 'txt_record_missing', planSuspended: true, ownerBlocked: true }),
+        domain({ dns_status: 'failed', dns_reason: 'txt_record_missing', plan_suspended: true, owner_blocked: true }),
         SHARED,
       ])
     );
@@ -77,19 +77,19 @@ describe('Domains', () => {
     await screen.findByText('go.acme.com');
     expect(screen.getByText('Owned by', { exact: false })).toBeInTheDocument();
     click('Next');
-    await waitFor(() => expect(mocked.domains).toHaveBeenLastCalledWith(expect.objectContaining({ cursor: 'next', owner: 'u1' })));
+    await waitFor(() => expect(mocked.domains).toHaveBeenLastCalledWith(expect.objectContaining({ cursor: 'next', owner_id: 'u1' })));
     pick('DNS status', 'failed');
     await waitFor(() => expect(mocked.domains).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'failed', cursor: '' })));
     pick('Plan suspension', 'true');
     pick('Search by domain or owner email', ' acme ');
     click('Search');
     await waitFor(() =>
-      expect(mocked.domains).toHaveBeenLastCalledWith({ q: 'acme', status: 'failed', suspended: 'true', owner: 'u1', cursor: '' })
+      expect(mocked.domains).toHaveBeenLastCalledWith({ q: 'acme', status: 'failed', suspended: 'true', owner_id: 'u1', cursor: '' })
     );
     click('Clear');
     click('Show every owner');
     await waitFor(() =>
-      expect(mocked.domains).toHaveBeenLastCalledWith({ q: '', status: '', suspended: '', owner: '', cursor: '' })
+      expect(mocked.domains).toHaveBeenLastCalledWith({ q: '', status: '', suspended: '', owner_id: '', cursor: '' })
     );
   });
 
@@ -133,7 +133,7 @@ describe('Domain', () => {
     ['dns_error', 'DNS error'],
     ['something_new', 'something_new'],
   ])('words the reason %s', async (reason, words) => {
-    await openDomain({ dnsStatus: 'failed', dnsReason: reason });
+    await openDomain({ dns_status: 'failed', dns_reason: reason });
     expect(within(fact('DNS')).getByText(words)).toBeInTheDocument();
     expect(fact('DNS')).toHaveTextContent('Links may still redirect');
   });
@@ -143,7 +143,7 @@ describe('Domain', () => {
     ['txt_record_valid', 'verified' as const, 'TXT record verified'],
     ['a_record_valid', 'verified' as const, 'A record verified'],
   ])('words %s, which is no failure', async (reason, status, words) => {
-    await openDomain({ dnsStatus: status, dnsReason: reason });
+    await openDomain({ dns_status: status, dns_reason: reason });
     expect(within(fact('DNS')).getByText(words)).toBeInTheDocument();
   });
 
@@ -153,7 +153,7 @@ describe('Domain', () => {
     [30_000, 'Next check: In 1 minute'],
     [null, 'Next check: Unknown'],
   ])('shows a next check %s ms away', async (ms, words) => {
-    await openDomain({ nextCheckAt: ms === null ? null : new Date(Date.now() + ms).toISOString() });
+    await openDomain({ next_check_at: ms === null ? null : new Date(Date.now() + ms).toISOString() });
     expect(fact('DNS')).toHaveTextContent(words);
   });
 
@@ -162,14 +162,14 @@ describe('Domain', () => {
     ['none' as const, null, 'No certificate in the router', true],
     ['unknown' as const, null, "The router's API did not answer", false],
   ])('shows a certificate that is %s', async (state, expiresAt, words, warns) => {
-    await openDomain({ certificate: { state, expiresAt } });
+    await openDomain({ certificate: { state, expires_at: expiresAt } });
     expect(fact('Certificate')).toHaveTextContent(words);
     expect(/browser warning/.test(fact('Certificate').textContent ?? '')).toBe(warns);
     expect(fact('DNS')).toHaveTextContent('DNS verified');
   });
 
   it('shows a suspension and a blocked owner beside correct DNS', async () => {
-    await openDomain({ planSuspended: true, ownerBlocked: true });
+    await openDomain({ plan_suspended: true, owner_blocked: true });
     expect(fact('DNS')).toHaveTextContent('DNS verified');
     expect(fact('Plan')).toHaveTextContent('Suspended by plan');
     expect(fact('Owner')).toHaveTextContent('blocked');
@@ -202,7 +202,7 @@ describe('Domain', () => {
 describe('Workspaces', () => {
   it('lists workspaces, also without an owner', async () => {
     mocked.workspaces.mockResolvedValue(
-      page([workspace({ planSuspended: true }), workspace({ id: 'w2', name: 'Orphan', ownerId: null, ownerEmail: null })])
+      page([workspace({ plan_suspended: true }), workspace({ id: 'w2', name: 'Orphan', owner_id: null, owner_email: null })])
     );
     renderAt('/workspaces');
     expect(await screen.findByText('Marketing')).toHaveAttribute('href', '/workspaces/w1');
@@ -222,7 +222,7 @@ describe('Workspaces', () => {
     pick('Search by workspace or owner email', 'mark');
     click('Search');
     await waitFor(() =>
-      expect(mocked.workspaces).toHaveBeenLastCalledWith({ q: 'mark', suspended: 'false', owner: '', cursor: '' })
+      expect(mocked.workspaces).toHaveBeenLastCalledWith({ q: 'mark', suspended: 'false', owner_id: '', cursor: '' })
     );
   });
 });
@@ -230,10 +230,10 @@ describe('Workspaces', () => {
 describe('Workspace', () => {
   it('shows members, one suspended, and pages them apart from the invitations', async () => {
     mocked.members.mockResolvedValue(
-      page([member, { ...member, userId: 'u2', email: 'bo@acme.com', role: 'Member', planSuspended: true }, { ...member, userId: 'gone', email: null }], 'more')
+      page([member, { ...member, user_id: 'u2', email: 'bo@acme.com', role: 'Member', plan_suspended: true }, { ...member, user_id: 'gone', email: null }], 'more')
     );
     mocked.invitations.mockResolvedValue(
-      page([{ id: 'i1', email: 'ana@example.com', role: 'Member', invitedBy: 'u1', invitedByEmail: 'owner@acme.com', createdAt: '2026-12-20T00:00:00Z', expiresAt: '2026-12-27T00:00:00Z' }])
+      page([{ id: 'i1', email: 'ana@example.com', role: 'Member', invited_by: 'u1', invited_by_email: 'owner@acme.com', created_at: '2026-12-20T00:00:00Z', expires_at: '2026-12-27T00:00:00Z' }])
     );
     renderAt('/workspaces/w1');
     expect(await screen.findByText('bo@acme.com')).toHaveAttribute('href', '/users/u2');
@@ -259,9 +259,9 @@ describe('Links to domains and workspaces', () => {
     renderAt('/routes?workspace=w1');
     const banner = (await screen.findByText('In workspace', { exact: false })) as HTMLElement;
     expect(await within(banner).findByText('Marketing')).toHaveAttribute('href', '/workspaces/w1');
-    expect(mocked.routes).toHaveBeenLastCalledWith(expect.objectContaining({ workspace: 'w1' }));
+    expect(mocked.routes).toHaveBeenLastCalledWith(expect.objectContaining({ workspace_id: 'w1' }));
     click('Show every workspace');
-    await waitFor(() => expect(mocked.routes).toHaveBeenLastCalledWith(expect.objectContaining({ workspace: '' })));
+    await waitFor(() => expect(mocked.routes).toHaveBeenLastCalledWith(expect.objectContaining({ workspace_id: '' })));
     expect(screen.queryByText('In workspace', { exact: false })).not.toBeInTheDocument();
   });
 
@@ -280,7 +280,7 @@ describe('Links to domains and workspaces', () => {
     expect(await screen.findByText('Personal')).toHaveAttribute('href', '/workspaces/w1');
     expect(screen.getByText('go.acme.com')).toHaveAttribute('href', '/domains/d1');
     unmount();
-    mocked.route.mockResolvedValue(route({ workspaceId: null, workspace: null }));
+    mocked.route.mockResolvedValue(route({ workspace_id: null, workspace: null }));
     renderAt('/routes/r1');
     await screen.findByText('go.acme.com');
     expect(fact('Workspace')).toHaveTextContent('—');

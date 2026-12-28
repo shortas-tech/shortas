@@ -68,12 +68,12 @@ def list_all_routes(args, token, workspace_id):
     while True:
         resp = seed.http_json(
             "GET",
-            f"{args.api_url}/api/v1/routes?workspaceId={workspace_id}&pageSize=100&page={page}",
+            f"{args.api_url}/api/v1/routes?workspace_id={workspace_id}&page_size=100&page={page}",
             token,
         ) or {}
         data = resp.get("data", [])
         routes.extend(data)
-        total = (resp.get("pagination") or {}).get("totalCount", len(routes))
+        total = (resp.get("pagination") or {}).get("total_count", len(routes))
         if not data or len(routes) >= total:
             return routes
         page += 1
@@ -90,8 +90,8 @@ def create(args, token, workspace_id, domain_id):
         {
             "link": f"{args.prefix}-{i:03d}",
             "dest": destination(i),
-            "domainId": domain_id,
-            "properties": {"workspaceId": workspace_id},
+            "domain_id": domain_id,
+            "properties": {"workspace_id": workspace_id},
         }
         for i in range(1, args.count + 1)
         if f"{args.prefix}-{i:03d}" not in existing

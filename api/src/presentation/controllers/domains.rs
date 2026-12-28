@@ -57,7 +57,7 @@ pub fn domains_controller() -> Router {
     tags("Domains"),
     parameters(
         ("page" = Option<i32>, Query, description = "Page number (default: 1)"),
-        ("pageSize" = Option<i32>, Query, description = "Page size (default: 20)"),
+        ("page_size" = Option<i32>, Query, description = "Page size (default: 20)"),
         ("search" = Option<String>, Query, description = "Search term for domain name")
     ),
     responses(
@@ -82,7 +82,7 @@ pub async fn list_domains(req: &mut Request, depot: &mut Depot, res: &mut Respon
     };
 
     let page: i32 = req.query("page").unwrap_or(1);
-    let page_size: i32 = req.query("pageSize").unwrap_or(20).min(100);
+    let page_size: i32 = req.query("page_size").unwrap_or(20).min(100);
     let search: Option<String> = req.query("search");
 
     match app_state.domain_repo.list_accessible(&user_id, page, page_size, search.as_deref()).await {

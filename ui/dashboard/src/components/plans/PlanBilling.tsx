@@ -60,9 +60,9 @@ const PlanBilling: React.FC<Props> = ({ billing, planKey, onStale }) => {
   const portal = () => go(() => apiService.billing.portal(), 'The billing portal could not be opened. Please try again.');
 
   const sub = billing.subscription;
-  const active = sub?.givesAccess ? sub : null;
-  const upgrades = active?.status === 'past_due' ? [] : upgradesFrom(billing.purchasable, active?.planKey ?? planKey);
-  const planName = active?.planKey ? planLabel(active.planKey) : null;
+  const active = sub?.gives_access ? sub : null;
+  const upgrades = active?.status === 'past_due' ? [] : upgradesFrom(billing.purchasable, active?.plan_key ?? planKey);
+  const planName = active?.plan_key ? planLabel(active.plan_key) : null;
   const subscribedTo = planName ?? 'Your subscription';
 
   return (
@@ -74,9 +74,9 @@ const PlanBilling: React.FC<Props> = ({ billing, planKey, onStale }) => {
       )}
       {active && active.status !== 'past_due' && (
         <p data-testid="plan-renewal">
-          {active.cancelAtPeriodEnd
-            ? <>{subscribedTo} ends on <strong>{formatBillingDate(active.currentPeriodEnd)}</strong>. You keep it until then.</>
-            : <>{subscribedTo} renews on <strong>{formatBillingDate(active.currentPeriodEnd)}</strong>.</>}
+          {active.cancel_at_period_end
+            ? <>{subscribedTo} ends on <strong>{formatBillingDate(active.current_period_end)}</strong>. You keep it until then.</>
+            : <>{subscribedTo} renews on <strong>{formatBillingDate(active.current_period_end)}</strong>.</>}
         </p>
       )}
       {error && <div className="alert alert-error" role="alert">{error}</div>}

@@ -30,20 +30,20 @@ export function useEntitlement(key: EntitlementKey): EntitlementState {
   if (!values) {
     return { loaded: false, value: undefined, locked: false, hasRoom: true };
   }
-  if (key === 'routes' && !entitlements?.routeUsage) {
+  if (key === 'routes' && !entitlements?.route_usage) {
     // Usage not reported: leave it to the API to refuse.
     return { loaded: true, value: values[key], locked: false, hasRoom: true };
   }
   if (key === 'monthly_clicks') {
-    const usage = entitlements?.clickUsage;
+    const usage = entitlements?.click_usage;
     const over = isOverClickLimit(values, usage);
     return { loaded: true, value: values[key], locked: over, hasRoom: !over, used: usage?.used ?? undefined };
   }
   const used =
     key === 'workspace_members'
-      ? entitlements?.memberUsage.used
+      ? entitlements?.member_usage.used
       : key === 'routes'
-        ? entitlements?.routeUsage?.used
+        ? entitlements?.route_usage?.used
         : plan?.usage[key]?.used;
   const room = used === undefined ? isEnabled(values, key) : hasRoom(values, key, used);
   return {
@@ -70,5 +70,5 @@ export function useWorkspaceSuspended(): boolean {
 export function useOwnsCurrentWorkspace(): boolean {
   const { workspaces, currentWorkspaceId } = useWorkspace();
   const current = workspaces?.find((ws) => ws.id === currentWorkspaceId);
-  return !current || (current.userRole !== 'Admin' && current.userRole !== 'Member');
+  return !current || (current.user_role !== 'Admin' && current.user_role !== 'Member');
 }

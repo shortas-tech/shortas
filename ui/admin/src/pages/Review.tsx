@@ -22,7 +22,7 @@ export function elapsed(since: string, now = Date.now()): string {
 /** One route: its short link and waiting time, the evidence, then the quiet details. */
 const Entry: React.FC<{ route: AdminRoute; onDecide: (decision: Decision) => void }> = ({ route: r, onDecide }) => {
   const url = shortUrl(r);
-  const since = r.safety?.waitingSince;
+  const since = r.safety?.waiting_since;
   const times = checkTimes(r.safety);
   return (
     <li className="docket-entry">
@@ -34,13 +34,13 @@ const Entry: React.FC<{ route: AdminRoute; onDecide: (decision: Decision) => voi
               Waiting <strong>{elapsed(since)}</strong>
             </span>
           )}
-          {r.planSuspended && <StatusLabel tone="wait">Also suspended by plan</StatusLabel>}
+          {r.plan_suspended && <StatusLabel tone="wait">Also suspended by plan</StatusLabel>}
         </div>
         <Evidence safety={r.safety} />
         <div className="row ledger-detail">
           <span>
             Owner{' '}
-            {r.ownerId ? <Link to={`/users/${encodeURIComponent(r.ownerId)}`}>{r.ownerEmail ?? r.ownerId}</Link> : '—'}
+            {r.owner_id ? <Link to={`/users/${encodeURIComponent(r.owner_id)}`}>{r.owner_email ?? r.owner_id}</Link> : '—'}
           </span>
           {times && <span>{times}</span>}
         </div>

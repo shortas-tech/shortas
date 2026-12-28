@@ -69,7 +69,6 @@ impl StatsParams {
 /// Totals of one period across conversions. Revenue is never added across
 /// currencies.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct WorkspaceTotals {
     pub conversions: u64,
     /// Net revenue by currency. Decimal strings.
@@ -77,7 +76,6 @@ pub struct WorkspaceTotals {
 }
 
 #[derive(Debug, Clone, Serialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct ConversionRef {
     pub id: Uuid,
     pub name: String,
@@ -87,7 +85,6 @@ pub struct ConversionRef {
 
 /// One conversion's key figures.
 #[derive(Debug, Clone, Serialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct ConversionSummaryItem {
     pub conversion: ConversionRef,
     /// As `GET .../stats/summary` returns it.
@@ -96,7 +93,6 @@ pub struct ConversionSummaryItem {
 }
 
 #[derive(Debug, Clone, Serialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct WorkspaceConversionSummary {
     pub current: WorkspaceTotals,
     pub previous: WorkspaceTotals,
@@ -230,7 +226,7 @@ impl ConversionStatsService {
                 tracing::error!("Reading conversion statistics failed: {e:#}");
                 ApiError::external_service("Conversion statistics are unavailable")
             })?;
-        Ok(camel_case(value))
+        Ok(value)
     }
 }
 
@@ -268,7 +264,7 @@ fn aggregator_request(conversion: &Conversion, (from, to): (NaiveDate, NaiveDate
     })
 }
 
-/// Adds up conversions and per-currency revenue of camel-cased summaries.
+/// Adds up conversions and per-currency revenue of summaries.
 fn add_up(items: &[ConversionSummaryItem], period: &str) -> Result<WorkspaceTotals> {
     let bad = || ApiError::internal("Unexpected conversion summary");
     let mut conversions = 0;
@@ -278,7 +274,7 @@ fn add_up(items: &[ConversionSummaryItem], period: &str) -> Result<WorkspaceTota
         conversions += figures["conversions"].as_u64().ok_or_else(bad)?;
         for c in figures["currencies"].as_array().ok_or_else(bad)? {
             let currency = c["currency"].as_str().ok_or_else(bad)?;
-            let net: Decimal = c["netRevenue"]
+            let net: Decimal = c["net_revenue"]
                 .as_str()
                 .and_then(|v| v.parse().ok())
                 .ok_or_else(bad)?;
@@ -292,36 +288,6 @@ fn add_up(items: &[ConversionSummaryItem], period: &str) -> Result<WorkspaceTota
             .map(|(c, v)| (c, v.normalize().to_string()))
             .collect(),
     })
-}
-
-/// Renames snake_case object keys to camelCase, as the rest of this API
-/// writes them. Other keys, such as currency codes and dates, are unchanged.
-fn camel_case(value: Value) -> Value {
-    match value {
-        Value::Object(map) => Value::Object(
-            map.into_iter()
-                .map(|(k, v)| (camel_key(&k), camel_case(v)))
-                .collect(),
-        ),
-        Value::Array(items) => Value::Array(items.into_iter().map(camel_case).collect()),
-        other => other,
-    }
-}
-
-fn camel_key(key: &str) -> String {
-    let mut out = String::with_capacity(key.len());
-    let mut upper = false;
-    for ch in key.chars() {
-        if ch == '_' && !out.is_empty() {
-            upper = true;
-        } else if upper {
-            out.extend(ch.to_uppercase());
-            upper = false;
-        } else {
-            out.push(ch);
-        }
-    }
-    out
 }
 
 #[cfg(test)]
@@ -445,7 +411,7 @@ mod tests {
         for user in ["Owner", "Admin", "Member"] {
             let (s, calls) = one(&c).build();
             let v = s.stats(w, c.id, "funnel", &StatsParams::default(), user).await.unwrap();
-            assert_eq!(v, json!({"snakeCase": {"EUR": "1"}}), "keys camel-cased, currencies kept");
+            assert_eq!(v, json!({"snake_case": {"EUR": "1"}}), "passed on unchanged");
             assert_eq!(calls.lock().unwrap().len(), 1);
         }
         let (s, calls) = one(&c).build();
@@ -590,14 +556,5 @@ mod tests {
             assert_eq!(request["segment"]["route_id"], json!(route.to_string()));
             assert_eq!(request["segment"]["country"], Value::Null, "only the route filter applies");
         }
-    }
-
-    #[test]
-    fn keys_become_camel_case() {
-        assert_eq!(camel_key("incomplete_from"), "incompleteFrom");
-        assert_eq!(camel_key("median_ms"), "medianMs");
-        assert_eq!(camel_key("EUR"), "EUR");
-        assert_eq!(camel_key("2026-03-01"), "2026-03-01");
-        assert_eq!(camel_key("<1h"), "<1h");
     }
 }

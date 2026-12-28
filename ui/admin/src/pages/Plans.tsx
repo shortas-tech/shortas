@@ -13,8 +13,8 @@ import { useRows } from '../components/usePages';
 /** "default" and "paid", where they apply. */
 export const PlanBadges: React.FC<{ plan: AdminPlan }> = ({ plan }) => (
   <>
-    {plan.isDefault && <StatusLabel tone="good">default</StatusLabel>}
-    {plan.linkedToPayment && (
+    {plan.is_default && <StatusLabel tone="good">default</StatusLabel>}
+    {plan.linked_to_payment && (
       <StatusLabel tone="info" title="Linked to a payment product">
         paid
       </StatusLabel>

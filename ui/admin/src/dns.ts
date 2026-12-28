@@ -28,9 +28,9 @@ export const dnsReason = (reason: string): string =>
 const LATE_MS = 5 * 60_000;
 
 /** When the next DNS check is due, and whether it is late. */
-export function nextCheck(domain: Pick<AdminDomain, 'nextCheckAt'>, now = Date.now()): { text: string; late: boolean } {
-  if (!domain.nextCheckAt) return { text: 'Unknown', late: false };
-  const at = new Date(domain.nextCheckAt);
+export function nextCheck(domain: Pick<AdminDomain, 'next_check_at'>, now = Date.now()): { text: string; late: boolean } {
+  if (!domain.next_check_at) return { text: 'Unknown', late: false };
+  const at = new Date(domain.next_check_at);
   const ms = at.getTime() - now;
   if (ms < -LATE_MS) return { text: `Overdue since ${at.toLocaleString()}`, late: true };
   if (ms <= 0) return { text: 'Due now', late: false };

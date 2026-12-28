@@ -34,7 +34,7 @@ const Users: React.FC = () => {
     loading,
     pager,
   } = useUrlPages(
-    (cursor) => api.users({ q, plan, blocked: blocked === '' ? undefined : blocked === 'true', cursor }),
+    (cursor) => api.users({ q, plan_id: plan, blocked: blocked === '' ? undefined : blocked === 'true', cursor }),
     [q, plan, blocked]
   );
 
@@ -91,12 +91,12 @@ const Users: React.FC = () => {
                     <Link className="ledger-name" to={`/users/${encodeURIComponent(u.id)}`}>
                       {u.email}
                     </Link>
-                    {u.isAdmin && <StatusLabel tone="info">admin</StatusLabel>}
+                    {u.is_admin && <StatusLabel tone="info">admin</StatusLabel>}
                   </span>
                   {u.name && <span className="ledger-detail">{u.name}</span>}
                 </div>
               </Cell>
-              <Cell area="plan" label="Plan">{u.planName}</Cell>
+              <Cell area="plan" label="Plan">{u.plan_name}</Cell>
               <Cell area="grants" label="Grants">
                 {u.grants && u.grants.length > 0 ? (
                   <span className="row">
@@ -110,15 +110,15 @@ const Users: React.FC = () => {
                   <None />
                 )}
               </Cell>
-              <Cell area="workspaces" label="Workspaces" num>{u.ownedWorkspaces.toLocaleString()}</Cell>
+              <Cell area="workspaces" label="Workspaces" num>{u.owned_workspaces.toLocaleString()}</Cell>
               <Cell area="routes" label="Routes" num>{u.routes.toLocaleString()}</Cell>
-              <Cell area="created" label="Signed up" className="muted">{new Date(u.createdAt).toLocaleDateString()}</Cell>
-              <Cell area="blocked" label="Blocked" wide={!!u.blockedAt}>
-                {u.blockedAt ? (
+              <Cell area="created" label="Signed up" className="muted">{new Date(u.created_at).toLocaleDateString()}</Cell>
+              <Cell area="blocked" label="Blocked" wide={!!u.blocked_at}>
+                {u.blocked_at ? (
                   <span className="stack">
-                    <StatusLabel tone="bad">Blocked {new Date(u.blockedAt).toLocaleDateString()}</StatusLabel>
-                    <span className="clamp" title={u.blockedReason ?? undefined}>
-                      {u.blockedReason}
+                    <StatusLabel tone="bad">Blocked {new Date(u.blocked_at).toLocaleDateString()}</StatusLabel>
+                    <span className="clamp" title={u.blocked_reason ?? undefined}>
+                      {u.blocked_reason}
                     </span>
                   </span>
                 ) : (

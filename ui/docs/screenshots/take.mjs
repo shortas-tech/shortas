@@ -118,13 +118,13 @@ async function exampleData() {
   const domains = (await api('GET', 'domains')).data;
   const domain = domains.find((d) => d.name === DOMAIN) ?? await api('POST', 'domains', { name: DOMAIN });
   if (!domains.some((d) => d.name === 'links.example.com')) await api('POST', 'domains', { name: 'links.example.com' });
-  const existing = (await api('GET', `routes?workspaceId=${workspace.id}&pageSize=100`)).data;
+  const existing = (await api('GET', `routes?workspace_id=${workspace.id}&page_size=100`)).data;
   const rows = [];
   const links = {};
   for (const { daily, ...spec } of LINKS) {
     const route = existing.find((r) => r.link === spec.link) ?? await api('POST', 'routes', {
-      link: spec.link, domainId: domain.id, dest: spec.dest, conditions: spec.conditions ?? [],
-      properties: { domainId: domain.id, workspaceId: workspace.id, tags: spec.tags ?? [] },
+      link: spec.link, domain_id: domain.id, dest: spec.dest, conditions: spec.conditions ?? [],
+      properties: { workspace_id: workspace.id, tags: spec.tags ?? [] },
     });
     links[spec.link] = route.id;
     for (let day = 0; day <= 30; day++) {
@@ -197,9 +197,9 @@ const PICTURES = {
     await openSection('Tags & Options');
     await js(`document.querySelector('input[role=switch]').click()`);
     await sleep(400);
-    await type(q('input[id$="-ogTitle"]'), 'Spring sale: everything 20% off');
-    await type(q('textarea[id$="-ogDescription"]'), 'Until 31 March, in all our shops and online.');
-    await type(q('input[id$="-ogImageUrl"]'), 'https://example.com/spring.png');
+    await type(q('input[id$="-og_title"]'), 'Spring sale: everything 20% off');
+    await type(q('textarea[id$="-og_description"]'), 'Until 31 March, in all our shops and online.');
+    await type(q('input[id$="-og_image_url"]'), 'https://example.com/spring.png');
     await shot('preview', q('.rf-switches .switch-row'), q('.rf-preview-fields'));
   },
   async 'qr-code'({ links }) {

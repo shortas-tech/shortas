@@ -99,14 +99,14 @@ const QRCodeDesigner: React.FC<QRCodeDesignerProps> = ({ url, routeId, ownerId, 
       const settings = await apiService.routes.qr.getSettings(routeId).catch(() => null);
       if (!current) return;
       // Without saved settings the defaults stay.
-      if (settings?.dotStyle) setDotStyle(settings.dotStyle as DotType);
-      if (settings?.fgColor) setFgColor(settings.fgColor);
-      if (settings?.bgColor) setBgColor(settings.bgColor);
+      if (settings?.dot_style) setDotStyle(settings.dot_style as DotType);
+      if (settings?.fg_color) setFgColor(settings.fg_color);
+      if (settings?.bg_color) setBgColor(settings.bg_color);
       if (settings?.size) setSize(settings.size);
-      if (settings?.centerImageUrl) {
-        setSavedLogoUrl(settings.centerImageUrl);
+      if (settings?.center_image_url) {
+        setSavedLogoUrl(settings.center_image_url);
         try {
-          const image = await fetchImageUrl(settings.centerImageUrl);
+          const image = await fetchImageUrl(settings.center_image_url);
           if (!current) {
             URL.revokeObjectURL(image);
             return;
@@ -153,11 +153,11 @@ const QRCodeDesigner: React.FC<QRCodeDesignerProps> = ({ url, routeId, ownerId, 
 
       // 3. Save settings
       const settings: QrCodeSettingsDto = {
-        dotStyle,
-        fgColor,
-        bgColor,
+        dot_style: dotStyle,
+        fg_color: fgColor,
+        bg_color: bgColor,
         size,
-        centerImageUrl,
+        center_image_url: centerImageUrl,
       };
       await apiService.routes.qr.updateSettings(routeId, settings);
 

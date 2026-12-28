@@ -160,28 +160,28 @@ describe('apiService (real network path)', () => {
 
   it('routes.list forwards params and returns the server pagination envelope', async () => {
     mock.onGet('/routes').reply((config) => {
-      expect(config.params).toEqual({ page: 2, pageSize: 10 });
-      return [200, { data: [{ id: 'r1' }], pagination: { page: 2, pageSize: 10, totalCount: 11, totalPages: 2 } }];
+      expect(config.params).toEqual({ page: 2, page_size: 10 });
+      return [200, { data: [{ id: 'r1' }], pagination: { page: 2, page_size: 10, total_count: 11, total_pages: 2 } }];
     });
 
-    const result = await api.apiService.routes.list({ page: 2, pageSize: 10 });
+    const result = await api.apiService.routes.list({ page: 2, page_size: 10 });
     expect(result.data).toEqual([{ id: 'r1' }]);
-    expect(result.pagination.totalPages).toBe(2);
+    expect(result.pagination.total_pages).toBe(2);
   });
 
   it('routes.list forwards the sort order', async () => {
     mock.onGet('/routes').reply((config) => {
-      expect(config.params).toEqual({ page: 1, pageSize: 50, sort: 'link_asc', status: 'Blocked' });
-      return [200, { data: [], pagination: { page: 1, pageSize: 50, totalCount: 0, totalPages: 0 } }];
+      expect(config.params).toEqual({ page: 1, page_size: 50, sort: 'link_asc', status: 'Blocked' });
+      return [200, { data: [], pagination: { page: 1, page_size: 50, total_count: 0, total_pages: 0 } }];
     });
-    await api.apiService.routes.list({ page: 1, pageSize: 50, sort: 'link_asc', status: 'Blocked' });
+    await api.apiService.routes.list({ page: 1, page_size: 50, sort: 'link_asc', status: 'Blocked' });
   });
 
   it('clickstream.getRouteClicks asks for the given routes and keys clicks by route id', async () => {
     const from = new Date('2026-12-01T00:00:00Z');
     const to = new Date('2026-12-08T00:00:00Z');
     mock.onGet('/stats/top-routes').reply((config) => {
-      expect(config.params).toEqual({ workspaceId: 'ws-1', routeIds: 'r1,r2', fromDate: '2026-12-01', toDate: '2026-12-08' });
+      expect(config.params).toEqual({ workspace_id: 'ws-1', route_ids: 'r1,r2', from: '2026-12-01', to: '2026-12-08' });
       return [200, [{ route_id: 'r1', link: 'a', clicks: 42 }]];
     });
 
@@ -271,9 +271,9 @@ describe('apiService (mock-data path)', () => {
   });
 
   it('routes.list paginates the in-memory mock routes instead of calling the network', async () => {
-    const result = await api.apiService.routes.list({ page: 1, pageSize: 2 });
+    const result = await api.apiService.routes.list({ page: 1, page_size: 2 });
     expect(result.data.length).toBeLessThanOrEqual(2);
-    expect(result.pagination.totalCount).toBeGreaterThan(0);
+    expect(result.pagination.total_count).toBeGreaterThan(0);
   });
 
   it('analytics.getOverview returns the static mock analytics payload', async () => {

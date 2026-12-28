@@ -23,7 +23,7 @@ interface FormStep extends ConversionStepDto {
   saved?: boolean;
 }
 
-interface Form extends Omit<ConversionInputDto, 'allowedOrigins' | 'windowDays' | 'routeIds' | 'steps'> {
+interface Form extends Omit<ConversionInputDto, 'allowed_origins' | 'window_days' | 'route_ids' | 'steps'> {
   steps: FormStep[];
   origins: string;
   windowDays: string;
@@ -36,9 +36,9 @@ const EMPTY: Form = {
   currency: 'EUR',
   windowDays: '30',
   counting: 'OncePerClick',
-  domainId: null,
+  domain_id: null,
   origins: '',
-  serverValuesOnly: false,
+  server_values_only: false,
   steps: [{ key: '', name: '' }],
   filtered: false,
   routeIds: [],
@@ -47,30 +47,30 @@ const EMPTY: Form = {
 const toForm = (c: ConversionDto): Form => ({
   name: c.name,
   currency: c.currency,
-  windowDays: String(c.windowDays),
+  windowDays: String(c.window_days),
   counting: c.counting,
-  domainId: c.domainId ?? null,
-  origins: c.allowedOrigins.join('\n'),
-  serverValuesOnly: c.serverValuesOnly,
+  domain_id: c.domain_id ?? null,
+  origins: c.allowed_origins.join('\n'),
+  server_values_only: c.server_values_only,
   steps: c.steps.map((s) => ({ ...s, saved: true })),
-  filtered: !!c.routeIds,
-  routeIds: c.routeIds ?? [],
+  filtered: !!c.route_ids,
+  routeIds: c.route_ids ?? [],
 });
 
 const toInput = (f: Form): ConversionInputDto => ({
   name: f.name.trim(),
   currency: f.currency.trim().toUpperCase(),
-  windowDays: Number(f.windowDays),
+  window_days: Number(f.windowDays),
   counting: f.counting,
-  domainId: f.domainId,
-  allowedOrigins: f.origins.split('\n').map((o) => o.trim()).filter(Boolean),
-  serverValuesOnly: f.serverValuesOnly,
+  domain_id: f.domain_id,
+  allowed_origins: f.origins.split('\n').map((o) => o.trim()).filter(Boolean),
+  server_values_only: f.server_values_only,
   steps: f.steps.map((s) => ({
     key: s.key,
     name: s.name.trim(),
-    ...(s.defaultValue ? { defaultValue: s.defaultValue } : {}),
+    ...(s.default_value ? { default_value: s.default_value } : {}),
   })),
-  routeIds: f.filtered ? f.routeIds : null,
+  route_ids: f.filtered ? f.routeIds : null,
 });
 
 const ConversionEditor: React.FC<ConversionPageProps> = ({ workspaceId }) => {
@@ -140,7 +140,7 @@ const ConversionEditor: React.FC<ConversionPageProps> = ({ workspaceId }) => {
         navigate(`/conversions/${existing.id}`);
       } else {
         const result = await apiService.conversions.create(workspaceId, input);
-        setCreated({ id: result.id, secret: result.secretKey });
+        setCreated({ id: result.id, secret: result.secret_key });
       }
     } catch (err) {
       setErrors(apiErrors(err));
@@ -163,7 +163,7 @@ const ConversionEditor: React.FC<ConversionPageProps> = ({ workspaceId }) => {
     'aria-invalid': !!errors[field] || undefined,
   });
   // A domain that is no longer offered still has to be shown.
-  const unknownDomain = form.domainId && !domains.some((d) => d.id === form.domainId);
+  const unknownDomain = form.domain_id && !domains.some((d) => d.id === form.domain_id);
 
   return (
     <div className="container">
@@ -186,21 +186,21 @@ const ConversionEditor: React.FC<ConversionPageProps> = ({ workspaceId }) => {
               <Dropdown
                 block
                 label="Short domain"
-                value={form.domainId ?? ''}
-                onChange={(v) => set({ domainId: v || null })}
-                error={!!errors.domainId}
+                value={form.domain_id ?? ''}
+                onChange={(v) => set({ domain_id: v || null })}
+                error={!!errors.domain_id}
                 placeholder="Choose later"
                 options={[
                   { value: '', label: 'Choose later' },
                   ...domains.map((d) => ({
                     value: d.id,
-                    label: `${d.name}${d.isShared ? ' (Shared)' : ''}${d.verified ? '' : ' (not verified)'}`,
+                    label: `${d.name}${d.is_shared ? ' (Shared)' : ''}${d.verified ? '' : ' (not verified)'}`,
                   })),
-                  ...(unknownDomain ? [{ value: form.domainId!, label: 'Current domain' }] : []),
+                  ...(unknownDomain ? [{ value: form.domain_id!, label: 'Current domain' }] : []),
                 ]}
               />
               {domainsFailed && <span className="field-error">Failed to load domains.</span>}
-              {error('domainId') || (
+              {error('domain_id') || (
                 <span className="field-hint">Serves the script and receives events. Needed for activation.</span>
               )}
             </div>
@@ -211,8 +211,8 @@ const ConversionEditor: React.FC<ConversionPageProps> = ({ workspaceId }) => {
             </div>
             <div className="field">
               <label className="field-label" htmlFor="cv-window">Attribution window (days)</label>
-              <input id="cv-window" {...inputProps('windowDays')} inputMode="numeric" value={form.windowDays} onChange={(e) => set({ windowDays: e.target.value })} />
-              {error('windowDays')}
+              <input id="cv-window" {...inputProps('window_days')} inputMode="numeric" value={form.windowDays} onChange={(e) => set({ windowDays: e.target.value })} />
+              {error('window_days')}
             </div>
             <div className="field">
               <span className="field-label">Counting</span>
@@ -248,8 +248,8 @@ const ConversionEditor: React.FC<ConversionPageProps> = ({ workspaceId }) => {
                 {error(`steps[${i}].key`)}
               </div>
               <div>
-                <input {...inputProps(`steps[${i}].defaultValue`)} aria-label={`Step ${i + 1} default value`} placeholder="Default value" inputMode="decimal" value={step.defaultValue ?? ''} onChange={(e) => setStep(i, { defaultValue: e.target.value.trim() })} />
-                {error(`steps[${i}].defaultValue`)}
+                <input {...inputProps(`steps[${i}].default_value`)} aria-label={`Step ${i + 1} default value`} placeholder="Default value" inputMode="decimal" value={step.default_value ?? ''} onChange={(e) => setStep(i, { default_value: e.target.value.trim() })} />
+                {error(`steps[${i}].default_value`)}
               </div>
               <div className="cv-step-buttons">
                 <button type="button" className="row-btn" aria-label={`Move step ${i + 1} up`} disabled={i === 0} onClick={() => moveStep(i, -1)}><ArrowUp size={14} /></button>
@@ -259,9 +259,9 @@ const ConversionEditor: React.FC<ConversionPageProps> = ({ workspaceId }) => {
             </div>
           ))}
           {error('steps')}
-          {!!existing?.archivedSteps.length && (
+          {!!existing?.archived_steps.length && (
             <p className="field-hint">
-              Archived: {existing.archivedSteps.map((s) => `${s.name} (${s.key})`).join(', ')}. Add a step with the same key to bring one back.
+              Archived: {existing.archived_steps.map((s) => `${s.name} (${s.key})`).join(', ')}. Add a step with the same key to bring one back.
             </p>
           )}
           {existing && existing.status !== 'Draft' && (
@@ -284,18 +284,18 @@ const ConversionEditor: React.FC<ConversionPageProps> = ({ workspaceId }) => {
           {form.filtered && (
             <RoutePicker workspaceId={workspaceId} selected={form.routeIds} onChange={(routeIds) => set({ routeIds })} />
           )}
-          {error('routeIds')}
+          {error('route_ids')}
         </LedgerSection>
 
         <LedgerSection title="Trust">
           <label className="switch-row">
             <span className="switch-row-text">Accept values only from servers</span>
-            <input type="checkbox" role="switch" className="switch" checked={form.serverValuesOnly} onChange={(e) => set({ serverValuesOnly: e.target.checked })} />
+            <input type="checkbox" role="switch" className="switch" checked={form.server_values_only} onChange={(e) => set({ server_values_only: e.target.checked })} />
           </label>
           <div className="field">
             <label className="field-label" htmlFor="cv-origins">Allowed origins, one per line</label>
-            <textarea id="cv-origins" {...inputProps('allowedOrigins')} rows={3} placeholder="https://shop.example" value={form.origins} onChange={(e) => set({ origins: e.target.value })} />
-            {error('allowedOrigins') || (
+            <textarea id="cv-origins" {...inputProps('allowed_origins')} rows={3} placeholder="https://shop.example" value={form.origins} onChange={(e) => set({ origins: e.target.value })} />
+            {error('allowed_origins') || (
               <span className="field-hint">Leave empty to allow any site. Browser events can be forged, so use server events when values matter.</span>
             )}
           </div>

@@ -41,7 +41,6 @@ impl From<&RouteDomain> for CreateDomainRequest {
 /// source of truth: it's also what checks these, so showing anything else in
 /// the dashboard would tell users to set records that then fail verification.
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
-#[serde(rename_all(serialize = "camelCase"))]
 pub struct DnsConfig {
     pub txt_record_name: String,
     pub allowed_ipv4: Vec<String>,
@@ -309,10 +308,10 @@ mod tests {
         let cfg = client.get_dns_config().await.unwrap();
         assert_eq!(cfg.allowed_ipv4, vec!["203.0.113.10", "203.0.113.11"]);
 
-        // Re-serialized for the dashboard in camelCase.
+        // Passed on to the dashboard in the same form.
         let json = serde_json::to_value(&cfg).unwrap();
-        assert_eq!(json["txtRecordName"], "_shortas-domain-challenge");
-        assert_eq!(json["allowedIpv4"][1], "203.0.113.11");
+        assert_eq!(json["txt_record_name"], "_shortas-domain-challenge");
+        assert_eq!(json["allowed_ipv4"][1], "203.0.113.11");
     }
 
     #[tokio::test]

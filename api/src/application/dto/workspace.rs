@@ -16,7 +16,6 @@ const WORKSPACE_DESCRIPTION_MAX_LEN: usize = 2000;
 
 /// Workspace response DTO.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct WorkspaceDto {
     pub id: String,
     pub name: String,
@@ -79,7 +78,6 @@ impl WorkspaceDto {
 /// Lightweight workspace counters, maintained incrementally instead of
 /// derived by fetching and scanning the workspace's full route list.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct WorkspaceStatsDto {
     pub workspace_id: String,
     pub route_count: i64,
@@ -109,7 +107,6 @@ impl WorkspaceStatsDto {
 
 /// A minimal route reference, just enough for a dashboard link.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct BlockedRouteSummaryDto {
     pub id: String,
     pub link: String,
@@ -126,6 +123,7 @@ impl BlockedRouteSummaryDto {
 
 /// Workspace creation request DTO.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
 pub struct CreateWorkspaceDto {
     pub name: String,
     #[serde(default)]
@@ -171,6 +169,7 @@ fn validate_description(description: &str) -> Result<(), ApiError> {
 
 /// Workspace update request DTO.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
 pub struct UpdateWorkspaceDto {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
@@ -202,7 +201,6 @@ impl UpdateWorkspaceDto {
 
 /// Workspace member DTO.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct WorkspaceMemberDto {
     pub id: String,
     pub user_id: String,
@@ -248,7 +246,7 @@ impl WorkspaceMemberDto {
 
 /// Add member request DTO.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
+#[serde(deny_unknown_fields)]
 pub struct AddMemberDto {
     pub user_id: String,
     #[serde(default = "default_role")]
@@ -267,6 +265,7 @@ impl AddMemberDto {
 
 /// Update member role request DTO.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
 pub struct UpdateMemberRoleDto {
     pub role: String,
 }

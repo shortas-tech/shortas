@@ -83,8 +83,8 @@ describe('LayoutUnified', () => {
 
   it('marks Conversions locked only when the Owner\'s plan lacks them', () => {
     const owner = (conversions: boolean) => ({
-      workspaceId: 'w', suspended: false, memberUsage: { used: 0, suspended: 0 },
-      entitlements: { planKey: 'x', values: { conversions } },
+      workspace_id: 'w', suspended: false, member_usage: { used: 0, suspended: 0 },
+      entitlements: { plan_key: 'x', values: { conversions } },
     });
     mockWorkspaceState = { ...mockWorkspaceState, entitlements: owner(false) };
     const { unmount } = renderLayout();
@@ -99,7 +99,7 @@ describe('LayoutUnified', () => {
   it("marks AI assistants locked only when the user's own plan lacks MCP", () => {
     const user = (mcp: boolean) => ({
       plan: { key: 'x', name: 'X' },
-      entitlements: { planKey: 'x', values: { mcp } },
+      entitlements: { plan_key: 'x', values: { mcp } },
       usage: {},
     });
     mockWorkspaceState = { ...mockWorkspaceState, plan: user(false) };
@@ -115,8 +115,8 @@ describe('LayoutUnified', () => {
 
   it("marks API keys locked only when the Owner's plan lacks the API", () => {
     const owner = (api: boolean) => ({
-      workspaceId: 'w', suspended: false, memberUsage: { used: 0, suspended: 0 },
-      entitlements: { planKey: 'x', values: { api } },
+      workspace_id: 'w', suspended: false, member_usage: { used: 0, suspended: 0 },
+      entitlements: { plan_key: 'x', values: { api } },
     });
     mockWorkspaceState = { ...mockWorkspaceState, entitlements: owner(false) };
     const { unmount } = renderLayout();
@@ -202,9 +202,9 @@ describe('LayoutUnified', () => {
 
   it('groups owned workspaces under "My Workspaces" and shared ones under "Shared with Me", labeling Member as User', () => {
     mockWorkspaceState.workspaces = [
-      { id: 'w1', name: 'Personal', userRole: 'Owner' },
-      { id: 'w2', name: 'Acme', userRole: 'Member' },
-      { id: 'w3', name: 'Beta', userRole: 'Admin' },
+      { id: 'w1', name: 'Personal', user_role: 'Owner' },
+      { id: 'w2', name: 'Acme', user_role: 'Member' },
+      { id: 'w3', name: 'Beta', user_role: 'Admin' },
     ];
     mockWorkspaceState.currentWorkspaceId = 'w1';
     renderLayout();
@@ -218,8 +218,8 @@ describe('LayoutUnified', () => {
 
   it('selecting a workspace calls setCurrentWorkspaceId', () => {
     mockWorkspaceState.workspaces = [
-      { id: 'w1', name: 'Personal', userRole: 'Owner' },
-      { id: 'w2', name: 'Acme', userRole: 'Member' },
+      { id: 'w1', name: 'Personal', user_role: 'Owner' },
+      { id: 'w2', name: 'Acme', user_role: 'Member' },
     ];
     mockWorkspaceState.currentWorkspaceId = 'w1';
     renderLayout();

@@ -37,10 +37,10 @@ describe('plan helpers', () => {
 
   it('pauses analytics only once clicks exceed the limit', () => {
     const resetsAt = '2027-01-01T00:00:00Z';
-    expect(isOverClickLimit({ monthly_clicks: 10_000 }, { used: 10_001, resetsAt })).toBe(true);
-    expect(isOverClickLimit({ monthly_clicks: 10_000 }, { used: 10_000, resetsAt })).toBe(false);
-    expect(isOverClickLimit({ monthly_clicks: null }, { used: 10 ** 9, resetsAt })).toBe(false);
-    expect(isOverClickLimit({ monthly_clicks: 10 }, { used: null, resetsAt })).toBe(false);
+    expect(isOverClickLimit({ monthly_clicks: 10_000 }, { used: 10_001, resets_at: resetsAt })).toBe(true);
+    expect(isOverClickLimit({ monthly_clicks: 10_000 }, { used: 10_000, resets_at: resetsAt })).toBe(false);
+    expect(isOverClickLimit({ monthly_clicks: null }, { used: 10 ** 9, resets_at: resetsAt })).toBe(false);
+    expect(isOverClickLimit({ monthly_clicks: 10 }, { used: null, resets_at: resetsAt })).toBe(false);
     expect(isOverClickLimit({ monthly_clicks: 10 }, undefined)).toBe(false);
     expect(formatResetDate(resetsAt)).toBe('January 1');
     expect(upgradeMessage({ key: 'monthly_clicks', value: 10_000, usage: 12_000 })).toMatch(

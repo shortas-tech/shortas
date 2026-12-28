@@ -107,11 +107,11 @@ const RouteDetail: React.FC<RouteDetailProps> = ({
       const toDate = endDate.toISOString().split('T')[0];
 
       const [dailyStats, geographicStats, deviceStats, browserStats, summary] = await Promise.all([
-        apiService.clickstream.getDailyStats({ routeId: route.id, fromDate, toDate }),
-        apiService.clickstream.getGeographicStats({ routeId: route.id, fromDate, toDate }),
-        apiService.clickstream.getDeviceStats({ routeId: route.id, fromDate, toDate }),
-        apiService.clickstream.getBrowserStats({ routeId: route.id, fromDate, toDate }),
-        apiService.clickstream.getSummaryStats({ routeId: route.id, fromDate, toDate }),
+        apiService.clickstream.getDailyStats({ route_id: route.id, from: fromDate, to: toDate }),
+        apiService.clickstream.getGeographicStats({ route_id: route.id, from: fromDate, to: toDate }),
+        apiService.clickstream.getDeviceStats({ route_id: route.id, from: fromDate, to: toDate }),
+        apiService.clickstream.getBrowserStats({ route_id: route.id, from: fromDate, to: toDate }),
+        apiService.clickstream.getSummaryStats({ route_id: route.id, from: fromDate, to: toDate }),
       ]);
 
       const totals = {

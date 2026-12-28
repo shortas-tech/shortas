@@ -49,7 +49,6 @@ pub enum CertificateState {
 
 /// The router's certificate for a domain.
 #[derive(Debug, Clone, Serialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct DomainCertificate {
     pub state: CertificateState,
     pub expires_at: Option<DateTime<Utc>>,
@@ -57,7 +56,6 @@ pub struct DomainCertificate {
 
 /// The DNS records a custom domain needs, as its owner sees them.
 #[derive(Debug, Clone, Serialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct DomainRecords {
     pub txt_name: String,
     pub txt_value: Option<String>,
@@ -68,7 +66,6 @@ pub struct DomainRecords {
 }
 
 #[derive(Debug, Clone, Serialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct AdminDomainDetail {
     #[serde(flatten)]
     pub domain: AdminDomain,
@@ -120,9 +117,21 @@ async fn detail(s: &AdminServices, domain: AdminDomain, txt_value: Option<String
 
 /// Domains of every user and shared ones, newest first. Filters: `status`
 /// (verified, failed, pending or shared), `suspended` (true or false),
-/// `owner` (user id), `q` (part of the name or the owner's email), and
+/// `owner_id`, `q` (part of the name or the owner's email), and
 /// `cursor` from the previous page.
-#[endpoint(operation_id = "admin_list_domains", summary = "List domains", tags("Admin"))]
+#[endpoint(
+    operation_id = "admin_list_domains",
+    summary = "List domains",
+    tags("Admin"),
+    parameters(
+        ("status" = Option<String>, Query, description = "verified, failed, pending or shared"),
+        ("suspended" = Option<bool>, Query, description = "Only domains suspended by plan, or only others"),
+        ("owner_id" = Option<String>, Query, description = "Only domains of this user"),
+        ("q" = Option<String>, Query, description = "Part of the name or the owner's email"),
+        ("cursor" = Option<String>, Query, description = "`next_cursor` of the previous page"),
+        ("limit" = Option<i64>, Query, description = "Entries on a page: 50, at most 200")
+    )
+)]
 pub async fn list_domains(req: &mut Request, depot: &mut Depot, res: &mut Response) {
     let result = async {
         require_admin(depot)?;
@@ -136,7 +145,7 @@ pub async fn list_domains(req: &mut Request, depot: &mut Depot, res: &mut Respon
             q: text(req, "q"),
             dns_status,
             suspended: flag(req, "suspended")?,
-            owner_id: text(req, "owner"),
+            owner_id: text(req, "owner_id"),
             cursor: cursor(req)?,
             limit: limit(req),
         };
@@ -163,16 +172,27 @@ pub async fn get_domain(req: &mut Request, depot: &mut Depot, res: &mut Response
 }
 
 /// Workspaces, newest first, with their Owner and counts. Filters:
-/// `suspended` (true or false), `owner` (user id), `q` (part of the name or
+/// `suspended` (true or false), `owner_id`, `q` (part of the name or
 /// the Owner's email), and `cursor` from the previous page.
-#[endpoint(operation_id = "admin_list_workspaces", summary = "List workspaces", tags("Admin"))]
+#[endpoint(
+    operation_id = "admin_list_workspaces",
+    summary = "List workspaces",
+    tags("Admin"),
+    parameters(
+        ("suspended" = Option<bool>, Query, description = "Only workspaces suspended by plan, or only others"),
+        ("owner_id" = Option<String>, Query, description = "Only workspaces of this user"),
+        ("q" = Option<String>, Query, description = "Part of the name or the Owner's email"),
+        ("cursor" = Option<String>, Query, description = "`next_cursor` of the previous page"),
+        ("limit" = Option<i64>, Query, description = "Entries on a page: 50, at most 200")
+    )
+)]
 pub async fn list_workspaces(req: &mut Request, depot: &mut Depot, res: &mut Response) {
     let result = async {
         require_admin(depot)?;
         let filters = WorkspaceFilters {
             q: text(req, "q"),
             suspended: flag(req, "suspended")?,
-            owner_id: text(req, "owner"),
+            owner_id: text(req, "owner_id"),
             cursor: cursor(req)?,
             limit: limit(req),
         };
@@ -196,7 +216,15 @@ pub async fn get_workspace(req: &mut Request, depot: &mut Depot, res: &mut Respo
 
 /// A workspace's members, longest-standing first. `cursor` from the previous
 /// page.
-#[endpoint(operation_id = "admin_list_members", summary = "List a workspace's members", tags("Admin"))]
+#[endpoint(
+    operation_id = "admin_list_members",
+    summary = "List a workspace's members",
+    tags("Admin"),
+    parameters(
+        ("cursor" = Option<String>, Query, description = "`next_cursor` of the previous page"),
+        ("limit" = Option<i64>, Query, description = "Entries on a page: 50, at most 200")
+    )
+)]
 pub async fn list_members(req: &mut Request, depot: &mut Depot, res: &mut Response) {
     let result = async {
         require_admin(depot)?;
@@ -209,7 +237,15 @@ pub async fn list_members(req: &mut Request, depot: &mut Depot, res: &mut Respon
 
 /// A workspace's invitations that can still be accepted, newest first,
 /// without their tokens. `cursor` from the previous page.
-#[endpoint(operation_id = "admin_list_invitations", summary = "List a workspace's pending invitations", tags("Admin"))]
+#[endpoint(
+    operation_id = "admin_list_invitations",
+    summary = "List a workspace's pending invitations",
+    tags("Admin"),
+    parameters(
+        ("cursor" = Option<String>, Query, description = "`next_cursor` of the previous page"),
+        ("limit" = Option<i64>, Query, description = "Entries on a page: 50, at most 200")
+    )
+)]
 pub async fn list_invitations(req: &mut Request, depot: &mut Depot, res: &mut Response) {
     let result = async {
         require_admin(depot)?;
@@ -271,9 +307,9 @@ mod tests {
             .times(1)
             .returning(|_| Ok(Page { items: vec![domain(DnsStatus::Failed)], next_cursor: Some("n".into()) }));
         let service = admin_router(profile("admin", true), repo);
-        let mut res = TestClient::get(format!("{BASE}/domains?q=acme&status=failed&suspended=true&owner=u1&limit=20")).send(&service).await;
+        let mut res = TestClient::get(format!("{BASE}/domains?q=acme&status=failed&suspended=true&owner_id=u1&limit=20")).send(&service).await;
         let body: Value = res.take_json().await.unwrap();
-        assert_eq!((&body["items"][0]["dnsStatus"], &body["nextCursor"]), (&json!("failed"), &json!("n")));
+        assert_eq!((&body["items"][0]["dns_status"], &body["next_cursor"]), (&json!("failed"), &json!("n")));
         for bad in ["status=ok", "suspended=yes", "cursor=nope"] {
             assert_eq!(status(&service, &format!("domains?{bad}")).await, Some(StatusCode::BAD_REQUEST), "{bad}");
         }
@@ -287,7 +323,7 @@ mod tests {
             .times(1)
             .returning(|_| empty());
         let service = admin_router(profile("admin", true), repo);
-        assert_eq!(status(&service, "workspaces?q=mark&suspended=false&owner=u1").await, Some(StatusCode::OK));
+        assert_eq!(status(&service, "workspaces?q=mark&suspended=false&owner_id=u1").await, Some(StatusCode::OK));
         for bad in ["suspended=1", "cursor=nope"] {
             assert_eq!(status(&service, &format!("workspaces?{bad}")).await, Some(StatusCode::BAD_REQUEST), "{bad}");
         }
@@ -327,12 +363,12 @@ mod tests {
             (ResponseTemplate::new(500), "unknown", Value::Null),
         ] {
             let body = page(DnsStatus::Failed, answer, dns()).await;
-            assert_eq!(body["certificate"], json!({ "state": state, "expiresAt": expires }));
-            assert_eq!((&body["name"], &body["dnsReason"]), (&json!("go.acme.com"), &json!("txt_record_mismatch")));
+            assert_eq!(body["certificate"], json!({ "state": state, "expires_at": expires }));
+            assert_eq!((&body["name"], &body["dns_reason"]), (&json!("go.acme.com"), &json!("txt_record_mismatch")));
             assert_eq!(
                 body["records"],
                 json!({
-                    "txtName": "_shortas-domain-challenge.go.acme.com", "txtValue": "shortas-verify=1",
+                    "txt_name": "_shortas-domain-challenge.go.acme.com", "txt_value": "shortas-verify=1",
                     "ipv4": ["203.0.113.7"], "ipv6": [],
                 })
             );
@@ -352,7 +388,7 @@ mod tests {
     #[tokio::test]
     async fn a_shared_domain_has_no_records_to_set() {
         let body = page(DnsStatus::Shared, ResponseTemplate::new(404), dns()).await;
-        assert_eq!((&body["dnsStatus"], &body["records"]), (&json!("shared"), &Value::Null));
+        assert_eq!((&body["dns_status"], &body["records"]), (&json!("shared"), &Value::Null));
     }
 
     #[tokio::test]
@@ -394,7 +430,7 @@ mod tests {
         let service = admin_router(profile("admin", true), repo);
         let mut res = TestClient::get(format!("{BASE}/workspaces/{id}")).send(&service).await;
         let body: Value = res.take_json().await.unwrap();
-        assert_eq!((&body["type"], &body["planSuspended"]), (&json!("User"), &json!(true)));
+        assert_eq!((&body["type"], &body["plan_suspended"]), (&json!("User"), &json!(true)));
         assert_eq!(status(&service, &format!("workspaces/{id}/members?limit=10&cursor=1_{id}")).await, Some(StatusCode::OK));
         assert_eq!(status(&service, &format!("workspaces/{id}/invitations")).await, Some(StatusCode::OK));
     }

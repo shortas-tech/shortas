@@ -17,18 +17,18 @@ vi.mock('../services/api', () => ({
 const api = vi.mocked(apiService.apiKeys);
 
 const state = (userRole: string, enabled = true, id = 'w1') => ({
-  workspaces: [{ id: 'w1', name: 'Team', userRole }, { id: 'w2', name: 'Other', userRole }],
+  workspaces: [{ id: 'w1', name: 'Team', user_role: userRole }, { id: 'w2', name: 'Other', user_role: userRole }],
   currentWorkspaceId: id,
   plan: null,
-  entitlements: { workspaceId: id, suspended: false, entitlements: { planKey: 'x', values: { api: enabled } }, memberUsage: { used: 0, suspended: 0 } },
+  entitlements: { workspace_id: id, suspended: false, entitlements: { plan_key: 'x', values: { api: enabled } }, member_usage: { used: 0, suspended: 0 } },
 });
 
 const key = (over: object = {}) => ({
-  id: 'k1', workspaceId: 'w1', name: 'Newsletter', prefix: 'shortas_AbC', canWrite: true, userId: 'me',
-  creatorEmail: 'me@example.com', createdAt: '2026-12-01T10:00:00Z', expiresAt: null, lastUsedAt: null, previousWorksUntil: null,
+  id: 'k1', workspace_id: 'w1', name: 'Newsletter', prefix: 'shortas_AbC', can_write: true, user_id: 'me',
+  creator_email: 'me@example.com', created_at: '2026-12-01T10:00:00Z', expires_at: null, last_used_at: null, previous_works_until: null,
   ...over,
 });
-const theirs = key({ id: 'k2', name: 'Shop', canWrite: false, userId: 'ann', creatorEmail: 'ann@example.com' });
+const theirs = key({ id: 'k2', name: 'Shop', can_write: false, user_id: 'ann', creator_email: 'ann@example.com' });
 const SECRET = 'shortas_AbC_the-secret';
 
 const show = async () => {
@@ -69,7 +69,7 @@ describe('ApiKeys', () => {
   });
 
   it('marks an expired key, and shows an old key that still works', async () => {
-    api.list.mockResolvedValue([key({ expiresAt: '2020-01-01T00:00:00Z' }), key({ id: 'k3', name: 'Rotated', previousWorksUntil: '2099-01-01T10:00:00Z' })] as any);
+    api.list.mockResolvedValue([key({ expires_at: '2020-01-01T00:00:00Z' }), key({ id: 'k3', name: 'Rotated', previous_works_until: '2099-01-01T10:00:00Z' })] as any);
     await show();
     expect(row('Newsletter')).toHaveTextContent('Expired');
     expect(row('Rotated')).toHaveTextContent(/key before the rotation works until/i);
@@ -107,7 +107,7 @@ describe('ApiKeys', () => {
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: ' Import ' } });
     fireEvent.submit(screen.getByLabelText('Name').closest('form')!);
     const dialog = await screen.findByRole('dialog', { name: 'Your key: Import' });
-    expect(api.create).toHaveBeenCalledWith('w1', { name: 'Import', canWrite: false });
+    expect(api.create).toHaveBeenCalledWith('w1', { name: 'Import', can_write: false });
     expect(within(dialog).getByLabelText('API key')).toHaveTextContent(SECRET);
     expect(within(dialog).getByRole('button', { name: 'Copy API key' })).toBeInTheDocument();
     expect(within(dialog).getByLabelText('address of the API')).toHaveTextContent('https://api.example.com');
@@ -128,7 +128,7 @@ describe('ApiKeys', () => {
     fireEvent.change(screen.getByLabelText(/last day/i), { target: { value: '2099-05-01' } });
     fireEvent.submit(screen.getByLabelText('Name').closest('form')!);
     await screen.findByText(SECRET);
-    expect(api.create).toHaveBeenCalledWith('w1', { name: 'Import', canWrite: true, expiresAt: new Date('2099-05-01T23:59:59').toISOString() });
+    expect(api.create).toHaveBeenCalledWith('w1', { name: 'Import', can_write: true, expires_at: new Date('2099-05-01T23:59:59').toISOString() });
   });
 
   it('offers a Member only read-only keys', async () => {

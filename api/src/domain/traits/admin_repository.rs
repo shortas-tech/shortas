@@ -13,7 +13,6 @@ use crate::domain::entities::{Actor, ApiError, AuditEntry, Findings, Result, Rou
 
 /// One page of a list, and where the next one starts.
 #[derive(Debug, Clone, PartialEq, Serialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct Page<T> {
     pub items: Vec<T>,
     /// Pass back as `cursor` for the next page; absent on the last page.
@@ -73,7 +72,6 @@ impl EffectiveStatus {
 
 /// Users on one plan.
 #[derive(Debug, Clone, PartialEq, Serialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct PlanUsers {
     pub plan_id: Uuid,
     pub key: String,
@@ -83,7 +81,6 @@ pub struct PlanUsers {
 
 /// Main routes (variants are not counted) by effective status.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct RouteCounts {
     pub total: i64,
     pub active: i64,
@@ -94,7 +91,6 @@ pub struct RouteCounts {
 
 /// The state of the whole service.
 #[derive(Debug, Clone, PartialEq, Serialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct Overview {
     pub users: i64,
     pub blocked_users: i64,
@@ -119,7 +115,6 @@ pub struct AdminGrant {
 
 /// A user as admins see them.
 #[derive(Debug, Clone, PartialEq, Serialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct AdminUser {
     pub id: String,
     pub email: String,
@@ -145,7 +140,6 @@ pub struct AdminUser {
 
 /// A workspace a user owns.
 #[derive(Debug, Clone, PartialEq, Serialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct OwnedWorkspace {
     pub id: Uuid,
     pub name: String,
@@ -158,7 +152,6 @@ pub struct OwnedWorkspace {
 /// A user with the workspaces they own. Plan, grants and effective
 /// entitlements are at `admin/users/{id}/plan`.
 #[derive(Debug, Clone, PartialEq, Serialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct AdminUserDetail {
     #[serde(flatten)]
     pub user: AdminUser,
@@ -178,7 +171,6 @@ pub struct UserFilters {
 
 /// A main route as admins see it, from any workspace.
 #[derive(Debug, Clone, PartialEq, Serialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct AdminRoute {
     pub id: Uuid,
     pub link: String,
@@ -271,7 +263,6 @@ impl DnsStatus {
 
 /// A domain as admins see it.
 #[derive(Debug, Clone, PartialEq, Serialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct AdminDomain {
     pub id: Uuid,
     pub name: String,
@@ -305,7 +296,6 @@ pub struct DomainFiltersAdmin {
 
 /// A workspace as admins see it.
 #[derive(Debug, Clone, PartialEq, Serialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct AdminWorkspace {
     pub id: Uuid,
     pub name: String,
@@ -335,7 +325,6 @@ pub struct WorkspaceFilters {
 
 /// A member of a workspace.
 #[derive(Debug, Clone, PartialEq, Serialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct AdminMember {
     pub user_id: String,
     /// Absent if they are no longer a user.
@@ -348,7 +337,6 @@ pub struct AdminMember {
 
 /// An invitation that can still be accepted. Never with its token.
 #[derive(Debug, Clone, PartialEq, Serialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct AdminInvitation {
     pub id: Uuid,
     pub email: String,

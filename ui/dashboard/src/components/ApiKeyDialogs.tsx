@@ -42,9 +42,9 @@ export const CreateKeyDialog: React.FC<CreateProps> = ({ workspaceId, workspaceN
     try {
       onCreated(await apiService.apiKeys.create(workspaceId, {
         name: name.trim(),
-        canWrite,
+        can_write: canWrite,
         // The key works until the end of that day, where the user is.
-        ...(lastDay && { expiresAt: new Date(`${lastDay}T23:59:59`).toISOString() }),
+        ...(lastDay && { expires_at: new Date(`${lastDay}T23:59:59`).toISOString() }),
       }));
     } catch (err) {
       setError(errorMessage(err, 'The key could not be created. Try again.'));
@@ -131,7 +131,7 @@ export const RotateKeyDialog: React.FC<RotateProps> = ({ apiKey, onClose, onRota
     setSaving(true);
     setError(null);
     try {
-      onRotated(await apiService.apiKeys.rotate(apiKey.workspaceId, apiKey.id, stopOldNow));
+      onRotated(await apiService.apiKeys.rotate(apiKey.workspace_id, apiKey.id, stopOldNow));
     } catch (err) {
       setError(errorMessage(err, 'The key could not be rotated. Try again.'));
       setSaving(false);
@@ -156,7 +156,7 @@ export const RotateKeyDialog: React.FC<RotateProps> = ({ apiKey, onClose, onRota
       <div className="dialog-fields">
         {error && <div className="alert alert-error" role="alert">{error}</div>}
         <p className="field-hint">You get a new key with the same name, permission and expiry.</p>
-        {apiKey.previousWorksUntil && (
+        {apiKey.previous_works_until && (
           <p className="field-hint">This key was rotated less than 24 hours ago. The key from before that stops now.</p>
         )}
         <fieldset className="ak-choices" disabled={saving}>

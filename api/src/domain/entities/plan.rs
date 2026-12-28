@@ -188,7 +188,6 @@ impl BillingInterval {
 
 /// A display price. Nothing is charged.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
 pub struct PlanPrice {
     pub amount_cents: i64,
     pub currency: String,
@@ -196,7 +195,6 @@ pub struct PlanPrice {
 }
 
 #[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
 pub struct Plan {
     pub id: Uuid,
     pub key: String,
@@ -210,7 +208,6 @@ pub struct Plan {
 
 /// A per-user override of one key.
 #[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
 pub struct EntitlementGrant {
     pub user_id: String,
     pub key: EntitlementKey,
@@ -221,7 +218,6 @@ pub struct EntitlementGrant {
 
 /// What one owner is entitled to after grants, with every key present.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
 pub struct Entitlements {
     pub plan_key: String,
     pub values: BTreeMap<EntitlementKey, EntitlementValue>,

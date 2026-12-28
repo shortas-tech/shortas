@@ -24,12 +24,12 @@ beforeEach(() => {
   signedIn.mockResolvedValue(undefined);
   (api.overview as Mock).mockResolvedValue({
     users: 3,
-    blockedUsers: 0,
-    usersByPlan: [],
+    blocked_users: 0,
+    users_by_plan: [],
     workspaces: 3,
     domains: 0,
     routes: { total: 0, active: 0, safety: 0, admin: 0, plan: 0 },
-    generatedAt: '2026-12-18T10:00:00Z',
+    generated_at: '2026-12-18T10:00:00Z',
   });
 });
 

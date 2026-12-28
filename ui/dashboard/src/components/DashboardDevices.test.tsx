@@ -14,16 +14,16 @@ let mockWorkspaceId: string | null = null;
 let mockBlocked: { id: string; link: string }[] = [];
 let mockConversions: any = null;
 let mockPaused: any = null;
-let mockDomains: { id: string; name: string; verificationStatus: string }[] = [];
+let mockDomains: { id: string; name: string; verification_status: string }[] = [];
 
 vi.mock('../services/api', () => ({
   apiService: {
-    domains: { getAttention: () => Promise.resolve({ domains: mockDomains, unverifiedCount: mockDomains.length }) },
+    domains: { getAttention: () => Promise.resolve({ domains: mockDomains, unverified_count: mockDomains.length }) },
     workspaces: {
       getStats: () =>
         Promise.resolve({
-          workspaceId: 'w1', routeCount: 1, activeRouteCount: 1, memberCount: 1,
-          blockedRouteCount: mockBlocked.length, blockedRoutes: mockBlocked,
+          workspace_id: 'w1', route_count: 1, active_route_count: 1, member_count: 1,
+          blocked_route_count: mockBlocked.length, blocked_routes: mockBlocked,
         }),
     },
     conversions: {
@@ -73,7 +73,7 @@ vi.mock('recharts', async () => {
 
 vi.mock('../contexts/WorkspaceContext', () => ({
   useWorkspace: () => ({
-    workspaces: mockWorkspaceId ? [{ id: mockWorkspaceId, userRole: 'Owner' }] : [],
+    workspaces: mockWorkspaceId ? [{ id: mockWorkspaceId, user_role: 'Owner' }] : [],
     currentWorkspaceId: mockWorkspaceId,
     entitlements: null,
     plan: null,
@@ -156,7 +156,7 @@ describe('Dashboard layout', () => {
 
   it('puts what needs attention beside the chart, after the other figures', async () => {
     mockWorkspaceId = 'w1';
-    mockDomains = [{ id: 'd1', name: 'links.example', verificationStatus: 'Pending' }];
+    mockDomains = [{ id: 'd1', name: 'links.example', verification_status: 'Pending' }];
     render(<MemoryRouter><Dashboard /></MemoryRouter>);
     const strip = await screen.findByRole('region', { name: 'Needs attention' });
     expect(within(strip).getByRole('link', { name: /Pending.*links\.example/ })).toHaveAttribute('href', '/domains');
@@ -214,7 +214,7 @@ describe('Dashboard key figures', () => {
   });
 
   it('says why analytics are paused instead of showing figures', async () => {
-    mockPaused = { used: 1200, limit: 1000, resetsAt: null };
+    mockPaused = { used: 1200, limit: 1000, resets_at: null };
     render(<MemoryRouter><Dashboard /></MemoryRouter>);
     expect(screen.getByTestId('analytics-paused')).toHaveTextContent('1,200');
     expect(screen.queryByRole('region', { name: 'Key figures' })).toBeNull();

@@ -42,7 +42,7 @@ const LABELS: Record<EntitlementKey, string> = {
 /** An owner's clicks this calendar month (UTC). `used` is null when unknown. */
 export interface ClickUsage {
   used: number | null;
-  resetsAt: string;
+  resets_at: string;
 }
 
 /**

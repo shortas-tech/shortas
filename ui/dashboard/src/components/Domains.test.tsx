@@ -39,8 +39,8 @@ describe('removing a domain', () => {
     vi.resetAllMocks();
     mockPlan = null;
     api.list.mockResolvedValue({
-      data: [{ id: 'd1', name: 'go.example.com', ownerId: 'u', verificationStatus: 'Verified', verificationReason: '' }],
-      pagination: { page: 1, pageSize: 100, totalCount: 1, totalPages: 1 },
+      data: [{ id: 'd1', name: 'go.example.com', owner_id: 'u', verification_status: 'Verified', verification_reason: '' }],
+      pagination: { page: 1, page_size: 100, total_count: 1, total_pages: 1 },
     });
   });
 
@@ -71,12 +71,12 @@ describe('DNS instructions', () => {
   function listDomains(domains: object[]) {
     api.list.mockResolvedValue({
       data: domains,
-      pagination: { page: 1, pageSize: 100, totalCount: domains.length, totalPages: 1 },
+      pagination: { page: 1, page_size: 100, total_count: domains.length, total_pages: 1 },
     } as any);
   }
 
   const domain = (extra: object = {}) => ({
-    id: 'd1', name: 'go.example.com', ownerId: 'u', verificationStatus: 'Pending', verificationReason: 'not_checked', ...extra,
+    id: 'd1', name: 'go.example.com', owner_id: 'u', verification_status: 'Pending', verification_reason: 'not_checked', ...extra,
   });
 
   /** The TXT record of an unverified domain, whose instructions are open. */
@@ -91,12 +91,12 @@ describe('DNS instructions', () => {
     mockPlan = null;
     Object.assign(navigator, { clipboard: { writeText } });
     api.getDnsConfig.mockResolvedValue({
-      txtRecordName: '_shortas-domain-challenge', allowedIpv4: ['203.0.113.10'], allowedIpv6: [],
+      txt_record_name: '_shortas-domain-challenge', allowed_ipv4: ['203.0.113.10'], allowed_ipv6: [],
     });
   });
 
   it('shows and copies the stored challenge value, not the domain ID', async () => {
-    listDomains([domain({ txtChallengeValue: VALUE })]);
+    listDomains([domain({ txt_challenge_value: VALUE })]);
     const txt = await txtRecord();
 
     expect(txt.getByText('_shortas-domain-challenge.go.example.com')).toBeInTheDocument();
@@ -121,7 +121,7 @@ describe('DNS instructions', () => {
   });
 
   it('shows no DNS instructions for a shared domain', async () => {
-    listDomains([domain({ isShared: true, verificationStatus: 'Verified', verificationReason: 'shared_domain' })]);
+    listDomains([domain({ is_shared: true, verification_status: 'Verified', verification_reason: 'shared_domain' })]);
     render(<Domains />);
     await screen.findByText('go.example.com');
 
@@ -130,9 +130,9 @@ describe('DNS instructions', () => {
 
   it('starts closed for a verified domain and open for the others', async () => {
     listDomains([
-      domain({ verificationStatus: 'Verified' }),
-      domain({ id: 'd2', name: 'two.example.com', txtChallengeValue: VALUE }),
-      domain({ id: 'd3', name: 'three.example.com', verificationStatus: 'Failed', verificationReason: 'a_record_invalid' }),
+      domain({ verification_status: 'Verified' }),
+      domain({ id: 'd2', name: 'two.example.com', txt_challenge_value: VALUE }),
+      domain({ id: 'd3', name: 'three.example.com', verification_status: 'Failed', verification_reason: 'a_record_invalid' }),
     ]);
     render(<Domains />);
     expect(await screen.findAllByTestId('dns-txt')).toHaveLength(2);
@@ -156,7 +156,7 @@ describe('DNS instructions', () => {
   });
 
   it('explains the shared_domain reason', async () => {
-    listDomains([domain({ verificationStatus: 'Failed', verificationReason: 'shared_domain' })]);
+    listDomains([domain({ verification_status: 'Failed', verification_reason: 'shared_domain' })]);
     render(<Domains />);
     expect(await screen.findByText('Shared domain')).toBeInTheDocument();
   });
@@ -164,19 +164,19 @@ describe('DNS instructions', () => {
 
 const plan = (customDomains: number | null, used: number) => ({
   plan: { key: 'free' },
-  entitlements: { planKey: 'free', values: { conversions: false, custom_domains: customDomains, workspaces: 1, workspace_members: 2 } },
+  entitlements: { plan_key: 'free', values: { conversions: false, custom_domains: customDomains, workspaces: 1, workspace_members: 2 } },
   usage: { custom_domains: { used, suspended: 0 }, workspaces: { used: 0, suspended: 0 } },
 });
 
 const domain = (id: string, name: string, extra: object = {}) =>
-  ({ id, name, ownerId: 'u', verificationStatus: 'Verified' as const, verificationReason: '', ...extra });
+  ({ id, name, owner_id: 'u', verification_status: 'Verified' as const, verification_reason: '', ...extra });
 
 describe('plan', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     api.list.mockResolvedValue({
-      data: [domain('d1', 'go.example.com'), domain('d2', 'new.example.com', { suspendedByPlan: true })],
-      pagination: { page: 1, pageSize: 100, totalCount: 2, totalPages: 1 },
+      data: [domain('d1', 'go.example.com'), domain('d2', 'new.example.com', { suspended_by_plan: true })],
+      pagination: { page: 1, page_size: 100, total_count: 2, total_pages: 1 },
     });
   });
 

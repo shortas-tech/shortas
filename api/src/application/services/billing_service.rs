@@ -49,7 +49,6 @@ pub enum SyncOutcome {
 
 /// The billing part of a user's plan view.
 #[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
 pub struct BillingSummary {
     pub enabled: bool,
     /// Plan keys a checkout can be started for, the cheapest plan first.
@@ -64,7 +63,6 @@ impl BillingSummary {
 }
 
 #[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
 pub struct SubscriptionSummary {
     pub status: String,
     /// The plan the subscription's product is linked to, if any.

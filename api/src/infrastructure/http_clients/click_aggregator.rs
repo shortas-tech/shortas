@@ -21,7 +21,6 @@ pub struct ClickAggregatorClient {
 
 /// A conversion event, refund or rejected event.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all(serialize = "camelCase"))]
 pub struct ConversionLogItem {
     pub id: String,
     /// `event` or `refund`.
@@ -52,7 +51,6 @@ pub struct ConversionLogItem {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all(serialize = "camelCase"))]
 pub struct ConversionLog {
     pub items: Vec<ConversionLogItem>,
     pub has_more: bool,

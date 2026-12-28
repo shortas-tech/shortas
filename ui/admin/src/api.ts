@@ -23,7 +23,7 @@ export const isConflict = (error: unknown): boolean =>
 
 export interface Page<T> {
   items: T[];
-  nextCursor?: string | null;
+  next_cursor?: string | null;
 }
 
 /** How visitors are served, in order of precedence. */
@@ -38,32 +38,32 @@ export const STATUS_LABELS: Record<RouteStatus, string> = {
 
 export interface Overview {
   users: number;
-  blockedUsers: number;
-  usersByPlan: { planId: string; key: string; name: string; users: number }[];
+  blocked_users: number;
+  users_by_plan: { plan_id: string; key: string; name: string; users: number }[];
   workspaces: number;
   domains: number;
   routes: { total: number } & Record<RouteStatus, number>;
   /** Safety blocks without a decision; absent from an API older than the panel. */
-  waitingForReview?: number;
-  generatedAt: string;
+  waiting_for_review?: number;
+  generated_at: string;
 }
 
 export interface AdminUser {
   id: string;
   email: string;
   name?: string | null;
-  planId: string;
-  planKey: string;
-  planName: string;
+  plan_id: string;
+  plan_key: string;
+  plan_name: string;
   /** Absent from an API older than the panel. */
   grants?: Pick<Grant, 'key' | 'value'>[];
-  createdAt: string;
-  isAdmin: boolean;
-  blockedAt?: string | null;
-  blockedReason?: string | null;
-  blockedBy?: string | null;
-  blockedByEmail?: string | null;
-  ownedWorkspaces: number;
+  created_at: string;
+  is_admin: boolean;
+  blocked_at?: string | null;
+  blocked_reason?: string | null;
+  blocked_by?: string | null;
+  blocked_by_email?: string | null;
+  owned_workspaces: number;
   routes: number;
 }
 
@@ -79,44 +79,44 @@ export interface Finding {
 
 /** The evidence for a safety block or an approval, and the decision on it. */
 export interface RouteSafety {
-  /** When `clearedAt` is set, what was flagged before. Empty when it isn't known. */
+  /** When `cleared_at` is set, what was flagged before. Empty when it isn't known. */
   findings: Finding[];
-  flaggedSince?: string | null;
-  lastCheckedAt?: string | null;
+  flagged_since?: string | null;
+  last_checked_at?: string | null;
   /** Since when checks find nothing any more. */
-  clearedAt?: string | null;
-  waitingSince?: string | null;
+  cleared_at?: string | null;
+  waiting_since?: string | null;
   decision?: 'kept' | 'allowed' | null;
-  decidedFindings: Finding[];
-  decidedBy?: string | null;
-  decidedByEmail?: string | null;
-  decidedAt?: string | null;
-  decisionReason?: string | null;
+  decided_findings: Finding[];
+  decided_by?: string | null;
+  decided_by_email?: string | null;
+  decided_at?: string | null;
+  decision_reason?: string | null;
 }
 
 export interface AdminRoute {
   id: string;
   link: string;
   dest?: string | null;
-  domainId?: string | null;
+  domain_id?: string | null;
   domain?: string | null;
   status: RouteStatus;
   /** These two stand whatever the status; absent from an API older than the panel. */
-  safetyBlocked?: boolean;
-  planSuspended?: boolean;
+  safety_blocked?: boolean;
+  plan_suspended?: boolean;
   threat?: string | null;
   /** Only with a safety block or an approval. */
   safety?: RouteSafety | null;
-  adminBlockedAt?: string | null;
-  adminBlockReason?: string | null;
-  adminBlockedBy?: string | null;
-  adminBlockedByEmail?: string | null;
-  ownerBlocked: boolean;
-  workspaceId?: string | null;
+  admin_blocked_at?: string | null;
+  admin_block_reason?: string | null;
+  admin_blocked_by?: string | null;
+  admin_blocked_by_email?: string | null;
+  owner_blocked: boolean;
+  workspace_id?: string | null;
   workspace?: string | null;
-  ownerId?: string | null;
-  ownerEmail?: string | null;
-  createdAt: string;
+  owner_id?: string | null;
+  owner_email?: string | null;
+  created_at: string;
 }
 
 /** The result of the last DNS check. Shared domains are not checked. */
@@ -125,69 +125,69 @@ export type DnsStatus = 'verified' | 'failed' | 'pending' | 'shared';
 export interface AdminDomain {
   id: string;
   name: string;
-  dnsStatus: DnsStatus;
-  dnsReason?: string | null;
-  lastCheckAt?: string | null;
-  nextCheckAt?: string | null;
-  planSuspended: boolean;
+  dns_status: DnsStatus;
+  dns_reason?: string | null;
+  last_check_at?: string | null;
+  next_check_at?: string | null;
+  plan_suspended: boolean;
   /** Absent for a shared domain. */
-  ownerId?: string | null;
-  ownerEmail?: string | null;
-  ownerBlocked: boolean;
+  owner_id?: string | null;
+  owner_email?: string | null;
+  owner_blocked: boolean;
   routes: number;
-  createdAt: string;
+  created_at: string;
 }
 
 export interface AdminDomainDetail extends AdminDomain {
   /** `unknown` when the router's API did not answer. */
-  certificate: { state: 'valid' | 'expired' | 'none' | 'unknown'; expiresAt?: string | null };
+  certificate: { state: 'valid' | 'expired' | 'none' | 'unknown'; expires_at?: string | null };
   /** Absent for a shared domain, and when they cannot be read now. */
-  records?: { txtName: string; txtValue?: string | null; ipv4: string[]; ipv6: string[] } | null;
+  records?: { txt_name: string; txt_value?: string | null; ipv4: string[]; ipv6: string[] } | null;
 }
 
 export interface AdminWorkspace {
   id: string;
   name: string;
   type: string;
-  ownerId?: string | null;
-  ownerEmail?: string | null;
-  ownerBlocked: boolean;
+  owner_id?: string | null;
+  owner_email?: string | null;
+  owner_blocked: boolean;
   members: number;
   routes: number;
-  planSuspended: boolean;
-  createdAt: string;
+  plan_suspended: boolean;
+  created_at: string;
 }
 
 export interface Member {
-  userId: string;
+  user_id: string;
   /** Absent if they are no longer a user. */
   email?: string | null;
   name?: string | null;
   role: string;
-  joinedAt: string;
-  planSuspended: boolean;
+  joined_at: string;
+  plan_suspended: boolean;
 }
 
 export interface Invitation {
   id: string;
   email: string;
   role: string;
-  invitedBy: string;
-  invitedByEmail?: string | null;
-  createdAt: string;
-  expiresAt: string;
+  invited_by: string;
+  invited_by_email?: string | null;
+  created_at: string;
+  expires_at: string;
 }
 
 export interface AuditEntry {
   id: string;
   at: string;
-  actorId: string;
-  actorEmail?: string | null;
+  actor_id: string;
+  actor_email?: string | null;
   action: string;
-  targetType: 'plan' | 'user' | 'route';
-  targetId: string;
+  target_type: 'plan' | 'user' | 'route';
+  target_id: string;
   /** The target's current name; absent when it is gone. */
-  targetLabel?: string | null;
+  target_label?: string | null;
   before?: unknown;
   after?: unknown;
   reason?: string | null;
@@ -246,13 +246,13 @@ export function formatValue(value: EntitlementValue | undefined): string {
 
 /** Shown to customers. What is charged is set in the payment provider. */
 export interface PlanPrice {
-  amountCents: number;
+  amount_cents: number;
   currency: string;
   interval: 'month' | 'year';
 }
 
 export const formatPrice = (price: PlanPrice | null | undefined): string =>
-  price ? `${(price.amountCents / 100).toFixed(2)} ${price.currency.toUpperCase()} per ${price.interval}` : 'none';
+  price ? `${(price.amount_cents / 100).toFixed(2)} ${price.currency.toUpperCase()} per ${price.interval}` : 'none';
 
 export type EntitlementValues = Partial<Record<EntitlementKey, EntitlementValue>>;
 
@@ -261,7 +261,7 @@ export interface PlanInput {
   key: string;
   name: string;
   price?: PlanPrice | null;
-  isDefault: boolean;
+  is_default: boolean;
   /** A key left out is off, or 0. */
   entitlements: EntitlementValues;
 }
@@ -272,11 +272,11 @@ export interface Plan extends PlanInput {
 
 export interface AdminPlan extends Plan {
   /** Sent back as it came with an edit, so that an outdated one is refused. */
-  updatedAt: string;
+  updated_at: string;
   /** How many users are on it. */
   users: number;
   /** Billing sells it, so it cannot be deleted. */
-  linkedToPayment: boolean;
+  linked_to_payment: boolean;
 }
 
 type Resources = Record<'routes' | 'domains' | 'workspaces' | 'members' | 'conversions', number>;
@@ -285,12 +285,12 @@ type Features = Record<'conversions' | 'mcp' | 'api', number>;
 /** What storing new values for a plan would do to the users on it. */
 export interface PlanImpact {
   users: number;
-  affectedUsers: number;
+  affected_users: number;
   suspends: Resources;
   restores: Resources;
   /** Routes that redirect now and would not, those on a suspended domain included. */
-  routesStopping: number;
-  routesStarting: number;
+  routes_stopping: number;
+  routes_starting: number;
   losing: Features;
   gaining: Features;
 }
@@ -298,21 +298,21 @@ export interface PlanImpact {
 export interface Grant {
   key: EntitlementKey;
   value: EntitlementValue;
-  createdBy: string;
-  createdAt: string;
+  created_by: string;
+  created_at: string;
 }
 
 /** A user's plan, effective entitlements and grants (`admin/users/{id}/plan`). */
 export interface UserPlan {
   plan: Plan;
-  entitlements: { planKey: string; values: Partial<Record<EntitlementKey, EntitlementValue>> };
+  entitlements: { plan_key: string; values: Partial<Record<EntitlementKey, EntitlementValue>> };
   grants: Grant[];
   /** For the limits counted per user. */
   usage?: Partial<Record<EntitlementKey, { used: number; suspended: number }>>;
   /** `used` is null while the click count cannot be read. */
-  clickUsage?: { used: number | null; resetsAt: string };
-  managedByBilling: boolean;
-  billingNote?: string;
+  click_usage?: { used: number | null; resets_at: string };
+  managed_by_billing: boolean;
+  billing_note?: string;
 }
 
 type Query = Record<string, string | number | boolean | undefined | null>;
@@ -330,15 +330,15 @@ const path = (value: string) => encodeURIComponent(value);
 export const api = {
   overview: async (): Promise<Overview> => (await http.get('/admin/overview')).data,
 
-  users: async (query: { q?: string; plan?: string; blocked?: boolean; cursor?: string }): Promise<Page<AdminUser>> =>
+  users: async (query: { q?: string; plan_id?: string; blocked?: boolean; cursor?: string }): Promise<Page<AdminUser>> =>
     (await http.get('/admin/users', { params: params(query) })).data,
   user: async (id: string): Promise<AdminUserDetail> => (await http.get(`/admin/users/${path(id)}`)).data,
   userPlan: async (id: string): Promise<UserPlan> => (await http.get(`/admin/users/${path(id)}/plan`)).data,
   plans: async (): Promise<AdminPlan[]> => (await http.get('/admin/plans')).data,
   plan: async (id: string): Promise<AdminPlan> => (await http.get(`/admin/plans/${path(id)}`)).data,
   createPlan: async (plan: PlanInput): Promise<Plan> => (await http.post('/admin/plans', plan)).data,
-  /** Refused with a conflict when the plan is no longer the one of `updatedAt`. */
-  updatePlan: async (id: string, plan: PlanInput & { updatedAt: string }): Promise<void> => {
+  /** Refused with a conflict when the plan is no longer the one of `updated_at`. */
+  updatePlan: async (id: string, plan: PlanInput & { updated_at: string }): Promise<void> => {
     await http.put(`/admin/plans/${path(id)}`, plan);
   },
   previewPlan: async (id: string, entitlements: EntitlementValues): Promise<PlanImpact> =>
@@ -347,7 +347,7 @@ export const api = {
     await http.delete(`/admin/plans/${path(id)}`);
   },
   setPlan: async (id: string, planId: string): Promise<void> => {
-    await http.put(`/admin/users/${path(id)}/plan`, { planId });
+    await http.put(`/admin/users/${path(id)}/plan`, { plan_id: planId });
   },
   setGrant: async (id: string, key: EntitlementKey, value: EntitlementValue): Promise<void> => {
     await http.put(`/admin/users/${path(id)}/grants/${key}`, { value });
@@ -365,9 +365,9 @@ export const api = {
   routes: async (query: {
     status?: RouteStatus | '';
     threat?: string;
-    owner?: string;
+    owner_id?: string;
     domain?: string;
-    workspace?: string;
+    workspace_id?: string;
     /** Only routes allowed although they are flagged. */
     allowed?: boolean;
     q?: string;
@@ -391,14 +391,14 @@ export const api = {
     q?: string;
     status?: DnsStatus | '';
     suspended?: string;
-    owner?: string;
+    owner_id?: string;
     cursor?: string;
   }): Promise<Page<AdminDomain>> => (await http.get('/admin/domains', { params: params(query) })).data,
   domain: async (id: string): Promise<AdminDomainDetail> => (await http.get(`/admin/domains/${path(id)}`)).data,
   workspaces: async (query: {
     q?: string;
     suspended?: string;
-    owner?: string;
+    owner_id?: string;
     cursor?: string;
   }): Promise<Page<AdminWorkspace>> => (await http.get('/admin/workspaces', { params: params(query) })).data,
   workspace: async (id: string): Promise<AdminWorkspace> => (await http.get(`/admin/workspaces/${path(id)}`)).data,
@@ -408,10 +408,10 @@ export const api = {
     (await http.get(`/admin/workspaces/${path(id)}/invitations`, { params: params(query) })).data,
 
   audit: async (query: {
-    actor?: string;
+    actor_id?: string;
     action?: string;
-    targetType?: string;
-    targetId?: string;
+    target_type?: string;
+    target_id?: string;
     from?: string;
     to?: string;
     limit?: number;

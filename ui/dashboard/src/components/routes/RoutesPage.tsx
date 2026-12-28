@@ -96,7 +96,7 @@ const RoutesPage: React.FC = () => {
   const readOnly = useWorkspaceSuspended();
   // The Owner's plan allows no more routes across their workspaces.
   const routeLimit = useEntitlement('routes');
-  const isOwner = workspaces.find((w) => w.id === currentWorkspaceId)?.userRole === 'Owner';
+  const isOwner = workspaces.find((w) => w.id === currentWorkspaceId)?.user_role === 'Owner';
   // The Owner is over their monthly click limit: no charts or counts until it resets.
   const analyticsPaused = useAnalyticsPaused();
   const { showToast, showConfirm } = useAlert();
@@ -193,7 +193,7 @@ const RoutesPage: React.FC = () => {
     (async () => {
       try {
         const [userDomainsResponse, sharedDomains] = await Promise.all([
-          apiService.domains.list({ page: 1, pageSize: 100 }),
+          apiService.domains.list({ page: 1, page_size: 100 }),
           apiService.domains.listShared().catch(() => [] as DomainDto[]),
         ]);
         // Shared domains first, then the user's own.
@@ -375,7 +375,7 @@ const RoutesPage: React.FC = () => {
   };
 
   // Routes the plan keeps active, among those loaded: what a suspended one can swap with.
-  const activeRoutes = data.routes.filter((r) => r.id && !r.suspendedByPlan);
+  const activeRoutes = data.routes.filter((r) => r.id && !r.suspended_by_plan);
 
   const handleSwapRoute = async (route: RouteDto, withId: string) => {
     if (!route.id) return;
@@ -400,7 +400,7 @@ const RoutesPage: React.FC = () => {
         ],
       },
     ];
-    if (isOwner && !readOnly && route.suspendedByPlan) {
+    if (isOwner && !readOnly && route.suspended_by_plan) {
       groups.push({
         heading: `Make ${route.link} active in place of`,
         actions: activeRoutes.map((r) => ({
@@ -516,7 +516,7 @@ const RoutesPage: React.FC = () => {
                     key={qrDesignerRoute.id}
                     url={qrUrl}
                     routeId={qrDesignerRoute.id}
-                    ownerId={qrDesignerRoute.properties?.ownerId}
+                    ownerId={qrDesignerRoute.properties?.owner_id}
                     onCancel={() => navigate(parentPath)}
                   />
                 ) : (

@@ -65,7 +65,7 @@ interface Data {
   sources: BreakdownRow[];
 }
 
-type Segment = Pick<ConversionStatsParams, 'routeId' | 'country' | 'device' | 'browser'>;
+type Segment = Pick<ConversionStatsParams, 'route_id' | 'country' | 'device' | 'browser'>;
 type Options = Record<keyof Segment, string[]>;
 
 const SERIES = 'var(--bar-fill)';
@@ -122,17 +122,17 @@ const KeyFigures: React.FC<{ summary: ConversionSummary; currency: string; days:
     <div className="figures">
       <div className="figures-lead">
         <Tile label="Conversions" value={current.conversions.toLocaleString()} change={change(current.conversions, previous.conversions)} />
-        <Tile label={`Net revenue (${currency})`} value={formatMoney(cur?.netRevenue ?? '0', currency)} change={change(num(cur?.netRevenue ?? '0'), num(prev?.netRevenue ?? '0'))} />
+        <Tile label={`Net revenue (${currency})`} value={formatMoney(cur?.net_revenue ?? '0', currency)} change={change(num(cur?.net_revenue ?? '0'), num(prev?.net_revenue ?? '0'))} />
       </div>
       <div className="figures-row">
         <Tile
           label="Conversion rate"
           value={formatRate(current.rate)}
           change={change(current.rate, previous.rate)}
-          note={current.rate == null ? 'No trackable clicks in this period' : `${current.convertingClicks.toLocaleString()} of ${current.clicks.toLocaleString()} clicks`}
+          note={current.rate == null ? 'No trackable clicks in this period' : `${current.converting_clicks.toLocaleString()} of ${current.clicks.toLocaleString()} clicks`}
         />
-        <Tile label="Average value" value={formatMoney(cur?.averageValue, currency)} change={change(num(cur?.averageValue), num(prev?.averageValue))} />
-        <Tile label="Revenue per click" value={formatMoney(cur?.revenuePerClick, currency)} change={change(num(cur?.revenuePerClick), num(prev?.revenuePerClick))} />
+        <Tile label="Average value" value={formatMoney(cur?.average_value, currency)} change={change(num(cur?.average_value), num(prev?.average_value))} />
+        <Tile label="Revenue per click" value={formatMoney(cur?.revenue_per_click, currency)} change={change(num(cur?.revenue_per_click), num(prev?.revenue_per_click))} />
       </div>
     </div>
   );
@@ -200,7 +200,7 @@ const Trends: React.FC<{ series: ConversionTimeseries; currency: string }> = ({ 
         title="Conversion rate"
         summary={
           anyIncomplete
-            ? `By the day of the click. Dotted from ${shortDate(series.incompleteFrom)}: those clicks can still convert.`
+            ? `By the day of the click. Dotted from ${shortDate(series.incomplete_from)}: those clicks can still convert.`
             : 'By the day of the click'
         }
       >
@@ -260,14 +260,14 @@ export const Funnel: React.FC<{ funnel: ConversionFunnel; stepNames: Record<stri
               {s.completion != null && <span className="cva-muted"> · {formatRate(s.completion)}</span>}
             </span>
             <span className="cva-funnel-meta">
-              {i > 0 && (s.medianMs != null ? `median ${formatDuration(s.medianMs)}` : 'median –')}
+              {i > 0 && (s.median_ms != null ? `median ${formatDuration(s.median_ms)}` : 'median –')}
               {inferred > 0 && <span className="cva-muted"> · {inferred.toLocaleString()} inferred</span>}
             </span>
             <span className="cva-funnel-tip" role="tooltip">
               {i === 0 ? detail : (
                 <>
                   Observed {s.observed.toLocaleString()} · Inferred {inferred.toLocaleString()}
-                  {s.timedClicks > 0 && <> · timed over {s.timedClicks.toLocaleString()}</>}
+                  {s.timed_clicks > 0 && <> · timed over {s.timed_clicks.toLocaleString()}</>}
                 </>
               )}
             </span>
@@ -435,7 +435,7 @@ const TimeToConvert: React.FC<{ buckets: TimeToConvertBucket[] }> = ({ buckets }
 // ---------------------------------------------------------------------------
 
 const FILTERS: { key: keyof Segment; label: string; all: string }[] = [
-  { key: 'routeId', label: 'Route', all: 'All routes' },
+  { key: 'route_id', label: 'Route', all: 'All routes' },
   { key: 'country', label: 'Country', all: 'All countries' },
   { key: 'device', label: 'Device', all: 'All devices' },
   { key: 'browser', label: 'Browser', all: 'All browsers' },
@@ -464,7 +464,7 @@ const ConversionAnalytics: React.FC<{ conversion: ConversionDto }> = ({ conversi
   const filtersRef = useRef<HTMLDivElement>(null);
   const filtersToggleRef = useRef<HTMLButtonElement>(null);
   const filtersPanelRef = useRef<HTMLDivElement>(null);
-  const [options, setOptions] = useState<Options>({ routeId: [], country: [], device: [], browser: [] });
+  const [options, setOptions] = useState<Options>({ route_id: [], country: [], device: [], browser: [] });
   const [routeNames, setRouteNames] = useState<Record<string, string>>({});
 
   const draft = conversion.status === 'Draft';
@@ -475,7 +475,7 @@ const ConversionAnalytics: React.FC<{ conversion: ConversionDto }> = ({ conversi
     let current = true;
     const params: ConversionStatsParams = { ...periodDates(days), ...segment };
     const get = <K extends Parameters<typeof apiService.conversions.stats>[2]>(kind: K) =>
-      apiService.conversions.stats(conversion.workspaceId, conversion.id, kind, params);
+      apiService.conversions.stats(conversion.workspace_id, conversion.id, kind, params);
     setLoading(true);
     Promise.all([
       get('summary'), get('timeseries'), get('funnel'), get('time-to-convert'),
@@ -488,7 +488,7 @@ const ConversionAnalytics: React.FC<{ conversion: ConversionDto }> = ({ conversi
         // Filter choices come from unfiltered results, so they don't shrink
         // to the selected value.
         if (!Object.values(segment).some(Boolean)) {
-          setOptions({ routeId: keys(routes), country: keys(countries), device: keys(devices), browser: keys(browsers) });
+          setOptions({ route_id: keys(routes), country: keys(countries), device: keys(devices), browser: keys(browsers) });
         }
       })
       .catch((err) => current && setError(errorMessage(err, 'Failed to load analytics.')))
@@ -496,7 +496,7 @@ const ConversionAnalytics: React.FC<{ conversion: ConversionDto }> = ({ conversi
     return () => {
       current = false;
     };
-  }, [conversion.workspaceId, conversion.id, days, segment, draft, reload]);
+  }, [conversion.workspace_id, conversion.id, days, segment, draft, reload]);
 
   // Route names are looked up for the routes on show, a page of IDs at a time,
   // so workspaces with many routes still get names rather than IDs.
@@ -508,18 +508,18 @@ const ConversionAnalytics: React.FC<{ conversion: ConversionDto }> = ({ conversi
   );
   useEffect(() => {
     if (!data) return;
-    const wanted = [...data.routes.map((r) => r.key), ...options.routeId, ...(segment.routeId ? [segment.routeId] : [])];
+    const wanted = [...data.routes.map((r) => r.key), ...options.route_id, ...(segment.route_id ? [segment.route_id] : [])];
     const missing = Array.from(new Set(wanted)).filter((id) => id !== UNKNOWN && !requestedNames.current.has(id));
     if (!missing.length) return;
     missing.forEach((id) => requestedNames.current.add(id));
     for (let i = 0; i < missing.length; i += ROUTE_PAGE) {
       const ids = missing.slice(i, i + ROUTE_PAGE);
       apiService.routes
-        .list({ workspaceId: conversion.workspaceId, ids, pageSize: ROUTE_PAGE })
+        .list({ workspace_id: conversion.workspace_id, ids, page_size: ROUTE_PAGE })
         .then((page) => addNames(page.data))
         .catch(() => ids.forEach((id) => requestedNames.current.delete(id)));
     }
-  }, [data, options.routeId, segment.routeId, conversion.workspaceId, addNames]);
+  }, [data, options.route_id, segment.route_id, conversion.workspace_id, addNames]);
 
   // The Route filter searches the workspace's routes on the server.
   const [routeQuery, setRouteQuery] = useState('');
@@ -534,13 +534,13 @@ const ConversionAnalytics: React.FC<{ conversion: ConversionDto }> = ({ conversi
     }
     let current = true;
     setRouteSearching(true);
-    const scope = conversion.routeIds;
+    const scope = conversion.route_ids;
     const timer = setTimeout(() => {
       apiService.routes
         .list({
-          workspaceId: conversion.workspaceId,
+          workspace_id: conversion.workspace_id,
           search: q,
-          pageSize: ROUTE_SEARCH_PAGE,
+          page_size: ROUTE_SEARCH_PAGE,
           ids: scope && scope.length <= ROUTE_PAGE ? scope : undefined,
         })
         .then((page) => {
@@ -556,7 +556,7 @@ const ConversionAnalytics: React.FC<{ conversion: ConversionDto }> = ({ conversi
       current = false;
       clearTimeout(timer);
     };
-  }, [routeQuery, conversion.workspaceId, conversion.routeIds, addNames]);
+  }, [routeQuery, conversion.workspace_id, conversion.route_ids, addNames]);
 
   useEffect(() => {
     if (!filtersOpen) return;
@@ -583,7 +583,7 @@ const ConversionAnalytics: React.FC<{ conversion: ConversionDto }> = ({ conversi
 
   const routeName = useMemo(() => (id: string) => routeNames[id] ?? id, [routeNames]);
   const stepNames = useMemo(
-    () => Object.fromEntries([...conversion.steps, ...conversion.archivedSteps].map((s) => [s.key, s.name])),
+    () => Object.fromEntries([...conversion.steps, ...conversion.archived_steps].map((s) => [s.key, s.name])),
     [conversion]
   );
 
@@ -601,7 +601,7 @@ const ConversionAnalytics: React.FC<{ conversion: ConversionDto }> = ({ conversi
     new Set([conversion.currency, ...summary.current.currencies.map((c) => c.currency), ...summary.previous.currencies.map((c) => c.currency)])
   ).sort();
   const label = (key: keyof Segment, v: string) =>
-    key === 'routeId' ? routeName(v) : key === 'country' ? countryLabel(v) : displayKey(v);
+    key === 'route_id' ? routeName(v) : key === 'country' ? countryLabel(v) : displayKey(v);
   const totalCountry = data.countries.reduce((n, r) => n + r.conversions, 0);
 
   return (
@@ -629,7 +629,7 @@ const ConversionAnalytics: React.FC<{ conversion: ConversionDto }> = ({ conversi
           <div id="cva-filters" ref={filtersPanelRef} className="cva-filters" role="dialog" aria-label="Filters" hidden={!filtersOpen}>
             {FILTERS.map((f) => {
               const values = Array.from(new Set([...options[f.key], ...(segment[f.key] ? [segment[f.key]!] : [])]));
-              const remote = f.key === 'routeId';
+              const remote = f.key === 'route_id';
               const choices =
                 remote && routeResults
                   ? routeResults.map((v) => ({ value: v, label: label(f.key, v) }))
@@ -660,7 +660,7 @@ const ConversionAnalytics: React.FC<{ conversion: ConversionDto }> = ({ conversi
 
       <div className={loading ? 'content-refreshing' : undefined} aria-busy={loading}>
       {error && <div className="alert alert-error">{error}</div>}
-      {conversion.routeIds && conversion.routeIds.length > 0 && (
+      {conversion.route_ids && conversion.route_ids.length > 0 && (
         <p className="cva-note">Figures cover this conversion's current routes for the whole period.</p>
       )}
 

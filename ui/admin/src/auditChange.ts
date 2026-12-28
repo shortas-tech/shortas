@@ -3,8 +3,13 @@ import { threatName } from './threats';
 
 type Fields = Record<string, unknown>;
 
+const snakeCase = (name: string) => name.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
+
+/** An object's fields. Entries from before the API used snake_case name theirs in camelCase. */
 const fields = (value: unknown): Fields =>
-  value && typeof value === 'object' && !Array.isArray(value) ? (value as Fields) : {};
+  value && typeof value === 'object' && !Array.isArray(value)
+    ? Object.fromEntries(Object.entries(value).map(([name, v]) => [snakeCase(name), v]))
+    : {};
 
 const text = (value: unknown): string => {
   if (value === undefined || value === null) return 'none';
@@ -22,7 +27,8 @@ const differences = (before: Fields, after: Fields): string[] =>
 const entitlement = (value: unknown) => formatValue(value as EntitlementValue | undefined);
 
 function price(value: unknown): string {
-  return formatPrice(typeof fields(value).amountCents === 'number' ? (value as PlanPrice) : null);
+  const parts = fields(value);
+  return formatPrice(typeof parts.amount_cents === 'number' ? (parts as unknown as PlanPrice) : null);
 }
 
 function planFields(before: Fields, after: Fields): string[] {
@@ -57,7 +63,7 @@ function setGrant(before: Fields, after: Fields): string[] {
   });
 }
 
-function blockChange(blocked: 'blocked' | 'adminBlocked', reason: string, before: Fields, after: Fields): string[] {
+function blockChange(blocked: 'blocked' | 'admin_blocked', reason: string, before: Fields, after: Fields): string[] {
   if (!before[blocked] && after[blocked]) return ['Block added'];
   if (before[blocked] && !after[blocked]) return [`Block lifted, its reason was: ${text(before[reason])}`];
   if (!same(before[reason], after[reason])) return [`Block reason: ${text(before[reason])} to ${text(after[reason])}`];
@@ -65,13 +71,13 @@ function blockChange(blocked: 'blocked' | 'adminBlocked', reason: string, before
 }
 
 function routeBlock(before: Fields, after: Fields): string[] {
-  const lines = blockChange('adminBlocked', 'adminBlockReason', before, after);
+  const lines = blockChange('admin_blocked', 'admin_block_reason', before, after);
   if (before.status === 'Blocked' && after.status === 'Active') {
-    lines.push(before.statusReason ? `Safety block lifted: ${threatName(text(before.statusReason))}` : 'Safety block lifted');
+    lines.push(before.status_reason ? `Safety block lifted: ${threatName(text(before.status_reason))}` : 'Safety block lifted');
   }
-  if (after.decision === 'allowed') lines.push(...findings(after.decidedFindings).map((f) => `Approved although flagged: ${f}`));
+  if (after.decision === 'allowed') lines.push(...findings(after.decided_findings).map((f) => `Approved although flagged: ${f}`));
   if (before.decision === 'allowed' && !after.decision) {
-    lines.push(...findings(before.decidedFindings).map((f) => `Approval ended: ${f}`));
+    lines.push(...findings(before.decided_findings).map((f) => `Approval ended: ${f}`));
   }
   return lines;
 }
@@ -81,7 +87,7 @@ const findings = (value: unknown): string[] =>
   (Array.isArray(value) ? value : []).map(fields).map((f) => `${text(f.url)} (${threatName(text(f.threat))})`);
 
 function keptBlock(after: Fields): string[] {
-  const covered = findings(after.decidedFindings);
+  const covered = findings(after.decided_findings);
   return covered.length > 0 ? covered.map((f) => `Safety block kept: ${f}`) : ['Safety block kept, with no address flagged'];
 }
 
@@ -97,14 +103,14 @@ export function describeChange(entry: AuditEntry, plans: Plan[] = []): string[] 
     case 'plan.delete':
       return before.key ? [`key ${text(before.key)}`] : [];
     case 'user.plan.set':
-      return same(before.planId, after.planId) ? [] : [`${planName(before.planId)} to ${planName(after.planId)}`];
+      return same(before.plan_id, after.plan_id) ? [] : [`${planName(before.plan_id)} to ${planName(after.plan_id)}`];
     case 'user.grant.set':
       return setGrant(before, after);
     case 'user.grant.delete':
       return Object.entries(before).map(([key, value]) => `${key}: ${entitlement(value)} removed`);
     case 'user.block':
     case 'user.unblock':
-      return blockChange('blocked', 'blockedReason', before, after);
+      return blockChange('blocked', 'blocked_reason', before, after);
     case 'route.block':
     case 'route.unblock':
       return routeBlock(before, after);

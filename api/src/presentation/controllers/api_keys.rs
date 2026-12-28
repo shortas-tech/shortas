@@ -172,7 +172,7 @@ mod tests {
             self.send("GET", "", user, None).await.expect(200).as_array().unwrap().clone()
         }
         async fn rotate(&self, user: &str, id: &str, stop_old_now: bool) -> Answered {
-            self.send("POST", &format!("/{id}/rotate"), user, Some(json!({ "stopOldNow": stop_old_now }))).await
+            self.send("POST", &format!("/{id}/rotate"), user, Some(json!({ "stop_old_now": stop_old_now }))).await
         }
         async fn revoke(&self, user: &str, id: &str) -> Answered {
             self.send("DELETE", &format!("/{id}"), user, None).await
@@ -196,16 +196,16 @@ mod tests {
         set_role(&world, Some("Admin"));
         let api = world.api(&MockServer::start().await).await;
         let keys = Keys { api: &api, workspace: &world.team };
-        let created = keys.create(ME, json!({ "name": "Newsletter", "canWrite": true })).await.expect(201);
+        let created = keys.create(ME, json!({ "name": "Newsletter", "can_write": true })).await.expect(201);
         let full = text(&created["key"]);
         assert!(keys.works(full).await);
-        assert_eq!((&created["canWrite"], &created["expiresAt"]), (&json!(true), &Value::Null));
+        assert_eq!((&created["can_write"], &created["expires_at"]), (&json!(true), &Value::Null));
 
         let listed = keys.list(ME).await;
         assert_eq!(listed.len(), 1);
         assert_eq!((&listed[0]["name"], &listed[0]["prefix"]), (&json!("Newsletter"), &created["prefix"]));
         assert!(full.starts_with(text(&listed[0]["prefix"])));
-        assert!(listed[0]["lastUsedAt"].is_string());
+        assert!(listed[0]["last_used_at"].is_string());
         assert!(listed[0].get("key").is_none() && !listed[0].to_string().contains(full.rsplit('_').next().unwrap()));
     }
 
@@ -215,8 +215,8 @@ mod tests {
         let api = world.api(&MockServer::start().await).await;
         let keys = Keys { api: &api, workspace: &world.personal };
         let created = keys.create(ME, json!({ "name": "a" })).await.expect(201);
-        assert_eq!((&created["canWrite"], &created["expiresAt"]), (&json!(false), &Value::Null));
-        for bad in [json!({ "name": " " }), json!({ "name": "a", "expiresAt": "2020-01-01T00:00:00Z" }), json!({})] {
+        assert_eq!((&created["can_write"], &created["expires_at"]), (&json!(false), &Value::Null));
+        for bad in [json!({ "name": " " }), json!({ "name": "a", "expires_at": "2020-01-01T00:00:00Z" }), json!({})] {
             keys.create(ME, bad).await.refused(400, "VALIDATION_ERROR");
         }
         assert_eq!(keys.list(ME).await.len(), 1);
@@ -232,15 +232,15 @@ mod tests {
         let world = World::default();
         let api = world.api(&MockServer::start().await).await;
         let keys = Keys { api: &api, workspace: &world.team };
-        keys.create(ME, json!({ "name": "w", "canWrite": true })).await.refused(403, "FORBIDDEN");
+        keys.create(ME, json!({ "name": "w", "can_write": true })).await.refused(403, "FORBIDDEN");
         assert!(world.keys.0.lock().unwrap().is_empty());
         let mine = keys.create(ME, json!({ "name": "mine" })).await.expect(201);
-        let theirs = keys.create("boss", json!({ "name": "theirs", "canWrite": true })).await.expect(201);
+        let theirs = keys.create("boss", json!({ "name": "theirs", "can_write": true })).await.expect(201);
 
         let names = |list: Vec<Value>| list.iter().map(|k| text(&k["name"]).to_string()).collect::<Vec<_>>();
         assert_eq!(names(keys.list(ME).await), ["mine"]);
         let all = keys.list("boss").await;
-        assert!(all.iter().any(|k| k["name"] == "mine" && k["userId"] == ME && k["creatorName"] == ME));
+        assert!(all.iter().any(|k| k["name"] == "mine" && k["user_id"] == ME && k["creator_name"] == ME));
         assert_eq!(all.len(), 2);
 
         // Someone else's key is not found for a Member.
@@ -278,11 +278,11 @@ mod tests {
 
         let rotated = keys.rotate(ME, id, false).await.expect(200);
         let second = text(&rotated["key"]);
-        assert!(rotated["previousWorksUntil"].is_string() && rotated["name"] == "k" && rotated["id"] == id);
+        assert!(rotated["previous_works_until"].is_string() && rotated["name"] == "k" && rotated["id"] == id);
         assert!(keys.works(first).await && keys.works(second).await);
 
         let rotated = keys.rotate(ME, id, true).await.expect(200);
-        assert_eq!(rotated["previousWorksUntil"], Value::Null);
+        assert_eq!(rotated["previous_works_until"], Value::Null);
         assert!(!keys.works(first).await && !keys.works(second).await && keys.works(text(&rotated["key"])).await);
         // The choice has to be made.
         keys.send("POST", &format!("/{id}/rotate"), ME, Some(json!({}))).await.refused(400, "VALIDATION_ERROR");
@@ -329,7 +329,7 @@ mod tests {
         let one = format!("{path}/{}", stored.id);
         api.send("POST", &path, &key, Some(json!({ "name": "x" }))).await.refused(401, "UNAUTHORIZED");
         api.get(&path, &key).await.refused(401, "UNAUTHORIZED");
-        api.send("POST", &format!("{one}/rotate"), &key, Some(json!({ "stopOldNow": true }))).await.refused(401, "UNAUTHORIZED");
+        api.send("POST", &format!("{one}/rotate"), &key, Some(json!({ "stop_old_now": true }))).await.refused(401, "UNAUTHORIZED");
         api.send("DELETE", &one, &key, None).await.refused(401, "UNAUTHORIZED");
         assert_eq!(world.keys.0.lock().unwrap().len(), 1);
     }

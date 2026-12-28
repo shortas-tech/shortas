@@ -67,7 +67,7 @@ const ConversionDetail: React.FC<ConversionPageProps> = ({ workspaceId, canManag
     );
   }
 
-  const domain = domains.find((d) => d.id === conversion.domainId)?.name;
+  const domain = domains.find((d) => d.id === conversion.domain_id)?.name;
   // Drafts have nothing to analyse yet, so they open on the install view.
   const shown: Tab = isTab(tab) ? tab : (conversion.status === 'Draft' ? 'install' : 'analytics');
   return (
@@ -77,7 +77,7 @@ const ConversionDetail: React.FC<ConversionPageProps> = ({ workspaceId, canManag
           <div className="ledger-row-head">
             <h1 className="page-title cv-title">{conversion.name}</h1>
             <StatusBadge status={conversion.status} />
-            {conversion.suspendedByPlan && <SuspendedBadge />}
+            {conversion.suspended_by_plan && <SuspendedBadge />}
           </div>
           {activating && <p className="page-subtitle">Covered routes are being updated.</p>}
         </div>

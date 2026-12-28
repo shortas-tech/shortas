@@ -51,13 +51,13 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
   const userMenuRef = useRef<HTMLDivElement>(null);
   const userButtonRef = useRef<HTMLButtonElement>(null);
   const sharedRoleLabel = (role?: string) => (role === 'Member' ? 'User' : role);
-  const myWorkspaces = workspaces.filter((ws) => ws.userRole !== 'Admin' && ws.userRole !== 'Member');
-  const sharedWorkspaces = workspaces.filter((ws) => ws.userRole === 'Admin' || ws.userRole === 'Member');
+  const myWorkspaces = workspaces.filter((ws) => ws.user_role !== 'Admin' && ws.user_role !== 'Member');
+  const sharedWorkspaces = workspaces.filter((ws) => ws.user_role === 'Admin' || ws.user_role === 'Member');
   const workspaceOptions = [
     ...myWorkspaces.map((ws) => ({ value: ws.id, label: ws.name, group: 'My Workspaces' })),
     ...sharedWorkspaces.map((ws) => ({
       value: ws.id,
-      label: `${ws.name} (${sharedRoleLabel(ws.userRole)})`,
+      label: `${ws.name} (${sharedRoleLabel(ws.user_role)})`,
       group: 'Shared with Me',
     })),
   ];

@@ -11,7 +11,7 @@ use crate::domain::entities::{
 };
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
+#[serde(deny_unknown_fields)]
 pub struct ConversionStepDto {
     /// Identifies the step in events. Cannot be renamed.
     pub key: String,
@@ -45,7 +45,7 @@ impl From<ConversionStep> for ConversionStepDto {
 
 /// Create or replace a conversion's definition.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
+#[serde(deny_unknown_fields)]
 pub struct ConversionInputDto {
     pub name: String,
     pub currency: String,
@@ -81,16 +81,46 @@ impl From<ConversionInputDto> for ConversionDefinition {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
+#[serde(deny_unknown_fields)]
 pub struct UpdateConversionDto {
     /// The version being edited. A newer stored version is a conflict.
     pub version: i64,
-    #[serde(flatten)]
-    pub definition: ConversionInputDto,
+    // Written out: serde can't refuse unknown fields beside a flattened struct.
+    pub name: String,
+    pub currency: String,
+    pub window_days: i32,
+    pub counting: CountingMode,
+    #[salvo(schema(value_type = Option<String>))]
+    pub domain_id: Option<Uuid>,
+    #[serde(default)]
+    pub allowed_origins: Vec<String>,
+    #[serde(default)]
+    pub server_values_only: bool,
+    /// Active steps in order. The last one is the conversion.
+    pub steps: Vec<ConversionStepDto>,
+    /// Routes to cover. Leave out to cover the whole workspace.
+    #[salvo(schema(value_type = Option<Vec<String>>))]
+    pub route_ids: Option<Vec<Uuid>>,
+}
+
+impl From<UpdateConversionDto> for ConversionDefinition {
+    fn from(dto: UpdateConversionDto) -> Self {
+        ConversionInputDto {
+            name: dto.name,
+            currency: dto.currency,
+            window_days: dto.window_days,
+            counting: dto.counting,
+            domain_id: dto.domain_id,
+            allowed_origins: dto.allowed_origins,
+            server_values_only: dto.server_values_only,
+            steps: dto.steps,
+            route_ids: dto.route_ids,
+        }
+        .into()
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct ConversionDto {
     pub id: String,
     pub workspace_id: String,
@@ -136,7 +166,6 @@ impl From<Conversion> for ConversionDto {
 
 /// A domain a workspace's conversions use or can use.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct ConversionDomainDto {
     pub id: String,
     pub name: String,
@@ -157,7 +186,6 @@ impl From<RouteDomain> for ConversionDomainDto {
 
 /// Returned only when a secret key is created or rotated.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct ConversionWithSecretDto {
     pub secret_key: String,
     #[serde(flatten)]
@@ -180,15 +208,29 @@ mod tests {
     #[test]
     fn update_parses_flat_json() {
         let dto: UpdateConversionDto = serde_json::from_value(serde_json::json!({
-            "version": 3, "name": " Sale ", "currency": "EUR", "windowDays": 30,
+            "version": 3, "name": " Sale ", "currency": "EUR", "window_days": 30,
             "counting": "Every",
-            "steps": [{ "key": "sale", "name": "Sale", "defaultValue": "5.25" }]
+            "steps": [{ "key": "sale", "name": "Sale", "default_value": "5.25" }]
         }))
         .unwrap();
         assert_eq!(dto.version, 3);
-        let d = ConversionDefinition::from(dto.definition);
+        let d = ConversionDefinition::from(dto);
         assert_eq!(d.name, "Sale");
         assert_eq!(d.route_filter, None);
         assert_eq!(d.steps[0].default_value.unwrap().to_string(), "5.25");
+    }
+
+    #[test]
+    fn unknown_fields_are_refused_by_name() {
+        let update = |extra: &str, step: &str| {
+            let json = serde_json::json!({
+                "version": 3, "name": "Sale", "currency": "EUR", "window_days": 30, "counting": "Every",
+                "steps": [{ "key": "sale", "name": "Sale", step: "5" }], extra: null
+            });
+            serde_json::from_value::<UpdateConversionDto>(json).map(|_| ()).map_err(|e| e.to_string())
+        };
+        assert_eq!(update("route_ids", "default_value"), Ok(()));
+        assert!(update("windowDays", "default_value").unwrap_err().contains("`windowDays`"));
+        assert!(update("route_ids", "defaultValue").unwrap_err().contains("`defaultValue`"));
     }
 }

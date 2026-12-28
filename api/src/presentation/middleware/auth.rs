@@ -523,7 +523,7 @@ mod tests {
         assert_eq!(body["is_blocked"], true);
 
         let create = TestClient::post("http://localhost/api/v1/routes")
-            .json(&json!({ "dest": "https://me.test/x", "domainId": world.my_domain.id }));
+            .json(&json!({ "dest": "https://me.test/x", "domain_id": world.my_domain.id }));
         for (what, req) in [
             ("list routes", TestClient::get("http://localhost/api/v1/routes")),
             ("create a route", create),
@@ -554,7 +554,7 @@ mod tests {
         assert_eq!(body["terms"], json!({ "version": "2027-01-15", "required": true, "previously_accepted": false }));
 
         let create = TestClient::post("http://localhost/api/v1/routes")
-            .json(&json!({ "dest": "https://me.test/x", "domainId": world.my_domain.id }));
+            .json(&json!({ "dest": "https://me.test/x", "domain_id": world.my_domain.id }));
         for (what, req) in [
             ("list routes", routes()),
             ("create a route", create),

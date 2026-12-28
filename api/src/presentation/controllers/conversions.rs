@@ -12,7 +12,7 @@ use crate::application::services::{
 };
 use crate::domain::entities::{ApiError, Conversion, Result};
 use crate::presentation::middleware::{
-    render_created, render_error, render_success, DepotExt, UserExt,
+    date_param, render_created, render_error, render_success, DepotExt, UserExt,
 };
 
 use crate::infrastructure::http_clients::ConversionLog;
@@ -178,8 +178,9 @@ pub async fn update_conversion(req: &mut Request, depot: &mut Depot, res: &mut R
         let c = context(req, depot)?;
         let id = conversion_id(req)?;
         let dto: UpdateConversionDto = body(req).await?;
+        let version = dto.version;
         c.service
-            .update(c.workspace_id, id, dto.definition.into(), dto.version, &c.user_id)
+            .update(c.workspace_id, id, dto.into(), version, &c.user_id)
             .await
     };
     render(res, result.await);
@@ -372,21 +373,12 @@ pub async fn list_domain_conversions(req: &mut Request, depot: &mut Depot, res: 
 }
 
 /// Period and segment from the query: `from`, `to` (YYYY-MM-DD, UTC,
-/// inclusive), `routeId`, `country`, `device`, `browser`.
+/// inclusive), `route_id`, `country`, `device`, `browser`.
 fn stats_params(req: &Request) -> Result<StatsParams> {
-    let date = |name: &str| -> Result<Option<chrono::NaiveDate>> {
-        req.query::<String>(name)
-            .filter(|v| !v.is_empty())
-            .map(|v| {
-                v.parse()
-                    .map_err(|_| ApiError::validation(format!("{name} must be a date (YYYY-MM-DD)")))
-            })
-            .transpose()
-    };
     Ok(StatsParams {
-        from: date("from")?,
-        to: date("to")?,
-        route_id: req.query("routeId"),
+        from: date_param(req, "from")?,
+        to: date_param(req, "to")?,
+        route_id: req.query("route_id"),
         country: req.query("country"),
         device: req.query("device"),
         browser: req.query("browser"),
@@ -414,7 +406,7 @@ fn stats_service(depot: &Depot) -> Result<&crate::application::services::Convers
         ("kind" = String, Path, description = "Which statistics"),
         ("from" = Option<String>, Query, description = "First day (default: 29 days before `to`)"),
         ("to" = Option<String>, Query, description = "Last day, inclusive (default: today); at most 366 days"),
-        ("routeId" = Option<String>, Query, description = "Only this route's clicks"),
+        ("route_id" = Option<String>, Query, description = "Only this route's clicks"),
         ("country" = Option<String>, Query, description = "Only clicks from this country"),
         ("device" = Option<String>, Query, description = "Only clicks from this device family"),
         ("browser" = Option<String>, Query, description = "Only clicks from this browser family")

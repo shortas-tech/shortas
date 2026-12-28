@@ -32,7 +32,7 @@ const Domains: React.FC = () => {
   useEffect(() => setDraft(q), [q]);
 
   const { items, error, loading, pager } = useUrlPages(
-    (cursor) => api.domains({ q, status, suspended, owner, cursor }),
+    (cursor) => api.domains({ q, status, suspended, owner_id: owner, cursor }),
     [q, status, suspended, owner]
   );
 
@@ -78,7 +78,7 @@ const Domains: React.FC = () => {
 
       {owner && (
         <FilterNote action="Show every owner" onRemove={() => setFilters({ owner: '' })}>
-          Owned by <Link to={`/users/${encodeURIComponent(owner)}`}>{items?.[0]?.ownerEmail ?? owner}</Link>
+          Owned by <Link to={`/users/${encodeURIComponent(owner)}`}>{items?.[0]?.owner_email ?? owner}</Link>
         </FilterNote>
       )}
 
@@ -97,18 +97,18 @@ const Domains: React.FC = () => {
               </Cell>
               <Cell area="dns" label="DNS" wide>
                 <span className="row">
-                  <DnsBadge status={d.dnsStatus} />
-                  {d.dnsStatus === 'failed' && d.dnsReason && (
-                    <span className="ledger-detail">{dnsReason(d.dnsReason)}</span>
+                  <DnsBadge status={d.dns_status} />
+                  {d.dns_status === 'failed' && d.dns_reason && (
+                    <span className="ledger-detail">{dnsReason(d.dns_reason)}</span>
                   )}
                 </span>
               </Cell>
-              <Cell area="plan" label="Plan" wide={d.planSuspended}>{d.planSuspended ? <PlanSuspended /> : <None />}</Cell>
+              <Cell area="plan" label="Plan" wide={d.plan_suspended}>{d.plan_suspended ? <PlanSuspended /> : <None />}</Cell>
               <Cell area="owner" label="Owner" wide>
                 <OwnerLink of={d} />
               </Cell>
               <Cell area="routes" label="Routes" num>{d.routes.toLocaleString()}</Cell>
-              <Cell area="created" label="Added" className="muted">{new Date(d.createdAt).toLocaleDateString()}</Cell>
+              <Cell area="created" label="Added" className="muted">{new Date(d.created_at).toLocaleDateString()}</Cell>
             </Row>
           ))}
         </LedgerTable>

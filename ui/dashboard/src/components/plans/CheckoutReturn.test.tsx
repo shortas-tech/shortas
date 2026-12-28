@@ -13,7 +13,7 @@ const pro = {
   billing: {
     enabled: true,
     purchasable: ['pro'],
-    subscription: { status: 'active', planKey: 'pro', givesAccess: true, currentPeriodEnd: null, cancelAtPeriodEnd: false },
+    subscription: { status: 'active', plan_key: 'pro', gives_access: true, current_period_end: null, cancel_at_period_end: false },
   },
 };
 

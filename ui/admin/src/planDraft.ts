@@ -27,7 +27,7 @@ export function toDraft(plan?: Plan): PlanDraft {
   const draft: PlanDraft = {
     key: plan?.key ?? '',
     name: plan?.name ?? '',
-    amount: plan?.price ? (plan.price.amountCents / 100).toFixed(2) : '',
+    amount: plan?.price ? (plan.price.amount_cents / 100).toFixed(2) : '',
     currency: plan?.price?.currency ?? 'EUR',
     interval: plan?.price?.interval ?? 'month',
     flags: {},
@@ -49,14 +49,14 @@ function price({ amount, currency, interval }: PlanDraft): PlanPrice | null {
   if (whole === undefined) throw new Error('Enter the price as an amount such as 9 or 9.50, or leave it empty.');
   if (!/^[a-z]{3}$/i.test(currency.trim())) throw new Error('Enter the currency as a three-letter code such as EUR.');
   return {
-    amountCents: Number(whole) * 100 + Number(cents.padEnd(2, '0')),
+    amount_cents: Number(whole) * 100 + Number(cents.padEnd(2, '0')),
     currency: currency.trim().toUpperCase(),
     interval,
   };
 }
 
 /** The plan to send, checked as the API checks it. Throws a message saying what is wrong. */
-export function fromDraft(draft: PlanDraft): Omit<PlanInput, 'isDefault'> {
+export function fromDraft(draft: PlanDraft): Omit<PlanInput, 'is_default'> {
   const key = draft.key.trim();
   if (!/^[a-z0-9_-]{1,50}$/.test(key)) throw new Error("Enter a key of 1 to 50 characters: a-z, 0-9, '-' or '_'.");
   const name = draft.name.trim();

@@ -39,7 +39,7 @@ const me = (terms?: object) => ({ id: 'u', is_admin: false, is_blocked: false, t
 const pending = { version: '2027-01-15', required: true, previously_accepted: false };
 const accepted = { version: '2027-01-15', required: false, previously_accepted: false };
 const setUp = (needsInitialization: boolean) =>
-  user.getInitializationStatus.mockResolvedValue({ needsInitialization, hasWorkspaces: !needsInitialization, hasDomains: false, hasUserSettings: true } as any);
+  user.getInitializationStatus.mockResolvedValue({ needs_initialization: needsInitialization, has_workspaces: !needsInitialization, has_domains: false, has_user_settings: true } as any);
 
 const box = () => screen.getByRole('checkbox', { name: /I agree to the Terms/ });
 const submit = () => fireEvent.click(screen.getByRole('button', { name: 'Accept and continue' }));
@@ -110,7 +110,7 @@ describe('App, Terms to accept', () => {
     user.me.mockResolvedValueOnce(me(pending)).mockResolvedValue(me(accepted));
     setUp(true);
     (apiService.invitations.previewByToken as Mock).mockResolvedValue({
-      workspaceName: 'Team Rocket', inviterName: 'Boss', role: 'Member', invitedEmail: 'ana@example.com', status: 'Pending',
+      workspace_name: 'Team Rocket', inviter_name: 'Boss', role: 'Member', invited_email: 'ana@example.com', status: 'Pending',
     });
     render(<App />);
     await screen.findByTestId('terms-acceptance');

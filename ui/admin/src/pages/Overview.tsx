@@ -71,11 +71,11 @@ const ReviewRow: React.FC<{ waiting: number }> = ({ waiting }) =>
 /** The state of the whole service, up to 30 seconds old. */
 const Overview: React.FC = () => {
   const { data, error, loading, reload } = useLoad(api.overview, []);
-  const plans = useRows(data?.usersByPlan ?? []);
+  const plans = useRows(data?.users_by_plan ?? []);
   const figures = data
     ? [
         { to: '/users', label: 'Users', value: data.users },
-        { to: '/users?blocked=true', label: 'Blocked users', value: data.blockedUsers },
+        { to: '/users?blocked=true', label: 'Blocked users', value: data.blocked_users },
         { to: '/workspaces', label: 'Workspaces', value: data.workspaces },
         { to: '/domains', label: 'Domains', value: data.domains },
         { to: '/routes', label: 'Routes', value: data.routes.total },
@@ -85,7 +85,7 @@ const Overview: React.FC = () => {
   return (
     <>
       <PageHeader title="Overview" subtitle="Service snapshot across users, workspaces, domains, and routes.">
-        {data && <span className="muted small">As of {new Date(data.generatedAt).toLocaleTimeString()}.</span>}
+        {data && <span className="muted small">As of {new Date(data.generated_at).toLocaleTimeString()}.</span>}
         <button type="button" className="btn" onClick={reload} disabled={loading}>
           <RefreshCw size={14} aria-hidden="true" /> Refresh
         </button>
@@ -94,7 +94,7 @@ const Overview: React.FC = () => {
       <LoadState error={error} loading={loading && !data} />
       {data && (
         <>
-          {data.waitingForReview !== undefined && <ReviewRow waiting={data.waitingForReview} />}
+          {data.waiting_for_review !== undefined && <ReviewRow waiting={data.waiting_for_review} />}
 
           <ul className="figures">
             {figures.map((f) => (
@@ -112,8 +112,8 @@ const Overview: React.FC = () => {
               <ul className="bar-list">
                 {plans.rows.map((p) => (
                   <Bar
-                    key={p.planId}
-                    to={`/users?plan=${p.planId}`}
+                    key={p.plan_id}
+                    to={`/users?plan=${p.plan_id}`}
                     name={p.name}
                     tag={p.key}
                     value={p.users}

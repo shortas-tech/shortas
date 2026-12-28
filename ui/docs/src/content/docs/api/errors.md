@@ -27,7 +27,7 @@ An error has a `code` for your program and a `message` for people:
 
 ## Lists
 
-Lists come in pages. `page` starts at 1, and `pageSize` is 20 unless you ask for more, up to 100. The answer has the entries in `data`, and in `pagination` the number of entries as `total` and of pages as `pages`.
+Lists come in pages. `page` starts at 1, and `page_size` is 20 unless you ask for more, up to 100. The answer has the entries in `data`, and in `pagination` the number of entries as `total` and of pages as `pages`.
 
 ## Number of requests
 

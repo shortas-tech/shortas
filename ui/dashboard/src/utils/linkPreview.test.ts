@@ -6,22 +6,22 @@ describe('linkPreviewErrors', () => {
   });
 
   it('needs a title while OpenGraph is on', () => {
-    expect(linkPreviewErrors({ opengraph: true }).ogTitle).toMatch(/title is required/);
-    expect(linkPreviewErrors({ opengraph: true, ogTitle: '   ' }).ogTitle).toMatch(/title is required/);
-    expect(linkPreviewErrors({ opengraph: true, ogTitle: 'Spring sale' })).toEqual({});
+    expect(linkPreviewErrors({ opengraph: true }).og_title).toMatch(/title is required/);
+    expect(linkPreviewErrors({ opengraph: true, og_title: '   ' }).og_title).toMatch(/title is required/);
+    expect(linkPreviewErrors({ opengraph: true, og_title: 'Spring sale' })).toEqual({});
   });
 
   it('limits title and description length in characters', () => {
-    expect(linkPreviewErrors({ opengraph: true, ogTitle: 't'.repeat(200) })).toEqual({});
-    expect(linkPreviewErrors({ opengraph: true, ogTitle: 't'.repeat(201) }).ogTitle).toMatch(/at most 200/);
+    expect(linkPreviewErrors({ opengraph: true, og_title: 't'.repeat(200) })).toEqual({});
+    expect(linkPreviewErrors({ opengraph: true, og_title: 't'.repeat(201) }).og_title).toMatch(/at most 200/);
     // Characters outside the BMP count once, as in the API.
-    expect(linkPreviewErrors({ opengraph: true, ogTitle: '🎉'.repeat(200) })).toEqual({});
-    expect(linkPreviewErrors({ opengraph: true, ogTitle: 't', ogDescription: 'd'.repeat(500) })).toEqual({});
-    expect(linkPreviewErrors({ opengraph: true, ogTitle: 't', ogDescription: 'd'.repeat(501) }).ogDescription).toMatch(/at most 500/);
+    expect(linkPreviewErrors({ opengraph: true, og_title: '🎉'.repeat(200) })).toEqual({});
+    expect(linkPreviewErrors({ opengraph: true, og_title: 't', og_description: 'd'.repeat(500) })).toEqual({});
+    expect(linkPreviewErrors({ opengraph: true, og_title: 't', og_description: 'd'.repeat(501) }).og_description).toMatch(/at most 500/);
   });
 
   it('accepts only an https image address', () => {
-    const image = (ogImageUrl: string) => linkPreviewErrors({ opengraph: true, ogTitle: 't', ogImageUrl }).ogImageUrl;
+    const image = (og_image_url: string) => linkPreviewErrors({ opengraph: true, og_title: 't', og_image_url }).og_image_url;
     expect(image('https://cdn.example.com/card.png')).toBeUndefined();
     expect(image('')).toBeUndefined();
     for (const bad of ['http://example.com/card.png', '//example.com/card.png', 'card.png', 'javascript:alert(1)', 'data:image/png;base64,AA']) {

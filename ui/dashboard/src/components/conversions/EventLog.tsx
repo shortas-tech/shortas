@@ -45,7 +45,7 @@ function value(item: ConversionLogItem): string {
 }
 
 const EventLog: React.FC<{ conversion: ConversionDto }> = ({ conversion }) => {
-  const { workspaceId, id } = conversion;
+  const { workspace_id: workspaceId, id } = conversion;
   const [items, setItems] = useState<ConversionLogItem[] | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState(false);
@@ -65,7 +65,7 @@ const EventLog: React.FC<{ conversion: ConversionDto }> = ({ conversion }) => {
         const seen = new Set(previous.map((i) => i.id));
         return [...previous, ...log.items.filter((i) => !seen.has(i.id))];
       });
-      setHasMore(log.hasMore);
+      setHasMore(log.has_more);
       setError(false);
     } catch (err) {
       if (request !== latest.current) return;
@@ -84,7 +84,7 @@ const EventLog: React.FC<{ conversion: ConversionDto }> = ({ conversion }) => {
   }, [load]);
 
   const stepName = (key: string) =>
-    [...conversion.steps, ...conversion.archivedSteps].find((s) => s.key === key)?.name ?? key;
+    [...conversion.steps, ...conversion.archived_steps].find((s) => s.key === key)?.name ?? key;
 
   if (!items) {
     return error
@@ -118,7 +118,7 @@ const EventLog: React.FC<{ conversion: ConversionDto }> = ({ conversion }) => {
           <tbody>
             {items.map((item) => (
               <tr key={item.id} role="row">
-                <td role="cell" className="cv-log-time" title={item.receivedAt}>{new Date(item.receivedAt).toLocaleString()}</td>
+                <td role="cell" className="cv-log-time" title={item.received_at}>{new Date(item.received_at).toLocaleString()}</td>
                 <td role="cell" className="cv-log-step">{item.kind === 'refund' ? 'Refund' : stepName(item.step)}</td>
                 <td role="cell" className="cv-log-status">
                   <span className="cv-badges">
@@ -129,7 +129,7 @@ const EventLog: React.FC<{ conversion: ConversionDto }> = ({ conversion }) => {
                 <td role="cell" className="cv-log-reason">{reason(item)}</td>
                 <td role="cell" className="num cv-log-value">{value(item)}</td>
                 <td role="cell" className="cv-log-source">{item.source}</td>
-                <td role="cell" className="cv-log-ref address">{item.externalId || item.clickId}</td>
+                <td role="cell" className="cv-log-ref address">{item.external_id || item.click_id}</td>
               </tr>
             ))}
           </tbody>

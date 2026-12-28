@@ -30,10 +30,10 @@ const mockAccept = apiService.invitations.acceptByToken as Mock;
 
 function previewDto(overrides = {}) {
   return {
-    workspaceName: 'Acme',
-    inviterName: 'Jane',
+    workspace_name: 'Acme',
+    inviter_name: 'Jane',
     role: 'Admin',
-    invitedEmail: 'bob@example.com',
+    invited_email: 'bob@example.com',
     status: 'Pending',
     ...overrides,
   };

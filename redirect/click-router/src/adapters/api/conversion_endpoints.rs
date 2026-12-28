@@ -433,7 +433,7 @@ async fn accept(
         return Err(rejection.into());
     }
     published.map_err(|_| Failure::unavailable())?;
-    Ok((StatusCode::ACCEPTED, Json(json!({ "eventId": record.event_id }))).into_response())
+    Ok((StatusCode::ACCEPTED, Json(json!({ "event_id": record.event_id }))).into_response())
 }
 
 #[cfg(test)]

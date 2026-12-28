@@ -95,13 +95,13 @@ const makeRoute = (id: string, link: string): any => ({
   switch: 'main',
   link,
   dest: `https://example.com/${link}`,
-  destFormat: 'Http',
+  dest_format: 'Http',
   code: 0,
   ttl: 0,
   status: 'Active',
   terminal: 'External',
-  domain: { id: 'd1', name: 'sho.rt', ownerId: 'o1', verificationStatus: 'Verified', verificationReason: '' },
-  properties: { routeId: id, ownerId: 'o1', domainId: 'd1', scripts: [], tags: [], custom: {}, opengraph: false, allowDebug: false },
+  domain: { id: 'd1', name: 'sho.rt', owner_id: 'o1', verification_status: 'Verified', verification_reason: '' },
+  properties: { route_id: id, owner_id: 'o1', domain_id: 'd1', scripts: [], tags: [], custom: {}, opengraph: false, allow_debug: false },
 });
 
 const listedRoute = makeRoute('r1', 'first');
@@ -404,7 +404,7 @@ describe('RoutesPage navigation', () => {
 
 describe('RoutesPage query state', () => {
   const lastListParams = () => mockedApi.routes.list.mock.calls[mockedApi.routes.list.mock.calls.length - 1][0];
-  const manyRoutes = { data: [listedRoute], pagination: { page: 1, pageSize: 50, totalCount: 142, totalPages: 3 } };
+  const manyRoutes = { data: [listedRoute], pagination: { page: 1, page_size: 50, total_count: 142, total_pages: 3 } };
 
   it('changing the filter after paging starts again from page 1', async () => {
     mockedApi.routes.list.mockResolvedValue(manyRoutes);
@@ -433,7 +433,7 @@ describe('RoutesPage query state', () => {
       );
     });
     await waitFor(() =>
-      expect(lastListParams()).toEqual({ page: 1, pageSize: 50, sort: 'created_desc', workspaceId: 'ws2' })
+      expect(lastListParams()).toEqual({ page: 1, page_size: 50, sort: 'created_desc', workspace_id: 'ws2' })
     );
   });
 
@@ -465,7 +465,7 @@ describe('RoutesPage row actions', () => {
   });
 
   it('offers no Unblock for a blocked route and says only an administrator can lift it', async () => {
-    const malware = { ...blockedRoute, blockReason: 'MALWARE' };
+    const malware = { ...blockedRoute, block_reason: 'MALWARE' };
     mockedApi.routes.list.mockResolvedValue({ data: [listedRoute, malware] });
     renderAt('/routes');
     expect(items(await openMenu('held'))).toEqual(['Copy URL', 'QR Code', 'Edit', 'Delete']);
@@ -475,7 +475,7 @@ describe('RoutesPage row actions', () => {
   });
 
   it('marks a route blocked by an administrator, without the admin reason', async () => {
-    const adminBlocked = { ...makeRoute('r4', 'abuse'), status: 'Active', adminBlocked: true };
+    const adminBlocked = { ...makeRoute('r4', 'abuse'), status: 'Active', admin_blocked: true };
     mockedApi.routes.list.mockResolvedValue({ data: [adminBlocked] });
     renderAt('/routes');
     expect(await screen.findByTestId('route-block-note')).toHaveTextContent(
@@ -487,7 +487,7 @@ describe('RoutesPage row actions', () => {
   });
 
   it('tells the owner on the route page that an administrator blocked it', async () => {
-    const adminBlocked = { ...makeRoute('r4', 'abuse'), adminBlocked: true };
+    const adminBlocked = { ...makeRoute('r4', 'abuse'), admin_blocked: true };
     mockedApi.routes.list.mockResolvedValue({ data: [adminBlocked] });
     renderAt('/routes/r4');
     await screen.findByRole('heading', { name: 'abuse' });
@@ -603,7 +603,7 @@ describe('RoutesPage selection and comparison', () => {
   it('keeps a selection across pages', async () => {
     const page = (n: number, routes: any[]) => ({
       data: routes,
-      pagination: { page: n, pageSize: 50, totalCount: 60, totalPages: 2 },
+      pagination: { page: n, page_size: 50, total_count: 60, total_pages: 2 },
     });
     mockedApi.routes.list.mockImplementation(({ page: n }: any) =>
       Promise.resolve(n === 2 ? page(2, [second]) : page(1, [listedRoute]))
@@ -801,7 +801,7 @@ describe('RoutesPage selection and comparison', () => {
   const deferDailyStats = () => {
     const pending: Record<string, (totals: any) => void> = {};
     mockedApi.clickstream.getSummaryStats.mockImplementation(
-      ({ routeId }: any) => new Promise((resolve) => { pending[routeId] = resolve; })
+      ({ route_id }: any) => new Promise((resolve) => { pending[route_id] = resolve; })
     );
     return pending;
   };
@@ -836,7 +836,7 @@ describe('RoutesPage selection and comparison', () => {
       r2: [geo('us', 'Austin', 4), geo('us', 'Boston', 1), geo('es', 'Madrid', 1)],
     };
     mockedApi.clickstream.getSummaryStats.mockResolvedValue(day(10));
-    mockedApi.clickstream.getGeographicStats.mockImplementation(({ routeId }: any) => Promise.resolve(byRoute[routeId]));
+    mockedApi.clickstream.getGeographicStats.mockImplementation(({ route_id: routeId }: any) => Promise.resolve(byRoute[routeId]));
     const countries = () =>
       within(screen.getByRole('list', { name: 'Top countries' })).getAllByRole('listitem').map((row) => row.textContent);
 
@@ -946,10 +946,10 @@ describe('RoutesPage in a workspace suspended by plan', () => {
     workspaces: [],
     currentWorkspaceId: 'ws1',
     entitlements: {
-      workspaceId: 'ws1',
-      entitlements: { planKey: 'free', values: {} },
+      workspace_id: 'ws1',
+      entitlements: { plan_key: 'free', values: {} },
       suspended: value,
-      memberUsage: { used: 0, suspended: 0 },
+      member_usage: { used: 0, suspended: 0 },
     },
   });
 
@@ -982,16 +982,16 @@ describe('RoutesPage in a workspace suspended by plan', () => {
 
 describe('RoutesPage and the route limit', () => {
   const owner = (routes: { used: number; suspended: number }, role = 'Owner') => ({
-    workspaces: [{ id: 'ws1', name: 'w', userRole: role }],
+    workspaces: [{ id: 'ws1', name: 'w', user_role: role }],
     currentWorkspaceId: 'ws1',
     refreshEntitlements: vi.fn().mockResolvedValue(undefined),
     entitlements: {
-      workspaceId: 'ws1',
-      entitlements: { planKey: 'free', values: { routes: 2 } },
+      workspace_id: 'ws1',
+      entitlements: { plan_key: 'free', values: { routes: 2 } },
       suspended: false,
-      memberUsage: { used: 0, suspended: 0 },
-      routeUsage: routes,
-      clickUsage: { used: 0, resetsAt: '2027-01-01T00:00:00Z' },
+      member_usage: { used: 0, suspended: 0 },
+      route_usage: routes,
+      click_usage: { used: 0, resets_at: '2027-01-01T00:00:00Z' },
     },
   });
 
@@ -1012,7 +1012,7 @@ describe('RoutesPage and the route limit', () => {
   });
 
   it('marks suspended routes and lets the Owner swap one in', async () => {
-    const suspended = { ...makeRoute('r2', 'second'), suspendedByPlan: true };
+    const suspended = { ...makeRoute('r2', 'second'), suspended_by_plan: true };
     mockedApi.routes.list.mockResolvedValue({ data: [listedRoute, suspended] });
     mockedApi.plans.swapRoute.mockResolvedValue(undefined);
     mockWorkspaceState = owner({ used: 3, suspended: 1 });
@@ -1029,7 +1029,7 @@ describe('RoutesPage and the route limit', () => {
   });
 
   it('shows no swap to members who are not the Owner', async () => {
-    mockedApi.routes.list.mockResolvedValue({ data: [listedRoute, { ...makeRoute('r2', 'second'), suspendedByPlan: true }] });
+    mockedApi.routes.list.mockResolvedValue({ data: [listedRoute, { ...makeRoute('r2', 'second'), suspended_by_plan: true }] });
     mockWorkspaceState = owner({ used: 3, suspended: 1 }, 'Admin');
     renderAt('/routes');
     expect(await screen.findByText('Suspended by plan')).toBeInTheDocument();
@@ -1041,14 +1041,14 @@ describe('RoutesPage and the route limit', () => {
 
 describe('RoutesPage route analytics over the click limit', () => {
   const overLimit = (used: number) => ({
-    workspaces: [{ id: 'ws1', name: 'w', userRole: 'Member' }],
+    workspaces: [{ id: 'ws1', name: 'w', user_role: 'Member' }],
     currentWorkspaceId: 'ws1',
     entitlements: {
-      workspaceId: 'ws1',
-      entitlements: { planKey: 'free', values: { monthly_clicks: 10_000 } },
+      workspace_id: 'ws1',
+      entitlements: { plan_key: 'free', values: { monthly_clicks: 10_000 } },
       suspended: false,
-      memberUsage: { used: 0, suspended: 0 },
-      clickUsage: { used, resetsAt: '2027-01-01T00:00:00Z' },
+      member_usage: { used: 0, suspended: 0 },
+      click_usage: { used, resets_at: '2027-01-01T00:00:00Z' },
     },
   });
 
@@ -1079,9 +1079,9 @@ describe('RoutesPage route analytics layout', () => {
   const conversion = (id: string, name: string, conversions: number) => ({
     conversion: { id, name, status: 'Active', currency: 'EUR' },
     summary: {
-      current: { conversions, clicks: 40, convertingClicks: conversions, rate: 0.1, currencies: [], unattributed: 0 },
-      previous: { conversions: 0, clicks: 0, convertingClicks: 0, rate: null, currencies: [], unattributed: 0 },
-      incompleteFrom: '2026-12-01',
+      current: { conversions, clicks: 40, converting_clicks: conversions, rate: 0.1, currencies: [], unattributed: 0 },
+      previous: { conversions: 0, clicks: 0, converting_clicks: 0, rate: null, currencies: [], unattributed: 0 },
+      incomplete_from: '2026-12-01',
     },
   });
 

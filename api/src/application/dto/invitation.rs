@@ -7,6 +7,7 @@ use crate::domain::entities::WorkspaceInvitation;
 
 /// Create invitation request DTO.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
 pub struct CreateInvitationDto {
     pub email: String,
     #[serde(default = "default_invite_role")]
@@ -19,7 +20,6 @@ fn default_invite_role() -> String {
 
 /// Invitation response DTO (for the workspace admin's "pending invites" list).
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct InvitationDto {
     pub id: String,
     pub workspace_id: String,
@@ -49,7 +49,6 @@ impl InvitationDto {
 /// Public invitation preview DTO, returned by the unauthenticated
 /// "look up by token" endpoint used by the email link landing page.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct InvitationPreviewDto {
     pub workspace_name: String,
     pub inviter_name: String,

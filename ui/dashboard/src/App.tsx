@@ -162,9 +162,9 @@ function AppContent() {
           // Check initialization status using the dedicated endpoint
           const initStatus = await apiService.user.getInitializationStatus();
 
-          if (initStatus.needsInitialization) {
+          if (initStatus.needs_initialization) {
             console.log('User needs initialization - redirecting to setup wizard');
-            console.log(`Has workspaces: ${initStatus.hasWorkspaces}, Has domains: ${initStatus.hasDomains}, Has user settings: ${initStatus.hasUserSettings}`);
+            console.log(`Has workspaces: ${initStatus.has_workspaces}, Has domains: ${initStatus.has_domains}, Has user settings: ${initStatus.has_user_settings}`);
           } else {
             console.log('User already initialized');
           }
@@ -174,7 +174,7 @@ function AppContent() {
             authenticated: true,
             loading: false,
             error: null,
-            needsInitialization: initStatus.needsInitialization,
+            needsInitialization: initStatus.needs_initialization,
             checkingInitialization: false,
           });
         } catch (error) {

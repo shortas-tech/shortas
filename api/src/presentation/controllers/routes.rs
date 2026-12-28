@@ -83,10 +83,10 @@ fn parse_route_sort(raw: Option<&str>) -> Result<RouteSort, ApiError> {
     tags("Routes"),
     parameters(
         ("page" = Option<i32>, Query, description = "Page number (default: 1)"),
-        ("pageSize" = Option<i32>, Query, description = "Page size (default: 20, max: 100)"),
+        ("page_size" = Option<i32>, Query, description = "Page size (default: 20, max: 100)"),
         ("search" = Option<String>, Query, description = "Search query"),
         ("status" = Option<String>, Query, description = "Filter by status"),
-        ("workspaceId" = Option<String>, Query, description = "Filter by workspace ID"),
+        ("workspace_id" = Option<String>, Query, description = "Filter by workspace ID"),
         ("ids" = Option<String>, Query, description = "Only these routes: comma-separated route IDs, at most 100"),
         ("sort" = Option<String>, Query, description = "Order: created_desc (default, newest first), created_asc, or link_asc")
     ),
@@ -113,10 +113,10 @@ pub async fn list_routes(req: &mut Request, depot: &mut Depot, res: &mut Respons
     };
 
     let page: i32 = req.query("page").unwrap_or(1);
-    let page_size: i32 = req.query("pageSize").unwrap_or(20).min(100);
+    let page_size: i32 = req.query("page_size").unwrap_or(20).min(100);
     let search: Option<String> = req.query("search");
     let status: Option<String> = req.query("status");
-    let workspace_id: Option<String> = req.query("workspaceId");
+    let workspace_id: Option<String> = req.query("workspace_id");
     let ids = match parse_route_ids(req.query::<String>("ids").as_deref()) {
         Ok(ids) => ids,
         Err(e) => {
@@ -632,7 +632,7 @@ pub async fn bulk_delete_routes(req: &mut Request, depot: &mut Depot, res: &mut 
     description = "Generate a unique link suggestion for a domain",
     tags("Routes"),
     parameters(
-        ("domainId" = String, Query, description = "Domain ID")
+        ("domain_id" = String, Query, description = "Domain ID")
     ),
     responses(
         (status_code = 200, description = "Link suggestion", body = LinkSuggestionDto)
@@ -647,14 +647,11 @@ pub async fn suggest_link(req: &mut Request, depot: &mut Depot, res: &mut Respon
         }
     };
 
-    // Accept both camelCase (domainId) and snake_case (domain_id) for compatibility
-    let domain_id_str: String = req.query("domainId")
-        .or_else(|| req.query("domain_id"))
-        .unwrap_or_default();
+    let domain_id_str: String = req.query("domain_id").unwrap_or_default();
     let domain_id = match Uuid::parse_str(&domain_id_str) {
         Ok(id) => id,
         Err(_) => {
-            render_error(res, ApiError::validation("Invalid domainId"));
+            render_error(res, ApiError::validation("Invalid domain_id"));
             return;
         }
     };
@@ -674,8 +671,8 @@ pub async fn suggest_link(req: &mut Request, depot: &mut Depot, res: &mut Respon
     parameters(
         ("q" = String, Query, description = "Search query"),
         ("page" = Option<i32>, Query, description = "Page number"),
-        ("pageSize" = Option<i32>, Query, description = "Page size"),
-        ("workspaceId" = Option<String>, Query, description = "Filter by workspace")
+        ("page_size" = Option<i32>, Query, description = "Page size"),
+        ("workspace_id" = Option<String>, Query, description = "Filter by workspace")
     ),
     responses(
         (status_code = 200, description = "Search results", body = PaginatedRoutesDto)
@@ -700,8 +697,8 @@ pub async fn search_routes(req: &mut Request, depot: &mut Depot, res: &mut Respo
 
     let query: String = req.query("q").unwrap_or_default();
     let page: i32 = req.query("page").unwrap_or(1);
-    let page_size: i32 = req.query("pageSize").unwrap_or(20).min(100);
-    let workspace_id: Option<String> = req.query("workspaceId");
+    let page_size: i32 = req.query("page_size").unwrap_or(20).min(100);
+    let workspace_id: Option<String> = req.query("workspace_id");
 
     if query.is_empty() {
         render_error(res, ApiError::validation("Search query is required"));
@@ -977,7 +974,8 @@ pub async fn get_qr_upload_url(req: &mut Request, depot: &mut Depot, res: &mut R
     description = "Get a presigned URL for uploading a QR code logo image",
     tags("Routes"),
     parameters(
-        ("id" = String, Path, description = "Route ID")
+        ("id" = String, Path, description = "Route ID"),
+        ("extension" = Option<String>, Query, description = "File extension of the image")
     ),
     responses(
         (status_code = 200, description = "Presigned URL", body = PresignedUrlDto)

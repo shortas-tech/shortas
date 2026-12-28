@@ -65,7 +65,7 @@ describe('UpgradeIntent', () => {
   });
 
   it('shows the plan card instead when already subscribed', async () => {
-    renderWith(planWith(enabled({ status: 'active', givesAccess: true, planKey: 'pro' }), 'pro'));
+    renderWith(planWith(enabled({ status: 'active', gives_access: true, plan_key: 'pro' }), 'pro'));
     await waitFor(() => expect(path).toBe('/settings#plan'));
     expect(checkout).not.toHaveBeenCalled();
   });
@@ -79,7 +79,7 @@ describe('UpgradeIntent', () => {
 
   it('shows a Pro subscriber who wants Agency the plan card, without a checkout', async () => {
     captureUpgradeIntent('?upgrade=agency');
-    renderWith(planWith(enabled({ status: 'active', givesAccess: true, planKey: 'pro' }), 'pro'));
+    renderWith(planWith(enabled({ status: 'active', gives_access: true, plan_key: 'pro' }), 'pro'));
     await waitFor(() => expect(path).toBe('/settings#plan'));
     expect(checkout).not.toHaveBeenCalled();
   });

@@ -19,7 +19,7 @@ const NewPlan: React.FC = () => {
     setBusy(true);
     setError(null);
     try {
-      const plan = await api.createPlan({ ...fromDraft(draft), isDefault: false });
+      const plan = await api.createPlan({ ...fromDraft(draft), is_default: false });
       navigate(`/plans/${plan.id}`, { replace: true });
     } catch (err) {
       setError(errorMessage(err));

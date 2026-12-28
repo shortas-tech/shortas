@@ -39,6 +39,7 @@ impl CertificateDto {
 
 /// Certificate creation request DTO.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
 pub struct CreateCertificateDto {
     pub domain_id: String,
     pub key: String,
@@ -60,6 +61,7 @@ impl CreateCertificateDto {
 
 /// Certificate update request DTO.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
 pub struct UpdateCertificateDto {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub key: Option<String>,

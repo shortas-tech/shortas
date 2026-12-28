@@ -227,11 +227,11 @@ fn input_json(input: &PlanInput) -> serde_json::Value {
         "key": input.key,
         "name": input.name,
         "price": input.price.as_ref().map(|p| serde_json::json!({
-            "amountCents": p.amount_cents,
+            "amount_cents": p.amount_cents,
             "currency": p.currency,
             "interval": p.interval.as_str(),
         })),
-        "isDefault": input.is_default,
+        "is_default": input.is_default,
         "entitlements": entitlements,
     })
 }
@@ -694,8 +694,8 @@ impl PlanRepository for PgPlanRepository {
             actions::USER_PLAN_SET,
             AuditTarget::User,
             user_id,
-            Some(serde_json::json!({ "planId": before })),
-            Some(serde_json::json!({ "planId": plan_id })),
+            Some(serde_json::json!({ "plan_id": before })),
+            Some(serde_json::json!({ "plan_id": plan_id })),
         );
         audit_log::record(&mut tx, &entry).await?;
         tx.commit().await.map_err(db_err)
@@ -1023,7 +1023,7 @@ pub(crate) mod tests {
         assert_eq!(summary[1], ("user.grant.set", Some(serde_json::json!({ "routes": 50 })), Some(serde_json::json!({ "routes": 500 }))));
         assert_eq!(summary[2], ("user.grant.delete", Some(serde_json::json!({ "routes": 500 })), None));
         assert_eq!(summary[3].0, "user.plan.set");
-        assert_eq!(summary[3].2, Some(serde_json::json!({ "planId": plan.id })));
+        assert_eq!(summary[3].2, Some(serde_json::json!({ "plan_id": plan.id })));
         assert!(entries.iter().all(|e| e.actor_id == "admin" && e.target_type == "user"));
 
         // Over an unlimited grant: null, unlike no grant at all.

@@ -7,7 +7,7 @@ import Notice from './Notice';
 import { Loading } from './States';
 import { useLoad } from './useLoad';
 
-type Edit = Omit<PlanInput, 'isDefault'>;
+type Edit = Omit<PlanInput, 'is_default'>;
 
 /** Everything `edit` changes about `plan`, in words; empty when nothing. */
 export function editChanges(plan: AdminPlan, edit: Edit): Change[] {
@@ -44,9 +44,9 @@ function effects(impact: PlanImpact): string[] {
   const [suspended, restored] = [listed(impact.suspends), listed(impact.restores)];
   const redirecting = (n: number, one: string, more: string) => `${count(n, 'route')} ${n === 1 ? one : more}`;
   return [
-    ...(impact.routesStopping ? [redirecting(impact.routesStopping, 'stops redirecting', 'stop redirecting')] : []),
-    ...(impact.routesStarting
-      ? [redirecting(impact.routesStarting, 'starts redirecting again', 'start redirecting again')]
+    ...(impact.routes_stopping ? [redirecting(impact.routes_stopping, 'stops redirecting', 'stop redirecting')] : []),
+    ...(impact.routes_starting
+      ? [redirecting(impact.routes_starting, 'starts redirecting again', 'start redirecting again')]
       : []),
     ...(suspended ? [`Suspended: ${suspended}`] : []),
     ...(restored ? [`Restored: ${restored}`] : []),
@@ -57,13 +57,13 @@ function effects(impact: PlanImpact): string[] {
 
 const Impact: React.FC<{ impact: PlanImpact }> = ({ impact }) => {
   const lines = effects(impact);
-  const harms = impact.routesStopping > 0 || listed(impact.suspends) !== '' || FEATURES.some((f) => impact.losing[f]);
+  const harms = impact.routes_stopping > 0 || listed(impact.suspends) !== '' || FEATURES.some((f) => impact.losing[f]);
   return (
     <Notice tone={harms ? 'wait' : 'good'} role="status">
       <strong>
-        {impact.affectedUsers === 0
+        {impact.affected_users === 0
           ? `None of the ${count(impact.users, 'user')} on this plan is affected.`
-          : `${impact.affectedUsers.toLocaleString()} of ${count(impact.users, 'user')} affected.`}
+          : `${impact.affected_users.toLocaleString()} of ${count(impact.users, 'user')} affected.`}
       </strong>
       {lines.length > 0 && (
         <ul>
@@ -96,7 +96,7 @@ const SavePlanDialog: React.FC<Props> = ({ plan, edit, onConfirm, onClose }) => 
   const clicks = values.find((c) => c.key === 'monthly_clicks');
   const fewerClicks =
     clicks && typeof clicks.after === 'number' && (clicks.before === null || clicks.after < Number(clicks.before));
-  const stops = (preview.data?.routesStopping ?? 0) > 0;
+  const stops = (preview.data?.routes_stopping ?? 0) > 0;
 
   return (
     <ConfirmDialog

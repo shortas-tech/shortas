@@ -48,7 +48,7 @@ pub fn plan_admin_controller() -> Router {
 }
 
 #[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[serde(deny_unknown_fields)]
 struct PriceDto {
     amount_cents: i64,
     currency: String,
@@ -56,7 +56,7 @@ struct PriceDto {
 }
 
 #[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[serde(deny_unknown_fields)]
 struct PlanDto {
     key: String,
     name: String,
@@ -66,7 +66,7 @@ struct PlanDto {
     is_default: bool,
     #[serde(default)]
     entitlements: BTreeMap<String, Value>,
-    /// On an edit: the `updatedAt` of the plan it is based on.
+    /// On an edit: the `updated_at` of the plan it is based on.
     #[serde(default)]
     updated_at: Option<DateTime<Utc>>,
 }
@@ -80,7 +80,6 @@ struct PreviewDto {
 
 /// A plan as administrators see it.
 #[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
 struct AdminPlan {
     #[serde(flatten)]
     plan: Plan,
@@ -138,7 +137,7 @@ impl PlanDto {
 }
 
 #[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[serde(deny_unknown_fields)]
 struct AssignPlanDto {
     plan_id: Uuid,
 }
@@ -277,9 +276,9 @@ pub async fn get_user_plan(req: &mut Request, depot: &mut Depot, res: &mut Respo
             Some(billing) => billing.has_subscription(&user).await?,
             None => false,
         };
-        body["managedByBilling"] = Value::Bool(managed);
+        body["managed_by_billing"] = Value::Bool(managed);
         if managed {
-            body["billingNote"] = Value::String(
+            body["billing_note"] = Value::String(
                 "Plan is managed by billing: the next subscription event replaces a plan set here. Use a grant for a lasting override."
                     .into(),
             );
@@ -361,7 +360,7 @@ mod tests {
             TestClient::put(format!("{BASE}/plans/{id}")).json(&json!({})).send(&service).await,
             TestClient::delete(format!("{BASE}/plans/{id}")).send(&service).await,
             TestClient::post(format!("{BASE}/plans/{id}/preview")).json(&json!({})).send(&service).await,
-            TestClient::put(format!("{BASE}/users/x/plan")).json(&json!({ "planId": id })).send(&service).await,
+            TestClient::put(format!("{BASE}/users/x/plan")).json(&json!({ "plan_id": id })).send(&service).await,
             TestClient::put(format!("{BASE}/users/x/grants/conversions")).json(&json!({ "value": true })).send(&service).await,
             TestClient::delete(format!("{BASE}/users/x/grants/conversions")).send(&service).await,
         ];
@@ -404,7 +403,7 @@ mod tests {
             .json(&json!({
                 "key": "team",
                 "name": "Team",
-                "price": { "amountCents": 2900, "currency": "eur", "interval": "month" },
+                "price": { "amount_cents": 2900, "currency": "eur", "interval": "month" },
                 "entitlements": { "conversions": true, "custom_domains": null }
             }))
             .send(&service)
@@ -419,7 +418,7 @@ mod tests {
     #[tokio::test]
     async fn an_edit_passes_the_version_it_is_based_on() {
         let opened = pro_plan();
-        let version = serde_json::to_value(&opened).unwrap()["updatedAt"].clone();
+        let version = serde_json::to_value(&opened).unwrap()["updated_at"].clone();
         let id = Uuid::new_v4();
         let mut plans = MockPlanRepository::new();
         plans
@@ -431,12 +430,12 @@ mod tests {
         let service = admin_service(plans);
         let url = format!("{BASE}/plans/{id}");
 
-        let body = json!({ "key": "pro", "name": "New", "updatedAt": version });
+        let body = json!({ "key": "pro", "name": "New", "updated_at": version });
         let res = TestClient::put(&url).json(&body).send(&service).await;
         assert_eq!(res.status_code, Some(StatusCode::CONFLICT));
         let res = TestClient::put(&url).json(&json!({ "key": "pro", "name": "Pro" })).send(&service).await;
         assert_eq!(res.status_code, Some(StatusCode::OK), "optional");
-        let body = json!({ "key": "pro", "name": "Pro", "updatedAt": "yesterday" });
+        let body = json!({ "key": "pro", "name": "Pro", "updated_at": "yesterday" });
         let res = TestClient::put(&url).json(&body).send(&service).await;
         assert_eq!(res.status_code, Some(StatusCode::BAD_REQUEST));
     }
@@ -466,13 +465,13 @@ mod tests {
 
             let body: Value = TestClient::get(format!("{BASE}/plans")).send(&service).await.take_json().await.unwrap();
             assert_eq!((&body[0]["key"], &body[0]["users"]), (&json!("pro"), &json!(15)));
-            assert_eq!(body[0]["linkedToPayment"], billing);
-            assert_eq!((&body[1]["users"], &body[1]["linkedToPayment"]), (&json!(0), &json!(false)));
-            assert!(body[0]["updatedAt"].is_string() && body[0]["entitlements"]["custom_domains"] == 3);
+            assert_eq!(body[0]["linked_to_payment"], billing);
+            assert_eq!((&body[1]["users"], &body[1]["linked_to_payment"]), (&json!(0), &json!(false)));
+            assert!(body[0]["updated_at"].is_string() && body[0]["entitlements"]["custom_domains"] == 3);
 
             let mut res = TestClient::get(format!("{BASE}/plans/{}", Uuid::nil())).send(&service).await;
             let body: Value = res.take_json().await.unwrap();
-            assert_eq!((&body["users"], &body["linkedToPayment"]), (&json!(15), &json!(billing)));
+            assert_eq!((&body["users"], &body["linked_to_payment"]), (&json!(15), &json!(billing)));
             let res = TestClient::get(format!("{BASE}/plans/{}", Uuid::new_v4())).send(&service).await;
             assert_eq!(res.status_code, Some(StatusCode::NOT_FOUND));
         }
@@ -516,7 +515,7 @@ mod tests {
         let mut res = TestClient::post(&url).json(&body).send(&service).await;
         assert_eq!(res.status_code, Some(StatusCode::OK));
         let impact: Value = res.take_json().await.unwrap();
-        assert_eq!((&impact["users"], &impact["affectedUsers"], &impact["routesStopping"]), (&json!(120), &json!(14), &json!(230)));
+        assert_eq!((&impact["users"], &impact["affected_users"], &impact["routes_stopping"]), (&json!(120), &json!(14), &json!(230)));
         assert_eq!(impact["suspends"], json!({ "routes": 210, "domains": 0, "workspaces": 0, "members": 0, "conversions": 0 }));
         assert_eq!(impact["losing"], json!({ "conversions": 0, "mcp": 0, "api": 0 }));
 
@@ -561,12 +560,12 @@ mod tests {
     #[tokio::test]
     async fn admin_view_flags_a_plan_managed_by_billing() {
         let body = admin_plan_view("u", "u").await;
-        assert_eq!(body["managedByBilling"], true);
-        assert!(body["billingNote"].as_str().unwrap().contains("grant"));
+        assert_eq!(body["managed_by_billing"], true);
+        assert!(body["billing_note"].as_str().unwrap().contains("grant"));
 
         let body = admin_plan_view("u", "someone-else").await;
-        assert_eq!(body["managedByBilling"], false);
-        assert!(body.get("billingNote").is_none());
+        assert_eq!(body["managed_by_billing"], false);
+        assert!(body.get("billing_note").is_none());
     }
 
     #[tokio::test]
@@ -579,7 +578,7 @@ mod tests {
         let service = router(profile("admin", true), plans, MockWorkspaceRepository::new());
         let mut res = TestClient::get(format!("{BASE}/users/u/plan")).send(&service).await;
         let body: Value = res.take_json().await.unwrap();
-        assert_eq!(body["managedByBilling"], false);
+        assert_eq!(body["managed_by_billing"], false);
     }
 
     #[tokio::test]

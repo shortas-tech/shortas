@@ -32,7 +32,7 @@ const RouteConversions: React.FC<{ conversions: Loaded<ConversionSummaryItem[]>;
           {items.map(({ conversion, summary }) => {
             const { current, previous } = summary;
             const change = formatChange(current.conversions, previous.conversions || null, range);
-            const revenue = current.currencies.filter((c) => Number(c.netRevenue) !== 0);
+            const revenue = current.currencies.filter((c) => Number(c.net_revenue) !== 0);
             return (
               <li key={conversion.id} className="ledger-row rc-row">
                 <Link className="ledger-name" to={`/conversions/${conversion.id}/analytics`}>{conversion.name}</Link>
@@ -41,7 +41,7 @@ const RouteConversions: React.FC<{ conversions: Loaded<ConversionSummaryItem[]>;
                   <Change {...change} />
                   <span>{formatRate(current.rate)} rate</span>
                   {revenue.map((c) => (
-                    <span key={c.currency}>{formatMoney(c.netRevenue, c.currency)} net</span>
+                    <span key={c.currency}>{formatMoney(c.net_revenue, c.currency)} net</span>
                   ))}
                 </div>
               </li>

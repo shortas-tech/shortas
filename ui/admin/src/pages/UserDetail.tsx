@@ -52,7 +52,7 @@ const Changes: React.FC<{ changes: ValueChange[] }> = ({ changes }) =>
 
 /** How much of a limit is used and how much the plan suspends; only for what is counted per user. */
 const Used: React.FC<{ plan: UserPlan; name: EntitlementKey }> = ({ plan, name }) => {
-  if (name === 'monthly_clicks' && plan.clickUsage?.used === null) return <span className="muted">unknown</span>;
+  if (name === 'monthly_clicks' && plan.click_usage?.used === null) return <span className="muted">unknown</span>;
   const usage = plan.usage?.[name];
   if (!usage) return <span className="muted">—</span>;
   const limit = plan.entitlements.values[name];
@@ -91,7 +91,7 @@ const UserDetail: React.FC = () => {
 
   const u = user.data;
   const isSelf = currentUser().id === u.id;
-  const canBlock = !u.isAdmin && !isSelf;
+  const canBlock = !u.is_admin && !isSelf;
 
   const addGrant = (e: React.FormEvent) => {
     e.preventDefault();
@@ -114,13 +114,13 @@ const UserDetail: React.FC = () => {
         back={{ to: '/users', label: 'Users' }}
         labels={
           <>
-            {u.blockedAt ? <StatusLabel tone="bad">Blocked</StatusLabel> : <StatusLabel tone="good">Active</StatusLabel>}
-            {u.isAdmin && <StatusLabel tone="info">admin</StatusLabel>}
+            {u.blocked_at ? <StatusLabel tone="bad">Blocked</StatusLabel> : <StatusLabel tone="good">Active</StatusLabel>}
+            {u.is_admin && <StatusLabel tone="info">admin</StatusLabel>}
           </>
         }
         facts={[
-          `Signed up ${new Date(u.createdAt).toLocaleDateString()}`,
-          count(u.ownedWorkspaces, 'owned workspace'),
+          `Signed up ${new Date(u.created_at).toLocaleDateString()}`,
+          count(u.owned_workspaces, 'owned workspace'),
           <Link to={`/routes?owner=${encodeURIComponent(u.id)}`}>{count(u.routes, 'route')}</Link>,
           <Link to={`/domains?owner=${encodeURIComponent(u.id)}`}>Domains</Link>,
         ]}
@@ -136,7 +136,7 @@ const UserDetail: React.FC = () => {
           {message.ok}
         </Notice>
       )}
-      {u.blockedAt && (
+      {u.blocked_at && (
         <Notice
           tone="bad"
           action={
@@ -146,7 +146,7 @@ const UserDetail: React.FC = () => {
           }
         >
           <strong>
-            Blocked {new Date(u.blockedAt).toLocaleString()} by {u.blockedByEmail ?? u.blockedBy}: {u.blockedReason}
+            Blocked {new Date(u.blocked_at).toLocaleString()} by {u.blocked_by_email ?? u.blocked_by}: {u.blocked_reason}
           </strong>
           <p className="small">
             Their routes are served as blocked and the API refuses their requests. They can still sign in.
@@ -157,7 +157,7 @@ const UserDetail: React.FC = () => {
       <LedgerSection
         id="plan-title"
         title="Plan and entitlements"
-        summary={plan.data?.billingNote}
+        summary={plan.data?.billing_note}
         controls={
           plan.data && (
             <>
@@ -268,14 +268,14 @@ const UserDetail: React.FC = () => {
       <LedgerSection id="block-title" title="Access">
         <div className="ledger-row">
           <div className="ledger-row-main">
-            <p>{u.blockedAt ? 'Blocked. See the top of the page.' : 'Not blocked.'}</p>
-            {!u.blockedAt && !canBlock && (
+            <p>{u.blocked_at ? 'Blocked. See the top of the page.' : 'Not blocked.'}</p>
+            {!u.blocked_at && !canBlock && (
               <p className="ledger-detail">
                 {isSelf ? 'You cannot block yourself.' : 'System administrators cannot be blocked.'}
               </p>
             )}
           </div>
-          {!u.blockedAt && canBlock && (
+          {!u.blocked_at && canBlock && (
             <button type="button" className="btn btn-danger-outline" onClick={() => setDialog({ kind: 'block' })}>
               Block user
             </button>
@@ -289,7 +289,7 @@ const UserDetail: React.FC = () => {
         <ReasonDialog
           title={`Block ${u.email}`}
           consequence={`${count(u.routes, 'route')} in ${count(
-            u.ownedWorkspaces,
+            u.owned_workspaces,
             'workspace'
           )} they own will stop redirecting within a minute, and the API will refuse their requests. They can still sign in and will be told to contact support.`}
           action="Block user"
@@ -325,9 +325,9 @@ const UserDetail: React.FC = () => {
           onClose={close}
         >
           <Changes changes={valueChanges(plan.data, { plan: dialog.plan })} />
-          {plan.data.managedByBilling && (
+          {plan.data.managed_by_billing && (
             <Notice tone="wait">
-              {plan.data.billingNote ??
+              {plan.data.billing_note ??
                 'Plan is managed by billing: the next subscription event replaces a plan set here.'}
             </Notice>
           )}

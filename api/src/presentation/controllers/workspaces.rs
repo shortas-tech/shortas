@@ -642,7 +642,7 @@ pub async fn add_member(req: &mut Request, depot: &mut Depot, res: &mut Response
     }
 
     if dto.user_id.trim().is_empty() {
-        render_error(res, ApiError::required("userId"));
+        render_error(res, ApiError::required("user_id"));
         return;
     }
     if dto.user_id.len() > 255 {
