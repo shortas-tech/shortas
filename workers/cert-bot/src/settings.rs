@@ -42,7 +42,6 @@ fn default_orders_collection() -> String {
 pub struct RabbitMqSettings {
     pub uri: String,
     pub domain_exchange: String,
-    pub certificate_exchange: String,
     #[serde(default = "default_reconnect_seconds")]
     pub reconnect_seconds: u64,
 }

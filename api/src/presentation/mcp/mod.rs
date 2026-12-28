@@ -122,7 +122,7 @@ async fn tool_context(req: &mut Request, depot: &mut Depot) {
         let user = user.clone();
         req.extensions_mut().insert(user);
     }
-    if let Ok(app) = depot.obtain::<AppState>() {
+    if let Ok(app) = depot.get_typed::<AppState>() {
         let app = app.clone();
         req.extensions_mut().insert(app);
     }

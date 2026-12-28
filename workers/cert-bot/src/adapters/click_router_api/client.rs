@@ -26,9 +26,9 @@ struct CertificateRequest {
 
 #[derive(Deserialize)]
 pub struct CertificateResponse {
+    #[cfg_attr(not(test), allow(dead_code))] // only its tests use it
     pub key: String,
     pub cert: String,
-    pub ocsp_resp: String,
     #[serde(default)]
     pub expires_at: Option<DateTime<Utc>>,
 }
@@ -352,7 +352,6 @@ mod expiry_tests {
         let resp = CertificateResponse {
             key: key.serialize_pem(),
             cert: cert.pem(),
-            ocsp_resp: String::new(),
             expires_at: None,
         };
 
@@ -365,7 +364,6 @@ mod expiry_tests {
         let resp = CertificateResponse {
             key: String::new(),
             cert: "not a cert".into(),
-            ocsp_resp: String::new(),
             expires_at: None,
         };
         assert!(resp.expiry().is_none());

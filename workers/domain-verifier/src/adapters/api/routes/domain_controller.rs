@@ -41,7 +41,7 @@ pub async fn list_domains(req: &mut Request, depot: &mut Depot, res: &mut Respon
     let page_size: u32 = req.query::<u32>("pageSize").unwrap_or(20).min(100);
     let owner_id = req.query::<String>("ownerId");
 
-    let app_state = depot.obtain::<Arc<AppState>>().unwrap();
+    let app_state = depot.get_typed::<Arc<AppState>>().unwrap();
 
     match app_state
         .domain_store
@@ -107,7 +107,7 @@ pub async fn create_domain(req: &mut Request, depot: &mut Depot, res: &mut Respo
         return;
     }
 
-    let app_state = depot.obtain::<Arc<AppState>>().unwrap();
+    let app_state = depot.get_typed::<Arc<AppState>>().unwrap();
 
     // A known domain with the same name and owner never blocks registration:
     // see `register_domain`.
@@ -145,7 +145,7 @@ pub async fn create_domain(req: &mut Request, depot: &mut Depot, res: &mut Respo
 pub async fn get_domain(req: &mut Request, depot: &mut Depot, res: &mut Response) {
     let id = req.param::<String>("id").unwrap_or_default();
 
-    let app_state = depot.obtain::<Arc<AppState>>().unwrap();
+    let app_state = depot.get_typed::<Arc<AppState>>().unwrap();
 
     match app_state.domain_store.get_domain(&id).await {
         Ok(Some(domain)) => {
@@ -178,7 +178,7 @@ pub async fn get_domain(req: &mut Request, depot: &mut Depot, res: &mut Response
 pub async fn delete_domain(req: &mut Request, depot: &mut Depot, res: &mut Response) {
     let id = req.param::<String>("id").unwrap_or_default();
 
-    let app_state = depot.obtain::<Arc<AppState>>().unwrap();
+    let app_state = depot.get_typed::<Arc<AppState>>().unwrap();
 
     // Check if domain exists
     match app_state.domain_store.get_domain(&id).await {
@@ -227,7 +227,7 @@ pub async fn delete_domain(req: &mut Request, depot: &mut Depot, res: &mut Respo
 pub async fn trigger_verification(req: &mut Request, depot: &mut Depot, res: &mut Response) {
     let id = req.param::<String>("id").unwrap_or_default();
 
-    let app_state = depot.obtain::<Arc<AppState>>().unwrap();
+    let app_state = depot.get_typed::<Arc<AppState>>().unwrap();
 
     // Get domain
     let mut domain = match app_state.domain_store.get_domain(&id).await {
@@ -292,7 +292,7 @@ pub async fn trigger_verification(req: &mut Request, depot: &mut Depot, res: &mu
     )
 )]
 pub async fn get_dns_config(_req: &mut Request, depot: &mut Depot, res: &mut Response) {
-    let app_state = depot.obtain::<Arc<AppState>>().unwrap();
+    let app_state = depot.get_typed::<Arc<AppState>>().unwrap();
 
     res.render(Json(DnsConfigResponse {
         txt_record_name: app_state.dns_settings.txt_record_name.clone(),

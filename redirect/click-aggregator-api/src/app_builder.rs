@@ -20,7 +20,7 @@ impl AppStateMiddleware {
 #[async_trait]
 impl Handler for AppStateMiddleware {
     async fn handle(&self, req: &mut Request, depot: &mut Depot, res: &mut Response, ctrl: &mut FlowCtrl) {
-        depot.inject(self.app_state.clone());
+        depot.insert_typed(self.app_state.clone());
         ctrl.call_next(req, depot, res).await;
     }
 }

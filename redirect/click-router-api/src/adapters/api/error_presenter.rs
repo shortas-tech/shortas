@@ -4,7 +4,7 @@ use serde::Serialize;
 use thiserror::Error;
 
 use crate::model::error::{
-    ApiError, AuthenticationError, DatabaseError, ExternalServiceError, NotFoundError, RouteError,
+    ApiError, AuthenticationError, DatabaseError, ExternalServiceError, RouteError,
 };
 
 #[derive(Serialize, Deserialize, Debug)]

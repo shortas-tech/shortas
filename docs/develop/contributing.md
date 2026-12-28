@@ -43,6 +43,8 @@ make build-click-router    # one crate; also test-, release- and bench-
 
 `make clippy` and `make fmt` also exist, but the code as a whole doesn't follow either of them yet. `make fmt` would rewrite many files that you didn't change, so format only your own: `rustfmt --edition 2021 <file>`.
 
+The Rust version is pinned in two places, which must match: `rust-toolchain.toml`, which `rustup` follows on your machine and on GitHub, and `RUST_VERSION` in each Rust Dockerfile. Move to a new version only once its `slim` image is on [Docker Hub](https://hub.docker.com/_/rust/tags).
+
 In `ui/dashboard`, `ui/admin` or `ui/landing`:
 
 ```bash

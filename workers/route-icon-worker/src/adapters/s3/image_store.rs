@@ -44,7 +44,7 @@ impl ImageStore {
         } else {
             // Use AWS default credential chain (IAM roles, env vars, etc.)
             info!("Using AWS default credential chain for S3 access");
-            let aws_config = aws_config::from_env()
+            let aws_config = aws_config::defaults(aws_config::BehaviorVersion::latest())
                 .region(region)
                 .load()
                 .await;

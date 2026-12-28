@@ -43,7 +43,7 @@ pub async fn post_conversion_stats(req: &mut Request, res: &mut Response, depot:
     if let Err(e) = q.validate() {
         return fail(res, StatusCode::BAD_REQUEST, e.to_string());
     }
-    let Ok(state) = depot.obtain::<AppState>() else {
+    let Ok(state) = depot.get_typed::<AppState>() else {
         return fail(res, StatusCode::INTERNAL_SERVER_ERROR, "no application state".into());
     };
     let store = &state.conversion_stats_store;

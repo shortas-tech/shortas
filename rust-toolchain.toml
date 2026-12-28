@@ -1,0 +1,5 @@
+# The Rust version for local work and GitHub. Keep RUST_VERSION in the
+# Dockerfiles the same: see docs/develop/contributing.md.
+[toolchain]
+channel = "1.100"
+components = ["clippy", "rustfmt"]

@@ -32,7 +32,7 @@ pub async fn get_clickstream(
     res: &mut Response,
     depot: &mut Depot,
 ) {
-    let app_state = match depot.obtain::<AppState>() {
+    let app_state = match depot.get_typed::<AppState>() {
         Ok(state) => state,
         Err(_) => {
             res.status_code(salvo::http::StatusCode::INTERNAL_SERVER_ERROR);

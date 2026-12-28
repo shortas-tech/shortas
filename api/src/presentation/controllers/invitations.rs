@@ -697,7 +697,7 @@ mod tests {
     #[async_trait]
     impl Handler for InjectUser {
         async fn handle(&self, req: &mut Request, depot: &mut Depot, res: &mut Response, ctrl: &mut FlowCtrl) {
-            depot.inject(self.0.clone());
+            depot.insert_typed(self.0.clone());
             ctrl.call_next(req, depot, res).await;
         }
     }

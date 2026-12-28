@@ -38,7 +38,7 @@ pub async fn list_routes(req: &mut Request, depot: &mut Depot, res: &mut Respons
     let page_size: u32 = req.query::<u32>("pageSize").unwrap_or(20).min(100);
     let owner_id = req.query::<String>("ownerId");
 
-    let app_state = depot.obtain::<Arc<AppState>>().unwrap();
+    let app_state = depot.get_typed::<Arc<AppState>>().unwrap();
 
     match app_state
         .route_store
@@ -103,7 +103,7 @@ pub async fn create_route(req: &mut Request, depot: &mut Depot, res: &mut Respon
         return;
     }
 
-    let app_state = depot.obtain::<Arc<AppState>>().unwrap();
+    let app_state = depot.get_typed::<Arc<AppState>>().unwrap();
 
     // Convert request to RouteToVerify (upsert will handle create or update)
     let route: RouteToVerify = create_req.into();
@@ -138,7 +138,7 @@ pub async fn create_route(req: &mut Request, depot: &mut Depot, res: &mut Respon
 pub async fn get_route(req: &mut Request, depot: &mut Depot, res: &mut Response) {
     let id = req.param::<String>("id").unwrap_or_default();
 
-    let app_state = depot.obtain::<Arc<AppState>>().unwrap();
+    let app_state = depot.get_typed::<Arc<AppState>>().unwrap();
 
     match app_state.route_store.get_route(&id).await {
         Ok(Some(route)) => {
@@ -171,7 +171,7 @@ pub async fn get_route(req: &mut Request, depot: &mut Depot, res: &mut Response)
 pub async fn delete_route(req: &mut Request, depot: &mut Depot, res: &mut Response) {
     let id = req.param::<String>("id").unwrap_or_default();
 
-    let app_state = depot.obtain::<Arc<AppState>>().unwrap();
+    let app_state = depot.get_typed::<Arc<AppState>>().unwrap();
 
     // Check if route exists
     match app_state.route_store.get_route(&id).await {
@@ -221,7 +221,7 @@ pub async fn delete_route(req: &mut Request, depot: &mut Depot, res: &mut Respon
 pub async fn trigger_verification(req: &mut Request, depot: &mut Depot, res: &mut Response) {
     let id = req.param::<String>("id").unwrap_or_default();
 
-    let app_state = depot.obtain::<Arc<AppState>>().unwrap();
+    let app_state = depot.get_typed::<Arc<AppState>>().unwrap();
 
     // Get route
     let route = match app_state.route_store.get_route(&id).await {
@@ -299,7 +299,7 @@ mod tests {
     #[async_trait]
     impl Handler for InjectState {
         async fn handle(&self, _req: &mut Request, depot: &mut Depot, _res: &mut Response, _ctrl: &mut FlowCtrl) {
-            depot.inject(self.0.clone());
+            depot.insert_typed(self.0.clone());
         }
     }
 
