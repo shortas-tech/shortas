@@ -14,21 +14,21 @@ import { useFilters, useUrlPages } from '../components/usePages';
 
 /** The target by name, linked while it exists; by id once it is gone. */
 const target = (e: AuditEntry, plans: Plan[] | null) => {
-  if (!e.targetLabel) {
+  if (!e.target_label) {
     return (
       <span className="muted">
-        {e.targetType} {e.targetId}
+        {e.target_type} {e.target_id}
       </span>
     );
   }
-  if (e.targetType === 'user') return <Link to={`/users/${encodeURIComponent(e.targetId)}`}>{e.targetLabel}</Link>;
-  if (e.targetType === 'route')
+  if (e.target_type === 'user') return <Link to={`/users/${encodeURIComponent(e.target_id)}`}>{e.target_label}</Link>;
+  if (e.target_type === 'route')
     return (
-      <AddressLink to={`/routes/${e.targetId}`}>{e.targetLabel}</AddressLink>
+      <AddressLink to={`/routes/${e.target_id}`}>{e.target_label}</AddressLink>
     );
   // A deleted plan keeps its name.
-  if (plans?.some((p) => p.id === e.targetId)) return <Link to={`/plans/${e.targetId}`}>{e.targetLabel}</Link>;
-  return <span>{e.targetLabel}</span>;
+  if (plans?.some((p) => p.id === e.target_id)) return <Link to={`/plans/${e.target_id}`}>{e.target_label}</Link>;
+  return <span>{e.target_label}</span>;
 };
 
 /** `YYYY-MM-DD` from a date input as the start of that day, local time, in RFC 3339. */
@@ -64,7 +64,7 @@ const Audit: React.FC = () => {
     loading,
     pager,
   } = useUrlPages(
-    (cursor) => api.audit({ actor, action, targetType, from: dayStart(from), to: nextDay(to), cursor }),
+    (cursor) => api.audit({ actor_id: actor, action, target_type: targetType, from: dayStart(from), to: nextDay(to), cursor }),
     [actor, action, targetType, from, to]
   );
 
@@ -100,7 +100,7 @@ const Audit: React.FC = () => {
 
       {actor && (
         <FilterNote role="status" action="Show every administrator" onRemove={() => setFilters({ actor: '' })}>
-          Changes by {entries?.[0]?.actorEmail ?? actor}
+          Changes by {entries?.[0]?.actor_email ?? actor}
         </FilterNote>
       )}
 
@@ -120,9 +120,9 @@ const Audit: React.FC = () => {
                   type="button"
                   className="link-btn"
                   title="Show only this administrator's changes"
-                  onClick={() => setFilters({ actor: e.actorId })}
+                  onClick={() => setFilters({ actor: e.actor_id })}
                 >
-                  {e.actorEmail ?? e.actorId}
+                  {e.actor_email ?? e.actor_id}
                 </button>
               </Cell>
               <Cell area="action" label="Action" wide className="strong">{ACTION_LABELS[e.action] ?? e.action}</Cell>

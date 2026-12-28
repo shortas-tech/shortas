@@ -10,18 +10,18 @@ const lastStep = (c: ConversionDto) => c.steps[c.steps.length - 1]?.key ?? '';
 export function scriptSnippet(c: ConversionDto, domain?: string): string {
   return `<script>(function(w){var s=w.shortas=w.shortas||{queue:[]};["track","consent"].forEach(function(m){
 s[m]=s[m]||function(){s.queue.push([m].concat([].slice.call(arguments)))}})})(window)</script>
-<script async src="https://${domain ?? DOMAIN_PLACEHOLDER}/.well-known/shortas/c/${c.publicKey}.js"></script>`;
+<script async src="https://${domain ?? DOMAIN_PLACEHOLDER}/.well-known/shortas/c/${c.public_key}.js"></script>`;
 }
 
 export function stepSnippet(c: ConversionDto): string {
   const calls = c.steps.map((step) => {
     const options =
       step.key === lastStep(c)
-        ? c.serverValuesOnly
-          ? ', { externalId: "order-1042" }'
-          : `, { value: 49.90, currency: "${c.currency}", externalId: "order-1042" }`
+        ? c.server_values_only
+          ? ', { external_id: "order-1042" }'
+          : `, { value: 49.90, currency: "${c.currency}", external_id: "order-1042" }`
         : '';
-    return `shortas.track("${c.publicKey}", "${step.key}"${options});`;
+    return `shortas.track("${c.public_key}", "${step.key}"${options});`;
   });
   return `<script>\n${calls.join('\n')}\n</script>`;
 }
@@ -36,13 +36,13 @@ function request(path: string, body: object, domain?: string): string {
 export const serverSnippet = (c: ConversionDto, domain?: string): string =>
   request(
     'conversions',
-    { step: lastStep(c), clickId: 'CLICK_ID', value: '49.90', currency: c.currency, externalId: 'order-1042' },
+    { step: lastStep(c), click_id: 'CLICK_ID', value: '49.90', currency: c.currency, external_id: 'order-1042' },
     domain
   );
 
 export const refundSnippet = (c: ConversionDto, domain?: string): string =>
   request(
     'refunds',
-    { refundId: 'refund-7', externalId: 'order-1042', value: '20', currency: c.currency },
+    { refund_id: 'refund-7', external_id: 'order-1042', value: '20', currency: c.currency },
     domain
   );

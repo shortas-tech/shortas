@@ -20,14 +20,14 @@ const RoutePicker: React.FC<Props> = ({ workspaceId, selected, onChange }) => {
     const timer = setTimeout(async () => {
       try {
         const page = await apiService.routes.list({
-          workspaceId,
+          workspace_id: workspaceId,
           page: 1,
-          pageSize: PAGE_SIZE,
+          page_size: PAGE_SIZE,
           search: search.trim() || undefined,
         });
         if (!current) return;
         setRoutes(page.data);
-        setTotal(page.pagination.totalCount);
+        setTotal(page.pagination.total_count);
         setError(false);
       } catch {
         if (current) setError(true);

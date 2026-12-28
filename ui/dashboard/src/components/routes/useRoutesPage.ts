@@ -68,11 +68,11 @@ export function useRoutesPage(
   const listParams = useCallback(
     (page: number) => ({
       page,
-      pageSize: ROUTES_PAGE_SIZE,
+      page_size: ROUTES_PAGE_SIZE,
       sort: query.sort,
       ...(search ? { search } : {}),
       ...(statusParam(query.status) ? { status: statusParam(query.status) } : {}),
-      ...(workspaceId ? { workspaceId } : {}),
+      ...(workspaceId ? { workspace_id: workspaceId } : {}),
     }),
     [query.sort, query.status, search, workspaceId]
   );
@@ -104,7 +104,7 @@ export function useRoutesPage(
       if (requestRef.current !== request) return;
       const data = response.data ?? [];
       setRoutes(data);
-      setTotalCount(response.pagination?.totalCount ?? data.length);
+      setTotalCount(response.pagination?.total_count ?? data.length);
       setLoading(false);
       await loadClicks(data.map((r) => r.id).filter((id): id is string => !!id), request);
     } catch (err) {

@@ -13,15 +13,15 @@ import { useLoad } from '../components/useLoad';
 import { fromDraft, toDraft } from '../planDraft';
 import { PlanBadges } from './Plans';
 
-type Edit = Omit<PlanInput, 'isDefault'>;
+type Edit = Omit<PlanInput, 'is_default'>;
 type Message = { error?: string; ok?: string };
 
 /** Why the plan cannot be deleted; empty when it can. */
 function keptBecause(plan: AdminPlan): string[] {
   return [
-    ...(plan.isDefault ? ['it is the default plan'] : []),
+    ...(plan.is_default ? ['it is the default plan'] : []),
     ...(plan.users > 0 ? [`${count(plan.users, 'user')} ${plan.users === 1 ? 'is' : 'are'} on it`] : []),
-    ...(plan.linkedToPayment ? ['it is linked to a payment product'] : []),
+    ...(plan.linked_to_payment ? ['it is linked to a payment product'] : []),
   ];
 }
 
@@ -59,7 +59,7 @@ const PlanEditor: React.FC<EditorProps> = ({ plan, onChanged, onMessage }) => {
 
   const store = async (input: PlanInput, ok: string) => {
     try {
-      await api.updatePlan(plan.id, { ...input, updatedAt: plan.updatedAt });
+      await api.updatePlan(plan.id, { ...input, updated_at: plan.updated_at });
       onChanged({ ok });
     } catch (err) {
       if (!isConflict(err)) throw err;
@@ -90,16 +90,16 @@ const PlanEditor: React.FC<EditorProps> = ({ plan, onChanged, onMessage }) => {
       <LedgerSection id="manage-title" title="Default and deletion">
         <div className="ledger-row">
           <div className="ledger-row-main">
-            <p>{plan.isDefault ? 'This is the default plan.' : 'Not the default plan.'}</p>
+            <p>{plan.is_default ? 'This is the default plan.' : 'Not the default plan.'}</p>
             <p className="ledger-detail">
-              {plan.isDefault
+              {plan.is_default
                 ? 'New users, and users whose subscription ends, get it. To change that, make another plan the default.'
                 : typed
                   ? 'Save or undo your changes before making it the default.'
                   : 'New users, and users whose subscription ends, get the default plan.'}
             </p>
           </div>
-          {!plan.isDefault && (
+          {!plan.is_default && (
             <button type="button" className="btn" disabled={typed} onClick={() => setDialog({ kind: 'default' })}>
               Make default
             </button>
@@ -122,7 +122,7 @@ const PlanEditor: React.FC<EditorProps> = ({ plan, onChanged, onMessage }) => {
         <SavePlanDialog
           plan={plan}
           edit={dialog.edit}
-          onConfirm={() => store({ ...dialog.edit, isDefault: plan.isDefault }, 'Plan saved')}
+          onConfirm={() => store({ ...dialog.edit, is_default: plan.is_default }, 'Plan saved')}
           onClose={close}
         />
       )}
@@ -133,7 +133,7 @@ const PlanEditor: React.FC<EditorProps> = ({ plan, onChanged, onMessage }) => {
           action="Make default"
           onConfirm={() =>
             store(
-              { key: plan.key, name: plan.name, price: plan.price, entitlements: plan.entitlements, isDefault: true },
+              { key: plan.key, name: plan.name, price: plan.price, entitlements: plan.entitlements, is_default: true },
               `${plan.name} is the default plan`
             )
           }
@@ -187,7 +187,7 @@ const PlanDetail: React.FC = () => {
       {plan && (
         <>
           <PlanEditor
-            key={`${plan.id} ${plan.updatedAt}`}
+            key={`${plan.id} ${plan.updated_at}`}
             plan={plan}
             onMessage={setMessage}
             onChanged={(m) => {

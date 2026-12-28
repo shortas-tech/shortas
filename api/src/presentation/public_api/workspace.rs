@@ -26,14 +26,14 @@ pub async fn read(depot: &mut Depot) -> Reply {
     Answer::ok(json!({
         "id": workspace_id,
         "name": workspace.name,
-        "suspendedByPlan": summary.suspended,
+        "suspended_by_plan": summary.suspended,
         // Named like the `key` of a refusal for the plan.
         "limits": {
             "routes": { "limit": limit(EntitlementKey::Routes), "used": summary.route_usage.used },
             "monthly_clicks": {
                 "limit": limit(EntitlementKey::MonthlyClicks),
                 "used": summary.click_usage.used,
-                "resetsAt": summary.click_usage.resets_at,
+                "resets_at": summary.click_usage.resets_at,
             },
             "workspace_members": {
                 "limit": limit(EntitlementKey::WorkspaceMembers),
@@ -71,7 +71,7 @@ async fn views(call: &Call<'_>, conversions: Vec<Conversion>) -> Result<Vec<Valu
             let steps: Vec<Value> = d
                 .steps
                 .iter()
-                .map(|s| json!({ "key": s.key, "name": s.name, "defaultValue": s.default_value.map(|v| v.normalize().to_string()) }))
+                .map(|s| json!({ "key": s.key, "name": s.name, "default_value": s.default_value.map(|v| v.normalize().to_string()) }))
                 .collect();
             json!({
                 "id": c.id,
@@ -83,16 +83,16 @@ async fn views(call: &Call<'_>, conversions: Vec<Conversion>) -> Result<Vec<Valu
                     ConversionStatus::Paused => "paused",
                     ConversionStatus::Archived => "archived",
                 },
-                "suspendedByPlan": c.suspended_by_plan,
+                "suspended_by_plan": c.suspended_by_plan,
                 "currency": d.currency,
-                "windowDays": d.window_days,
+                "window_days": d.window_days,
                 "counting": match d.counting {
                     CountingMode::OncePerClick => "once_per_click",
                     CountingMode::Every => "every",
                 },
                 "domain": d.domain_id.and_then(|id| domains.get(&id)),
                 "steps": steps,
-                "routeIds": d.route_filter,
+                "route_ids": d.route_filter,
             })
         })
         .collect())

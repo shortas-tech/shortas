@@ -35,9 +35,9 @@ const CheckoutReturn: React.FC<Props> = ({ onConfirmed }) => {
       try {
         const plan = await apiService.plans.mine({ sync: true });
         const sub = plan.billing?.subscription;
-        if (!done && sub?.givesAccess) {
+        if (!done && sub?.gives_access) {
           done = true;
-          setState({ phase: 'confirmed', plan: planLabel(sub.planKey ?? plan.plan.key) });
+          setState({ phase: 'confirmed', plan: planLabel(sub.plan_key ?? plan.plan.key) });
           onConfirmed();
           const next = new URLSearchParams(params);
           next.delete('checkout');

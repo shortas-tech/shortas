@@ -181,9 +181,9 @@ fn fill(
         Kind::Refund => {
             record.step.clear();
             record.refund_id =
-                Some(text(body, "refundId", MAX_ID_LENGTH)?.ok_or(Rejection::Invalid("refundId"))?);
+                Some(text(body, "refund_id", MAX_ID_LENGTH)?.ok_or(Rejection::Invalid("refund_id"))?);
             record.external_id = Some(
-                text(body, "externalId", MAX_ID_LENGTH)?.ok_or(Rejection::Invalid("externalId"))?,
+                text(body, "external_id", MAX_ID_LENGTH)?.ok_or(Rejection::Invalid("external_id"))?,
             );
             let value = value(body)?.filter(|v| v.bytes().any(|b| matches!(b, b'1'..=b'9')));
             record.value = Some(value.ok_or(Rejection::Invalid("value"))?);
@@ -207,11 +207,11 @@ fn fill_event(
 ) -> Result<(), Rejection> {
     record.step_order = step.order;
     record.is_final = step.is_final;
-    if let Some(event_id) = text(body, "eventId", MAX_ID_LENGTH)? {
+    if let Some(event_id) = text(body, "event_id", MAX_ID_LENGTH)? {
         record.event_id = event_id;
     }
-    record.external_id = text(body, "externalId", MAX_ID_LENGTH)?;
-    record.click_id = text(body, "clickId", MAX_CLICK_ID_LENGTH)?;
+    record.external_id = text(body, "external_id", MAX_ID_LENGTH)?;
+    record.click_id = text(body, "click_id", MAX_CLICK_ID_LENGTH)?;
 
     let value_ignored = record.source == Source::Browser && conversion.server_values_only;
     let submitted = if value_ignored { None } else { value(body)? };
@@ -310,14 +310,14 @@ fn occurred_at(
     body: &Map<String, Value>,
     now: DateTime<Utc>,
 ) -> Result<DateTime<Utc>, Rejection> {
-    let Some(text) = text(body, "occurredAt", MAX_ID_LENGTH)? else {
+    let Some(text) = text(body, "occurred_at", MAX_ID_LENGTH)? else {
         return Ok(now);
     };
     let at = DateTime::parse_from_rfc3339(&text)
-        .map_err(|_| Rejection::Invalid("occurredAt"))?
+        .map_err(|_| Rejection::Invalid("occurred_at"))?
         .with_timezone(&Utc);
     if at > now + Duration::seconds(CLOCK_SKEW_SECONDS) || at < now - Duration::days(MAX_AGE_DAYS) {
-        return Err(Rejection::Invalid("occurredAt"));
+        return Err(Rejection::Invalid("occurred_at"));
     }
     Ok(at.min(now))
 }
@@ -381,7 +381,7 @@ pub(crate) mod tests {
     fn reads_an_event_with_the_settings_it_was_received_under() {
         let record = accepted(
             Source::Browser,
-            json!({"step": "purchase", "clickId": "C", "externalId": "o-1", "eventId": "e-1",
+            json!({"step": "purchase", "click_id": "C", "external_id": "o-1", "event_id": "e-1",
                    "value": 49.9, "currency": "USD"}),
         );
         assert_eq!((record.step_order, record.is_final), (1, true));
@@ -439,7 +439,7 @@ pub(crate) mod tests {
         for currency in [json!("XXX"), json!("eur"), json!(""), json!("R U"), json!(1)] {
             assert_eq!(invalid_field(json!({"step": "cart", "currency": currency})), "currency");
         }
-        for (field, max) in [("eventId", 128), ("externalId", 128), ("clickId", 64)] {
+        for (field, max) in [("event_id", 128), ("external_id", 128), ("click_id", 64)] {
             for value in [json!(""), json!("a\nb"), json!(5), json!("x".repeat(max + 1))] {
                 assert_eq!(invalid_field(json!({"step": "cart", field: value})), field);
             }
@@ -451,7 +451,7 @@ pub(crate) mod tests {
     fn servers_may_state_a_recent_past_time() {
         let now = Utc::now();
         let at = |seconds: i64| (now + Duration::seconds(seconds)).to_rfc3339();
-        let body = |at: String| json!({"step": "cart", "occurredAt": at});
+        let body = |at: String| json!({"step": "cart", "occurred_at": at});
         let day = 24 * 3600;
 
         let record = accepted(Source::Server, body(at(-89 * day)));
@@ -461,7 +461,7 @@ pub(crate) mod tests {
         assert_eq!(record.occurred_at, record.received_at);
 
         for at in [at(120), at(-91 * day), "yesterday".into()] {
-            assert_eq!(invalid_field(body(at)), "occurredAt");
+            assert_eq!(invalid_field(body(at)), "occurred_at");
         }
         // Browsers can't choose
         let record = accepted(Source::Browser, body(at(-80 * day)));
@@ -518,7 +518,7 @@ pub(crate) mod tests {
     fn refunds_need_ids_and_an_amount() {
         let refund = |body| read_as(&conversion(), Kind::Refund, Source::Server, body);
         let (record, rejection) =
-            refund(json!({"refundId": "f-1", "externalId": "o-1", "value": "20", "step": "cart"}));
+            refund(json!({"refund_id": "f-1", "external_id": "o-1", "value": "20", "step": "cart"}));
         assert_eq!(rejection, None);
         assert_eq!(record.refund_id.as_deref(), Some("f-1"));
         assert_eq!(record.external_id.as_deref(), Some("o-1"));
@@ -526,11 +526,11 @@ pub(crate) mod tests {
         assert_eq!(record.step, "");
 
         for (body, field) in [
-            (json!({"externalId": "o", "value": 1}), "refundId"),
-            (json!({"refundId": "f", "value": 1}), "externalId"),
-            (json!({"refundId": "f", "externalId": "o"}), "value"),
-            (json!({"refundId": "f", "externalId": "o", "value": "0.00"}), "value"),
-            (json!({"refundId": "f", "externalId": "o", "value": -1}), "value"),
+            (json!({"external_id": "o", "value": 1}), "refund_id"),
+            (json!({"refund_id": "f", "value": 1}), "external_id"),
+            (json!({"refund_id": "f", "external_id": "o"}), "value"),
+            (json!({"refund_id": "f", "external_id": "o", "value": "0.00"}), "value"),
+            (json!({"refund_id": "f", "external_id": "o", "value": -1}), "value"),
         ] {
             assert_eq!(refund(body).1, Some(Rejection::Invalid(field)));
         }

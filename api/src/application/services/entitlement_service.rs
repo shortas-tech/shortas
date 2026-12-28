@@ -24,7 +24,6 @@ const CLICK_USAGE_TTL: Duration = Duration::from_secs(60);
 
 /// An owner's clicks in the current calendar month (UTC).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
 pub struct ClickUsage {
     /// `None` when the click store could not be reached.
     pub used: Option<u64>,
@@ -42,7 +41,6 @@ pub fn click_month(now: DateTime<Utc>) -> (NaiveDate, DateTime<Utc>) {
 
 /// A user's plan as they see it.
 #[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
 pub struct PlanSummary {
     pub plan: Plan,
     pub entitlements: Entitlements,
@@ -55,7 +53,6 @@ pub struct PlanSummary {
 
 /// The entitlements that apply inside one workspace.
 #[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
 pub struct WorkspaceEntitlements {
     pub workspace_id: Uuid,
     pub entitlements: Entitlements,
@@ -437,7 +434,7 @@ pub(crate) mod tests {
         assert_eq!(usage.resets_at, Utc.with_ymd_and_hms(2026, 4, 1, 0, 0, 0).unwrap());
         let json = serde_json::to_value(usage).unwrap();
         assert_eq!(json["used"], 7_200);
-        assert!(json["resetsAt"].as_str().unwrap().starts_with("2026-04-01T00:00:00"));
+        assert!(json["resets_at"].as_str().unwrap().starts_with("2026-04-01T00:00:00"));
     }
 
     #[tokio::test]

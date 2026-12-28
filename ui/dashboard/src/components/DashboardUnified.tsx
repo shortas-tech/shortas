@@ -102,7 +102,7 @@ const Dashboard: React.FC = () => {
   const insightScope = useMemo(() => ({ workspaceId: currentWorkspaceId }), [currentWorkspaceId]);
 
   const periodLabel = dateRanges.find((r) => r.value === dateRange)?.periodLabel || dateRange;
-  const canManageConversions = workspaces.find((w) => w.id === currentWorkspaceId)?.userRole !== 'Member';
+  const canManageConversions = workspaces.find((w) => w.id === currentWorkspaceId)?.user_role !== 'Member';
   // The same UTC days the click figures use.
   const conversionPeriod = useMemo(() => {
     const now = new Date();
@@ -140,12 +140,12 @@ const Dashboard: React.FC = () => {
       const workspaceStatsPromise = currentWorkspaceId
         ? apiService.workspaces.getStats(currentWorkspaceId)
         : Promise.resolve({
-            workspaceId: '',
-            routeCount: 0,
-            activeRouteCount: 0,
-            blockedRouteCount: 0,
-            memberCount: 0,
-            blockedRoutes: [],
+            workspace_id: '',
+            route_count: 0,
+            active_route_count: 0,
+            blocked_route_count: 0,
+            member_count: 0,
+            blocked_routes: [],
           });
 
       const [
@@ -159,15 +159,15 @@ const Dashboard: React.FC = () => {
         prevSummary,
         summary,
       ] = await Promise.all([
-        apiService.clickstream.getDailyStats({ fromDate, toDate, workspaceId: currentWorkspaceId ?? undefined }),
-        apiService.clickstream.getGeographicStats({ fromDate, toDate, workspaceId: currentWorkspaceId ?? undefined }),
-        apiService.clickstream.getDeviceStats({ fromDate, toDate, workspaceId: currentWorkspaceId ?? undefined }),
-        apiService.clickstream.getBrowserStats({ fromDate, toDate, workspaceId: currentWorkspaceId ?? undefined }),
-        apiService.clickstream.getRoutePerformance({ fromDate, toDate, limit: 10, workspaceId: currentWorkspaceId ?? undefined }),
+        apiService.clickstream.getDailyStats({ from: fromDate, to: toDate, workspace_id: currentWorkspaceId ?? undefined }),
+        apiService.clickstream.getGeographicStats({ from: fromDate, to: toDate, workspace_id: currentWorkspaceId ?? undefined }),
+        apiService.clickstream.getDeviceStats({ from: fromDate, to: toDate, workspace_id: currentWorkspaceId ?? undefined }),
+        apiService.clickstream.getBrowserStats({ from: fromDate, to: toDate, workspace_id: currentWorkspaceId ?? undefined }),
+        apiService.clickstream.getRoutePerformance({ from: fromDate, to: toDate, limit: 10, workspace_id: currentWorkspaceId ?? undefined }),
         workspaceStatsPromise,
         apiService.domains.getAttention(),
-        apiService.clickstream.getSummaryStats({ fromDate: prevFromDate, toDate: prevToDate, workspaceId: currentWorkspaceId ?? undefined }),
-        apiService.clickstream.getSummaryStats({ fromDate, toDate, workspaceId: currentWorkspaceId ?? undefined }),
+        apiService.clickstream.getSummaryStats({ from: prevFromDate, to: prevToDate, workspace_id: currentWorkspaceId ?? undefined }),
+        apiService.clickstream.getSummaryStats({ from: fromDate, to: toDate, workspace_id: currentWorkspaceId ?? undefined }),
       ]);
 
       const toTotals = (s: SummaryStatsDto): PeriodTotals => ({
@@ -197,10 +197,10 @@ const Dashboard: React.FC = () => {
       setDaily(dailyPoints(dailyStats));
       setRoutePerformance(routePerf);
       setPrevTotals(toTotals(prevSummary));
-      setBlockedRoutes(workspaceStats.blockedRoutes);
-      setBlockedRouteCount(workspaceStats.blockedRouteCount);
+      setBlockedRoutes(workspaceStats.blocked_routes);
+      setBlockedRouteCount(workspaceStats.blocked_route_count);
       setAttentionDomains(domainsAttention.domains);
-      setUnverifiedDomainCount(domainsAttention.unverifiedCount);
+      setUnverifiedDomainCount(domainsAttention.unverified_count);
 
       setStats({
         totalClicks: totals.totalClicks,
@@ -208,8 +208,8 @@ const Dashboard: React.FC = () => {
         botClicks: totals.botClicks,
         humanClicks: totals.humanClicks,
         visitors: totals.visitors,
-        totalRoutes: workspaceStats.routeCount,
-        activeRoutes: workspaceStats.activeRouteCount,
+        totalRoutes: workspaceStats.route_count,
+        activeRoutes: workspaceStats.active_route_count,
       });
     } catch (err: any) {
       console.error('Failed to fetch dashboard data:', err);
@@ -290,9 +290,9 @@ const Dashboard: React.FC = () => {
         {attentionDomains.map((domain) => (
           <li key={domain.id}>
             <Link to="/domains">
-              <span className={`status-label ${domain.verificationStatus === 'Failed' ? 'bad' : 'wait'}`}>
+              <span className={`status-label ${domain.verification_status === 'Failed' ? 'bad' : 'wait'}`}>
                 <ShieldAlert size={12} aria-hidden="true" />
-                {domain.verificationStatus}
+                {domain.verification_status}
               </span>
               <span className="address" title={domain.name}>{domain.name}</span>
               <ArrowUpRight size={14} aria-hidden="true" />

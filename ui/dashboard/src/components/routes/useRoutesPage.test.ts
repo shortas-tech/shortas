@@ -18,7 +18,7 @@ const mockedApi = apiService as unknown as {
 
 const page = (ids: string[], totalCount = ids.length) => ({
   data: ids.map((id) => ({ id, link: id, dest: '', status: 'Active' })),
-  pagination: { page: 1, pageSize: 50, totalCount, totalPages: 1 },
+  pagination: { page: 1, page_size: 50, total_count: totalCount, total_pages: 1 },
 });
 
 const render = (query: Partial<RoutesQuery> = {}, clicksShown = true, workspaceId: string | null = 'ws1') =>
@@ -43,10 +43,10 @@ describe('useRoutesPage', () => {
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(mockedApi.routes.list).toHaveBeenCalledWith({
       page: 3,
-      pageSize: 50,
+      page_size: 50,
       sort: 'link_asc',
       status: 'Blocked',
-      workspaceId: 'ws1',
+      workspace_id: 'ws1',
     });
     expect(result.current.routes.map((r) => r.id)).toEqual(['r1', 'r2']);
     expect(result.current.totalCount).toBe(142);

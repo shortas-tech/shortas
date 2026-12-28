@@ -17,7 +17,7 @@ vi.mock('../api', async () => {
 
 const mocked = api as Mocked<typeof api>;
 const [FREE, PRO] = PLANS;
-const TEAM = { ...PRO, id: 'p-team', key: 'team', name: 'Team', users: 0, linkedToPayment: false };
+const TEAM = { ...PRO, id: 'p-team', key: 'team', name: 'Team', users: 0, linked_to_payment: false };
 
 beforeEach(() => {
   mocked.plans.mockResolvedValue(PLANS);
@@ -83,8 +83,8 @@ describe('New plan', () => {
       expect(mocked.createPlan).toHaveBeenCalledWith({
         key: 'team',
         name: 'Team',
-        price: { amountCents: 1999, currency: 'USD', interval: 'year' },
-        isDefault: false,
+        price: { amount_cents: 1999, currency: 'USD', interval: 'year' },
+        is_default: false,
         entitlements: {
           conversions: false,
           mcp: true,
@@ -158,8 +158,8 @@ describe('Plan', () => {
 
     answer(
       impact({
-        affectedUsers: 14,
-        routesStopping: 230,
+        affected_users: 14,
+        routes_stopping: 230,
         suspends: { routes: 210, domains: 3, workspaces: 0, members: 1, conversions: 0 },
         losing: { conversions: 0, mcp: 9, api: 0 },
       })
@@ -177,9 +177,9 @@ describe('Plan', () => {
         'p-free',
         expect.objectContaining({
           key: 'free',
-          isDefault: true,
+          is_default: true,
           price: null,
-          updatedAt: '2026-12-01T10:00:00.123456Z',
+          updated_at: '2026-12-01T10:00:00.123456Z',
           entitlements: expect.objectContaining({ routes: 20 }),
         })
       )
@@ -190,7 +190,7 @@ describe('Plan', () => {
 
   it('shows what a higher limit restores', async () => {
     mocked.previewPlan.mockResolvedValue(
-      impact({ affectedUsers: 1, routesStarting: 1, restores: { routes: 1, domains: 0, workspaces: 0, members: 0, conversions: 0 } })
+      impact({ affected_users: 1, routes_starting: 1, restores: { routes: 1, domains: 0, workspaces: 0, members: 0, conversions: 0 } })
     );
     await open('p-free');
     fireEvent.click(screen.getByLabelText('routes unlimited'));
@@ -243,7 +243,7 @@ describe('Plan', () => {
     await open('p-free');
     type('Name', 'Mine');
     click('Review and save');
-    mocked.plan.mockResolvedValue({ ...FREE, name: 'Theirs', updatedAt: '2026-12-03T10:00:00Z' });
+    mocked.plan.mockResolvedValue({ ...FREE, name: 'Theirs', updated_at: '2026-12-03T10:00:00Z' });
     fireEvent.click(confirm('Save plan'));
     expect(await screen.findByRole('alert')).toHaveTextContent('Nothing was saved');
     await waitFor(() => expect(screen.getByLabelText('Name')).toHaveValue('Theirs'));
@@ -278,8 +278,8 @@ describe('Plan', () => {
         name: 'Pro',
         price: PRO.price,
         entitlements: PRO.entitlements,
-        isDefault: true,
-        updatedAt: PRO.updatedAt,
+        is_default: true,
+        updated_at: PRO.updated_at,
       })
     );
     expect(await screen.findByText('Pro is the default plan')).toBeInTheDocument();
@@ -298,9 +298,9 @@ describe('Plan', () => {
   it.each([
     [{ users: 15 }, 'Because 15 users are on it.'],
     [{ users: 1 }, 'Because 1 user is on it.'],
-    [{ isDefault: true }, 'Because it is the default plan.'],
-    [{ linkedToPayment: true }, 'Because it is linked to a payment product.'],
-    [{ users: 2, linkedToPayment: true }, 'Because 2 users are on it and it is linked to a payment product.'],
+    [{ is_default: true }, 'Because it is the default plan.'],
+    [{ linked_to_payment: true }, 'Because it is linked to a payment product.'],
+    [{ users: 2, linked_to_payment: true }, 'Because 2 users are on it and it is linked to a payment product.'],
   ])('does not offer to delete a plan with %j', async (over, why) => {
     mocked.plan.mockResolvedValue({ ...TEAM, ...over });
     await open('p-team');
@@ -313,8 +313,8 @@ describe('Plan', () => {
       page([
         entry({
           action: 'plan.update',
-          targetType: 'plan',
-          targetId: 'p-free',
+          target_type: 'plan',
+          target_id: 'p-free',
           before: { name: 'Free', entitlements: { routes: 100 } },
           after: { name: 'Free', entitlements: { routes: 50 } },
           reason: null,
@@ -323,7 +323,7 @@ describe('Plan', () => {
     );
     await open('p-free');
     expect(await screen.findByText('routes: 100 to 50')).toBeInTheDocument();
-    expect(mocked.audit).toHaveBeenCalledWith(expect.objectContaining({ targetType: 'plan', targetId: 'p-free' }));
+    expect(mocked.audit).toHaveBeenCalledWith(expect.objectContaining({ target_type: 'plan', target_id: 'p-free' }));
   });
 
   it('shows the error for an unknown plan', async () => {

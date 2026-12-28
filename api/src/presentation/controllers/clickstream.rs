@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use chrono::{DateTime, NaiveDate, Utc};
+use chrono::NaiveDate;
 use salvo::oapi::ToSchema;
 use salvo::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -18,9 +18,8 @@ use crate::infrastructure::http_clients::{
     ActivityCell, SourcesStats, StatsScope, SummaryStats, VariantsStats,
 };
 
-/// ClickStream event DTO for frontend (camelCase).
+/// ClickStream event DTO for the dashboard.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct ClickStreamEventDto {
     pub id: String,
     pub owner_id: Option<String>,
@@ -48,7 +47,9 @@ pub struct ClickStreamEventDto {
     pub is_bot: Option<bool>,
 }
 
-use crate::presentation::middleware::{render_error, render_success, AppState, DepotExt, UserExt};
+use crate::presentation::middleware::{
+    date_param, render_error, render_success, time_param, AppState, DepotExt, UserExt,
+};
 
 use super::cors_preflight;
 
@@ -59,6 +60,13 @@ fn analytics_access(app_state: &AppState) -> AnalyticsAccess {
         app_state.workspace_repo.clone(),
         app_state.entitlement_service.clone(),
     )
+}
+
+type Bound<T> = Result<Option<T>, ApiError>;
+
+/// A request's `from` and `to`, read as dates or as times.
+fn period<T>(req: &Request, read: fn(&Request, &str) -> Bound<T>) -> Result<(Option<T>, Option<T>), ApiError> {
+    Ok((read(req, "from")?, read(req, "to")?))
 }
 
 /// The checked filters of a period statistics request.
@@ -82,13 +90,13 @@ impl CheckedScope {
     }
 }
 
-/// Reads `workspaceId`, `routeId`, `fromDate` and `toDate`, and applies the
+/// Reads `workspace_id`, `route_id`, `from` and `to`, and applies the
 /// same checks as the other statistics: workspace membership, route access
 /// and the analytics entitlement. Renders the error and returns `None` when
 /// a check fails.
 async fn checked_scope(req: &mut Request, app_state: &AppState, user_id: &str, res: &mut Response) -> Option<CheckedScope> {
     let access = analytics_access(app_state);
-    let workspace_param: Option<String> = req.query("workspaceId");
+    let workspace_param: Option<String> = req.query("workspace_id");
     let workspace_id = match access.validate_workspace_id(workspace_param.as_deref(), user_id).await {
         Ok(wid) => wid,
         Err(e) => {
@@ -96,9 +104,14 @@ async fn checked_scope(req: &mut Request, app_state: &AppState, user_id: &str, r
             return None;
         }
     };
-    let route_id: Option<String> = req.query("routeId");
-    let date = |name: &str| req.query::<String>(name).and_then(|s| NaiveDate::parse_from_str(&s, "%Y-%m-%d").ok());
-    let (from_date, to_date) = (date("fromDate"), date("toDate"));
+    let route_id: Option<String> = req.query("route_id");
+    let (from_date, to_date) = match period(req, date_param) {
+        Ok(period) => period,
+        Err(e) => {
+            render_error(res, e);
+            return None;
+        }
+    };
     let owner_id = match access.resolve_owner_filter(user_id, route_id.as_deref(), &workspace_id).await {
         Ok(owner) => owner.map(str::to_string),
         Err(e) => {
@@ -194,10 +207,10 @@ pub fn stats_controller() -> Router {
     description = "Clicks, sessions (unique clicks), bot and human clicks, and visitors: distinct IPs counted once across the whole period",
     tags("ClickStream"),
     parameters(
-        ("workspaceId" = Option<String>, Query, description = "Filter by workspace ID (must be a workspace you belong to)"),
-        ("routeId" = Option<String>, Query, description = "Filter by route ID"),
-        ("fromDate" = Option<String>, Query, description = "Start date (YYYY-MM-DD)"),
-        ("toDate" = Option<String>, Query, description = "End date (YYYY-MM-DD)")
+        ("workspace_id" = Option<String>, Query, description = "Filter by workspace ID (must be a workspace you belong to)"),
+        ("route_id" = Option<String>, Query, description = "Filter by route ID"),
+        ("from" = Option<String>, Query, description = "First day (YYYY-MM-DD, UTC)"),
+        ("to" = Option<String>, Query, description = "Last day, inclusive (YYYY-MM-DD, UTC)")
     ),
     responses((status_code = 200, description = "Period totals", body = SummaryStats))
 )]
@@ -217,10 +230,10 @@ pub async fn get_summary_stats(req: &mut Request, depot: &mut Depot, res: &mut R
     description = "Clicks per weekday (1 = Monday) and hour of day, in the given time zone",
     tags("ClickStream"),
     parameters(
-        ("workspaceId" = Option<String>, Query, description = "Filter by workspace ID (must be a workspace you belong to)"),
-        ("routeId" = Option<String>, Query, description = "Filter by route ID"),
-        ("fromDate" = Option<String>, Query, description = "Start date (YYYY-MM-DD)"),
-        ("toDate" = Option<String>, Query, description = "End date (YYYY-MM-DD)"),
+        ("workspace_id" = Option<String>, Query, description = "Filter by workspace ID (must be a workspace you belong to)"),
+        ("route_id" = Option<String>, Query, description = "Filter by route ID"),
+        ("from" = Option<String>, Query, description = "First day (YYYY-MM-DD, UTC)"),
+        ("to" = Option<String>, Query, description = "Last day, inclusive (YYYY-MM-DD, UTC)"),
         ("tz" = Option<String>, Query, description = "IANA time zone, such as Europe/Kyiv (default UTC)")
     ),
     responses(
@@ -246,10 +259,10 @@ pub async fn get_activity_stats(req: &mut Request, depot: &mut Depot, res: &mut 
     description = "The largest traffic sources: app:<slug> for an in-app browser, _direct, or a referrer host. Clicks made before sources were recorded are counted apart.",
     tags("ClickStream"),
     parameters(
-        ("workspaceId" = Option<String>, Query, description = "Filter by workspace ID (must be a workspace you belong to)"),
-        ("routeId" = Option<String>, Query, description = "Filter by route ID"),
-        ("fromDate" = Option<String>, Query, description = "Start date (YYYY-MM-DD)"),
-        ("toDate" = Option<String>, Query, description = "End date (YYYY-MM-DD)"),
+        ("workspace_id" = Option<String>, Query, description = "Filter by workspace ID (must be a workspace you belong to)"),
+        ("route_id" = Option<String>, Query, description = "Filter by route ID"),
+        ("from" = Option<String>, Query, description = "First day (YYYY-MM-DD, UTC)"),
+        ("to" = Option<String>, Query, description = "Last day, inclusive (YYYY-MM-DD, UTC)"),
         ("limit" = Option<u32>, Query, description = "Number of sources to list (default 10, at most 100)")
     ),
     responses((status_code = 200, description = "Clicks by traffic source", body = SourcesStats))
@@ -271,10 +284,10 @@ pub async fn get_sources_stats(req: &mut Request, depot: &mut Depot, res: &mut R
     description = "Clicks per variant (the key of the rule that matched, or _default) of conditional routes",
     tags("ClickStream"),
     parameters(
-        ("workspaceId" = Option<String>, Query, description = "Filter by workspace ID (must be a workspace you belong to)"),
-        ("routeId" = Option<String>, Query, description = "Filter by route ID"),
-        ("fromDate" = Option<String>, Query, description = "Start date (YYYY-MM-DD)"),
-        ("toDate" = Option<String>, Query, description = "End date (YYYY-MM-DD)")
+        ("workspace_id" = Option<String>, Query, description = "Filter by workspace ID (must be a workspace you belong to)"),
+        ("route_id" = Option<String>, Query, description = "Filter by route ID"),
+        ("from" = Option<String>, Query, description = "First day (YYYY-MM-DD, UTC)"),
+        ("to" = Option<String>, Query, description = "Last day, inclusive (YYYY-MM-DD, UTC)")
     ),
     responses((status_code = 200, description = "Clicks by variant", body = VariantsStats))
 )]
@@ -298,11 +311,11 @@ pub async fn get_variants_stats(req: &mut Request, depot: &mut Depot, res: &mut 
     description = "Get raw click events with optional filtering",
     tags("ClickStream"),
     parameters(
-        ("creatorId" = Option<String>, Query, description = "Filter by creator ID"),
-        ("routeId" = Option<String>, Query, description = "Filter by route ID"),
-        ("workspaceId" = Option<String>, Query, description = "Filter by workspace ID (must be a workspace you belong to)"),
-        ("startDate" = Option<String>, Query, description = "Start date (ISO 8601)"),
-        ("endDate" = Option<String>, Query, description = "End date (ISO 8601)"),
+        ("creator_id" = Option<String>, Query, description = "Filter by creator ID"),
+        ("route_id" = Option<String>, Query, description = "Filter by route ID"),
+        ("workspace_id" = Option<String>, Query, description = "Filter by workspace ID (must be a workspace you belong to)"),
+        ("from" = Option<String>, Query, description = "Start date (ISO 8601)"),
+        ("to" = Option<String>, Query, description = "End date (ISO 8601)"),
         ("limit" = Option<u32>, Query, description = "Maximum results (default: 100)"),
         ("offset" = Option<u32>, Query, description = "Offset for pagination")
     ),
@@ -327,9 +340,9 @@ pub async fn get_clickstream(req: &mut Request, depot: &mut Depot, res: &mut Res
         }
     };
 
-    let creator_id: Option<String> = req.query("creatorId");
-    let route_id: Option<String> = req.query("routeId");
-    let workspace_id_param: Option<String> = req.query("workspaceId");
+    let creator_id: Option<String> = req.query("creator_id");
+    let route_id: Option<String> = req.query("route_id");
+    let workspace_id_param: Option<String> = req.query("workspace_id");
     let workspace_id = match analytics_access(app_state).validate_workspace_id(workspace_id_param.as_deref(), &user_id).await {
         Ok(wid) => wid,
         Err(e) => {
@@ -337,14 +350,10 @@ pub async fn get_clickstream(req: &mut Request, depot: &mut Depot, res: &mut Res
             return;
         }
     };
-    let from: Option<DateTime<Utc>> = req
-        .query::<String>("startDate")
-        .and_then(|s| DateTime::parse_from_rfc3339(&s).ok())
-        .map(|dt| dt.with_timezone(&Utc));
-    let to: Option<DateTime<Utc>> = req
-        .query::<String>("endDate")
-        .and_then(|s| DateTime::parse_from_rfc3339(&s).ok())
-        .map(|dt| dt.with_timezone(&Utc));
+    let (from, to) = match period(req, time_param) {
+        Ok(period) => period,
+        Err(e) => return render_error(res, e),
+    };
     let limit: Option<u32> = req.query("limit");
     let offset: Option<u32> = req.query("offset");
 
@@ -446,7 +455,6 @@ pub async fn get_clickstream(req: &mut Request, depot: &mut Depot, res: &mut Res
 
 /// Country count for stats.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct CountryCount {
     pub country: String,
     pub count: i64,
@@ -454,7 +462,6 @@ pub struct CountryCount {
 
 /// Device count for stats.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct DeviceCount {
     pub device: String,
     pub count: i64,
@@ -462,7 +469,6 @@ pub struct DeviceCount {
 
 /// Click trend for stats.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct ClickTrend {
     pub date: String,
     pub clicks: i64,
@@ -470,7 +476,6 @@ pub struct ClickTrend {
 
 /// Combined stats response.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
 #[salvo(schema(name = "CombinedStats"))]
 pub struct CombinedStats {
     pub total_clicks: i64,
@@ -488,10 +493,10 @@ pub struct CombinedStats {
     description = "Get aggregated click statistics for a date range",
     tags("ClickStream"),
     parameters(
-        ("routeId" = Option<String>, Query, description = "Filter by route ID"),
-        ("workspaceId" = Option<String>, Query, description = "Filter by workspace ID (must be a workspace you belong to)"),
-        ("startDate" = Option<String>, Query, description = "Start date (ISO 8601)"),
-        ("endDate" = Option<String>, Query, description = "End date (ISO 8601)")
+        ("route_id" = Option<String>, Query, description = "Filter by route ID"),
+        ("workspace_id" = Option<String>, Query, description = "Filter by workspace ID (must be a workspace you belong to)"),
+        ("from" = Option<String>, Query, description = "Start date (ISO 8601)"),
+        ("to" = Option<String>, Query, description = "End date (ISO 8601)")
     ),
     responses(
         (status_code = 200, description = "Combined statistics", body = CombinedStats)
@@ -513,8 +518,8 @@ pub async fn get_stats(req: &mut Request, depot: &mut Depot, res: &mut Response)
             return;
         }
     };
-    let route_id: Option<String> = req.query("routeId");
-    let workspace_id_param: Option<String> = req.query("workspaceId");
+    let route_id: Option<String> = req.query("route_id");
+    let workspace_id_param: Option<String> = req.query("workspace_id");
     let workspace_id = match analytics_access(app_state).validate_workspace_id(workspace_id_param.as_deref(), &user_id).await {
         Ok(wid) => wid,
         Err(e) => {
@@ -530,23 +535,10 @@ pub async fn get_stats(req: &mut Request, depot: &mut Depot, res: &mut Response)
         }
     };
 
-    let start_date: Option<NaiveDate> = req
-        .query::<String>("startDate")
-        .and_then(|s| {
-            // Try ISO 8601 datetime first, then date-only
-            DateTime::parse_from_rfc3339(&s)
-                .map(|dt| dt.date_naive())
-                .ok()
-                .or_else(|| NaiveDate::parse_from_str(&s, "%Y-%m-%d").ok())
-        });
-    let end_date: Option<NaiveDate> = req
-        .query::<String>("endDate")
-        .and_then(|s| {
-            DateTime::parse_from_rfc3339(&s)
-                .map(|dt| dt.date_naive())
-                .ok()
-                .or_else(|| NaiveDate::parse_from_str(&s, "%Y-%m-%d").ok())
-        });
+    let (start_date, end_date) = match period(req, date_param) {
+        Ok(period) => period,
+        Err(e) => return render_error(res, e),
+    };
 
     // Fetch all data concurrently
     let (daily_result, geo_result, device_result) = tokio::join!(
@@ -639,10 +631,10 @@ pub async fn get_stats(req: &mut Request, depot: &mut Depot, res: &mut Response)
     description = "Get daily aggregated click statistics",
     tags("ClickStream"),
     parameters(
-        ("workspaceId" = Option<String>, Query, description = "Filter by workspace ID (must be a workspace you belong to)"),
-        ("routeId" = Option<String>, Query, description = "Filter by route ID"),
-        ("fromDate" = Option<String>, Query, description = "Start date (YYYY-MM-DD)"),
-        ("toDate" = Option<String>, Query, description = "End date (YYYY-MM-DD)")
+        ("workspace_id" = Option<String>, Query, description = "Filter by workspace ID (must be a workspace you belong to)"),
+        ("route_id" = Option<String>, Query, description = "Filter by route ID"),
+        ("from" = Option<String>, Query, description = "First day (YYYY-MM-DD, UTC)"),
+        ("to" = Option<String>, Query, description = "Last day, inclusive (YYYY-MM-DD, UTC)")
     ),
     responses(
         (status_code = 200, description = "Daily statistics", body = Vec<DailyStats>)
@@ -664,7 +656,7 @@ pub async fn get_daily_stats(req: &mut Request, depot: &mut Depot, res: &mut Res
             return;
         }
     };
-    let workspace_id_param: Option<String> = req.query("workspaceId");
+    let workspace_id_param: Option<String> = req.query("workspace_id");
     let workspace_id = match analytics_access(app_state).validate_workspace_id(workspace_id_param.as_deref(), &user_id).await {
         Ok(wid) => wid,
         Err(e) => {
@@ -672,13 +664,11 @@ pub async fn get_daily_stats(req: &mut Request, depot: &mut Depot, res: &mut Res
             return;
         }
     };
-    let route_id: Option<String> = req.query("routeId");
-    let from_date: Option<NaiveDate> = req
-        .query::<String>("fromDate")
-        .and_then(|s| NaiveDate::parse_from_str(&s, "%Y-%m-%d").ok());
-    let to_date: Option<NaiveDate> = req
-        .query::<String>("toDate")
-        .and_then(|s| NaiveDate::parse_from_str(&s, "%Y-%m-%d").ok());
+    let route_id: Option<String> = req.query("route_id");
+    let (from_date, to_date) = match period(req, date_param) {
+        Ok(period) => period,
+        Err(e) => return render_error(res, e),
+    };
 
     let owner_id = match analytics_access(app_state).resolve_owner_filter(&user_id, route_id.as_deref(), &workspace_id).await {
         Ok(oid) => oid,
@@ -705,10 +695,10 @@ pub async fn get_daily_stats(req: &mut Request, depot: &mut Depot, res: &mut Res
     description = "Get hourly aggregated click statistics",
     tags("ClickStream"),
     parameters(
-        ("workspaceId" = Option<String>, Query, description = "Filter by workspace ID (must be a workspace you belong to)"),
-        ("routeId" = Option<String>, Query, description = "Filter by route ID"),
-        ("fromHour" = Option<String>, Query, description = "Start hour (ISO 8601)"),
-        ("toHour" = Option<String>, Query, description = "End hour (ISO 8601)")
+        ("workspace_id" = Option<String>, Query, description = "Filter by workspace ID (must be a workspace you belong to)"),
+        ("route_id" = Option<String>, Query, description = "Filter by route ID"),
+        ("from" = Option<String>, Query, description = "First hour (RFC 3339 time)"),
+        ("to" = Option<String>, Query, description = "Last hour (RFC 3339 time)")
     ),
     responses(
         (status_code = 200, description = "Hourly statistics", body = Vec<HourlyStats>)
@@ -730,7 +720,7 @@ pub async fn get_hourly_stats(req: &mut Request, depot: &mut Depot, res: &mut Re
             return;
         }
     };
-    let workspace_id_param: Option<String> = req.query("workspaceId");
+    let workspace_id_param: Option<String> = req.query("workspace_id");
     let workspace_id = match analytics_access(app_state).validate_workspace_id(workspace_id_param.as_deref(), &user_id).await {
         Ok(wid) => wid,
         Err(e) => {
@@ -738,15 +728,11 @@ pub async fn get_hourly_stats(req: &mut Request, depot: &mut Depot, res: &mut Re
             return;
         }
     };
-    let route_id: Option<String> = req.query("routeId");
-    let from_hour: Option<DateTime<Utc>> = req
-        .query::<String>("fromHour")
-        .and_then(|s| DateTime::parse_from_rfc3339(&s).ok())
-        .map(|dt| dt.with_timezone(&Utc));
-    let to_hour: Option<DateTime<Utc>> = req
-        .query::<String>("toHour")
-        .and_then(|s| DateTime::parse_from_rfc3339(&s).ok())
-        .map(|dt| dt.with_timezone(&Utc));
+    let route_id: Option<String> = req.query("route_id");
+    let (from_hour, to_hour) = match period(req, time_param) {
+        Ok(period) => period,
+        Err(e) => return render_error(res, e),
+    };
 
     let owner_id = match analytics_access(app_state).resolve_owner_filter(&user_id, route_id.as_deref(), &workspace_id).await {
         Ok(oid) => oid,
@@ -773,10 +759,10 @@ pub async fn get_hourly_stats(req: &mut Request, depot: &mut Depot, res: &mut Re
     description = "Get click statistics by geographic location",
     tags("ClickStream"),
     parameters(
-        ("workspaceId" = Option<String>, Query, description = "Filter by workspace ID (must be a workspace you belong to)"),
-        ("routeId" = Option<String>, Query, description = "Filter by route ID"),
-        ("fromDate" = Option<String>, Query, description = "Start date (YYYY-MM-DD)"),
-        ("toDate" = Option<String>, Query, description = "End date (YYYY-MM-DD)")
+        ("workspace_id" = Option<String>, Query, description = "Filter by workspace ID (must be a workspace you belong to)"),
+        ("route_id" = Option<String>, Query, description = "Filter by route ID"),
+        ("from" = Option<String>, Query, description = "First day (YYYY-MM-DD, UTC)"),
+        ("to" = Option<String>, Query, description = "Last day, inclusive (YYYY-MM-DD, UTC)")
     ),
     responses(
         (status_code = 200, description = "Geographic statistics", body = Vec<GeographicStats>)
@@ -798,7 +784,7 @@ pub async fn get_geographic_stats(req: &mut Request, depot: &mut Depot, res: &mu
             return;
         }
     };
-    let workspace_id_param: Option<String> = req.query("workspaceId");
+    let workspace_id_param: Option<String> = req.query("workspace_id");
     let workspace_id = match analytics_access(app_state).validate_workspace_id(workspace_id_param.as_deref(), &user_id).await {
         Ok(wid) => wid,
         Err(e) => {
@@ -806,13 +792,11 @@ pub async fn get_geographic_stats(req: &mut Request, depot: &mut Depot, res: &mu
             return;
         }
     };
-    let route_id: Option<String> = req.query("routeId");
-    let from_date: Option<NaiveDate> = req
-        .query::<String>("fromDate")
-        .and_then(|s| NaiveDate::parse_from_str(&s, "%Y-%m-%d").ok());
-    let to_date: Option<NaiveDate> = req
-        .query::<String>("toDate")
-        .and_then(|s| NaiveDate::parse_from_str(&s, "%Y-%m-%d").ok());
+    let route_id: Option<String> = req.query("route_id");
+    let (from_date, to_date) = match period(req, date_param) {
+        Ok(period) => period,
+        Err(e) => return render_error(res, e),
+    };
 
     let owner_id = match analytics_access(app_state).resolve_owner_filter(&user_id, route_id.as_deref(), &workspace_id).await {
         Ok(oid) => oid,
@@ -839,10 +823,10 @@ pub async fn get_geographic_stats(req: &mut Request, depot: &mut Depot, res: &mu
     description = "Get click statistics by device type",
     tags("ClickStream"),
     parameters(
-        ("workspaceId" = Option<String>, Query, description = "Filter by workspace ID (must be a workspace you belong to)"),
-        ("routeId" = Option<String>, Query, description = "Filter by route ID"),
-        ("fromDate" = Option<String>, Query, description = "Start date (YYYY-MM-DD)"),
-        ("toDate" = Option<String>, Query, description = "End date (YYYY-MM-DD)")
+        ("workspace_id" = Option<String>, Query, description = "Filter by workspace ID (must be a workspace you belong to)"),
+        ("route_id" = Option<String>, Query, description = "Filter by route ID"),
+        ("from" = Option<String>, Query, description = "First day (YYYY-MM-DD, UTC)"),
+        ("to" = Option<String>, Query, description = "Last day, inclusive (YYYY-MM-DD, UTC)")
     ),
     responses(
         (status_code = 200, description = "Device statistics", body = Vec<DeviceStats>)
@@ -864,7 +848,7 @@ pub async fn get_device_stats(req: &mut Request, depot: &mut Depot, res: &mut Re
             return;
         }
     };
-    let workspace_id_param: Option<String> = req.query("workspaceId");
+    let workspace_id_param: Option<String> = req.query("workspace_id");
     let workspace_id = match analytics_access(app_state).validate_workspace_id(workspace_id_param.as_deref(), &user_id).await {
         Ok(wid) => wid,
         Err(e) => {
@@ -872,13 +856,11 @@ pub async fn get_device_stats(req: &mut Request, depot: &mut Depot, res: &mut Re
             return;
         }
     };
-    let route_id: Option<String> = req.query("routeId");
-    let from_date: Option<NaiveDate> = req
-        .query::<String>("fromDate")
-        .and_then(|s| NaiveDate::parse_from_str(&s, "%Y-%m-%d").ok());
-    let to_date: Option<NaiveDate> = req
-        .query::<String>("toDate")
-        .and_then(|s| NaiveDate::parse_from_str(&s, "%Y-%m-%d").ok());
+    let route_id: Option<String> = req.query("route_id");
+    let (from_date, to_date) = match period(req, date_param) {
+        Ok(period) => period,
+        Err(e) => return render_error(res, e),
+    };
 
     let owner_id = match analytics_access(app_state).resolve_owner_filter(&user_id, route_id.as_deref(), &workspace_id).await {
         Ok(oid) => oid,
@@ -905,10 +887,10 @@ pub async fn get_device_stats(req: &mut Request, depot: &mut Depot, res: &mut Re
     description = "Get click statistics by browser/user agent",
     tags("ClickStream"),
     parameters(
-        ("workspaceId" = Option<String>, Query, description = "Filter by workspace ID (must be a workspace you belong to)"),
-        ("routeId" = Option<String>, Query, description = "Filter by route ID"),
-        ("fromDate" = Option<String>, Query, description = "Start date (YYYY-MM-DD)"),
-        ("toDate" = Option<String>, Query, description = "End date (YYYY-MM-DD)")
+        ("workspace_id" = Option<String>, Query, description = "Filter by workspace ID (must be a workspace you belong to)"),
+        ("route_id" = Option<String>, Query, description = "Filter by route ID"),
+        ("from" = Option<String>, Query, description = "First day (YYYY-MM-DD, UTC)"),
+        ("to" = Option<String>, Query, description = "Last day, inclusive (YYYY-MM-DD, UTC)")
     ),
     responses(
         (status_code = 200, description = "Browser statistics", body = Vec<BrowserStats>)
@@ -930,7 +912,7 @@ pub async fn get_browser_stats(req: &mut Request, depot: &mut Depot, res: &mut R
             return;
         }
     };
-    let workspace_id_param: Option<String> = req.query("workspaceId");
+    let workspace_id_param: Option<String> = req.query("workspace_id");
     let workspace_id = match analytics_access(app_state).validate_workspace_id(workspace_id_param.as_deref(), &user_id).await {
         Ok(wid) => wid,
         Err(e) => {
@@ -938,13 +920,11 @@ pub async fn get_browser_stats(req: &mut Request, depot: &mut Depot, res: &mut R
             return;
         }
     };
-    let route_id: Option<String> = req.query("routeId");
-    let from_date: Option<NaiveDate> = req
-        .query::<String>("fromDate")
-        .and_then(|s| NaiveDate::parse_from_str(&s, "%Y-%m-%d").ok());
-    let to_date: Option<NaiveDate> = req
-        .query::<String>("toDate")
-        .and_then(|s| NaiveDate::parse_from_str(&s, "%Y-%m-%d").ok());
+    let route_id: Option<String> = req.query("route_id");
+    let (from_date, to_date) = match period(req, date_param) {
+        Ok(period) => period,
+        Err(e) => return render_error(res, e),
+    };
 
     let owner_id = match analytics_access(app_state).resolve_owner_filter(&user_id, route_id.as_deref(), &workspace_id).await {
         Ok(oid) => oid,
@@ -971,9 +951,9 @@ pub async fn get_browser_stats(req: &mut Request, depot: &mut Depot, res: &mut R
     description = "Get performance metrics for routes",
     tags("ClickStream"),
     parameters(
-        ("workspaceId" = Option<String>, Query, description = "Filter by workspace ID (must be a workspace you belong to)"),
-        ("fromDate" = Option<String>, Query, description = "Start date (YYYY-MM-DD)"),
-        ("toDate" = Option<String>, Query, description = "End date (YYYY-MM-DD)"),
+        ("workspace_id" = Option<String>, Query, description = "Filter by workspace ID (must be a workspace you belong to)"),
+        ("from" = Option<String>, Query, description = "First day (YYYY-MM-DD, UTC)"),
+        ("to" = Option<String>, Query, description = "Last day, inclusive (YYYY-MM-DD, UTC)"),
         ("limit" = Option<u32>, Query, description = "Maximum results (default: 50)")
     ),
     responses(
@@ -996,7 +976,7 @@ pub async fn get_route_performance(req: &mut Request, depot: &mut Depot, res: &m
             return;
         }
     };
-    let workspace_id_param: Option<String> = req.query("workspaceId");
+    let workspace_id_param: Option<String> = req.query("workspace_id");
     let workspace_id = match analytics_access(app_state).validate_workspace_id(workspace_id_param.as_deref(), &user_id).await {
         Ok(wid) => wid,
         Err(e) => {
@@ -1004,12 +984,10 @@ pub async fn get_route_performance(req: &mut Request, depot: &mut Depot, res: &m
             return;
         }
     };
-    let from_date: Option<NaiveDate> = req
-        .query::<String>("fromDate")
-        .and_then(|s| NaiveDate::parse_from_str(&s, "%Y-%m-%d").ok());
-    let to_date: Option<NaiveDate> = req
-        .query::<String>("toDate")
-        .and_then(|s| NaiveDate::parse_from_str(&s, "%Y-%m-%d").ok());
+    let (from_date, to_date) = match period(req, date_param) {
+        Ok(period) => period,
+        Err(e) => return render_error(res, e),
+    };
     let limit: Option<u32> = req.query("limit");
 
     let owner_id = match analytics_access(app_state).resolve_owner_filter(&user_id, None, &workspace_id).await {
@@ -1074,10 +1052,10 @@ pub async fn get_route_performance(req: &mut Request, depot: &mut Depot, res: &m
     description = "Get most clicked destination URLs",
     tags("ClickStream"),
     parameters(
-        ("workspaceId" = Option<String>, Query, description = "Filter by workspace ID (must be a workspace you belong to)"),
-        ("routeId" = Option<String>, Query, description = "Filter by route ID"),
-        ("fromDate" = Option<String>, Query, description = "Start date (YYYY-MM-DD)"),
-        ("toDate" = Option<String>, Query, description = "End date (YYYY-MM-DD)"),
+        ("workspace_id" = Option<String>, Query, description = "Filter by workspace ID (must be a workspace you belong to)"),
+        ("route_id" = Option<String>, Query, description = "Filter by route ID"),
+        ("from" = Option<String>, Query, description = "First day (YYYY-MM-DD, UTC)"),
+        ("to" = Option<String>, Query, description = "Last day, inclusive (YYYY-MM-DD, UTC)"),
         ("limit" = Option<u32>, Query, description = "Maximum results (default: 20)")
     ),
     responses(
@@ -1100,7 +1078,7 @@ pub async fn get_top_destinations(req: &mut Request, depot: &mut Depot, res: &mu
             return;
         }
     };
-    let workspace_id_param: Option<String> = req.query("workspaceId");
+    let workspace_id_param: Option<String> = req.query("workspace_id");
     let workspace_id = match analytics_access(app_state).validate_workspace_id(workspace_id_param.as_deref(), &user_id).await {
         Ok(wid) => wid,
         Err(e) => {
@@ -1108,13 +1086,11 @@ pub async fn get_top_destinations(req: &mut Request, depot: &mut Depot, res: &mu
             return;
         }
     };
-    let route_id: Option<String> = req.query("routeId");
-    let from_date: Option<NaiveDate> = req
-        .query::<String>("fromDate")
-        .and_then(|s| NaiveDate::parse_from_str(&s, "%Y-%m-%d").ok());
-    let to_date: Option<NaiveDate> = req
-        .query::<String>("toDate")
-        .and_then(|s| NaiveDate::parse_from_str(&s, "%Y-%m-%d").ok());
+    let route_id: Option<String> = req.query("route_id");
+    let (from_date, to_date) = match period(req, date_param) {
+        Ok(period) => period,
+        Err(e) => return render_error(res, e),
+    };
     let limit: Option<u32> = req.query("limit");
 
     let owner_id = match analytics_access(app_state).resolve_owner_filter(&user_id, route_id.as_deref(), &workspace_id).await {
@@ -1149,10 +1125,10 @@ pub async fn get_top_destinations(req: &mut Request, depot: &mut Depot, res: &mu
     description = "Get bot vs human traffic breakdown",
     tags("ClickStream"),
     parameters(
-        ("workspaceId" = Option<String>, Query, description = "Filter by workspace ID (must be a workspace you belong to)"),
-        ("routeId" = Option<String>, Query, description = "Filter by route ID"),
-        ("fromHour" = Option<String>, Query, description = "Start hour (ISO 8601)"),
-        ("toHour" = Option<String>, Query, description = "End hour (ISO 8601)")
+        ("workspace_id" = Option<String>, Query, description = "Filter by workspace ID (must be a workspace you belong to)"),
+        ("route_id" = Option<String>, Query, description = "Filter by route ID"),
+        ("from" = Option<String>, Query, description = "First hour (RFC 3339 time)"),
+        ("to" = Option<String>, Query, description = "Last hour (RFC 3339 time)")
     ),
     responses(
         (status_code = 200, description = "Traffic type statistics", body = Vec<TrafficTypeStats>)
@@ -1174,7 +1150,7 @@ pub async fn get_traffic_type_stats(req: &mut Request, depot: &mut Depot, res: &
             return;
         }
     };
-    let workspace_id_param: Option<String> = req.query("workspaceId");
+    let workspace_id_param: Option<String> = req.query("workspace_id");
     let workspace_id = match analytics_access(app_state).validate_workspace_id(workspace_id_param.as_deref(), &user_id).await {
         Ok(wid) => wid,
         Err(e) => {
@@ -1182,15 +1158,11 @@ pub async fn get_traffic_type_stats(req: &mut Request, depot: &mut Depot, res: &
             return;
         }
     };
-    let route_id: Option<String> = req.query("routeId");
-    let from_hour: Option<DateTime<Utc>> = req
-        .query::<String>("fromHour")
-        .and_then(|s| DateTime::parse_from_rfc3339(&s).ok())
-        .map(|dt| dt.with_timezone(&Utc));
-    let to_hour: Option<DateTime<Utc>> = req
-        .query::<String>("toHour")
-        .and_then(|s| DateTime::parse_from_rfc3339(&s).ok())
-        .map(|dt| dt.with_timezone(&Utc));
+    let route_id: Option<String> = req.query("route_id");
+    let (from_hour, to_hour) = match period(req, time_param) {
+        Ok(period) => period,
+        Err(e) => return render_error(res, e),
+    };
 
     let owner_id = match analytics_access(app_state).resolve_owner_filter(&user_id, route_id.as_deref(), &workspace_id).await {
         Ok(oid) => oid,
@@ -1213,7 +1185,7 @@ pub async fn get_traffic_type_stats(req: &mut Request, depot: &mut Depot, res: &
 /// Most route ids one top-routes request may name.
 const MAX_TOP_ROUTE_IDS: usize = 100;
 
-/// Parses the comma-separated `routeIds` filter of the top routes.
+/// Parses the comma-separated `route_ids` filter of the top routes.
 fn parse_top_route_ids(raw: Option<&str>) -> Result<Option<Vec<Uuid>>, ApiError> {
     let Some(raw) = raw else { return Ok(None) };
     let ids = raw
@@ -1222,9 +1194,9 @@ fn parse_top_route_ids(raw: Option<&str>) -> Result<Option<Vec<Uuid>>, ApiError>
         .filter(|s| !s.is_empty())
         .map(Uuid::parse_str)
         .collect::<Result<Vec<_>, _>>()
-        .map_err(|_| ApiError::validation("routeIds must be comma-separated route IDs"))?;
+        .map_err(|_| ApiError::validation("route_ids must be comma-separated route IDs"))?;
     if ids.len() > MAX_TOP_ROUTE_IDS {
-        return Err(ApiError::validation(format!("At most {MAX_TOP_ROUTE_IDS} routeIds")));
+        return Err(ApiError::validation(format!("At most {MAX_TOP_ROUTE_IDS} route_ids")));
     }
     Ok(Some(ids))
 }
@@ -1236,29 +1208,32 @@ fn parse_top_route_ids(raw: Option<&str>) -> Result<Option<Vec<Uuid>>, ApiError>
     description = "Get the most clicked routes of a workspace",
     tags("ClickStream"),
     parameters(
-        ("workspaceId" = String, Query, description = "Workspace ID (must be a workspace you belong to)"),
-        ("routeIds" = Option<String>, Query, description = "Only these routes: comma-separated route IDs, at most 100. Routes without clicks in the period are absent; limit is ignored"),
-        ("fromDate" = Option<String>, Query, description = "Start date (YYYY-MM-DD)"),
-        ("toDate" = Option<String>, Query, description = "End date (YYYY-MM-DD)"),
+        ("workspace_id" = String, Query, description = "Workspace ID (must be a workspace you belong to)"),
+        ("route_ids" = Option<String>, Query, description = "Only these routes: comma-separated route IDs, at most 100. Routes without clicks in the period are absent; limit is ignored"),
+        ("from" = Option<String>, Query, description = "First day (YYYY-MM-DD, UTC)"),
+        ("to" = Option<String>, Query, description = "Last day, inclusive (YYYY-MM-DD, UTC)"),
         ("limit" = Option<u32>, Query, description = "Maximum results")
     ),
     responses(
         (status_code = 200, description = "Top routes", body = Vec<TopRoute>),
-        (status_code = 400, description = "Missing workspaceId, or invalid routeIds")
+        (status_code = 400, description = "Missing workspace_id, or invalid route_ids")
     )
 )]
 pub async fn get_top_routes(req: &mut Request, depot: &mut Depot, res: &mut Response) {
     let Some((app_state, user_id)) = state_and_user(depot, res) else { return };
-    let workspace_id: String = req.query("workspaceId").unwrap_or_default();
+    let workspace_id: String = req.query("workspace_id").unwrap_or_default();
     if let Err(e) = analytics_access(app_state).authorize_workspace(&user_id, &workspace_id).await {
         return render_error(res, e);
     }
-    let route_ids = match parse_top_route_ids(req.query::<String>("routeIds").as_deref()) {
+    let route_ids = match parse_top_route_ids(req.query::<String>("route_ids").as_deref()) {
         Ok(ids) => ids,
         Err(e) => return render_error(res, e),
     };
-    let date = |name: &str| req.query::<String>(name).and_then(|s| NaiveDate::parse_from_str(&s, "%Y-%m-%d").ok());
-    let (from, to, limit) = (date("fromDate"), date("toDate"), req.query("limit"));
+    let (from, to) = match period(req, date_param) {
+        Ok(period) => period,
+        Err(e) => return render_error(res, e),
+    };
+    let limit = req.query("limit");
     match app_state.click_aggregator.get_top_routes(&workspace_id, route_ids.as_deref(), from, to, limit).await {
         Ok(routes) => render_success(res, routes),
         Err(e) => render_error(res, ApiError::external_service(e.to_string())),
@@ -1307,11 +1282,33 @@ mod top_routes_tests {
             .mount(&server)
             .await;
         let api = world.api(&server).await;
-        let period = format!("routeIds={route}&fromDate=2026-12-01&toDate=2026-12-08");
-        let url = format!("/api/v1/stats/top-routes?workspaceId={}&{period}", world.personal.id);
+        let period = format!("route_ids={route}&from=2026-12-01&to=2026-12-08");
+        let url = format!("/api/v1/stats/top-routes?workspace_id={}&{period}", world.personal.id);
         let body = api.get(&url, &as_user(ME)).await.expect(200);
         assert_eq!(body, serde_json::json!([{ "route_id": route, "link": "spring", "clicks": 42 }]));
         api.get(&format!("/api/v1/stats/top-routes?{period}"), &as_user(ME)).await.refused(400, "VALIDATION_ERROR");
         api.get(&url, &as_user("stranger")).await.refused(403, "FORBIDDEN");
+    }
+
+    /// Without this, a misspelled filter would return the figures of all
+    /// routes, and an unreadable day those of all time.
+    #[tokio::test]
+    async fn misspelled_filters_and_unreadable_periods_are_refused() {
+        let world = World::default();
+        let server = MockServer::start().await;
+        let api = world.api(&server).await;
+        let days = ["daily", "geographic", "devices", "browsers", "route-performance", "top-destinations", "summary", "sources", "variants"]
+            .map(|kind| (format!("/api/v1/stats/{kind}"), "a date"));
+        let times = ["stats/hourly", "stats/traffic-types", "clickstream", "stats"]
+            .map(|path| (format!("/api/v1/{path}"), "a time"));
+        for (path, wanted) in days.into_iter().chain(times) {
+            let bad = [("workspaceId=1", "'workspaceId'"), ("fromDate=2026-12-01", "'fromDate'"), ("from=soon", "from must be"), ("to=2026-13-01", "to must be")];
+            for (query, named) in bad {
+                let answer = api.get(&format!("{path}?{query}"), &as_user(ME)).await.refused(400, "VALIDATION_ERROR");
+                let message = answer["message"].as_str().unwrap();
+                assert!(message.contains(named), "{path}?{query} ({wanted}): {message}");
+            }
+        }
+        assert!(server.received_requests().await.unwrap().is_empty());
     }
 }

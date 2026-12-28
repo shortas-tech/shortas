@@ -250,7 +250,7 @@ async fn unknown_requests_and_parameters_are_refused() {
     }
     let body = api.get(&url("/routes?serach=x"), &key).await.refused(400, "VALIDATION_ERROR");
     assert!(body["message"].as_str().unwrap().contains("'serach'"), "{body}");
-    for bad in ["page=0", "page=x", "pageSize=101", "status=paused"] {
+    for bad in ["page=0", "page=x", "page_size=101", "status=paused", "pageSize=10"] {
         api.get(&url(&format!("/routes?{bad}")), &key).await.refused(400, "VALIDATION_ERROR");
     }
 }
@@ -272,7 +272,7 @@ async fn no_request_reaches_another_workspace() {
 
     for request in requests() {
         let in_path = request.path.contains("{id}");
-        let in_query = request.query.contains(&"routeId");
+        let in_query = request.query.contains(&"route_id");
         if !in_path && !in_query {
             continue;
         }
@@ -280,16 +280,16 @@ async fn no_request_reaches_another_workspace() {
         match (request.method, request.path) {
             ("GET" | "DELETE", "/routes/{id}") => cases.push((format!("/routes/{link}"), None)),
             ("PATCH", "/routes/{id}") => cases.push((format!("/routes/{link}"), Some(json!({ "tags": ["mine now"] })))),
-            ("GET", "/stats/summary") => cases.push((format!("/stats/summary?routeId={link}"), None)),
+            ("GET", "/stats/summary") => cases.push((format!("/stats/summary?route_id={link}"), None)),
             ("GET", "/stats/{breakdown}") => {
                 for kind in ["geographic", "devices", "browsers", "sources", "route-performance"] {
-                    cases.push((format!("/stats/{kind}?routeId={link}"), None));
+                    cases.push((format!("/stats/{kind}?route_id={link}"), None));
                 }
             }
             ("GET", "/conversions/{id}") => cases.push((format!("/conversions/{conversion}"), None)),
             ("GET", "/conversions/{id}/stats/summary") => {
                 cases.push((format!("/conversions/{conversion}/stats/summary"), None));
-                cases.push((format!("/conversions/{own}/stats/summary?routeId={link}"), None));
+                cases.push((format!("/conversions/{own}/stats/summary?route_id={link}"), None));
             }
             (method, path) => panic!("{method} {path} takes an ID but has no case here"),
         }
@@ -326,7 +326,7 @@ async fn an_admins_key_lists_the_owners_domains_not_their_own() {
         body["data"],
         json!([{ "domain": "go.boss.test", "shared": false }, { "domain": "shortas.space", "shared": true }])
     );
-    assert_eq!(body["pagination"], json!({ "page": 1, "pageSize": 20, "total": 2, "pages": 1 }));
+    assert_eq!(body["pagination"], json!({ "page": 1, "page_size": 20, "total": 2, "pages": 1 }));
 }
 
 // Links ---------------------------------------------------------------------
@@ -342,11 +342,11 @@ async fn links_are_listed_searched_and_paged() {
     let (api, key, _server) = setup(&world).await;
     let all = api.get(&url("/routes"), &key).await.expect(200);
     assert_eq!(ids(&all).len(), 4);
-    let found = api.get(&url("/routes?search=spring-sale&pageSize=3&page=2"), &key).await.expect(200);
-    assert_eq!(found["pagination"], json!({ "page": 2, "pageSize": 3, "total": 4, "pages": 2 }));
+    let found = api.get(&url("/routes?search=spring-sale&page_size=3&page=2"), &key).await.expect(200);
+    assert_eq!(found["pagination"], json!({ "page": 2, "page_size": 3, "total": 4, "pages": 2 }));
     assert_eq!(ids(&found).len(), 1);
     let by_path = api.get(&url("/routes?search=extra1"), &key).await.expect(200);
-    assert_eq!(by_path["data"][0]["shortUrl"], "https://go.me.test/extra1");
+    assert_eq!(by_path["data"][0]["short_url"], "https://go.me.test/extra1");
     assert_eq!(ids(&api.get(&url("/routes?status=blocked"), &key).await.expect(200)).len(), 0);
 }
 
@@ -359,9 +359,9 @@ async fn a_link_has_the_documented_fields() {
     assert_eq!(
         link,
         json!({
-            "id": id, "shortUrl": "https://go.me.test/spring", "domain": "go.me.test", "path": "spring",
+            "id": id, "short_url": "https://go.me.test/spring", "domain": "go.me.test", "path": "spring",
             "destination": "https://me.test/spring-sale", "tags": ["campaign"], "rules": [],
-            "status": "active", "suspendedByPlan": false,
+            "status": "active", "suspended_by_plan": false,
         })
     );
     world.my_link.status = RouteStatus::Blocked(BlockedReason::Unknown);
@@ -377,7 +377,7 @@ async fn the_smallest_request_creates_a_link_with_a_generated_path() {
     let link = api.send("POST", &url("/routes"), &key, Some(new)).await.expect(201);
     let path = link["path"].as_str().unwrap();
     assert!(!path.is_empty());
-    assert_eq!(link["shortUrl"], format!("https://go.me.test/{path}"));
+    assert_eq!(link["short_url"], format!("https://go.me.test/{path}"));
     let sent = server.received_requests().await.unwrap().iter().filter(|r| r.method.as_str() == "PUT").count();
     assert_eq!(sent, 1, "sent to the click-router");
 }
@@ -390,11 +390,11 @@ async fn a_new_link_is_in_the_keys_workspace_and_belongs_to_its_owner() {
     let key = world.key(ME, &world.team, true).1;
     let new = json!({
         "destination": "https://boss.test/sale", "domain": "go.boss.test", "path": "Sale", "tags": [" q4 ", ""],
-        "rules": [{ "countries": ["de"], "daysOfWeek": ["monday"], "destination": "https://boss.test/de" }],
+        "rules": [{ "countries": ["de"], "days_of_week": ["monday"], "destination": "https://boss.test/de" }],
     });
     let link = api.send("POST", &url("/routes"), &key, Some(new)).await.expect(201);
     assert_eq!((&link["path"], &link["tags"]), (&json!("sale"), &json!(["q4"])));
-    assert_eq!(link["rules"], json!([{ "destination": "https://boss.test/de", "countries": ["DE"], "daysOfWeek": ["monday"] }]));
+    assert_eq!(link["rules"], json!([{ "destination": "https://boss.test/de", "countries": ["DE"], "days_of_week": ["monday"] }]));
     let saved = world.saved.lock().unwrap();
     let route = saved.values().next().unwrap();
     assert_eq!(route.properties.workspace_id, Some(world.team.id.to_string()));
@@ -427,9 +427,9 @@ async fn links_that_cannot_be_created_are_refused() {
         (json!({ "destinaton": "https://me.test/x", "domain": "go.me.test" }), "`destinaton`"),
         (link(json!({ "workspace_id": world.team.id })), "`workspace_id`"),
         (link(json!({ "rules": [{ "destination": "https://me.test/de", "contries": ["DE"] }] })), "`contries`"),
-        (link(json!({ "rules": [{ "destination": "https://me.test/de" }] })), "operatingSystems"),
-        (link(json!({ "rules": [{ "destination": "https://me.test/de", "daysOfWeek": [] }] })), "daysOfWeek is empty"),
-        (link(json!({ "rules": [{ "destination": "https://me.test/de", "days_of_week": ["monday"] }] })), "`days_of_week`"),
+        (link(json!({ "rules": [{ "destination": "https://me.test/de" }] })), "operating_systems"),
+        (link(json!({ "rules": [{ "destination": "https://me.test/de", "days_of_week": [] }] })), "days_of_week is empty"),
+        (link(json!({ "rules": [{ "destination": "https://me.test/de", "daysOfWeek": ["monday"] }] })), "`daysOfWeek`"),
         (link(json!({ "destination": "me.test" })), "Invalid destination"),
         (link(json!({ "path": "a b" })), "Invalid path"),
         (json!({ "destination": "https://me.test/x" }), "`domain`"),
@@ -609,16 +609,16 @@ async fn a_links_statistics_equal_the_dashboards_and_fill_empty_days() {
     let (api, key, server) = setup(&world).await;
     let link = world.my_link.id;
     figures(&server, ("route_id", link.to_string()), "workspace_id").await;
-    let period = format!("routeId={link}&from=2026-12-01&to=2026-12-07");
+    let period = format!("route_id={link}&from=2026-12-01&to=2026-12-07");
     let stats = api.get(&url(&format!("/stats/summary?{period}")), &key).await.expect(200);
-    let shown = api.get(&format!("/api/v1/stats/summary?routeId={link}&fromDate=2026-12-01&toDate=2026-12-07"), &as_user(ME)).await.expect(200);
-    for (figure, theirs) in [("totalClicks", "total_clicks"), ("uniqueClicks", "unique_clicks"), ("botClicks", "bot_clicks")] {
-        assert_eq!(stats[figure], shown[theirs], "{figure}");
+    let shown = api.get(&format!("/api/v1/stats/summary?route_id={link}&from=2026-12-01&to=2026-12-07"), &as_user(ME)).await.expect(200);
+    for figure in ["total_clicks", "unique_clicks", "bot_clicks"] {
+        assert_eq!(stats[figure], shown[figure], "{figure}");
     }
     let daily = stats["daily"].as_array().unwrap();
     assert_eq!(daily.len(), 7);
-    assert_eq!(daily[0], json!({ "date": "2026-12-01", "totalClicks": 10, "uniqueClicks": 5, "botClicks": 1 }));
-    assert_eq!(daily[1], json!({ "date": "2026-12-02", "totalClicks": 0, "uniqueClicks": 0, "botClicks": 0 }));
+    assert_eq!(daily[0], json!({ "date": "2026-12-01", "total_clicks": 10, "unique_clicks": 5, "bot_clicks": 1 }));
+    assert_eq!(daily[1], json!({ "date": "2026-12-02", "total_clicks": 0, "unique_clicks": 0, "bot_clicks": 0 }));
 
     let countries = api.get(&url(&format!("/stats/geographic?{period}")), &key).await.expect(200);
     assert_eq!(countries["data"], json!([{ "name": "DE", "clicks": 28 }, { "name": "FR", "clicks": 12 }]));
@@ -639,13 +639,13 @@ async fn without_a_link_statistics_cover_the_keys_workspace() {
         .respond_with(ResponseTemplate::new(200).set_body_json(performance)).mount(&server).await;
 
     let stats = api.get(&url("/stats/summary"), &key).await.expect(200);
-    assert_eq!((&stats["totalClicks"], stats["daily"].as_array().unwrap().len()), (&json!(40), 30));
+    assert_eq!((&stats["total_clicks"], stats["daily"].as_array().unwrap().len()), (&json!(40), 30));
     assert_eq!(stats["to"], Utc::now().date_naive().to_string());
     for (kind, name) in [("devices", "iPhone"), ("browsers", "Safari")] {
         assert_eq!(api.get(&url(&format!("/stats/{kind}")), &key).await.expect(200)["data"], json!([{ "name": name, "clicks": 40 }]));
     }
     let links = api.get(&url("/stats/route-performance"), &key).await.expect(200);
-    assert_eq!(links["data"], json!([{ "id": world.my_link.id, "shortUrl": "https://go.me.test/spring", "clicks": 40 }]));
+    assert_eq!(links["data"], json!([{ "id": world.my_link.id, "short_url": "https://go.me.test/spring", "clicks": 40 }]));
 
     api.get(&url("/stats/visitors"), &key).await.refused(404, "NOT_FOUND");
     for bad in ["from=2025-01-01&to=2026-12-01", "from=2026-12-02&to=2026-12-01", "from=yesterday"] {
@@ -702,15 +702,15 @@ async fn conversions_are_read_without_their_secret() {
     assert_eq!(
         stats,
         json!({
-            "from": "2026-03-01", "to": "2026-03-31", "conversions": 8, "clicks": 200, "convertingClicks": 8,
-            "conversionRate": 0.04,
-            "revenue": [{ "currency": "EUR", "conversions": 8, "netRevenue": "100", "averageValue": "12.5" }],
+            "from": "2026-03-01", "to": "2026-03-31", "conversions": 8, "clicks": 200, "converting_clicks": 8,
+            "conversion_rate": 0.04,
+            "revenue": [{ "currency": "EUR", "conversions": 8, "net_revenue": "100", "average_value": "12.5" }],
         })
     );
     let dashboard = format!("/api/v1/workspaces/{}/conversions/{}/stats/summary?from=2026-03-01&to=2026-03-31", world.personal.id, mine.id);
     let shown = api.get(&dashboard, &as_user(ME)).await.expect(200);
-    assert_eq!(stats["conversionRate"], shown["current"]["rate"]);
-    assert_eq!(stats["revenue"][0]["netRevenue"], shown["current"]["currencies"][0]["netRevenue"]);
+    assert_eq!(stats["conversion_rate"], shown["current"]["rate"]);
+    assert_eq!(stats["revenue"][0]["net_revenue"], shown["current"]["currencies"][0]["net_revenue"]);
 
     for body in [&list, &one, &stats] {
         let text = body.to_string();

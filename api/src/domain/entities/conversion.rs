@@ -138,17 +138,17 @@ impl ConversionDefinition {
             self.currency.len() == 3 && CURRENCIES.split(' ').any(|c| c == self.currency),
             "currency".into(),
         );
-        check((1..=90).contains(&self.window_days), "windowDays".into());
+        check((1..=90).contains(&self.window_days), "window_days".into());
         check(
             self.allowed_origins.len() <= MAX_ORIGINS
                 && self.allowed_origins.iter().all(|o| valid_origin(o)),
-            "allowedOrigins".into(),
+            "allowed_origins".into(),
         );
         check(
             self.route_filter
                 .as_ref()
                 .is_none_or(|r| !r.is_empty() && r.len() <= MAX_FILTERED_ROUTES),
-            "routeIds".into(),
+            "route_ids".into(),
         );
         check((1..=MAX_STEPS).contains(&self.steps.len()), "steps".into());
 
@@ -161,7 +161,7 @@ impl ConversionDefinition {
             check(valid_name(&step.name), format!("steps[{i}].name"));
             check(
                 step.default_value.is_none_or(valid_value),
-                format!("steps[{i}].defaultValue"),
+                format!("steps[{i}].default_value"),
             );
         }
 
@@ -382,27 +382,27 @@ pub(crate) mod tests {
             assert_eq!(invalid_fields(|d| d.currency = currency.into()), "currency");
         }
         for days in [0, -1, 91] {
-            assert_eq!(invalid_fields(|d| d.window_days = days), "windowDays");
+            assert_eq!(invalid_fields(|d| d.window_days = days), "window_days");
         }
         for value in ["-1", "1.00001", "100000000000000"] {
             assert_eq!(
                 invalid_fields(|d| d.steps[0].default_value = Some(decimal(value))),
-                "steps[0].defaultValue"
+                "steps[0].default_value"
             );
         }
         for origin in ["https://a.com/", "https://a.com/p", "a.com", "ftp://a.com", "*", "https://A.com"] {
             assert_eq!(
                 invalid_fields(|d| d.allowed_origins = vec![origin.into()]),
-                "allowedOrigins"
+                "allowed_origins"
             );
         }
-        assert_eq!(invalid_fields(|d| d.route_filter = Some(vec![])), "routeIds");
+        assert_eq!(invalid_fields(|d| d.route_filter = Some(vec![])), "route_ids");
         assert_eq!(
             invalid_fields(|d| {
                 d.name.clear();
                 d.window_days = 0;
             }),
-            "name,windowDays"
+            "name,window_days"
         );
     }
 

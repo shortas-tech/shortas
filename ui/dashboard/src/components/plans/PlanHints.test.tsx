@@ -6,7 +6,7 @@ let mockState: any = {};
 vi.mock('../../contexts/WorkspaceContext', () => ({ useWorkspace: () => mockState }));
 
 const inWorkspaceAs = (userRole: string) => {
-  mockState = { workspaces: [{ id: 'ws1', name: 'w', userRole }], currentWorkspaceId: 'ws1' };
+  mockState = { workspaces: [{ id: 'ws1', name: 'w', user_role: userRole }], currentWorkspaceId: 'ws1' };
 };
 const renderIn = (ui: React.ReactElement) => render(<MemoryRouter>{ui}</MemoryRouter>);
 const upgradeLink = () => screen.queryByRole('link', { name: 'Upgrade your plan' });

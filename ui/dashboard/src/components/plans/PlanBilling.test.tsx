@@ -22,10 +22,10 @@ beforeEach(() => { vi.clearAllMocks(); });
 
 const sub = (overrides: Partial<SubscriptionSummaryDto> = {}): SubscriptionSummaryDto => ({
   status: 'active',
-  planKey: 'pro',
-  givesAccess: true,
-  currentPeriodEnd: '2027-01-31T10:00:00Z',
-  cancelAtPeriodEnd: false,
+  plan_key: 'pro',
+  gives_access: true,
+  current_period_end: '2027-01-31T10:00:00Z',
+  cancel_at_period_end: false,
   ...overrides,
 });
 
@@ -73,7 +73,7 @@ describe('PlanBilling', () => {
   });
 
   it('shows the end date after cancelling', () => {
-    render(<PlanBilling billing={billing(sub({ cancelAtPeriodEnd: true }))} planKey="pro" />);
+    render(<PlanBilling billing={billing(sub({ cancel_at_period_end: true }))} planKey="pro" />);
     expect(screen.getByTestId('plan-renewal')).toHaveTextContent('Pro ends on January 31, 2027. You keep it until then.');
     expect(screen.getByRole('button', { name: 'Manage billing' })).toBeInTheDocument();
   });
@@ -86,7 +86,7 @@ describe('PlanBilling', () => {
   });
 
   it('offers the upgrade again, and the portal for invoices, after a subscription ended', () => {
-    render(<PlanBilling billing={billing(sub({ status: 'canceled', givesAccess: false }))} planKey="free" />);
+    render(<PlanBilling billing={billing(sub({ status: 'canceled', gives_access: false }))} planKey="free" />);
     expect(screen.getByRole('button', { name: 'Upgrade to Pro' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Manage billing' })).toBeInTheDocument();
   });
@@ -114,7 +114,7 @@ describe('PlanBilling', () => {
     });
 
     it('offers an Agency subscriber no upgrade, only their billing', () => {
-      render(<PlanBilling billing={billing(sub({ planKey: 'agency' }), both)} planKey="agency" />);
+      render(<PlanBilling billing={billing(sub({ plan_key: 'agency' }), both)} planKey="agency" />);
       expect(upgrades()).toEqual([]);
       expect(screen.getByRole('button', { name: 'Manage billing' })).toBeInTheDocument();
     });

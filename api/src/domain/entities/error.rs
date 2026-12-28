@@ -97,7 +97,6 @@ pub struct ApiError {
 
 /// The entitlement behind an `UpgradeRequired` error.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct EntitlementDenial {
     /// Entitlement key, e.g. `custom_domains`.
     pub key: String,

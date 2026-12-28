@@ -48,7 +48,7 @@ interface Props {
 /** Administrators' changes to one user, route or plan, newest first. */
 const AuditHistory: React.FC<Props> = ({ targetType, targetId, refreshKey, plans }) => {
   const { items, error, loading, pager } = usePages(
-    (cursor) => api.audit({ targetType, targetId, limit: PAGE, cursor }),
+    (cursor) => api.audit({ target_type: targetType, target_id: targetId, limit: PAGE, cursor }),
     `${targetType} ${targetId} ${refreshKey}`
   );
   const onlyPage = !pager.first && !pager.previous && !pager.next;
@@ -62,7 +62,7 @@ const AuditHistory: React.FC<Props> = ({ targetType, targetId, refreshKey, plans
           {items.map((e) => (
             <li key={e.id} className="history-row">
               <span>
-                <strong>{ACTION_LABELS[e.action] ?? e.action}</strong> by {e.actorEmail ?? e.actorId}
+                <strong>{ACTION_LABELS[e.action] ?? e.action}</strong> by {e.actor_email ?? e.actor_id}
               </span>
               <div>
                 {e.reason && <p>Reason: {e.reason}</p>}

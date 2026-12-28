@@ -15,9 +15,9 @@ const workspaceSummary = apiService.conversions.workspaceSummary as Mock;
 const item = (id: string, name: string, conversions: number, rate: number | null) => ({
   conversion: { id, name, status: 'Active', currency: 'EUR' },
   summary: {
-    current: { conversions, clicks: 0, convertingClicks: 0, rate, currencies: [], unattributed: 0 },
-    previous: { conversions: 0, clicks: 0, convertingClicks: 0, rate: null, currencies: [], unattributed: 0 },
-    incompleteFrom: '2026-03-01',
+    current: { conversions, clicks: 0, converting_clicks: 0, rate, currencies: [], unattributed: 0 },
+    previous: { conversions: 0, clicks: 0, converting_clicks: 0, rate: null, currencies: [], unattributed: 0 },
+    incomplete_from: '2026-03-01',
   },
 });
 

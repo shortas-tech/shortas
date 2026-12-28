@@ -35,7 +35,7 @@ let mockWorkspaces: any[] | null;
 let mockEntitlements: any = null;
 vi.mock('../../contexts/WorkspaceContext', () => ({
   useWorkspace: () => ({
-    workspaces: mockWorkspaces ?? [{ id: 'w1', name: 'W', userRole: mockRole }],
+    workspaces: mockWorkspaces ?? [{ id: 'w1', name: 'W', user_role: mockRole }],
     loading: false,
     currentWorkspaceId: 'w1',
     entitlements: mockEntitlements,
@@ -44,10 +44,10 @@ vi.mock('../../contexts/WorkspaceContext', () => ({
 }));
 
 const ownerPlan = (conversions: boolean, suspended = false) => ({
-  workspaceId: 'w1',
-  entitlements: { planKey: 'x', values: { conversions, custom_domains: 1, workspaces: 1, workspace_members: 2 } },
+  workspace_id: 'w1',
+  entitlements: { plan_key: 'x', values: { conversions, custom_domains: 1, workspaces: 1, workspace_members: 2 } },
   suspended,
-  memberUsage: { used: 0, suspended: 0 },
+  member_usage: { used: 0, suspended: 0 },
 });
 
 const api = apiService.conversions as Mocked<typeof apiService.conversions>;
@@ -55,25 +55,25 @@ const SECRET = 'sk_abc_verysecret';
 
 const conversion = (change: Partial<ConversionDto> = {}): ConversionDto => ({
   id: 'c1',
-  workspaceId: 'w1',
+  workspace_id: 'w1',
   name: 'Purchase',
   status: 'Draft',
   version: 3,
-  publicKey: 'pk_abc',
-  archivedSteps: [],
-  createdAt: '',
-  updatedAt: '',
+  public_key: 'pk_abc',
+  archived_steps: [],
+  created_at: '',
+  updated_at: '',
   currency: 'EUR',
-  windowDays: 30,
+  window_days: 30,
   counting: 'Every',
-  domainId: 'd1',
-  allowedOrigins: [],
-  serverValuesOnly: false,
+  domain_id: 'd1',
+  allowed_origins: [],
+  server_values_only: false,
   steps: [
     { key: 'cart', name: 'Cart' },
-    { key: 'sale', name: 'Sale', defaultValue: '5' },
+    { key: 'sale', name: 'Sale', default_value: '5' },
   ],
-  routeIds: null,
+  route_ids: null,
   ...change,
 });
 
@@ -112,13 +112,13 @@ beforeEach(() => {
   mockShowConfirm.mockResolvedValue(true);
   api.list.mockResolvedValue([conversion()]);
   api.get.mockResolvedValue(conversion());
-  api.domains.mockResolvedValue([{ id: 'd1', name: 'go.example.com', isShared: false, verified: true }]);
-  api.events.mockResolvedValue({ items: [], hasMore: false });
+  api.domains.mockResolvedValue([{ id: 'd1', name: 'go.example.com', is_shared: false, verified: true }]);
+  api.events.mockResolvedValue({ items: [], has_more: false });
   // Analytics is tested on its own; here it only needs to stay loading.
   api.stats.mockReturnValue(new Promise(() => {}) as any);
   (apiService.routes.list as Mock).mockResolvedValue({
     data: [{ id: 'r1', link: 'promo', domain: { name: 'go.example.com' } }],
-    pagination: { page: 1, pageSize: 50, totalCount: 1, totalPages: 1 },
+    pagination: { page: 1, page_size: 50, total_count: 1, total_pages: 1 },
   });
 });
 
@@ -126,7 +126,7 @@ describe('list', () => {
   it('shows conversions and the actions their status allows', async () => {
     api.list.mockResolvedValue([
       conversion({ id: 'a', name: 'A', status: 'Draft' }),
-      conversion({ id: 'b', name: 'B', status: 'Active', routeIds: ['r1', 'r2'] }),
+      conversion({ id: 'b', name: 'B', status: 'Active', route_ids: ['r1', 'r2'] }),
       conversion({ id: 'c', name: 'C', status: 'Paused' }),
       conversion({ id: 'd', name: 'D', status: 'Archived' }),
     ]);
@@ -275,17 +275,17 @@ describe('editor', () => {
     expect(fields({ steps: [] })).toEqual(['steps']);
     expect(fields({ steps: Array.from({ length: 21 }, (_, i) => ({ key: `k${i}`, name: 'n' })) })).toEqual(['steps']);
     expect(fields({ steps: [{ key: 'a', name: 'A' }, { key: 'a', name: 'B' }] })).toEqual(['steps[1].key']);
-    expect(fields({ windowDays: 0 })).toEqual(['windowDays']);
-    expect(fields({ windowDays: 1.5 })).toEqual(['windowDays']);
-    expect(fields({ windowDays: NaN })).toEqual(['windowDays']);
-    expect(fields({ routeIds: [] })).toEqual(['routeIds']);
-    expect(fields({ allowedOrigins: ['ftp://a.example'] })).toEqual(['allowedOrigins']);
-    expect(fields({ allowedOrigins: ['http://localhost:3000'] })).toEqual([]);
-    expect(fields({ steps: [{ key: 'a', name: 'A', defaultValue: '-1' }] })).toEqual(['steps[0].defaultValue']);
+    expect(fields({ window_days: 0 })).toEqual(['window_days']);
+    expect(fields({ window_days: 1.5 })).toEqual(['window_days']);
+    expect(fields({ window_days: NaN })).toEqual(['window_days']);
+    expect(fields({ route_ids: [] })).toEqual(['route_ids']);
+    expect(fields({ allowed_origins: ['ftp://a.example'] })).toEqual(['allowed_origins']);
+    expect(fields({ allowed_origins: ['http://localhost:3000'] })).toEqual([]);
+    expect(fields({ steps: [{ key: 'a', name: 'A', default_value: '-1' }] })).toEqual(['steps[0].default_value']);
   });
 
   it('creates with ordered steps and a route filter, then shows the secret once', async () => {
-    api.create.mockResolvedValue({ ...conversion(), secretKey: SECRET });
+    api.create.mockResolvedValue({ ...conversion(), secret_key: SECRET });
     open('/conversions/new');
     await screen.findByText('New conversion');
     type('Name', ' Purchase ');
@@ -305,13 +305,13 @@ describe('editor', () => {
     expect(api.create).toHaveBeenCalledWith('w1', {
       name: 'Purchase',
       currency: 'EUR',
-      windowDays: 30,
+      window_days: 30,
       counting: 'OncePerClick',
-      domainId: null,
-      allowedOrigins: ['https://shop.example'],
-      serverValuesOnly: false,
-      steps: [{ key: 'cart', name: 'Cart' }, { key: 'sale', name: 'Sale', defaultValue: '5.25' }],
-      routeIds: ['r1'],
+      domain_id: null,
+      allowed_origins: ['https://shop.example'],
+      server_values_only: false,
+      steps: [{ key: 'cart', name: 'Cart' }, { key: 'sale', name: 'Sale', default_value: '5.25' }],
+      route_ids: ['r1'],
     });
     fireEvent.click(button('I have copied it'));
     await waitFor(() => expect(path()).toBe('/conversions/c1'));
@@ -320,7 +320,7 @@ describe('editor', () => {
   });
 
   it('accepts values only from servers when that switch is on', async () => {
-    api.create.mockResolvedValue({ ...conversion(), secretKey: SECRET });
+    api.create.mockResolvedValue({ ...conversion(), secret_key: SECRET });
     open('/conversions/new');
     await screen.findByText('New conversion');
     type('Name', 'Purchase');
@@ -332,11 +332,11 @@ describe('editor', () => {
     expect(toggle).toBeChecked();
     fireEvent.click(button('Create'));
     await waitFor(() => expect(api.create).toHaveBeenCalled());
-    expect(api.create.mock.calls[0][1].serverValuesOnly).toBe(true);
+    expect(api.create.mock.calls[0][1].server_values_only).toBe(true);
   });
 
   it('keeps saved keys, sends the edited version and chooses a domain', async () => {
-    api.get.mockResolvedValue(conversion({ domainId: null }));
+    api.get.mockResolvedValue(conversion({ domain_id: null }));
     api.update.mockResolvedValue(conversion());
     open('/conversions/c1/edit');
     expect(await screen.findByLabelText('Step 1 key')).toBeDisabled();
@@ -349,8 +349,8 @@ describe('editor', () => {
     await waitFor(() => expect(path()).toBe('/conversions/c1'));
     const [workspace, id, version, input] = api.update.mock.calls[0];
     expect([workspace, id, version]).toEqual(['w1', 'c1', 3]);
-    expect(input).toMatchObject({ domainId: 'd1', routeIds: null });
-    expect(input.steps).toEqual([{ key: 'cart', name: 'Cart' }, { key: 'sale', name: 'Sale', defaultValue: '5' }]);
+    expect(input).toMatchObject({ domain_id: 'd1', route_ids: null });
+    expect(input.steps).toEqual([{ key: 'cart', name: 'Cart' }, { key: 'sale', name: 'Sale', default_value: '5' }]);
     await screen.findByText('1. Script');
   });
 
@@ -376,7 +376,7 @@ describe('editor', () => {
 
 describe('install view', () => {
   it('uses the domain and public key, and no snippet contains the secret', async () => {
-    api.rotateSecret.mockResolvedValue({ ...conversion({ version: 4 }), secretKey: SECRET });
+    api.rotateSecret.mockResolvedValue({ ...conversion({ version: 4 }), secret_key: SECRET });
     open('/conversions/c1');
     await waitFor(() => expect(screen.getByLabelText('script').textContent).toContain(
       'https://go.example.com/.well-known/shortas/c/pk_abc.js'
@@ -397,7 +397,7 @@ describe('install view', () => {
   });
 
   it('never puts a secret in a snippet, whatever it is given', () => {
-    const withSecret = { ...conversion(), secretKey: SECRET } as ConversionDto;
+    const withSecret = { ...conversion(), secret_key: SECRET } as ConversionDto;
     for (const code of [
       scriptSnippet(withSecret, 'go.example.com'),
       stepSnippet(withSecret),
@@ -406,7 +406,7 @@ describe('install view', () => {
     ]) {
       expect(code).not.toContain(SECRET);
     }
-    expect(stepSnippet(conversion({ serverValuesOnly: true }))).not.toContain('value:');
+    expect(stepSnippet(conversion({ server_values_only: true }))).not.toContain('value:');
   });
 
   it('sends a test event and shows the log', async () => {
@@ -421,7 +421,7 @@ describe('install view', () => {
   });
 
   it('sends tests whatever origins are allowed', async () => {
-    api.get.mockResolvedValue(conversion({ allowedOrigins: ['https://shop.example'] }));
+    api.get.mockResolvedValue(conversion({ allowed_origins: ['https://shop.example'] }));
     api.sendTestEvent.mockResolvedValue();
     open('/conversions/c1');
     await waitFor(() => expect(button('Send test event')).toBeEnabled());
@@ -432,7 +432,7 @@ describe('install view', () => {
 
   it('asks for a domain, and Members cannot rotate', async () => {
     mockRole = 'Member';
-    api.get.mockResolvedValue(conversion({ domainId: null }));
+    api.get.mockResolvedValue(conversion({ domain_id: null }));
     open('/conversions/c1');
     expect(await screen.findByText(/Choose a short domain/)).toBeInTheDocument();
     expect(button('Send test event')).toBeDisabled();
@@ -500,16 +500,16 @@ describe('event log', () => {
     source: 'browser',
     test: false,
     step: 'sale',
-    eventId: id,
-    externalId: id,
-    refundId: '',
-    clickId: '',
-    routeId: '',
+    event_id: id,
+    external_id: id,
+    refund_id: '',
+    click_id: '',
+    route_id: '',
     value: '49.5',
     applied: null,
     currency: 'EUR',
-    occurredAt: '2026-11-25T19:00:00Z',
-    receivedAt: '2026-11-25T19:00:00Z',
+    occurred_at: '2026-11-25T19:00:00Z',
+    received_at: '2026-11-25T19:00:00Z',
     ...change,
   });
   const row = (id: string) => screen.getByText(id).closest('tr')!.textContent;
@@ -521,7 +521,7 @@ describe('event log', () => {
 
   it('shows attributed, unattributed, rejected, pending, refunded and test rows', async () => {
     api.events.mockResolvedValue({
-      hasMore: false,
+      has_more: false,
       items: [
         item('ev1', {}),
         item('ev2', { status: 'unattributed', reason: 'no_click_id', source: 'server' }),
@@ -547,10 +547,10 @@ describe('event log', () => {
   });
 
   it('loads more without repeating rows', async () => {
-    api.events.mockResolvedValueOnce({ hasMore: true, items: [item('ev1', {}), item('ev2', {})] });
+    api.events.mockResolvedValueOnce({ has_more: true, items: [item('ev1', {}), item('ev2', {})] });
     await openLog();
     await screen.findByText('ev2');
-    api.events.mockResolvedValueOnce({ hasMore: false, items: [item('ev2', {}), item('ev3', {})] });
+    api.events.mockResolvedValueOnce({ has_more: false, items: [item('ev2', {}), item('ev3', {})] });
     fireEvent.click(button('Load more'));
     await screen.findByText('ev3');
     expect(api.events).toHaveBeenLastCalledWith('w1', 'c1', 50, 2);
@@ -569,7 +569,7 @@ describe('event log', () => {
 describe('plan', () => {
   it('locks creating and activating when the Owner\'s plan lacks conversions', async () => {
     mockEntitlements = ownerPlan(false);
-    api.list.mockResolvedValue([conversion({ status: 'Active', suspendedByPlan: true })]);
+    api.list.mockResolvedValue([conversion({ status: 'Active', suspended_by_plan: true })]);
     open('/conversions');
     await screen.findByText('Purchase');
     expect(screen.getByRole('note')).toHaveTextContent(/not included in this workspace Owner's plan/);
@@ -627,7 +627,7 @@ describe('conversion analytics over the click limit', () => {
     mockEntitlements = {
       ...plan,
       entitlements: { ...plan.entitlements, values: { ...plan.entitlements.values, monthly_clicks: 10 } },
-      clickUsage: { used: 11, resetsAt: '2027-01-01T00:00:00Z' },
+      click_usage: { used: 11, resets_at: '2027-01-01T00:00:00Z' },
     };
     open('/conversions/c1/analytics');
     expect(await screen.findByTestId('analytics-paused')).toHaveTextContent(/11 clicks this month, more than the 10/);

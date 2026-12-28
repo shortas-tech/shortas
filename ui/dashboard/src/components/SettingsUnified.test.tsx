@@ -24,8 +24,8 @@ describe('SettingsUnified', () => {
 
   it('shows the plan, its price, entitlements and usage including what is over the limit', () => {
     mockPlan = {
-      plan: { id: 'p', key: 'pro', name: 'Pro', isDefault: false, entitlements: {}, price: { amountCents: 900, currency: 'EUR', interval: 'month' } },
-      entitlements: { planKey: 'pro', values: { conversions: true, custom_domains: 1, workspaces: null, workspace_members: 20, api: true } },
+      plan: { id: 'p', key: 'pro', name: 'Pro', is_default: false, entitlements: {}, price: { amount_cents: 900, currency: 'EUR', interval: 'month' } },
+      entitlements: { plan_key: 'pro', values: { conversions: true, custom_domains: 1, workspaces: null, workspace_members: 20, api: true } },
       usage: { custom_domains: { used: 1, suspended: 2 }, workspaces: { used: 4, suspended: 0 } },
     };
     render(<Settings />);
@@ -42,10 +42,10 @@ describe('SettingsUnified', () => {
 
   it('shows route usage and this month\'s clicks with the reset date', () => {
     mockPlan = {
-      plan: { id: 'p', key: 'free', name: 'Free', isDefault: true, entitlements: {}, price: null },
-      entitlements: { planKey: 'free', values: { routes: 50, monthly_clicks: 10_000 } },
+      plan: { id: 'p', key: 'free', name: 'Free', is_default: true, entitlements: {}, price: null },
+      entitlements: { plan_key: 'free', values: { routes: 50, monthly_clicks: 10_000 } },
       usage: { routes: { used: 40, suspended: 3 }, monthly_clicks: { used: 7_200, suspended: 0 } },
-      clickUsage: { used: 7_200, resetsAt: '2027-01-01T00:00:00Z' },
+      click_usage: { used: 7_200, resets_at: '2027-01-01T00:00:00Z' },
     };
     render(<Settings />);
     const row = (label: string) => screen.getByRole('row', { name: new RegExp(label) }).textContent;

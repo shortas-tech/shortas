@@ -105,10 +105,10 @@
       if (held.length < MAX_HELD) held.push([step, options]);
       return;
     }
-    var event = { key: config.key, step: step, eventId: options.eventId || newEventId() };
+    var event = { key: config.key, step: step, event_id: options.event_id || newEventId() };
     var id = clickId();
-    if (id) event.clickId = id;
-    ["currency", "externalId", "test"].forEach(function (name) {
+    if (id) event.click_id = id;
+    ["currency", "external_id", "test"].forEach(function (name) {
       if (options[name] !== undefined) event[name] = options[name];
     });
     // JSON turns NaN and Infinity into null, which would mean "no value".

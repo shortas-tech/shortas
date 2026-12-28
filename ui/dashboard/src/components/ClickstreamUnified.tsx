@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Bot, Pause, Play, Search, X } from 'lucide-react';
-import { apiService, ClickStreamEvent } from '../services/api';
+import { apiService, ClickStreamEvent, ClickStreamStats } from '../services/api';
 import { useWorkspace } from '../contexts/WorkspaceContext';
 import Dropdown from './Dropdown';
 import LoadingSpinner from './LoadingSpinner';
@@ -86,32 +86,32 @@ const Clickstream: React.FC = () => {
       id: apiEvent.id,
       timestamp: apiEvent.created,
       url: apiEvent.dest || '',
-      routeName: apiEvent.routeName || '',
-      routeDomainName: apiEvent.routeDomainName || '',
+      routeName: apiEvent.route_name || '',
+      routeDomainName: apiEvent.route_domain_name || '',
       country: apiEvent.country || 'Unknown',
       place: placeLabel(apiEvent.country, apiEvent.location?.split(',')[0]),
       deviceType: classifyDeviceType({
-        os: apiEvent.osFamily,
-        browser: apiEvent.userAgentFamily,
-        device: apiEvent.deviceFamily,
-        isBot: apiEvent.isBot,
+        os: apiEvent.os_family,
+        browser: apiEvent.user_agent_family,
+        device: apiEvent.device_family,
+        isBot: apiEvent.is_bot,
       }),
-      deviceModel: deviceModelLabel(apiEvent.deviceFamily),
-      browser: apiEvent.userAgentFamily || 'Unknown',
-      osFamily: apiEvent.osFamily || '',
-      os: `${apiEvent.osFamily || 'Unknown'} ${apiEvent.osVersion || ''}`.trim(),
+      deviceModel: deviceModelLabel(apiEvent.device_family),
+      browser: apiEvent.user_agent_family || 'Unknown',
+      osFamily: apiEvent.os_family || '',
+      os: `${apiEvent.os_family || 'Unknown'} ${apiEvent.os_version || ''}`.trim(),
       ip: apiEvent.ip || 'Unknown',
-      userType: apiEvent.isUnique ? 'new' : 'returning',
-      isBot: apiEvent.isBot
+      userType: apiEvent.is_unique ? 'new' : 'returning',
+      isBot: apiEvent.is_bot
     };
   };
 
-  const updateStats = (raw: any) => {
+  const updateStats = (raw: ClickStreamStats | null) => {
     if (!raw) return;
     setStats({
-      totalClicks: raw.totalClicks ?? raw.total_clicks ?? raw.TotalClicks ?? 0,
-      uniqueClicks: raw.uniqueClicks ?? raw.unique_clicks ?? raw.UniqueClicks ?? 0,
-      botClicks: raw.botClicks ?? raw.bot_clicks ?? raw.BotClicks ?? 0,
+      totalClicks: raw.total_clicks ?? 0,
+      uniqueClicks: raw.unique_clicks ?? 0,
+      botClicks: raw.bot_clicks ?? 0,
     });
   };
 
@@ -147,14 +147,16 @@ const Clickstream: React.FC = () => {
 
       const { startDate, endDate } = getDateRange();
       const params = {
-        startDate,
-        endDate,
-        workspaceId: currentWorkspaceId ?? undefined,
+        from: startDate,
+        to: endDate,
+        workspace_id: currentWorkspaceId ?? undefined,
       };
+      // The totals count whole days.
+      const days = { ...params, from: startDate.slice(0, 10), to: endDate.slice(0, 10) };
 
       const [rawEvents, rawStats] = await Promise.all([
         apiService.clickstream.getAll(params).catch(() => null),
-        apiService.clickstream.getStats(params).catch(() => null)
+        apiService.clickstream.getStats(days).catch(() => null)
       ]);
 
       const eventList = Array.isArray(rawEvents)
@@ -180,14 +182,16 @@ const Clickstream: React.FC = () => {
     try {
       const { startDate, endDate } = getDateRange();
       const params = {
-        startDate,
-        endDate,
-        workspaceId: currentWorkspaceId ?? undefined,
+        from: startDate,
+        to: endDate,
+        workspace_id: currentWorkspaceId ?? undefined,
       };
+      // The totals count whole days.
+      const days = { ...params, from: startDate.slice(0, 10), to: endDate.slice(0, 10) };
 
       const [rawEvents, rawStats] = await Promise.all([
         apiService.clickstream.getAll(params).catch(() => null),
-        apiService.clickstream.getStats(params).catch(() => null)
+        apiService.clickstream.getStats(days).catch(() => null)
       ]);
 
       const eventList = Array.isArray(rawEvents)

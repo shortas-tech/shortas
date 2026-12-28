@@ -24,13 +24,13 @@ You need to be Owner or Admin of the workspace, and to be able to change the pag
 7. Call each step when it happens. **Install** shows the calls. With a value and an order number, it looks like this:
 
 ```js
-shortas.track("YOUR-PUBLIC-KEY", "purchase", { value: 49.90, currency: "EUR", externalId: "order-1042" });
+shortas.track("YOUR-PUBLIC-KEY", "purchase", { value: 49.90, currency: "EUR", external_id: "order-1042" });
 ```
 
 8. Choose **Send test event**. It appears under **Events**, marked as a test, and isn't counted.
 9. Choose **Activate**. From then on, the links add `shortas_cid` to their destination's address.
 
-`externalId` is your own number for the event. Reporting the same one twice counts once.
+`external_id` is your own number for the event. Reporting the same one twice counts once.
 
 ## Report from your server
 
@@ -72,19 +72,19 @@ Several conversions can share a page: add the script of each one.
 |---|---|
 | `value` | A number or decimal text with at most 4 decimals. Without it, the step's default value applies. |
 | `currency` | A code such as `EUR`. Without it, the conversion's currency applies. |
-| `externalId` | Your own number, such as an order number. |
-| `eventId` | Marks a repeat of the same event. Created for you when you leave it out. |
+| `external_id` | Your own number, such as an order number. |
+| `event_id` | Marks a repeat of the same event. Created for you when you leave it out. |
 | `test` | `true` shows the event under **Events** without counting it. Works before you activate the conversion. |
 
-From your server, add the `step`, the `clickId` and, if you report later, `occurredAt`: a time such as `2026-12-27T10:15:00Z`, at most 90 days ago.
+From your server, add the `step`, the `click_id` and, if you report later, `occurred_at`: a time such as `2026-12-27T10:15:00Z`, at most 90 days ago.
 
-A refund needs a `refundId` of your own, the `externalId` of the event it belongs to, the `value`, and the same currency. The same `refundId` counts once.
+A refund needs a `refund_id` of your own, the `external_id` of the event it belongs to, the `value`, and the same currency. The same `refund_id` counts once.
 
 ### Answers to your server
 
 | Status | Meaning |
 |---|---|
-| 202 | The event is stored. The answer contains its `eventId`. |
+| 202 | The event is stored. The answer contains its `event_id`. |
 | 400 | The field named in the answer isn't valid. |
 | 401 | The secret key is missing or wrong. |
 | 403 | The site isn't among the allowed origins. |
@@ -92,7 +92,7 @@ A refund needs a `refundId` of your own, the `externalId` of the event it belong
 | 409 | The conversion isn't active. |
 | 429, 503 | Try again after the number of seconds in `Retry-After`. |
 
-When you try again, send the same `eventId`, `externalId` or `refundId`, because the first request may have been stored after all.
+When you try again, send the same `event_id`, `external_id` or `refund_id`, because the first request may have been stored after all.
 
 ### Consent and cookies
 

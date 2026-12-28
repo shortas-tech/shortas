@@ -154,7 +154,6 @@ pub(crate) fn respond<T: serde::Serialize + Send>(res: &mut Response, result: Re
 
 /// The caller's plan with its billing state.
 #[derive(Debug, serde::Serialize)]
-#[serde(rename_all = "camelCase")]
 pub struct MyPlan {
     #[serde(flatten)]
     pub summary: PlanSummary,
@@ -164,7 +163,12 @@ pub struct MyPlan {
 /// The caller's plan, entitlements after grants, usage, and billing state.
 /// With `?sync=1` the caller's subscription is first re-read from the billing
 /// provider (used after returning from checkout); at most every few seconds.
-#[endpoint(operation_id = "get_my_plan", summary = "Get my plan", tags("Plans"))]
+#[endpoint(
+    operation_id = "get_my_plan",
+    summary = "Get my plan",
+    tags("Plans"),
+    parameters(("sync" = Option<String>, Query, description = "1 to read the subscription from the billing provider first"))
+)]
 pub async fn get_my_plan(req: &mut Request, depot: &mut Depot, res: &mut Response) {
     let result = async {
         let user = caller(depot)?;
@@ -287,8 +291,8 @@ pub(crate) mod tests {
         assert_eq!(body["usage"]["custom_domains"]["used"], 2);
         assert_eq!(body["usage"]["routes"], serde_json::json!({ "used": 40, "suspended": 3 }));
         assert_eq!(body["usage"]["monthly_clicks"]["used"], 7_200);
-        assert_eq!(body["clickUsage"]["used"], 7_200);
-        let resets: chrono::DateTime<Utc> = body["clickUsage"]["resetsAt"].as_str().unwrap().parse().unwrap();
+        assert_eq!(body["click_usage"]["used"], 7_200);
+        let resets: chrono::DateTime<Utc> = body["click_usage"]["resets_at"].as_str().unwrap().parse().unwrap();
         assert!(resets > Utc::now() && resets.format("%d %H:%M").to_string() == "01 00:00", "next month, UTC");
     }
 
@@ -361,10 +365,10 @@ pub(crate) mod tests {
         assert_eq!(billing["enabled"], true);
         assert_eq!(billing["purchasable"], serde_json::json!(["pro"]));
         assert_eq!(billing["subscription"]["status"], "active");
-        assert_eq!(billing["subscription"]["planKey"], "pro");
-        assert_eq!(billing["subscription"]["cancelAtPeriodEnd"], true);
-        assert_eq!(billing["subscription"]["givesAccess"], true);
-        assert!(billing["subscription"]["currentPeriodEnd"].is_string());
+        assert_eq!(billing["subscription"]["plan_key"], "pro");
+        assert_eq!(billing["subscription"]["cancel_at_period_end"], true);
+        assert_eq!(billing["subscription"]["gives_access"], true);
+        assert!(billing["subscription"]["current_period_end"].is_string());
         assert_eq!(syncs.load(std::sync::atomic::Ordering::SeqCst), 0, "no sync without ?sync=1");
     }
 
@@ -402,9 +406,9 @@ pub(crate) mod tests {
         assert_eq!(res.status_code, Some(StatusCode::OK));
         let body: Value = res.take_json().await.unwrap();
         assert_eq!(body["entitlements"]["values"]["conversions"], true);
-        assert_eq!(body["memberUsage"]["used"], 1);
-        assert_eq!(body["routeUsage"]["used"], 40, "the Owner's routes");
-        assert_eq!(body["clickUsage"]["used"], 7_200, "the Owner's clicks");
+        assert_eq!(body["member_usage"]["used"], 1);
+        assert_eq!(body["route_usage"]["used"], 40, "the Owner's routes");
+        assert_eq!(body["click_usage"]["used"], 7_200, "the Owner's clicks");
 
         let mut workspaces = MockWorkspaceRepository::new();
         workspaces.expect_get_by_id().returning(|id| Ok(Some(Workspace { id, ..Default::default() })));

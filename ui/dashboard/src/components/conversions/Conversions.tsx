@@ -29,7 +29,7 @@ const Conversions: React.FC = () => {
   // A suspended workspace is read-only. Without the Owner's `conversions`
   // entitlement, existing conversions can still be edited, paused and
   // archived; creating and activating are what the plan locks.
-  const canManage = workspace.userRole !== 'Member' && !suspended;
+  const canManage = workspace.user_role !== 'Member' && !suspended;
   const props = { workspaceId: workspace.id, canManage, entitled, suspended };
   // Keyed, so switching workspaces never shows the previous one's data.
   return (

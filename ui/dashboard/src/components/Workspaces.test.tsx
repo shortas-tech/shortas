@@ -26,19 +26,19 @@ vi.mock('../contexts/WorkspaceContext', () => ({
 const api = apiService as unknown as Record<string, Record<string, Mock>>;
 
 const ws = (id: string, name: string, extra: object = {}) =>
-  ({ id, name, description: '', workspaceType: 'User', isSystem: false, userRole: 'Owner', ...extra });
+  ({ id, name, description: '', workspace_type: 'User', is_system: false, user_role: 'Owner', ...extra });
 const member = (userId: string, role: string, extra: object = {}) =>
-  ({ id: `m-${userId}`, userId, workspaceId: 'w1', role, isOwner: role === 'Owner', isAdmin: role !== 'Member', email: `${userId}@x.io`, ...extra });
+  ({ id: `m-${userId}`, user_id: userId, workspace_id: 'w1', role, is_owner: role === 'Owner', is_admin: role !== 'Member', email: `${userId}@x.io`, ...extra });
 const userPlan = (workspaces: number, used: number) => ({
   plan: { key: 'free' },
-  entitlements: { planKey: 'free', values: { conversions: false, custom_domains: 1, workspaces, workspace_members: 2 } },
+  entitlements: { plan_key: 'free', values: { conversions: false, custom_domains: 1, workspaces, workspace_members: 2 } },
   usage: { custom_domains: { used: 0, suspended: 0 }, workspaces: { used, suspended: 0 } },
 });
 const ownerEntitlements = (members: number | null, used: number, suspended = false) => ({
-  workspaceId: 'w1',
-  entitlements: { planKey: 'free', values: { conversions: false, custom_domains: 1, workspaces: 1, workspace_members: members } },
+  workspace_id: 'w1',
+  entitlements: { plan_key: 'free', values: { conversions: false, custom_domains: 1, workspaces: 1, workspace_members: members } },
   suspended,
-  memberUsage: { used, suspended: 0 },
+  member_usage: { used, suspended: 0 },
 });
 
 const show = async () => {
@@ -49,7 +49,7 @@ const show = async () => {
 beforeEach(() => {
   vi.resetAllMocks();
   mockPlan = null;
-  api.workspaces.list.mockResolvedValue([ws('w1', 'Alpha'), ws('w2', 'Beta', { suspendedByPlan: true })]);
+  api.workspaces.list.mockResolvedValue([ws('w1', 'Alpha'), ws('w2', 'Beta', { suspended_by_plan: true })]);
   api.workspaces.getMembers.mockResolvedValue([member('me', 'Owner')]);
   api.invitations.listPending.mockResolvedValue([]);
   api.plans.forWorkspace.mockResolvedValue(ownerEntitlements(2, 0));
@@ -82,7 +82,7 @@ describe('suspended workspaces', () => {
   });
 
   it('marks a workspace where my own membership is suspended', async () => {
-    api.workspaces.list.mockResolvedValue([ws('w1', 'Alpha', { userRole: 'Member', membershipSuspended: true })]);
+    api.workspaces.list.mockResolvedValue([ws('w1', 'Alpha', { user_role: 'Member', membership_suspended: true })]);
     await show();
     expect(screen.getByText('Suspended by plan')).toBeInTheDocument();
   });
@@ -118,7 +118,7 @@ describe('members', () => {
     api.workspaces.getMembers.mockResolvedValue([
       member('me', 'Owner'),
       member('early', 'Member'),
-      member('late', 'Member', { suspendedByPlan: true }),
+      member('late', 'Member', { suspended_by_plan: true }),
     ]);
     api.plans.swapMember.mockResolvedValue(undefined);
     await openMembers();
@@ -135,11 +135,11 @@ describe('actions by role', () => {
     screen.getAllByRole('button').map((b) => b.textContent || b.getAttribute('aria-label')).filter((t) => t !== 'Create Workspace');
 
   it.each([
-    ['Owner', { isOwner: true, isAdmin: true }, ['1 member', 'Edit', 'Actions for Alpha']],
-    ['Admin', { isOwner: false, isAdmin: true }, ['1 member', 'Edit']],
-    ['Member', { isOwner: false, isAdmin: false }, ['1 member']],
+    ['Owner', { is_owner: true, is_admin: true }, ['1 member', 'Edit', 'Actions for Alpha']],
+    ['Admin', { is_owner: false, is_admin: true }, ['1 member', 'Edit']],
+    ['Member', { is_owner: false, is_admin: false }, ['1 member']],
   ])('%s', async (role, extra, buttons) => {
-    api.workspaces.list.mockResolvedValue([ws('w1', 'Alpha', { userRole: role })]);
+    api.workspaces.list.mockResolvedValue([ws('w1', 'Alpha', { user_role: role })]);
     api.workspaces.getMembers.mockResolvedValue([member('me', role, extra)]);
     await show();
     expect(rowButtons()).toEqual(buttons);

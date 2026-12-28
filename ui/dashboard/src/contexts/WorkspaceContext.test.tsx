@@ -20,7 +20,7 @@ const mockMine = apiService.plans.mine as Mock;
 const mockForWorkspace = apiService.plans.forWorkspace as Mock;
 
 const values = (conversions: boolean) => ({
-  planKey: conversions ? 'pro' : 'free',
+  plan_key: conversions ? 'pro' : 'free',
   values: { conversions, custom_domains: 1, workspaces: 1, workspace_members: 2 },
 });
 
@@ -31,8 +31,8 @@ function workspace(id: string, overrides: Partial<WorkspaceDto> = {}): Workspace
     id,
     name: `Workspace ${id}`,
     description: '',
-    workspaceType: 'User',
-    isSystem: false,
+    workspace_type: 'User',
+    is_system: false,
     ...overrides,
   };
 }
@@ -122,29 +122,29 @@ describe('WorkspaceContext', () => {
     mockList.mockResolvedValue([workspace('ws-1'), workspace('ws-2')]);
     mockMine.mockResolvedValue({ plan: { key: 'free' }, entitlements: values(false), usage: {} });
     mockForWorkspace.mockImplementation(async (id: string) => ({
-      workspaceId: id, entitlements: values(id === 'ws-2'), suspended: false, memberUsage: { used: 0, suspended: 0 },
+      workspace_id: id, entitlements: values(id === 'ws-2'), suspended: false, member_usage: { used: 0, suspended: 0 },
     }));
 
     const { result } = renderHook(() => useWorkspace(), { wrapper: WorkspaceProvider });
-    await waitFor(() => expect(result.current.entitlements?.workspaceId).toBe('ws-1'));
+    await waitFor(() => expect(result.current.entitlements?.workspace_id).toBe('ws-1'));
     expect(result.current.entitlements?.entitlements.values.conversions).toBe(false);
     expect(result.current.plan?.plan.key).toBe('free');
 
     act(() => result.current.setCurrentWorkspaceId('ws-2'));
-    await waitFor(() => expect(result.current.entitlements?.workspaceId).toBe('ws-2'));
+    await waitFor(() => expect(result.current.entitlements?.workspace_id).toBe('ws-2'));
     expect(result.current.entitlements?.entitlements.values.conversions).toBe(true);
   });
 
   it('reloads entitlements when the API refuses something for the plan', async () => {
     mockList.mockResolvedValue([workspace('ws-1')]);
     mockForWorkspace.mockResolvedValue({
-      workspaceId: 'ws-1', entitlements: values(true), suspended: false, memberUsage: { used: 0, suspended: 0 },
+      workspace_id: 'ws-1', entitlements: values(true), suspended: false, member_usage: { used: 0, suspended: 0 },
     });
     const { result } = renderHook(() => useWorkspace(), { wrapper: WorkspaceProvider });
     await waitFor(() => expect(result.current.entitlements?.entitlements.values.conversions).toBe(true));
 
     mockForWorkspace.mockResolvedValue({
-      workspaceId: 'ws-1', entitlements: values(false), suspended: false, memberUsage: { used: 0, suspended: 0 },
+      workspace_id: 'ws-1', entitlements: values(false), suspended: false, member_usage: { used: 0, suspended: 0 },
     });
     act(() => {
       window.dispatchEvent(new CustomEvent('shortas:upgrade-required', { detail: { key: 'conversions', value: false } }));

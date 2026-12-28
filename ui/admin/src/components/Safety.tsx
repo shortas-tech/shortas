@@ -9,7 +9,7 @@ const time = (at: string) => new Date(at).toLocaleString();
 
 /** What the last check found; nothing if it passed. Decisions are made on this. */
 export const flagged = (r: Pick<AdminRoute, 'safety'>): Finding[] =>
-  r.safety && !r.safety.clearedAt ? r.safety.findings : [];
+  r.safety && !r.safety.cleared_at ? r.safety.findings : [];
 
 /**
  * Flagged addresses with their threat types. Plain text, never links, so that
@@ -38,7 +38,7 @@ const Findings: React.FC<{ findings: Finding[]; past?: boolean }> = ({ findings,
 /** What is flagged, or was. */
 export const Evidence: React.FC<{ safety?: RouteSafety | null }> = ({ safety }) => {
   const findings = safety?.findings ?? [];
-  const cleared = safety?.clearedAt;
+  const cleared = safety?.cleared_at;
   return (
     <div className={cleared ? 'evidence cleared' : 'evidence'}>
       {cleared && (
@@ -66,26 +66,26 @@ export const Evidence: React.FC<{ safety?: RouteSafety | null }> = ({ safety }) 
 /** Since when it is flagged and when it was last checked; null when neither is known. */
 export const checkTimes = (safety?: RouteSafety | null): string | null =>
   [
-    safety?.flaggedSince && !safety.clearedAt && `Flagged since ${time(safety.flaggedSince)}`,
-    safety?.lastCheckedAt && `Last checked ${time(safety.lastCheckedAt)}`,
+    safety?.flagged_since && !safety.cleared_at && `Flagged since ${time(safety.flagged_since)}`,
+    safety?.last_checked_at && `Last checked ${time(safety.last_checked_at)}`,
   ]
     .filter(Boolean)
     .join('. ') || null;
 
 /** What lifting the route's blocks does, and what still stops it after. */
 export function unblockConsequence(r: AdminRoute): string {
-  const safety = r.safetyBlocked ?? r.status === 'safety';
-  const plan = r.planSuspended ?? r.status === 'plan';
-  const lifted = [r.adminBlockedAt && "the administrator's block", safety && 'the safety block'].filter(Boolean);
+  const safety = r.safety_blocked ?? r.status === 'safety';
+  const plan = r.plan_suspended ?? r.status === 'plan';
+  const lifted = [r.admin_blocked_at && "the administrator's block", safety && 'the safety block'].filter(Boolean);
   const rest = [
-    r.ownerBlocked && 'The route stays stopped until its Owner is unblocked.',
+    r.owner_blocked && 'The route stays stopped until its Owner is unblocked.',
     plan && 'The route stays suspended by plan.',
   ].filter(Boolean);
   const approval = !safety
     ? []
     : flagged(r).length > 0
       ? ['The addresses below are approved for this route although they are flagged. Another flagged address or threat blocks it again.']
-      : r.safety?.clearedAt
+      : r.safety?.cleared_at
         ? ['Nothing is flagged any more. A check that finds a threat blocks it again.']
         : ['What was flagged is not known, so nothing is approved: the next check may block the route again.'];
   return [

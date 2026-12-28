@@ -4,29 +4,29 @@ import Clickstream from './ClickstreamUnified';
 
 const mockClick = (id: string, os: string, osVersion: string, browser: string, device: string, isBot = false) => ({
   id,
-  ownerId: 'o',
-  creatorId: 'o',
-  routeId: 'r',
-  routeName: `route-${id}`,
-  routeDomainName: 'sho.rt',
-  workspaceId: 'ws1',
+  owner_id: 'o',
+  creator_id: 'o',
+  route_id: 'r',
+  route_name: `route-${id}`,
+  route_domain_name: 'sho.rt',
+  workspace_id: 'ws1',
   created: new Date().toISOString(),
   dest: 'https://example.com',
   ip: '127.0.0.1',
   continent: 'EU',
   country: 'DE',
   location: 'Berlin',
-  osFamily: os,
-  osVersion,
-  userAgentFamily: browser,
-  userAgentVersion: '1',
-  deviceBrand: null,
-  deviceFamily: device,
-  deviceModel: device,
-  sessionFirst: '1970-01-01T00:00:00Z',
-  sessionClicks: 1,
-  isUnique: true,
-  isBot,
+  os_family: os,
+  os_version: osVersion,
+  user_agent_family: browser,
+  user_agent_version: '1',
+  device_brand: null,
+  device_family: device,
+  device_model: device,
+  session_first: '1970-01-01T00:00:00Z',
+  session_clicks: 1,
+  is_unique: true,
+  is_bot: isBot,
 });
 
 const mockEvents = [
@@ -35,14 +35,16 @@ const mockEvents = [
   mockClick('pixel', 'Android', '14', 'Chrome Mobile', 'Pixel 8'),
   mockClick('insta', 'iOS', '17.1', 'Instagram', 'iPhone'),
   mockClick('google', 'Linux', '', 'Googlebot', 'Spider', true),
-  { ...mockClick('gone', 'Windows', '11', 'Edge', 'Other'), routeName: null, routeDomainName: null, dest: 'https://gone.example', country: 'GB', location: 'Unknown' },
+  { ...mockClick('gone', 'Windows', '11', 'Edge', 'Other'), route_name: null, route_domain_name: null, dest: 'https://gone.example', country: 'GB', location: 'Unknown' },
 ];
 
+const getAll = vi.fn();
+const getStats = vi.fn();
 vi.mock('../services/api', () => ({
   apiService: {
     clickstream: {
-      getAll: () => Promise.resolve(mockEvents),
-      getStats: () => Promise.resolve({ totalClicks: 5, uniqueClicks: 5, botClicks: 1 }),
+      getAll: (params: unknown) => { getAll(params); return Promise.resolve(mockEvents); },
+      getStats: (params: unknown) => { getStats(params); return Promise.resolve({ total_clicks: 5, unique_clicks: 5, bot_clicks: 1 }); },
     },
   },
 }));
@@ -65,6 +67,15 @@ const renderPage = async () => {
   render(<MemoryRouter><Clickstream /></MemoryRouter>);
   await screen.findByText('route-iphone', { selector: '.cs-path' });
 };
+
+// The API refuses a time where it expects a day.
+it('asks for clicks by time and for totals by day', async () => {
+  await renderPage();
+  const time = expect.stringMatching(/^\d{4}-\d\d-\d\dT.*Z$/);
+  const day = expect.stringMatching(/^\d{4}-\d\d-\d\d$/);
+  expect(getAll).toHaveBeenCalledWith({ from: time, to: time, workspace_id: 'ws1' });
+  expect(getStats).toHaveBeenCalledWith({ from: day, to: day, workspace_id: 'ws1' });
+});
 
 describe('Clickstream device column', () => {
   it('shows the device type with the model under it', async () => {

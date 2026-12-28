@@ -48,7 +48,7 @@ function useCursor<T>(
     pager.first = () => go(FIRST);
   }
   if (data) {
-    const { at, items, nextCursor } = data;
+    const { at, items, next_cursor: nextCursor } = data;
     pager.range = range(at.offset, items.length);
     if (nextCursor) {
       pager.next = () =>

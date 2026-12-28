@@ -73,21 +73,21 @@ describe('Overview', () => {
     [1, '1 route waiting for review'],
     [0, 'Nothing needs review.'],
   ])('says how many wait when that is %s', async (waitingForReview, text) => {
-    mocked.overview.mockResolvedValue({ ...overview(), waitingForReview });
+    mocked.overview.mockResolvedValue({ ...overview(), waiting_for_review: waitingForReview });
     renderAt('/');
     expect(await screen.findByText(text)).toBeInTheDocument();
   });
 
   it('leaves the review row out when the API sends no count', async () => {
-    mocked.overview.mockResolvedValue({ ...overview(), waitingForReview: undefined });
+    mocked.overview.mockResolvedValue({ ...overview(), waiting_for_review: undefined });
     renderAt('/');
     expect(await screen.findByText('Blocked users')).toBeInTheDocument();
     expect(screen.queryByText(/review\b/)).not.toBeInTheDocument();
   });
 
   it('pages the plans when there are many', async () => {
-    const plans = many(12).map((i) => ({ planId: `p${i}`, key: `k${i}`, name: `Plan ${i}`, users: 1 }));
-    mocked.overview.mockResolvedValue({ ...overview(), usersByPlan: plans });
+    const plans = many(12).map((i) => ({ plan_id: `p${i}`, key: `k${i}`, name: `Plan ${i}`, users: 1 }));
+    mocked.overview.mockResolvedValue({ ...overview(), users_by_plan: plans });
     renderAt('/');
     expect(await screen.findByText('Plan 10')).toBeInTheDocument();
     expect(screen.queryByText('Plan 11')).not.toBeInTheDocument();
@@ -162,9 +162,9 @@ describe('Users', () => {
   it('shows how much of each limit is used and suspended', async () => {
     mocked.userPlan.mockResolvedValue({
       ...userPlan(),
-      entitlements: { planKey: 'free', values: { routes: 50, custom_domains: null, monthly_clicks: 10000 } },
+      entitlements: { plan_key: 'free', values: { routes: 50, custom_domains: null, monthly_clicks: 10000 } },
       usage: { routes: { used: 60, suspended: 10 }, custom_domains: { used: 3, suspended: 0 }, monthly_clicks: { used: 7200, suspended: 0 } },
-      clickUsage: { used: 7200, resetsAt: '2027-01-01T00:00:00Z' },
+      click_usage: { used: 7200, resets_at: '2027-01-01T00:00:00Z' },
     });
     renderAt('/users/u1');
     await screen.findByText('Plan and entitlements');
@@ -181,7 +181,7 @@ describe('Users', () => {
     mocked.userPlan.mockResolvedValue({
       ...userPlan(),
       usage: { routes: { used: 40, suspended: 0 } },
-      clickUsage: { used: null, resetsAt: '2027-01-01T00:00:00Z' },
+      click_usage: { used: null, resets_at: '2027-01-01T00:00:00Z' },
     });
     renderAt('/users/u1');
     await screen.findByText('Plan and entitlements');
@@ -192,7 +192,7 @@ describe('Users', () => {
 
   it('removes a grant', async () => {
     mocked.userPlan.mockResolvedValue(
-      userPlan([{ key: 'routes', value: 500, createdBy: 'admin-1', createdAt: '2026-12-01T00:00:00Z' }])
+      userPlan([{ key: 'routes', value: 500, created_by: 'admin-1', created_at: '2026-12-01T00:00:00Z' }])
     );
     renderAt('/users/u1');
     fireEvent.click(await screen.findByRole('button', { name: 'Remove grant' }));
@@ -233,9 +233,9 @@ describe('Users', () => {
 
   it('leaves out a value whose grant outweighs the plan, and warns about billing', async () => {
     mocked.userPlan.mockResolvedValue({
-      ...userPlan([{ key: 'routes', value: 500, createdBy: 'admin-1', createdAt: '2026-12-01T00:00:00Z' }]),
-      managedByBilling: true,
-      billingNote: 'The next subscription event replaces a plan set here.',
+      ...userPlan([{ key: 'routes', value: 500, created_by: 'admin-1', created_at: '2026-12-01T00:00:00Z' }]),
+      managed_by_billing: true,
+      billing_note: 'The next subscription event replaces a plan set here.',
     });
     renderAt('/users/u1');
     const dialog = await pickPro();
@@ -245,7 +245,7 @@ describe('Users', () => {
   });
 
   it('states what blocking the user affects', async () => {
-    mocked.user.mockResolvedValue(userDetail({ ownedWorkspaces: 2 }));
+    mocked.user.mockResolvedValue(userDetail({ owned_workspaces: 2 }));
     renderAt('/users/u1');
     fireEvent.click(await screen.findByRole('button', { name: 'Block user' }));
     expect(screen.getByRole('dialog')).toHaveTextContent('40 routes in 2 workspaces they own will stop redirecting');
@@ -255,7 +255,7 @@ describe('Users', () => {
     mocked.users.mockResolvedValue(
       page([
         userDetail({ grants: [{ key: 'routes', value: 500 }, { key: 'workspaces', value: null }] }),
-        userDetail({ id: 'u2', email: 'plain@acme.com', planName: 'Pro' }),
+        userDetail({ id: 'u2', email: 'plain@acme.com', plan_name: 'Pro' }),
       ])
     );
     renderAt('/users');
@@ -326,10 +326,10 @@ describe('Users', () => {
   it('unblocks a blocked user and shows the API refusal', async () => {
     mocked.user.mockResolvedValue(
       userDetail({
-        blockedAt: '2026-12-17T00:00:00Z',
-        blockedReason: 'spam campaign',
-        blockedBy: 'admin-1',
-        blockedByEmail: 'alice@shortas.com',
+        blocked_at: '2026-12-17T00:00:00Z',
+        blocked_reason: 'spam campaign',
+        blocked_by: 'admin-1',
+        blocked_by_email: 'alice@shortas.com',
       })
     );
     mocked.unblockUser.mockRejectedValue({ response: { data: { message: 'Audit log unavailable' } } });
@@ -360,7 +360,7 @@ describe('Users', () => {
 
   it('shows a block directly below the header, and only there', async () => {
     mocked.user.mockResolvedValue(
-      userDetail({ blockedAt: '2026-12-17T00:00:00Z', blockedReason: 'Spam campaign', blockedByEmail: 'alice@shortas.com' })
+      userDetail({ blocked_at: '2026-12-17T00:00:00Z', blocked_reason: 'Spam campaign', blocked_by_email: 'alice@shortas.com' })
     );
     renderAt('/users/u1');
     const notice = (await screen.findByText(/Spam campaign/)).closest('.notice') as HTMLElement;
@@ -372,13 +372,13 @@ describe('Users', () => {
   });
 
   it('says that billing manages the plan', async () => {
-    mocked.userPlan.mockResolvedValue({ ...userPlan(), managedByBilling: true, billingNote: 'Managed by billing.' });
+    mocked.userPlan.mockResolvedValue({ ...userPlan(), managed_by_billing: true, billing_note: 'Managed by billing.' });
     renderAt('/users/u1');
     expect(await screen.findByText('Managed by billing.')).toBeInTheDocument();
   });
 
   it('offers no block for administrators or yourself', async () => {
-    mocked.user.mockResolvedValue(userDetail({ id: 'admin-2', isAdmin: true }));
+    mocked.user.mockResolvedValue(userDetail({ id: 'admin-2', is_admin: true }));
     const { unmount } = renderAt('/users/admin-2');
     expect(await screen.findByText('System administrators cannot be blocked.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Block user' })).not.toBeInTheDocument();
@@ -389,17 +389,17 @@ describe('Users', () => {
   });
 
   it("shows the user's history", async () => {
-    mocked.audit.mockResolvedValue(page([entry({ action: 'user.block', targetType: 'user', targetId: 'u1', reason: 'spam' })]));
+    mocked.audit.mockResolvedValue(page([entry({ action: 'user.block', target_type: 'user', target_id: 'u1', reason: 'spam' })]));
     renderAt('/users/u1');
     expect(await screen.findByText('Blocked user')).toBeInTheDocument();
-    expect(mocked.audit).toHaveBeenCalledWith({ targetType: 'user', targetId: 'u1', limit: 20, cursor: '' });
+    expect(mocked.audit).toHaveBeenCalledWith({ target_type: 'user', target_id: 'u1', limit: 20, cursor: '' });
     expect(screen.queryByRole('navigation', { name: 'History pages' })).not.toBeInTheDocument();
     expect(screen.getByText('History').closest('.ledger-head')).toHaveTextContent('History1');
   });
 
   it('lists changes with a reason, with values, with both and with neither', async () => {
-    const at = { targetType: 'user' as const, targetId: 'u1' };
-    const plan = { action: 'user.plan.set' as const, before: { planId: 'p-free' }, after: { planId: 'p-pro' } };
+    const at = { target_type: 'user' as const, target_id: 'u1' };
+    const plan = { action: 'user.plan.set' as const, before: { plan_id: 'p-free' }, after: { plan_id: 'p-pro' } };
     const bare = { action: 'user.unblock' as const, before: {}, after: {} };
     mocked.audit.mockResolvedValue(
       page([
@@ -423,7 +423,7 @@ describe('Users', () => {
 
   it('pages a long history, without a count', async () => {
     const change = (id: string, reason: string) =>
-      entry({ id, action: 'user.block', targetType: 'user', targetId: 'u1', reason });
+      entry({ id, action: 'user.block', target_type: 'user', target_id: 'u1', reason });
     mocked.audit.mockImplementation(async ({ cursor }) =>
       cursor ? page([change('a2', 'older')]) : page([change('a1', 'newer')], 'c1')
     );
@@ -452,7 +452,7 @@ describe('Routes', () => {
   it('takes the status and owner from the link', async () => {
     renderAt('/routes?status=admin&owner=u1');
     await screen.findByText('https://go.acme.com/spring');
-    expect(mocked.routes).toHaveBeenCalledWith(expect.objectContaining({ status: 'admin', owner: 'u1' }));
+    expect(mocked.routes).toHaveBeenCalledWith(expect.objectContaining({ status: 'admin', owner_id: 'u1' }));
     expect(screen.getByLabelText('Status')).toHaveValue('admin');
   });
 
@@ -580,9 +580,9 @@ describe('Routes', () => {
     const adminBlockedAt = '2026-12-18T09:00:00Z';
     mocked.routes.mockResolvedValue(
       page([
-        route({ id: '1', link: 'owner', status: 'admin', ownerBlocked: true }),
-        route({ id: '2', link: 'admin', status: 'admin', adminBlockedAt }),
-        route({ id: '3', link: 'both', status: 'admin', adminBlockedAt, ownerBlocked: true }),
+        route({ id: '1', link: 'owner', status: 'admin', owner_blocked: true }),
+        route({ id: '2', link: 'admin', status: 'admin', admin_blocked_at: adminBlockedAt }),
+        route({ id: '3', link: 'both', status: 'admin', admin_blocked_at: adminBlockedAt, owner_blocked: true }),
       ])
     );
     renderAt('/routes');
@@ -610,7 +610,7 @@ describe('Routes', () => {
 
   it('unblocks an admin-blocked route and shows who blocked it', async () => {
     mocked.route.mockResolvedValue(
-      route({ status: 'admin', adminBlockedAt: '2026-12-18T09:00:00Z', adminBlockedBy: 'admin-1', adminBlockReason: 'phishing' })
+      route({ status: 'admin', admin_blocked_at: '2026-12-18T09:00:00Z', admin_blocked_by: 'admin-1', admin_block_reason: 'phishing' })
     );
     renderAt('/routes/11111111-1111-1111-1111-111111111111');
     // No email (the administrator has no user record): the id is shown.
@@ -632,7 +632,7 @@ describe('Routes', () => {
   };
 
   it('allows a safety block of which nothing is known, which can come back', async () => {
-    const dialog = await openUnblock({ status: 'safety', safetyBlocked: true, threat: 'MALWARE' }, 'Allow route');
+    const dialog = await openUnblock({ status: 'safety', safety_blocked: true, threat: 'MALWARE' }, 'Allow route');
     expect(screen.queryByRole('button', { name: 'Unblock route' })).not.toBeInTheDocument();
     expect(screen.getByText('Blocked by safety check: malware')).toBeInTheDocument();
     expect(dialog).toHaveTextContent(
@@ -641,25 +641,25 @@ describe('Routes', () => {
   });
 
   it('allows a safety block under a plan suspension, which stays', async () => {
-    const dialog = await openUnblock({ status: 'plan', planSuspended: true, safetyBlocked: true }, 'Allow route');
+    const dialog = await openUnblock({ status: 'plan', plan_suspended: true, safety_blocked: true }, 'Allow route');
     expect(dialog).toHaveTextContent('Lifts the safety block. The route stays suspended by plan.');
     expect(dialog).not.toHaveTextContent('redirects again');
   });
 
   it("unblocks an administrator's block while the Owner is blocked", async () => {
-    const dialog = await openUnblock({ status: 'admin', adminBlockedAt: '2026-12-18T09:00:00Z', ownerBlocked: true });
+    const dialog = await openUnblock({ status: 'admin', admin_blocked_at: '2026-12-18T09:00:00Z', owner_blocked: true });
     expect(dialog).toHaveTextContent(
       "Lifts the administrator's block. The route stays stopped until its Owner is unblocked."
     );
   });
 
   it('offers no unblock when only the Owner or the plan stops the route', async () => {
-    mocked.route.mockResolvedValue(route({ status: 'admin', ownerBlocked: true }));
+    mocked.route.mockResolvedValue(route({ status: 'admin', owner_blocked: true }));
     const { unmount } = renderAt('/routes/11111111-1111-1111-1111-111111111111');
     expect(await screen.findByRole('link', { name: 'Owner' })).toHaveAttribute('href', '/users/u1');
     expect(screen.queryByRole('button', { name: 'Unblock route' })).not.toBeInTheDocument();
     unmount();
-    mocked.route.mockResolvedValue(route({ status: 'plan', planSuspended: true }));
+    mocked.route.mockResolvedValue(route({ status: 'plan', plan_suspended: true }));
     renderAt('/routes/11111111-1111-1111-1111-111111111111');
     expect(await screen.findByText(/Suspended by the Owner's plan/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Unblock route' })).not.toBeInTheDocument();
@@ -690,7 +690,7 @@ describe('Safety decisions on the route page', () => {
   });
 
   it("lifts both blocks with one Allow, and says so", async () => {
-    open(flaggedRoute({ status: 'admin', adminBlockedAt: '2026-12-18T09:00:00Z', adminBlockedBy: 'admin-1' }));
+    open(flaggedRoute({ status: 'admin', admin_blocked_at: '2026-12-18T09:00:00Z', admin_blocked_by: 'admin-1' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Allow route' }));
     expect(screen.getByRole('dialog')).toHaveTextContent("Lifts the administrator's block and the safety block.");
     expect(screen.queryByRole('button', { name: 'Unblock route' })).not.toBeInTheDocument();
@@ -699,8 +699,8 @@ describe('Safety decisions on the route page', () => {
 
   it('shows an approval with who gave it and why', async () => {
     open(route({
-      safety: { ...flaggedRoute().safety!, waitingSince: null, decision: 'allowed', decidedFindings: [MALWARE],
-        decidedBy: 'admin-1', decidedByEmail: 'alice@shortas.com', decidedAt: '2026-12-18T10:00:00Z', decisionReason: 'our own test page' },
+      safety: { ...flaggedRoute().safety!, waiting_since: null, decision: 'allowed', decided_findings: [MALWARE],
+        decided_by: 'admin-1', decided_by_email: 'alice@shortas.com', decided_at: '2026-12-18T10:00:00Z', decision_reason: 'our own test page' },
     }));
     expect(await screen.findByText('Allowed by administrator')).toBeInTheDocument();
     expect(screen.getByText(/by alice@shortas.com: our own test page/)).toBeInTheDocument();
@@ -710,7 +710,7 @@ describe('Safety decisions on the route page', () => {
   });
 
   it('sends no findings once the address is clear', async () => {
-    open(flaggedRoute({}, { clearedAt: '2026-12-18T09:00:00Z' }));
+    open(flaggedRoute({}, { cleared_at: '2026-12-18T09:00:00Z' }));
     expect(await screen.findByText('No longer flagged')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Allow route' }));
     expect(screen.getByRole('dialog')).toHaveTextContent('Nothing is flagged any more.');
@@ -730,7 +730,7 @@ describe('Review', () => {
   it('lists what waits with its evidence, and no link to a flagged address', async () => {
     const waitingSince = new Date(Date.now() - 3 * 3_600_000 - 1000).toISOString();
     const both = [MALWARE, { url: MALWARE.url, threat: 'UNWANTED_SOFTWARE' }];
-    mocked.reviews.mockResolvedValue(page([flaggedRoute({ planSuspended: true, status: 'plan' }, { waitingSince, findings: both })]));
+    mocked.reviews.mockResolvedValue(page([flaggedRoute({ plan_suspended: true, status: 'plan' }, { waiting_since: waitingSince, findings: both })]));
     renderAt('/review');
     const row = within((await screen.findByText('https://go.acme.com/spring')).closest('li') as HTMLElement);
     expect(row.getAllByText(MALWARE.url)).toHaveLength(1);
@@ -777,8 +777,8 @@ describe('Review', () => {
   it('pages, and shows what is no longer flagged or not known', async () => {
     mocked.reviews.mockImplementation(async ({ cursor }) =>
       cursor
-        ? page([flaggedRoute({ id: '2', link: 'old' }, { findings: [], flaggedSince: null, lastCheckedAt: null })])
-        : page([flaggedRoute({}, { clearedAt: '2026-12-18T09:00:00Z' })], 'c1')
+        ? page([flaggedRoute({ id: '2', link: 'old' }, { findings: [], flagged_since: null, last_checked_at: null })])
+        : page([flaggedRoute({}, { cleared_at: '2026-12-18T09:00:00Z' })], 'c1')
     );
     renderAt('/review');
     expect(await screen.findByText('No longer flagged')).toBeInTheDocument();
@@ -833,12 +833,12 @@ describe('Review', () => {
 
 describe('Audit', () => {
   it('filters by administrator', async () => {
-    mocked.audit.mockResolvedValue(page([entry(), entry({ id: 'a2', actorId: 'admin-2', actorEmail: 'bob@shortas.com' })]));
+    mocked.audit.mockResolvedValue(page([entry(), entry({ id: 'a2', actor_id: 'admin-2', actor_email: 'bob@shortas.com' })]));
     renderAt('/audit');
     fireEvent.click(await screen.findByRole('button', { name: 'bob@shortas.com' }));
-    await waitFor(() => expect(mocked.audit).toHaveBeenLastCalledWith(expect.objectContaining({ actor: 'admin-2' })));
+    await waitFor(() => expect(mocked.audit).toHaveBeenLastCalledWith(expect.objectContaining({ actor_id: 'admin-2' })));
     fireEvent.click(await screen.findByRole('button', { name: 'Show every administrator' }));
-    await waitFor(() => expect(mocked.audit).toHaveBeenLastCalledWith(expect.objectContaining({ actor: '' })));
+    await waitFor(() => expect(mocked.audit).toHaveBeenLastCalledWith(expect.objectContaining({ actor_id: '' })));
   });
 
   it('filters by action and an inclusive day range', async () => {
@@ -866,11 +866,11 @@ describe('Audit', () => {
   });
 
   it('links a plan while it exists', async () => {
-    const plan = (over: object) => entry({ action: 'plan.update', targetType: 'plan', before: {}, after: {}, ...over });
+    const plan = (over: object) => entry({ action: 'plan.update', target_type: 'plan', before: {}, after: {}, ...over });
     mocked.audit.mockResolvedValue(
       page([
-        plan({ id: 'a1', targetId: 'p-pro', targetLabel: 'Pro' }),
-        plan({ id: 'a2', targetId: 'p-gone', targetLabel: 'Old plan', action: 'plan.delete' }),
+        plan({ id: 'a1', target_id: 'p-pro', target_label: 'Pro' }),
+        plan({ id: 'a2', target_id: 'p-gone', target_label: 'Old plan', action: 'plan.delete' }),
       ])
     );
     renderAt('/audit');
@@ -881,11 +881,11 @@ describe('Audit', () => {
   it('names plans, and shows a deleted target without a link', async () => {
     mocked.audit.mockResolvedValue(
       page([
-        entry({ id: '1', targetLabel: undefined, targetId: 'gone' }),
-        entry({ id: '2', action: 'plan.delete', targetType: 'plan', targetId: 'p-x', targetLabel: 'Old Pro', before: { key: 'old' } }),
+        entry({ id: '1', target_label: undefined, target_id: 'gone' }),
+        entry({ id: '2', action: 'plan.delete', target_type: 'plan', target_id: 'p-x', target_label: 'Old Pro', before: { key: 'old' } }),
         entry({
-          id: '3', action: 'user.plan.set', targetType: 'user', targetId: 'u1', targetLabel: 'sam@acme.com',
-          before: { planId: 'p-free' }, after: { planId: 'p-pro' },
+          id: '3', action: 'user.plan.set', target_type: 'user', target_id: 'u1', target_label: 'sam@acme.com',
+          before: { plan_id: 'p-free' }, after: { plan_id: 'p-pro' },
         }),
       ])
     );

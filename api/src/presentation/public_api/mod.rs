@@ -4,7 +4,7 @@
 //! renamed or given another meaning. So it has its own types and shares only
 //! code with the dashboard's API. Every request is in [`requests`]; the
 //! customer guide has to describe each of them, which a test checks. Names
-//! follow the dashboard's API: the same words, in camel case.
+//! follow the dashboard's API: the same words, in snake_case.
 
 mod answer;
 mod auth;
@@ -22,7 +22,7 @@ use salvo::prelude::*;
 pub use answer::{Answer, Refusal, Reply};
 pub use auth::{KeyAuth, KeyContext};
 
-use super::middleware::{security_headers, AppState, DepotExt, RateLimiter};
+use super::middleware::{refuse_unknown_query, security_headers, AppState, DepotExt, RateLimiter};
 use crate::domain::entities::{ApiError, ErrorCode, Result, Route};
 
 pub const BASE: &str = "/public/v1";
@@ -51,18 +51,18 @@ macro_rules! requests {
 /// Every request of the public API.
 pub fn requests() -> Vec<PublicRequest> {
     requests![
-        get "GET" "/routes" ["search", "status", "page", "pageSize"] routes::list;
+        get "GET" "/routes" ["search", "status", "page", "page_size"] routes::list;
         post "POST" "/routes" [] routes::create;
         post "POST" "/routes/bulk" [] routes::create_many;
         get "GET" "/routes/{id}" [] routes::read;
         patch "PATCH" "/routes/{id}" [] routes::update;
         delete "DELETE" "/routes/{id}" [] routes::delete;
-        get "GET" "/stats/summary" ["from", "to", "routeId"] stats::totals;
-        get "GET" "/stats/{breakdown}" ["from", "to", "routeId", "limit"] stats::breakdown;
-        get "GET" "/conversions" ["page", "pageSize"] workspace::list_conversions;
+        get "GET" "/stats/summary" ["from", "to", "route_id"] stats::totals;
+        get "GET" "/stats/{breakdown}" ["from", "to", "route_id", "limit"] stats::breakdown;
+        get "GET" "/conversions" ["page", "page_size"] workspace::list_conversions;
         get "GET" "/conversions/{id}" [] workspace::read_conversion;
-        get "GET" "/conversions/{id}/stats/summary" ["from", "to", "routeId"] stats::conversion;
-        get "GET" "/domains" ["page", "pageSize"] workspace::list_domains;
+        get "GET" "/conversions/{id}/stats/summary" ["from", "to", "route_id"] stats::conversion;
+        get "GET" "/domains" ["page", "page_size"] workspace::list_domains;
         get "GET" "/workspace" [] workspace::read;
     ]
 }
@@ -96,10 +96,8 @@ struct KnownQuery(&'static [&'static str]);
 #[async_trait]
 impl Handler for KnownQuery {
     async fn handle(&self, req: &mut Request, _depot: &mut Depot, res: &mut Response, ctrl: &mut FlowCtrl) {
-        if let Some(unknown) = req.queries().keys().find(|name| !self.0.contains(&name.as_str())) {
-            let known = if self.0.is_empty() { "none".to_string() } else { self.0.join(", ") };
-            let message = format!("Unknown parameter '{unknown}'. Known here: {known}");
-            Refusal::from(ApiError::validation(message)).render(res);
+        if let Err(e) = refuse_unknown_query(req, self.0) {
+            Refusal::from(e).render(res);
             ctrl.skip_rest();
         }
     }
@@ -131,9 +129,9 @@ impl<'a> Call<'a> {
         if workspace == Some(self.key.workspace_id) { Ok(route) } else { Err(not_found()) }
     }
 
-    /// The route that `routeId` names, if the request has one.
+    /// The route that `route_id` names, if the request has one.
     async fn route_filter(&self, req: &Request) -> Result<Option<Route>> {
-        match req.query::<String>("routeId") {
+        match req.query::<String>("route_id") {
             Some(id) => Ok(Some(self.route(&id).await?)),
             None => Ok(None),
         }

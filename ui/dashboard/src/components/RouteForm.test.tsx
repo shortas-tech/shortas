@@ -9,12 +9,12 @@ vi.mock('../contexts/WorkspaceContext', () => ({ useWorkspace: () => ({ currentW
 
 const route = (properties: object): RouteDto =>
   ({
-    id: 'r1', switch: 'main', link: 'promo', dest: 'https://example.com', destFormat: 'Http', code: 302, ttl: 0,
-    status: 'Active', terminal: 'External', policy: 'Basic', domainId: 'd1',
-    properties: { routeId: 'r1', domainId: 'd1', ownerId: 'u', scripts: [], tags: [], custom: {}, opengraph: false, allowDebug: false, ...properties },
+    id: 'r1', switch: 'main', link: 'promo', dest: 'https://example.com', dest_format: 'Http', code: 302, ttl: 0,
+    status: 'Active', terminal: 'External', policy: 'Basic', domain_id: 'd1',
+    properties: { route_id: 'r1', domain_id: 'd1', owner_id: 'u', scripts: [], tags: [], custom: {}, opengraph: false, allow_debug: false, ...properties },
   }) as RouteDto;
 
-const domains: any[] = [{ id: 'd1', name: 'go.example.com', verificationStatus: 'Verified' }];
+const domains: any[] = [{ id: 'd1', name: 'go.example.com', verification_status: 'Verified' }];
 const label = 'Exclude from conversion tracking';
 
 function open(properties: object) {
@@ -26,19 +26,54 @@ function open(properties: object) {
 async function save(onSave: Mock) {
   fireEvent.click(screen.getByRole('button', { name: 'Update Route' }));
   await waitFor(() => expect(onSave).toHaveBeenCalled());
-  return onSave.mock.calls[0][0].properties.conversionOptOut;
+  return onSave.mock.calls[0][0].properties.conversion_opt_out;
 }
+
+describe('what is sent', () => {
+  // The API refuses fields it doesn't let clients set.
+  const properties = [
+    'allow_debug', 'bundling', 'conversion_opt_out', 'custom', 'native', 'og_description', 'og_image_url', 'og_title',
+    'opengraph', 'scripts', 'tags', 'workspace_id',
+  ];
+
+  it('is only what can be changed on an existing route', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    const loaded = {
+      ...route({ workspace_id: 'w1', creator_id: 'u', track_conversions: true }),
+      suspended_by_plan: false,
+      admin_blocked: false,
+      block_reason: 'MALWARE',
+    };
+    render(<RouteForm route={loaded} domains={domains} onSave={onSave} onCancel={vi.fn()} />);
+    await save(onSave);
+    const sent = onSave.mock.calls[0][0];
+    expect(Object.keys(sent).sort()).toEqual(['code', 'conditions', 'dest', 'dest_format', 'properties']);
+    expect(Object.keys(sent.properties).sort()).toEqual(properties);
+  });
+
+  it('has the link and domain of a new route too', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(<RouteForm domains={domains} workspaces={[{ id: 'w1', name: 'Team' }]} onSave={onSave} onCancel={vi.fn()} />);
+    fireEvent.change(document.querySelector('input[id$="-link"]')!, { target: { value: 'spring' } });
+    fireEvent.change(document.querySelector('input[id$="-dest"]')!, { target: { value: 'https://example.com' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create Route' }));
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    const sent = onSave.mock.calls[0][0];
+    expect(sent).toMatchObject({ switch: 'main', link: 'spring', domain_id: 'd1', dest: 'https://example.com', properties: { workspace_id: 'w1' } });
+    expect(Object.keys(sent.properties).sort()).toEqual(properties);
+  });
+});
 
 describe('conversion opt-out', () => {
   it('is saved when set', async () => {
-    const onSave = open({ workspaceId: 'w1' });
+    const onSave = open({ workspace_id: 'w1' });
     expect(screen.getByLabelText(label)).not.toBeChecked();
     fireEvent.click(screen.getByLabelText(label));
     expect(await save(onSave)).toBe(true);
   });
 
   it('is displayed and can be cleared', async () => {
-    const onSave = open({ workspaceId: 'w1', conversionOptOut: true });
+    const onSave = open({ workspace_id: 'w1', conversion_opt_out: true });
     expect(screen.getByLabelText(label)).toBeChecked();
     fireEvent.click(screen.getByLabelText(label));
     expect(await save(onSave)).toBe(false);
@@ -55,10 +90,10 @@ describe('conversion opt-out', () => {
 describe('option switches', () => {
   it.each([
     ['Enable OpenGraph', 'opengraph'],
-    ['Allow Debug', 'allowDebug'],
-    ['Exclude from conversion tracking', 'conversionOptOut'],
+    ['Allow Debug', 'allow_debug'],
+    ['Exclude from conversion tracking', 'conversion_opt_out'],
   ])('%s is a switch that toggles and saves', async (name, key) => {
-    const onSave = open({ workspaceId: 'w1' });
+    const onSave = open({ workspace_id: 'w1' });
     const toggle = screen.getByRole('switch', { name });
     expect(toggle).not.toBeChecked();
     fireEvent.click(toggle);
@@ -73,13 +108,13 @@ describe('option switches', () => {
   });
 
   it('toggles from its label text', () => {
-    open({ workspaceId: 'w1' });
+    open({ workspace_id: 'w1' });
     fireEvent.click(screen.getByText('Allow Debug'));
     expect(screen.getByRole('switch', { name: 'Allow Debug' })).toBeChecked();
   });
 
   it('describes the opt-out switch with its helper text', () => {
-    open({ workspaceId: 'w1' });
+    open({ workspace_id: 'w1' });
     expect(screen.getByRole('switch', { name: label })).toHaveAccessibleDescription(/shortas_cid is added/);
   });
 
@@ -94,7 +129,7 @@ describe('option switches', () => {
 
 describe('destination', () => {
   it('without a scheme is explained and not saved', () => {
-    const onSave = open({ workspaceId: 'w1' });
+    const onSave = open({ workspace_id: 'w1' });
     fireEvent.change(screen.getByPlaceholderText('https://example.com/destination'), { target: { value: '//example.com/x' } });
     fireEvent.click(screen.getByRole('button', { name: 'Update Route' }));
     expect(screen.getByText(/Use a full address/)).toBeInTheDocument();
@@ -110,7 +145,7 @@ describe('link preview', () => {
   const update = () => fireEvent.click(screen.getByRole('button', { name: 'Update Route' }));
 
   it('shows its fields only while OpenGraph is on', () => {
-    open({ workspaceId: 'w1' });
+    open({ workspace_id: 'w1' });
     expect(screen.queryByLabelText(/Preview title/)).not.toBeInTheDocument();
     fireEvent.click(openGraph());
     expect(title()).toBeInTheDocument();
@@ -122,7 +157,7 @@ describe('link preview', () => {
   });
 
   it('keeps its values while OpenGraph is off', async () => {
-    const onSave = open({ workspaceId: 'w1', opengraph: true, ogTitle: 'Spring sale', ogImageUrl: 'https://cdn.example.com/a.png' });
+    const onSave = open({ workspace_id: 'w1', opengraph: true, og_title: 'Spring sale', og_image_url: 'https://cdn.example.com/a.png' });
     expect(title()).toHaveValue('Spring sale');
     fireEvent.click(openGraph());
     fireEvent.click(openGraph());
@@ -135,11 +170,11 @@ describe('link preview', () => {
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     const props = onSave.mock.calls[0][0].properties;
     expect(props.opengraph).toBe(false);
-    expect(props.ogTitle).toBe('Spring sale');
+    expect(props.og_title).toBe('Spring sale');
   });
 
   it('is not saved without a title', () => {
-    const onSave = open({ workspaceId: 'w1' });
+    const onSave = open({ workspace_id: 'w1' });
     fireEvent.click(openGraph());
     update();
     expect(screen.getByText(/preview title is required/i)).toBeInTheDocument();
@@ -148,7 +183,7 @@ describe('link preview', () => {
   });
 
   it('is not saved with a title that is too long', () => {
-    const onSave = open({ workspaceId: 'w1', opengraph: true });
+    const onSave = open({ workspace_id: 'w1', opengraph: true });
     fireEvent.change(title(), { target: { value: 't'.repeat(201) } });
     update();
     expect(screen.getByText('Use at most 200 characters')).toBeInTheDocument();
@@ -156,7 +191,7 @@ describe('link preview', () => {
   });
 
   it('is not saved with a description that is too long', () => {
-    const onSave = open({ workspaceId: 'w1', opengraph: true, ogTitle: 'Sale' });
+    const onSave = open({ workspace_id: 'w1', opengraph: true, og_title: 'Sale' });
     fireEvent.change(description(), { target: { value: 'd'.repeat(501) } });
     update();
     expect(screen.getByText('Use at most 500 characters')).toBeInTheDocument();
@@ -164,7 +199,7 @@ describe('link preview', () => {
   });
 
   it('is not saved with an image that is not https', () => {
-    const onSave = open({ workspaceId: 'w1', opengraph: true, ogTitle: 'Sale' });
+    const onSave = open({ workspace_id: 'w1', opengraph: true, og_title: 'Sale' });
     fireEvent.change(image(), { target: { value: 'http://example.com/card.png' } });
     update();
     expect(screen.getByText(/Use a full https address/)).toBeInTheDocument();
@@ -172,7 +207,7 @@ describe('link preview', () => {
   });
 
   it('explains a bad image address when leaving the field', () => {
-    open({ workspaceId: 'w1', opengraph: true, ogTitle: 'Sale' });
+    open({ workspace_id: 'w1', opengraph: true, og_title: 'Sale' });
     fireEvent.change(image(), { target: { value: 'card.png' } });
     fireEvent.blur(image());
     expect(screen.getByText(/Use a full https address/)).toBeInTheDocument();
@@ -181,7 +216,7 @@ describe('link preview', () => {
   });
 
   it('saves all three fields', async () => {
-    const onSave = open({ workspaceId: 'w1' });
+    const onSave = open({ workspace_id: 'w1' });
     fireEvent.click(openGraph());
     fireEvent.change(title(), { target: { value: 'Spring sale' } });
     fireEvent.change(description(), { target: { value: 'Everything 20% off' } });
@@ -190,26 +225,26 @@ describe('link preview', () => {
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     expect(onSave.mock.calls[0][0].properties).toMatchObject({
       opengraph: true,
-      ogTitle: 'Spring sale',
-      ogDescription: 'Everything 20% off',
-      ogImageUrl: 'https://cdn.example.com/card.png',
+      og_title: 'Spring sale',
+      og_description: 'Everything 20% off',
+      og_image_url: 'https://cdn.example.com/card.png',
     });
   });
 
   it('can clear the description', async () => {
-    const onSave = open({ workspaceId: 'w1', opengraph: true, ogTitle: 'Sale', ogDescription: 'Old' });
+    const onSave = open({ workspace_id: 'w1', opengraph: true, og_title: 'Sale', og_description: 'Old' });
     fireEvent.change(description(), { target: { value: '' } });
     update();
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     // An empty value clears it in the API; leaving it out would keep 'Old'.
-    expect(onSave.mock.calls[0][0].properties.ogDescription).toBe('');
+    expect(onSave.mock.calls[0][0].properties.og_description).toBe('');
   });
 });
 
 describe('creating a route', () => {
   const two: any[] = [
-    { id: 'd1', name: 'go.example.com', verificationStatus: 'Verified' },
-    { id: 'd2', name: 'links.example.com', verificationStatus: 'Verified' },
+    { id: 'd1', name: 'go.example.com', verification_status: 'Verified' },
+    { id: 'd2', name: 'links.example.com', verification_status: 'Verified' },
   ];
   const address = () => screen.getByTestId('short-address');
 
@@ -235,7 +270,7 @@ describe('editing a route', () => {
   it('shows what is fixed as text', () => {
     render(
       <RouteForm
-        route={route({ workspaceId: 'w1' })}
+        route={route({ workspace_id: 'w1' })}
         domains={domains}
         workspaces={[{ id: 'w1', name: 'Northwind' }]}
         showWorkspace
@@ -268,7 +303,7 @@ describe('form sections', () => {
     ];
     render(
       <RouteForm
-        route={{ ...route({ workspaceId: 'w1', tags: ['sale'], allowDebug: true }), code: 301, conditions } as RouteDto}
+        route={{ ...route({ workspace_id: 'w1', tags: ['sale'], allow_debug: true }), code: 301, conditions } as RouteDto}
         domains={domains}
         onSave={vi.fn()}
         onCancel={vi.fn()}
@@ -282,14 +317,14 @@ describe('form sections', () => {
   });
 
   it('say that nothing is set', () => {
-    open({ workspaceId: 'w1' });
+    open({ workspace_id: 'w1' });
     expect(heading('Redirect Options')).toHaveTextContent('302');
     expect(heading('Conditional Routes')).toHaveTextContent('None');
     expect(heading('Tags & Options')).toHaveTextContent('Default');
   });
 
   it('open for an error inside them', () => {
-    const onSave = open({ workspaceId: 'w1', opengraph: true });
+    const onSave = open({ workspace_id: 'w1', opengraph: true });
     setOpen('Tags & Options', false);
     fireEvent.click(screen.getByRole('button', { name: 'Update Route' }));
     expect(section('Tags & Options')).toHaveAttribute('open');
@@ -299,7 +334,7 @@ describe('form sections', () => {
   });
 
   it('open for a condition without a destination', () => {
-    const onSave = open({ workspaceId: 'w1' });
+    const onSave = open({ workspace_id: 'w1' });
     fireEvent.click(screen.getByRole('button', { name: 'Add condition' }));
     setOpen('Conditional Routes', false);
     fireEvent.click(screen.getByRole('button', { name: 'Update Route' }));
@@ -322,7 +357,7 @@ describe('rules of a condition', () => {
   };
 
   it('are required', () => {
-    const onSave = open({ workspaceId: 'w1' });
+    const onSave = open({ workspace_id: 'w1' });
     addCondition();
     fireEvent.click(screen.getByRole('button', { name: 'Update Route' }));
     expect(screen.getByText('Add at least one rule')).toBeInTheDocument();
@@ -330,7 +365,7 @@ describe('rules of a condition', () => {
   });
 
   it('start a random split at half', async () => {
-    const onSave = open({ workspaceId: 'w1' });
+    const onSave = open({ workspace_id: 'w1' });
     addCondition();
     addRule(1, 'Random (A/B)');
     fireEvent.click(screen.getByRole('button', { name: 'Update Route' }));
@@ -340,7 +375,7 @@ describe('rules of a condition', () => {
 
   it('keep showing a saved value that is no longer offered', () => {
     const conditions = [{ dest: 'https://a.example', condition: { country: { eq: 'UK' } } }];
-    render(<RouteForm route={{ ...route({ workspaceId: 'w1' }), conditions } as any} domains={domains} onSave={vi.fn()} onCancel={vi.fn()} />);
+    render(<RouteForm route={{ ...route({ workspace_id: 'w1' }), conditions } as any} domains={domains} onSave={vi.fn()} onCancel={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Expand' }));
     expect(screen.getByRole('button', { name: 'Country: UK' })).toBeInTheDocument();
   });
@@ -348,7 +383,7 @@ describe('rules of a condition', () => {
 
 describe('order of conditions', () => {
   it('can be changed with buttons', async () => {
-    const onSave = open({ workspaceId: 'w1' });
+    const onSave = open({ workspace_id: 'w1' });
     ['https://a.example', 'https://b.example'].forEach((dest, i) => {
       fireEvent.click(screen.getByRole('button', { name: 'Add condition' }));
       fireEvent.change(screen.getByLabelText(`Destination URL of condition ${i + 1}`), { target: { value: dest } });
@@ -369,7 +404,7 @@ describe('Escape', () => {
     render(
       <>
         <button aria-haspopup="menu" aria-expanded="true">Account</button>
-        <RouteForm route={route({ workspaceId: 'w1' })} domains={domains} onSave={vi.fn()} onCancel={onCancel} />
+        <RouteForm route={route({ workspace_id: 'w1' })} domains={domains} onSave={vi.fn()} onCancel={onCancel} />
       </>
     );
     fireEvent.keyDown(document, { key: 'Escape' });
@@ -384,7 +419,7 @@ describe('two conditions', () => {
   const at = (n: number) => within(screen.getByRole('group', { name: `Condition ${n}` }));
 
   it('can be added to a route and saved', async () => {
-    const onSave = open({ workspaceId: 'w1' });
+    const onSave = open({ workspace_id: 'w1' });
     ['https://example.com/a', 'https://example.com/b'].forEach((dest, i) => {
       fireEvent.click(screen.getByRole('button', { name: 'Add condition' }));
       fireEvent.change(at(i + 1).getByLabelText(`Destination URL of condition ${i + 1}`), { target: { value: dest } });
@@ -401,7 +436,7 @@ describe('two conditions', () => {
       { condition: { country: { eq: 'DE' } }, dest: 'https://example.com/de' },
       { condition: { os: { eq: 'iOS' } }, dest: 'https://example.com/ios' },
     ];
-    render(<RouteForm route={{ ...route({ workspaceId: 'w1' }), conditions } as any} domains={domains} onSave={onSave} onCancel={vi.fn()} />);
+    render(<RouteForm route={{ ...route({ workspace_id: 'w1' }), conditions } as any} domains={domains} onSave={onSave} onCancel={vi.fn()} />);
     fireEvent.change(at(2).getByLabelText('Destination URL of condition 2'), { target: { value: 'https://example.com/iphone' } });
     fireEvent.click(screen.getByRole('button', { name: 'Move condition 2 up' }));
     fireEvent.click(screen.getByRole('button', { name: 'Update Route' }));

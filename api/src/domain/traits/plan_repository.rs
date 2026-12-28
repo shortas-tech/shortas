@@ -72,7 +72,6 @@ pub struct FeatureCounts {
 
 /// What storing new values for a plan would do to the users on it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize)]
-#[serde(rename_all = "camelCase")]
 pub struct PlanImpact {
     /// Everyone on the plan.
     pub users: u64,

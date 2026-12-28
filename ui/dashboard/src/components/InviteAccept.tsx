@@ -93,9 +93,9 @@ const InviteAccept: React.FC<InviteAcceptProps> = ({ authenticated }) => {
   }
   if (!preview) return <PageFrame>{null}</PageFrame>;
   return (
-    <PageFrame title={`Join "${preview.workspaceName}"`}>
+    <PageFrame title={`Join "${preview.workspace_name}"`}>
       <p>
-        {preview.inviterName} invited <strong>{preview.invitedEmail}</strong> to join as{' '}
+        {preview.inviter_name} invited <strong>{preview.invited_email}</strong> to join as{' '}
         <strong>{roleLabel(preview.role)}</strong>.
       </p>
       {authenticated ? (

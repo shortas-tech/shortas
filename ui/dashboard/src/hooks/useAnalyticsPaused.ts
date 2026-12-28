@@ -31,7 +31,7 @@ export function useAnalyticsPaused(): AnalyticsPause | null {
   );
 
   const values = entitlements?.entitlements.values;
-  const usage = entitlements?.clickUsage;
+  const usage = entitlements?.click_usage;
   const over = isOverClickLimit(values, usage);
 
   // Fresh entitlements that know the count and are within the limit win
@@ -41,13 +41,13 @@ export function useAnalyticsPaused(): AnalyticsPause | null {
   }, [usage?.used, over]);
 
   if (over) {
-    return { limit: values?.monthly_clicks as number, used: usage!.used, resetsAt: usage!.resetsAt };
+    return { limit: values?.monthly_clicks as number, used: usage!.used, resetsAt: usage!.resets_at };
   }
   if (denied) {
     return {
       limit: typeof denied.value === 'number' ? denied.value : null,
       used: denied.usage ?? null,
-      resetsAt: usage?.resetsAt ?? null,
+      resetsAt: usage?.resets_at ?? null,
     };
   }
   return null;

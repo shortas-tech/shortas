@@ -10,7 +10,7 @@ Both requests take these parameters:
 | Parameter | Meaning |
 |---|---|
 | `from`, `to` | First and last day, in UTC. Without them, the last 30 days. At most 366 days. |
-| `routeId` | Only this link. Without it, all links of the workspace. |
+| `route_id` | Only this link. Without it, all links of the workspace. |
 
 If the workspace's Owner is over the monthly click limit, the answer is 402. Your links keep working: see [Plans and limits](/plans/).
 
@@ -27,12 +27,12 @@ curl "$SHORTAS_API/public/v1/stats/summary?from=2026-12-01&to=2026-12-02" \
 {
   "from": "2026-12-01",
   "to": "2026-12-02",
-  "totalClicks": 40,
-  "uniqueClicks": 31,
-  "botClicks": 2,
+  "total_clicks": 40,
+  "unique_clicks": 31,
+  "bot_clicks": 2,
   "daily": [
-    { "date": "2026-12-01", "totalClicks": 40, "uniqueClicks": 31, "botClicks": 2 },
-    { "date": "2026-12-02", "totalClicks": 0, "uniqueClicks": 0, "botClicks": 0 }
+    { "date": "2026-12-01", "total_clicks": 40, "unique_clicks": 31, "bot_clicks": 2 },
+    { "date": "2026-12-02", "total_clicks": 0, "unique_clicks": 0, "bot_clicks": 0 }
   ]
 }
 ```
@@ -49,7 +49,7 @@ Clicks by one property, most first. `{breakdown}` is one of these:
 | `devices` | The device, such as `iPhone` or `Mac`, or `Other` when it is not known |
 | `browsers` | The browser, such as `Chrome` or `Mobile Safari` |
 | `sources` | The site or app that led to the link, or `direct` |
-| `route-performance` | Instead of a name, the link's `id` and `shortUrl` |
+| `route-performance` | Instead of a name, the link's `id` and `short_url` |
 
 `limit` sets how many you get: 10, or up to 100.
 

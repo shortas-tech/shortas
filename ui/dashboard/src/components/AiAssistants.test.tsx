@@ -10,7 +10,7 @@ vi.mock('../contexts/WorkspaceContext', () => ({
 
 const userPlan = (mcp: boolean) => ({
   plan: { key: 'x', name: 'X' },
-  entitlements: { planKey: 'x', values: { mcp } },
+  entitlements: { plan_key: 'x', values: { mcp } },
   usage: {},
 });
 

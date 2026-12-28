@@ -161,7 +161,7 @@ const StatusBadges: React.FC<{ route: RouteDto }> = ({ route }) => (
     <span className={`badge ${statusBadgeClass(effectiveStatus(route))}`} title={blockNote(route) ?? undefined}>
       {statusLabel(effectiveStatus(route))}
     </span>
-    {route.suspendedByPlan && (
+    {route.suspended_by_plan && (
       <SuspendedBadge title="Served as blocked: the Owner's plan allows fewer routes. Upgrade or swap to restore it." />
     )}
     {route.code > 0 && <span className="rp-code">{route.code}</span>}

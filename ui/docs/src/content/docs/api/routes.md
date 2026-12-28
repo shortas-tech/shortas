@@ -10,14 +10,14 @@ A route is a short link, as in the dashboard. These requests need a key that can
 | Field | Meaning |
 |---|---|
 | `id` | Identifies the link in other requests |
-| `shortUrl` | The address to share |
+| `short_url` | The address to share |
 | `domain`, `path` | The two parts of the short URL. They can't be changed later. |
 | `destination` | Where the link leads |
 | `tags` | A list of words to organize links |
 | `rules` | Other destinations for some visitors. See [Rules](#rules). |
 | `routing` | Only present, as `other`, when the dashboard set up something that rules can't express. `rules` is empty then and can't be changed here. |
-| `status` | `active`, or `blocked` after a [safety check](/blocked-links/), with `blockedReason` if one is known |
-| `suspendedByPlan` | `true` when the plan allows fewer links. See [Plans and limits](/plans/). |
+| `status` | `active`, or `blocked` after a [safety check](/blocked-links/), with `blocked_reason` if one is known |
+| `suspended_by_plan` | `true` when the plan allows fewer links. See [Plans and limits](/plans/). |
 
 ## `GET /public/v1/routes`
 
@@ -27,10 +27,10 @@ Lists the workspace's links in [pages](/api/errors/#lists).
 |---|---|
 | `search` | Only links with this text in the path or destination |
 | `status` | `active` or `blocked` |
-| `page`, `pageSize` | Which page, and how many links on it: 20, or up to 100 |
+| `page`, `page_size` | Which page, and how many links on it: 20, or up to 100 |
 
 ```sh
-curl "$SHORTAS_API/public/v1/routes?search=spring&pageSize=50" \
+curl "$SHORTAS_API/public/v1/routes?search=spring&page_size=50" \
   -H "Authorization: Bearer $SHORTAS_KEY"
 ```
 
@@ -39,17 +39,17 @@ curl "$SHORTAS_API/public/v1/routes?search=spring&pageSize=50" \
   "data": [
     {
       "id": "5f0c1b1e-7a56-4f4b-8f0e-2f7f3a0c9d11",
-      "shortUrl": "https://go.example.com/spring",
+      "short_url": "https://go.example.com/spring",
       "domain": "go.example.com",
       "path": "spring",
       "destination": "https://example.com/spring-sale",
       "tags": ["newsletter"],
       "rules": [],
       "status": "active",
-      "suspendedByPlan": false
+      "suspended_by_plan": false
     }
   ],
-  "pagination": { "page": 1, "pageSize": 50, "total": 1, "pages": 1 }
+  "pagination": { "page": 1, "page_size": 50, "total": 1, "pages": 1 }
 }
 ```
 
@@ -142,8 +142,8 @@ A rule sends some visitors to another destination. A link has up to 20. We check
 ```json
 {
   "rules": [
-    { "operatingSystems": ["iOS"], "destination": "https://example.com/ios" },
-    { "countries": ["DE", "AT"], "daysOfWeek": ["saturday", "sunday"], "destination": "https://example.com/de" }
+    { "operating_systems": ["iOS"], "destination": "https://example.com/ios" },
+    { "countries": ["DE", "AT"], "days_of_week": ["saturday", "sunday"], "destination": "https://example.com/de" }
   ]
 }
 ```
@@ -154,11 +154,11 @@ Each rule has a `destination` and at least one of these. If it has several, all 
 |---|---|
 | `countries` | Two-letter codes, such as `DE` or `GB` |
 | `languages` | Two-letter codes of the browser's language, such as `en` |
-| `operatingSystems` | Such as `iOS`, `Android`, `Windows`, `macOS` |
+| `operating_systems` | Such as `iOS`, `Android`, `Windows`, `macOS` |
 | `browsers` | Such as `Chrome`, `Safari`, `Firefox`, `Edge` |
 | `devices` | `Desktop`, `Mobile`, `Tablet`, or a model such as `iPhone` |
-| `daysOfWeek` | `monday` to `sunday`, in UTC |
-| `daysOfMonth` | 1 to 31, in UTC |
+| `days_of_week` | `monday` to `sunday`, in UTC |
+| `days_of_month` | 1 to 31, in UTC |
 | `dates` | Days such as `2026-12-24`, in UTC |
 | `percent` | A share from 1 to 99 of the visitors that reach this rule |
 

@@ -39,7 +39,7 @@ const LifecycleActions: React.FC<Props> = ({ conversion, onChange, canActivate =
     if (!(await showConfirm(message, title, { confirmLabel, variant }))) return;
     setBusy(true);
     try {
-      onChange(await apiService.conversions.changeStatus(conversion.workspaceId, conversion.id, action));
+      onChange(await apiService.conversions.changeStatus(conversion.workspace_id, conversion.id, action));
     } catch (err) {
       showToast(errorMessage(err, `Failed to ${action} the conversion`), 'error');
     } finally {

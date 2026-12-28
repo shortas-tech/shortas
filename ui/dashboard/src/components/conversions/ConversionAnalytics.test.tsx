@@ -36,20 +36,20 @@ const routesList = apiService.routes.list as Mock;
 
 const conversion = (change: Partial<ConversionDto> = {}): ConversionDto => ({
   id: 'c1',
-  workspaceId: 'w1',
+  workspace_id: 'w1',
   name: 'Purchase',
   status: 'Active',
   version: 1,
-  publicKey: 'pk',
-  archivedSteps: [],
-  createdAt: '',
-  updatedAt: '',
+  public_key: 'pk',
+  archived_steps: [],
+  created_at: '',
+  updated_at: '',
   currency: 'EUR',
-  windowDays: 30,
+  window_days: 30,
   counting: 'Every',
-  domainId: 'd1',
-  allowedOrigins: [],
-  serverValuesOnly: false,
+  domain_id: 'd1',
+  allowed_origins: [],
+  server_values_only: false,
   steps: [
     { key: 'view', name: 'Viewed' },
     { key: 'cart', name: 'Added to cart' },
@@ -61,11 +61,11 @@ const conversion = (change: Partial<ConversionDto> = {}): ConversionDto => ({
 const figures = (change = {}) => ({
   conversions: 64,
   clicks: 1000,
-  convertingClicks: 60,
+  converting_clicks: 60,
   rate: 0.06,
   currencies: [
-    { currency: 'EUR', conversions: 60, netRevenue: '2911', averageValue: '48.5167', revenuePerClick: '2.911' },
-    { currency: 'USD', conversions: 4, netRevenue: '100', averageValue: '25', revenuePerClick: '0.1' },
+    { currency: 'EUR', conversions: 60, net_revenue: '2911', average_value: '48.5167', revenue_per_click: '2.911' },
+    { currency: 'USD', conversions: 4, net_revenue: '100', average_value: '25', revenue_per_click: '0.1' },
   ],
   unattributed: 7,
   ...change,
@@ -74,18 +74,18 @@ const figures = (change = {}) => ({
 const summary = (change: Partial<ConversionSummary> = {}): ConversionSummary => ({
   current: figures(),
   previous: figures({ conversions: 32, clicks: 800, rate: 0.04 }),
-  incompleteFrom: '2026-03-28',
+  incomplete_from: '2026-03-28',
   ...change,
 });
 
 const timeseries: ConversionTimeseries = {
-  incompleteFrom: '2026-03-29',
+  incomplete_from: '2026-03-29',
   days: ['2026-03-27', '2026-03-28', '2026-03-29', '2026-03-30'].map((date, i) => ({
     date,
     conversions: i,
     revenue: { EUR: String(i * 10) },
     clicks: 10,
-    convertingClicks: i,
+    converting_clicks: i,
     rate: i / 10,
     incomplete: i >= 2,
   })),
@@ -93,17 +93,17 @@ const timeseries: ConversionTimeseries = {
 
 const funnel: ConversionFunnel = {
   stages: [
-    { step: '', clicks: 1000, observed: 1000, completion: null, medianMs: null, timedClicks: 0 },
-    { step: 'view', clicks: 420, observed: 408, completion: 0.42, medianMs: 240_000, timedClicks: 408 },
-    { step: 'cart', clicks: 180, observed: 180, completion: 180 / 420, medianMs: 4_200_000, timedClicks: 170 },
-    { step: 'purchase', clicks: 64, observed: 64, completion: 64 / 180, medianMs: null, timedClicks: 3 },
+    { step: '', clicks: 1000, observed: 1000, completion: null, median_ms: null, timed_clicks: 0 },
+    { step: 'view', clicks: 420, observed: 408, completion: 0.42, median_ms: 240_000, timed_clicks: 408 },
+    { step: 'cart', clicks: 180, observed: 180, completion: 180 / 420, median_ms: 4_200_000, timed_clicks: 170 },
+    { step: 'purchase', clicks: 64, observed: 64, completion: 64 / 180, median_ms: null, timed_clicks: 3 },
   ],
 };
 
 const row = (key: string, conversions: number, eur: string, clicks: number | null = 100): BreakdownRow => ({
   key,
   clicks,
-  convertingClicks: conversions,
+  converting_clicks: conversions,
   conversions,
   rate: clicks ? conversions / clicks : null,
   revenue: { EUR: eur },
@@ -167,7 +167,7 @@ describe('key figures', () => {
   });
 
   test('no data: the rate is unavailable, not zero, and no change is claimed', async () => {
-    const empty = figures({ conversions: 0, clicks: 0, convertingClicks: 0, rate: null, currencies: [], unattributed: 0 });
+    const empty = figures({ conversions: 0, clicks: 0, converting_clicks: 0, rate: null, currencies: [], unattributed: 0 });
     respond({ summary: summary({ current: empty, previous: empty }) });
     await show();
     expect(within(tile('Conversion rate')).getByText('Unavailable')).toBeInTheDocument();
@@ -231,15 +231,15 @@ describe('key figures', () => {
     fireEvent.change(search, { target: { value: 'far' } });
     expect(await within(menu()).findByText('go.example/far')).toBeInTheDocument();
     expect(within(menu()).queryByText('go.example/a')).toBeNull();
-    expect(routesList).toHaveBeenLastCalledWith(expect.objectContaining({ workspaceId: 'w1', search: 'far' }));
+    expect(routesList).toHaveBeenLastCalledWith(expect.objectContaining({ workspace_id: 'w1', search: 'far' }));
     fireEvent.keyDown(search, { key: 'Enter' });
-    await waitFor(() => expect(stats.mock.calls.some((c) => c[3].routeId === 'r9')).toBe(true));
+    await waitFor(() => expect(stats.mock.calls.some((c) => c[3].route_id === 'r9')).toBe(true));
     expect(panel()).toBeVisible();
     expect(field('Route')).toHaveTextContent('go.example/far');
   });
 
   test('a route search is limited to the conversion\'s routes', async () => {
-    await show(conversion({ routeIds: ['r1', 'r2'] }));
+    await show(conversion({ route_ids: ['r1', 'r2'] }));
     routesList.mockResolvedValue({ data: [{ id: 'r1', link: 'go.example/a' }, { id: 'r7', link: 'go.example/other' }], pagination: {} });
     fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
     fireEvent.click(field('Route'));

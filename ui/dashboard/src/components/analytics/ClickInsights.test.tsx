@@ -44,7 +44,7 @@ const split: RouteDto = {
   switch: '',
   link: 'go',
   dest: 'https://a.example',
-  destFormat: '',
+  dest_format: '',
   code: 302,
   ttl: 0,
   status: 'Active',
@@ -123,7 +123,7 @@ describe('widgets', () => {
     const cell = await screen.findByRole('gridcell', { name: /^Mon 09:00/ });
     expect(cell).toHaveAttribute('data-clicks', '3');
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-    expect(api.clickstream.getActivityStats).toHaveBeenCalledWith(expect.objectContaining({ routeId: 'r1', tz }));
+    expect(api.clickstream.getActivityStats).toHaveBeenCalledWith(expect.objectContaining({ route_id: 'r1', tz }));
   });
 
   it('shows the clicks of the hour that is pointed at, focused or selected', async () => {
@@ -236,8 +236,8 @@ describe('widgets', () => {
     });
     api.conversions.routeSummary.mockResolvedValue([{ conversion: { id: 'c1', name: 'Purchase' }, summary: {} }]);
     api.conversions.stats.mockResolvedValue([
-      { key: '_default', clicks: 500, convertingClicks: 40, conversions: 40, rate: 0.08, revenue: {} },
-      { key: 'cond-0', clicks: 500, convertingClicks: 25, conversions: 25, rate: 0.05, revenue: {} },
+      { key: '_default', clicks: 500, converting_clicks: 40, conversions: 40, rate: 0.08, revenue: {} },
+      { key: 'cond-0', clicks: 500, converting_clicks: 25, conversions: 25, rate: 0.05, revenue: {} },
     ]);
     render(<RouteVariants route={split} workspaceId="ws1" range="30d" />);
     await screen.findByText('Conversions');
@@ -248,7 +248,7 @@ describe('widgets', () => {
       ['Removed branch (cond-9)', '0', '0%', '0', 'Unavailable'],
     ]);
     expect(screen.getByText(/20 clicks are not recorded: variants are recorded since Dec 1/)).toBeInTheDocument();
-    expect(api.conversions.stats).toHaveBeenCalledWith('ws1', 'c1', 'variants', expect.objectContaining({ routeId: 'r1' }));
+    expect(api.conversions.stats).toHaveBeenCalledWith('ws1', 'c1', 'variants', expect.objectContaining({ route_id: 'r1' }));
   });
 
   it('is absent for a route without conditional routing', () => {

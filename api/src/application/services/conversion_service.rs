@@ -219,7 +219,7 @@ impl ConversionService {
             if existing.and_then(|d| d.domain_id) != Some(domain_id)
                 && !self.owner_can_use(workspace_id, domain_id).await?
             {
-                return Err(invalid("domainId"));
+                return Err(invalid("domain_id"));
             }
         }
 
@@ -229,7 +229,7 @@ impl ConversionService {
             if !added.is_empty()
                 && self.conversions.count_routes(workspace_id, &added).await? != added.len() as i64
             {
-                return Err(invalid("routeIds"));
+                return Err(invalid("route_ids"));
             }
         }
 
@@ -526,12 +526,12 @@ mod tests {
         let foreign = RouteDomain { owner_id: "stranger".into(), ..eligible_domain() };
         let s = Setup { domain: Some(foreign), ..Default::default() }.build();
         let e = s.create(Uuid::new_v4(), d, "Owner").await.unwrap_err();
-        assert_eq!(e.details.as_deref(), Some("domainId"));
+        assert_eq!(e.details.as_deref(), Some("domain_id"));
 
         let id = Uuid::new_v4();
         let d = ConversionDefinition { route_filter: Some(vec![id, id]), ..definition() };
         let e = Setup::default().build().create(Uuid::new_v4(), d.clone(), "Owner").await.unwrap_err();
-        assert_eq!(e.details.as_deref(), Some("routeIds"));
+        assert_eq!(e.details.as_deref(), Some("route_ids"));
         let s = Setup { known_routes: 1, ..Default::default() }.build();
         let (c, _) = s.create(Uuid::new_v4(), d, "Owner").await.unwrap();
         assert_eq!(c.definition.route_filter, Some(vec![id]));

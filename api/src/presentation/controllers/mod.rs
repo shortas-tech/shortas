@@ -38,7 +38,7 @@ use salvo::http::header::{self, HeaderValue};
 use salvo::http::StatusCode;
 use salvo::prelude::*;
 
-use super::middleware::{JwtAuth, RateLimiter, SecurityHeaders};
+use super::middleware::{DescribedQuery, JwtAuth, RateLimiter, SecurityHeaders};
 use crate::settings::{JwtSettings, McpSettings};
 
 /// CORS preflight handler for OPTIONS requests.
@@ -117,6 +117,8 @@ pub(crate) fn guarded_routes(guards: Guards, issuer: String, mcp_settings: McpSe
         .push(user::user_controller());
     let protected_routes =
         if billing_enabled { protected_routes.push(billing::billing_controller()) } else { protected_routes };
+    let described = DescribedQuery::of(&protected_routes);
+    let protected_routes = protected_routes.hoop(described);
 
     // Remote MCP server: same JWT auth and the same rate-limit buckets as /api/v1.
     let mcp_routes = super::mcp::mcp_routes(super::mcp::McpMount {
@@ -178,6 +180,50 @@ mod tests {
             assert!(on.contains(op), "{op} missing");
         }
         assert!(!doc(false).contains("/api/v1/billing"));
+    }
+
+    /// Every name in the API's description is in snake_case: query parameters
+    /// and fields of requests and answers.
+    #[tokio::test]
+    async fn names_are_in_snake_case() {
+        let router = api_routes(JwtSettings::default(), McpSettings::default(), true);
+        let doc = serde_json::to_value(salvo::oapi::OpenApi::new("t", "1").merge_router(&router)).unwrap();
+        let mut wrong = Vec::new();
+        let mut check = |name: &str, place: String| {
+            if name.chars().any(|c| c.is_ascii_uppercase() || c == '-') {
+                wrong.push(format!("{name} in {place}"));
+            }
+        };
+        for (path, methods) in doc["paths"].as_object().unwrap() {
+            for (method, request) in methods.as_object().unwrap() {
+                for parameter in request["parameters"].as_array().into_iter().flatten() {
+                    check(parameter["name"].as_str().unwrap(), format!("{method} {path}"));
+                }
+            }
+        }
+        fn fields(schema: &serde_json::Value, place: &str, check: &mut impl FnMut(&str, String)) {
+            match schema {
+                serde_json::Value::Object(map) => {
+                    for (key, value) in map {
+                        // Its keys are field names, one of which can be "properties" too.
+                        if let (serde_json::Value::Object(named), "properties") = (value, key.as_str()) {
+                            for (name, field) in named {
+                                check(name, place.to_string());
+                                fields(field, place, check);
+                            }
+                        } else {
+                            fields(value, place, check);
+                        }
+                    }
+                }
+                serde_json::Value::Array(items) => items.iter().for_each(|v| fields(v, place, check)),
+                _ => {}
+            }
+        }
+        for (name, schema) in doc["components"]["schemas"].as_object().unwrap() {
+            fields(schema, name, &mut check);
+        }
+        assert!(wrong.is_empty(), "{} names are not in snake_case:\n{}", wrong.len(), wrong.join("\n"));
     }
 
     /// Route owners cannot unblock routes: only system admins can.

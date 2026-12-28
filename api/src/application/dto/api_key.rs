@@ -9,7 +9,6 @@ use crate::domain::traits::ListedApiKey;
 
 /// A key without its secret.
 #[derive(Debug, Clone, Serialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct ApiKeyDto {
     pub id: String,
     pub name: String,
@@ -54,7 +53,6 @@ impl From<ListedApiKey> for ApiKeyDto {
 
 /// The answer to creating and rotating: the only time the key is shown.
 #[derive(Debug, Clone, Serialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct ApiKeyWithSecretDto {
     /// The full key.
     pub key: String,
@@ -63,7 +61,7 @@ pub struct ApiKeyWithSecretDto {
 }
 
 #[derive(Debug, Clone, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
+#[serde(deny_unknown_fields)]
 pub struct CreateApiKeyDto {
     pub name: String,
     /// Read-only unless true.
@@ -81,7 +79,7 @@ impl From<CreateApiKeyDto> for NewApiKey {
 }
 
 #[derive(Debug, Clone, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
+#[serde(deny_unknown_fields)]
 pub struct RotateApiKeyDto {
     /// Stop the old secret now instead of in 24 hours.
     pub stop_old_now: bool,

@@ -91,12 +91,12 @@ const ConversionList: React.FC<ConversionPageProps> = ({ workspaceId, canManage,
                     <td role="cell">
                       <span className="cv-badges">
                         <StatusBadge status={c.status} />
-                        {c.suspendedByPlan && <SuspendedBadge />}
+                        {c.suspended_by_plan && <SuspendedBadge />}
                       </span>
                     </td>
                     <td role="cell" className="cv-list-steps">{c.steps.map((s) => s.name).join(' → ')}</td>
-                    <td role="cell" className="cv-list-extra" data-label="Routes">{c.routeIds ? c.routeIds.length : 'All'}</td>
-                    <td role="cell" className="cv-list-extra" data-label="Window">{c.windowDays} days</td>
+                    <td role="cell" className="cv-list-extra" data-label="Routes">{c.route_ids ? c.route_ids.length : 'All'}</td>
+                    <td role="cell" className="cv-list-extra" data-label="Window">{c.window_days} days</td>
                     <td role="cell" className="cv-list-actions">
                       <div className="ledger-row-actions">
                         {/* The name opens the conversion; Edit lives on its page. */}

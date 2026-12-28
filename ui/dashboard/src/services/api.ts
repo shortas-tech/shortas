@@ -223,47 +223,67 @@ export type RoutingPolicy =
   | { type: 'File'; file?: FileRouting };
 
 // API Types
+export interface RouteProperties {
+  route_id: string;
+  domain_id: string;
+  owner_id: string;
+  creator_id?: string;
+  workspace_id?: string;
+  scripts: string[];
+  tags: string[];
+  custom: Record<string, any>;
+  native?: Record<string, any>;
+  bundling?: Record<string, any>;
+  opengraph: boolean;
+  allow_debug: boolean;
+  /** Keeps the route out of conversion tracking. */
+  conversion_opt_out?: boolean;
+  /** Link preview shown to link-preview crawlers while `opengraph` is on. Required then. */
+  og_title?: string;
+  og_description?: string;
+  /** An https address. */
+  og_image_url?: string;
+}
+
+/** The properties a request can set; the API sets the others. */
+export type RoutePropertiesInput = Partial<Omit<RouteProperties, 'route_id' | 'domain_id' | 'owner_id' | 'creator_id'>>;
+
 export interface RouteDto {
   id?: string;
   switch: string;
   link: string;
   dest: string;
-  destFormat: string;
+  dest_format: string;
   code: number;
   ttl: number;
   status: string;
   terminal: string;
   policy?: RoutingPolicy;
-  domainId?: string;
+  domain_id?: string;
   domain?: DomainDto;
   conditions?: ConditionRouteDto[];  // Conditional routes for master/child pattern
-  properties?: {
-    routeId: string;
-    domainId: string;
-    ownerId: string;
-    creatorId?: string;
-    workspaceId?: string;
-    scripts: string[];
-    tags: string[];
-    custom: Record<string, any>;
-    native?: Record<string, any>;
-    bundling?: Record<string, any>;
-    opengraph: boolean;
-    allowDebug: boolean;
-    /** Keeps the route out of conversion tracking. */
-    conversionOptOut?: boolean;
-    /** Link preview shown to link-preview crawlers while `opengraph` is on. Required then. */
-    ogTitle?: string;
-    ogDescription?: string;
-    /** An https address. */
-    ogImageUrl?: string;
-  };
+  properties?: RouteProperties;
   /** Served as blocked: the workspace Owner's plan allows fewer routes. */
-  suspendedByPlan?: boolean;
+  suspended_by_plan?: boolean;
   /** Blocked by a system administrator; only an administrator can lift it. */
-  adminBlocked?: boolean;
+  admin_blocked?: boolean;
   /** Why the route's own status is Blocked: the threat type of a safety check. */
-  blockReason?: string;
+  block_reason?: string;
+}
+
+/** What can be changed on a route. The API refuses any other field. */
+export interface UpdateRouteDto {
+  dest?: string;
+  dest_format?: string;
+  code?: number;
+  conditions?: ConditionRouteDto[];
+  properties?: RoutePropertiesInput;
+}
+
+export interface CreateRouteDto extends UpdateRouteDto {
+  switch?: string;
+  link?: string;
+  domain_id?: string;
 }
 
 /** Order of the route list: newest first, oldest first, or by link A to Z. */
@@ -273,9 +293,9 @@ export interface PaginatedResponse<T> {
   data: T[];
   pagination: {
     page: number;
-    pageSize: number;
-    totalCount: number;
-    totalPages: number;
+    page_size: number;
+    total_count: number;
+    total_pages: number;
   };
 }
 
@@ -303,44 +323,44 @@ export interface ClickAnalytics {
 
 export interface ClickStreamEvent {
   id: string;
-  ownerId: string;
-  creatorId: string;
-  routeId: string;
-  routeName?: string | null;
-  routeDomainName?: string | null;
-  workspaceId: string;
+  owner_id: string;
+  creator_id: string;
+  route_id: string;
+  route_name?: string | null;
+  route_domain_name?: string | null;
+  workspace_id: string;
   created: string;
   dest: string;
   ip: string;
   continent: string | null;
   country: string | null;
   location: string | null;
-  osFamily: string | null;
-  osVersion: string | null;
-  userAgentFamily: string | null;
-  userAgentVersion: string | null;
-  deviceBrand: string | null;
-  deviceFamily: string | null;
-  deviceModel: string | null;
-  sessionFirst: string;
-  sessionClicks: number;
-  isUnique: boolean;
-  isBot: boolean;
+  os_family: string | null;
+  os_version: string | null;
+  user_agent_family: string | null;
+  user_agent_version: string | null;
+  device_brand: string | null;
+  device_family: string | null;
+  device_model: string | null;
+  session_first: string;
+  session_clicks: number;
+  is_unique: boolean;
+  is_bot: boolean;
 }
 
 export interface ClickStreamStats {
-  totalClicks: number;
-  uniqueClicks: number;
-  botClicks: number;
-  topCountries: Array<{
+  total_clicks: number;
+  unique_clicks: number;
+  bot_clicks: number;
+  top_countries: Array<{
     country: string;
     count: number;
   }>;
-  topDevices: Array<{
+  top_devices: Array<{
     device: string;
     count: number;
   }>;
-  clickTrends: Array<{
+  click_trends: Array<{
     date: string;
     clicks: number;
   }>;
@@ -467,19 +487,19 @@ export interface VariantsStatsDto {
 
 /** Workspace, route and period filters of the click statistics. */
 export interface StatsPeriodParams {
-  routeId?: string;
-  workspaceId?: string;
-  fromDate?: string;
-  toDate?: string;
+  route_id?: string;
+  workspace_id?: string;
+  from?: string;
+  to?: string;
 }
 
 // QR Code Settings Types
 export interface QrCodeSettingsDto {
-  dotStyle: string;
-  fgColor: string;
-  bgColor: string;
+  dot_style: string;
+  fg_color: string;
+  bg_color: string;
   size: number;
-  centerImageUrl?: string;
+  center_image_url?: string;
 }
 
 /** Fields named as the API's PresignedUrlDto sends them. */
@@ -494,19 +514,19 @@ export interface RouteSearchResult {
   link: string;
   switch: string;
   dest?: string;
-  domainName?: string;
+  domain_name?: string;
   status: string;
-  ownerId?: string;
-  workspaceId?: string;
+  owner_id?: string;
+  workspace_id?: string;
 }
 
 export interface SearchPaginatedResponse<T> {
   data: T[];
   pagination: {
     page: number;
-    pageSize: number;
-    totalCount: number;
-    totalPages: number;
+    page_size: number;
+    total_count: number;
+    total_pages: number;
   };
 }
 
@@ -516,22 +536,22 @@ export type DomainVerificationStatus = 'Pending' | 'Verified' | 'Failed';
 export interface DomainDto {
   id: string;
   name: string;
-  ownerId: string;
-  verificationStatus: DomainVerificationStatus;
-  verificationReason: string;
-  lastVerificationCheck?: string;
-  nextVerificationCheck?: string;
-  isShared?: boolean;
+  owner_id: string;
+  verification_status: DomainVerificationStatus;
+  verification_reason: string;
+  last_verification_check?: string;
+  next_verification_check?: string;
+  is_shared?: boolean;
   /** Value for the domain's TXT challenge record; absent for shared domains. */
-  txtChallengeValue?: string;
+  txt_challenge_value?: string;
   /** The owner's plan allows fewer domains: its links are served as blocked. */
-  suspendedByPlan?: boolean;
+  suspended_by_plan?: boolean;
 }
 
 export interface DnsConfigDto {
-  txtRecordName: string;
-  allowedIpv4: string[];
-  allowedIpv6: string[];
+  txt_record_name: string;
+  allowed_ipv4: string[];
+  allowed_ipv6: string[];
 }
 
 export interface CreateDomainDto {
@@ -543,14 +563,14 @@ export interface UpdateDomainDto {
 }
 
 export interface CustomPagesDto {
-  domainName: string;
-  customIndexUrl?: string;
-  customNotFoundUrl?: string;
+  domain_name: string;
+  custom_index_url?: string;
+  custom_not_found_url?: string;
 }
 
 export interface UpdateCustomPagesDto {
-  customIndexUrl?: string | null;
-  customNotFoundUrl?: string | null;
+  custom_index_url?: string | null;
+  custom_not_found_url?: string | null;
 }
 
 // Certificate Types
@@ -558,22 +578,22 @@ export interface CertificateDto {
   id: string;
   key: string;
   cert: string;
-  ocspResp?: string;
-  ownerId: string;
-  domainId: string;
+  ocsp_resp?: string;
+  owner_id: string;
+  domain_id: string;
   domain?: DomainDto;
 }
 
 export interface DomainSummaryDto {
   id: string;
   name: string;
-  verificationStatus: string;
+  verification_status: string;
 }
 
 // Count and short sample of the current user's not-yet-verified domains,
 // maintained server-side instead of fetched-and-filtered client-side.
 export interface DomainAttentionDto {
-  unverifiedCount: number;
+  unverified_count: number;
   domains: DomainSummaryDto[];
 }
 
@@ -585,59 +605,59 @@ export interface ConversionStepDto {
   key: string;
   name: string;
   /** Decimal string. */
-  defaultValue?: string;
+  default_value?: string;
 }
 
 export interface ConversionInputDto {
   name: string;
   currency: string;
-  windowDays: number;
+  window_days: number;
   counting: CountingMode;
-  domainId?: string | null;
-  allowedOrigins: string[];
-  serverValuesOnly: boolean;
+  domain_id?: string | null;
+  allowed_origins: string[];
+  server_values_only: boolean;
   /** The last one is the conversion. */
   steps: ConversionStepDto[];
   /** Missing or null covers the whole workspace. */
-  routeIds?: string[] | null;
+  route_ids?: string[] | null;
 }
 
 export interface ConversionDto extends ConversionInputDto {
   id: string;
-  workspaceId: string;
+  workspace_id: string;
   status: ConversionStatus;
   /** The workspace Owner's plan lacks conversions: acts as paused, status kept. */
-  suspendedByPlan?: boolean;
+  suspended_by_plan?: boolean;
   version: number;
-  publicKey: string;
-  archivedSteps: ConversionStepDto[];
-  createdAt: string;
-  updatedAt: string;
+  public_key: string;
+  archived_steps: ConversionStepDto[];
+  created_at: string;
+  updated_at: string;
 }
 
 /** Only returned when a secret key is created or rotated. */
 export interface ConversionWithSecretDto extends ConversionDto {
-  secretKey: string;
+  secret_key: string;
 }
 
 /** A key of the public API. The key itself is only in the answer that made it. */
 export interface ApiKeyDto {
   id: string;
-  workspaceId: string;
+  workspace_id: string;
   name: string;
   /** The key's first characters. */
   prefix: string;
-  canWrite: boolean;
+  can_write: boolean;
   /** Who created it. */
-  userId: string;
-  creatorEmail?: string | null;
-  creatorName?: string | null;
-  createdAt: string;
-  expiresAt?: string | null;
+  user_id: string;
+  creator_email?: string | null;
+  creator_name?: string | null;
+  created_at: string;
+  expires_at?: string | null;
   /** Approximate. */
-  lastUsedAt?: string | null;
+  last_used_at?: string | null;
   /** After a rotation: until when the key from before it works. */
-  previousWorksUntil?: string | null;
+  previous_works_until?: string | null;
 }
 
 /** Only returned when a key is created or rotated. */
@@ -647,14 +667,14 @@ export interface ApiKeyWithSecretDto extends ApiKeyDto {
 
 export interface CreateApiKeyDto {
   name: string;
-  canWrite: boolean;
-  expiresAt?: string;
+  can_write: boolean;
+  expires_at?: string;
 }
 
 export interface ConversionDomainDto {
   id: string;
   name: string;
-  isShared: boolean;
+  is_shared: boolean;
   verified: boolean;
 }
 
@@ -667,16 +687,16 @@ export interface ConversionLogItem {
   source: string;
   test: boolean;
   step: string;
-  eventId: string;
-  externalId: string;
-  refundId: string;
-  clickId: string;
-  routeId: string;
+  event_id: string;
+  external_id: string;
+  refund_id: string;
+  click_id: string;
+  route_id: string;
   value?: string | null;
   applied?: string | null;
   currency: string;
-  occurredAt: string;
-  receivedAt: string;
+  occurred_at: string;
+  received_at: string;
 }
 
 // Conversion statistics. Days are UTC dates (YYYY-MM-DD); money is a decimal
@@ -688,7 +708,7 @@ export type ConversionStatsKind =
 export interface ConversionStatsParams {
   from?: string;
   to?: string;
-  routeId?: string;
+  route_id?: string;
   country?: string;
   device?: string;
   browser?: string;
@@ -697,15 +717,15 @@ export interface ConversionStatsParams {
 export interface CurrencyFigures {
   currency: string;
   conversions: number;
-  netRevenue: string;
-  averageValue: string | null;
-  revenuePerClick: string | null;
+  net_revenue: string;
+  average_value: string | null;
+  revenue_per_click: string | null;
 }
 
 export interface ConversionFigures {
   conversions: number;
   clicks: number;
-  convertingClicks: number;
+  converting_clicks: number;
   /** Null without trackable clicks. */
   rate: number | null;
   currencies: CurrencyFigures[];
@@ -717,7 +737,7 @@ export interface ConversionSummary {
   current: ConversionFigures;
   previous: ConversionFigures;
   /** Click dates from this one on can still change. */
-  incompleteFrom: string;
+  incomplete_from: string;
 }
 
 export interface ConversionDay {
@@ -725,14 +745,14 @@ export interface ConversionDay {
   conversions: number;
   revenue: Record<string, string>;
   clicks: number;
-  convertingClicks: number;
+  converting_clicks: number;
   rate: number | null;
   incomplete: boolean;
 }
 
 export interface ConversionTimeseries {
   days: ConversionDay[];
-  incompleteFrom: string;
+  incomplete_from: string;
 }
 
 export interface FunnelStage {
@@ -741,8 +761,8 @@ export interface FunnelStage {
   clicks: number;
   observed: number;
   completion: number | null;
-  medianMs: number | null;
-  timedClicks: number;
+  median_ms: number | null;
+  timed_clicks: number;
 }
 
 export interface ConversionFunnel {
@@ -758,7 +778,7 @@ export interface BreakdownRow {
   key: string;
   /** Null for sources, which clicks do not have. */
   clicks: number | null;
-  convertingClicks: number;
+  converting_clicks: number;
   conversions: number;
   rate: number | null;
   revenue: Record<string, string>;
@@ -790,12 +810,12 @@ export interface WorkspaceConversionSummary {
 
 export interface ConversionLog {
   items: ConversionLogItem[];
-  hasMore: boolean;
+  has_more: boolean;
 }
 
 // Plan Types
 export interface PlanPriceDto {
-  amountCents: number;
+  amount_cents: number;
   currency: string;
   interval: 'month' | 'year';
 }
@@ -805,12 +825,12 @@ export interface PlanDto {
   key: string;
   name: string;
   price?: PlanPriceDto | null;
-  isDefault: boolean;
+  is_default: boolean;
   entitlements: EntitlementValues;
 }
 
 export interface EntitlementsDto {
-  planKey: string;
+  plan_key: string;
   /** Every key, after grants. */
   values: Record<EntitlementKey, EntitlementValue>;
 }
@@ -824,7 +844,7 @@ export interface ResourceUsageDto {
 export interface ClickUsageDto {
   /** null when the click count is unavailable. */
   used: number | null;
-  resetsAt: string;
+  resets_at: string;
 }
 
 /** The caller's subscription, as last synced from the billing provider. */
@@ -832,12 +852,12 @@ export interface SubscriptionSummaryDto {
   /** The provider's status: active, trialing, past_due, canceled, unpaid, ... */
   status: string;
   /** The plan its product is linked to. */
-  planKey: string | null;
+  plan_key: string | null;
   /** Whether it currently gives the plan (active, trialing or past due). */
-  givesAccess: boolean;
-  currentPeriodEnd: string | null;
+  gives_access: boolean;
+  current_period_end: string | null;
   /** Cancelled: it ends at currentPeriodEnd instead of renewing. */
-  cancelAtPeriodEnd: boolean;
+  cancel_at_period_end: boolean;
 }
 
 /** Paid plans. `enabled` is false where billing is not set up (e.g. self-hosted). */
@@ -853,21 +873,21 @@ export interface PlanSummaryDto {
   plan: PlanDto;
   entitlements: EntitlementsDto;
   usage: Partial<Record<EntitlementKey, ResourceUsageDto>>;
-  clickUsage: ClickUsageDto;
+  click_usage: ClickUsageDto;
   /** Absent from APIs older than billing; treat as disabled. */
   billing?: BillingDto;
 }
 
 /** What applies inside a workspace: its Owner's entitlements. */
 export interface WorkspaceEntitlementsDto {
-  workspaceId: string;
+  workspace_id: string;
   entitlements: EntitlementsDto;
   suspended: boolean;
-  memberUsage: ResourceUsageDto;
+  member_usage: ResourceUsageDto;
   /** The Owner's routes across all their workspaces. */
-  routeUsage: ResourceUsageDto;
+  route_usage: ResourceUsageDto;
   /** The Owner's clicks this month. */
-  clickUsage: ClickUsageDto;
+  click_usage: ClickUsageDto;
 }
 
 // Workspace Types
@@ -875,18 +895,18 @@ export interface WorkspaceDto {
   id: string;
   name: string;
   description: string;
-  workspaceType: string;  // "System" or "User"
-  isSystem: boolean;
-  createdAt?: string;
-  updatedAt?: string;
-  memberCount?: number;
-  routeCount?: number;
+  workspace_type: string;  // "System" or "User"
+  is_system: boolean;
+  created_at?: string;
+  updated_at?: string;
+  member_count?: number;
+  route_count?: number;
   /** The current user's role in this workspace ("Owner", "Admin", or "Member") */
-  userRole?: string;
+  user_role?: string;
   /** The Owner's plan allows fewer workspaces: read-only. */
-  suspendedByPlan?: boolean;
+  suspended_by_plan?: boolean;
   /** The current user's own membership is suspended by the Owner's plan. */
-  membershipSuspended?: boolean;
+  membership_suspended?: boolean;
 }
 
 export interface BlockedRouteSummaryDto {
@@ -897,27 +917,27 @@ export interface BlockedRouteSummaryDto {
 // Lightweight workspace counters, maintained incrementally server-side -
 // replaces fetching the full route list just to derive these.
 export interface WorkspaceStatsDto {
-  workspaceId: string;
-  routeCount: number;
-  activeRouteCount: number;
-  blockedRouteCount: number;
-  memberCount: number;
-  blockedRoutes: BlockedRouteSummaryDto[];
-  updatedAt?: string;
+  workspace_id: string;
+  route_count: number;
+  active_route_count: number;
+  blocked_route_count: number;
+  member_count: number;
+  blocked_routes: BlockedRouteSummaryDto[];
+  updated_at?: string;
 }
 
 export interface UserWorkspaceDto {
   id: string;
-  userId: string;
-  workspaceId: string;
+  user_id: string;
+  workspace_id: string;
   role: string;
-  isOwner: boolean;
-  isAdmin: boolean;
-  joinedAt?: string;
+  is_owner: boolean;
+  is_admin: boolean;
+  joined_at?: string;
   email?: string;
   name?: string;
   /** The Owner's plan allows fewer members: no access until restored. */
-  suspendedByPlan?: boolean;
+  suspended_by_plan?: boolean;
 }
 
 export interface CreateWorkspaceDto {
@@ -932,15 +952,15 @@ export interface UpdateWorkspaceDto {
 
 export interface InitializationResponse {
   workspace: WorkspaceDto | null;
-  userSettings: any | null;
+  user_settings: any | null;
   message: string;
 }
 
 export interface InitializationStatusResponse {
-  needsInitialization: boolean;
-  hasWorkspaces: boolean;
-  hasDomains: boolean;
-  hasUserSettings: boolean;
+  needs_initialization: boolean;
+  has_workspaces: boolean;
+  has_domains: boolean;
+  has_user_settings: boolean;
 }
 
 // User search (invite typeahead)
@@ -953,20 +973,20 @@ export interface UserSearchResultDto {
 // Workspace invitation types
 export interface InvitationDto {
   id: string;
-  workspaceId: string;
-  invitedEmail: string;
+  workspace_id: string;
+  invited_email: string;
   role: string;
-  invitedBy: string;
+  invited_by: string;
   status: string;
-  expiresAt: string;
-  createdAt: string;
+  expires_at: string;
+  created_at: string;
 }
 
 export interface InvitationPreviewDto {
-  workspaceName: string;
-  inviterName: string;
+  workspace_name: string;
+  inviter_name: string;
   role: string;
-  invitedEmail: string;
+  invited_email: string;
   status: string;
 }
 
@@ -976,10 +996,10 @@ export interface NotificationDto {
   type: string;
   payload: Record<string, any>;
   /** Rendered from the notification's in_app template. Absent for notifications created before templating existed. */
-  renderedText?: string;
+  rendered_text?: string;
   status: 'Unread' | 'Read' | 'Actioned';
-  createdAt: string;
-  readAt?: string;
+  created_at: string;
+  read_at?: string;
 }
 
 // Helper function to simulate API delay
@@ -993,11 +1013,11 @@ export const apiService = {
      * `ids` limits the list to those routes; the API takes at most 100.
      * `sort` defaults to newest first on the server.
      */
-    list: async (params?: { page?: number; pageSize?: number; search?: string; status?: string; workspaceId?: string; ids?: string[]; sort?: RouteSort }): Promise<PaginatedResponse<RouteDto>> => {
+    list: async (params?: { page?: number; page_size?: number; search?: string; status?: string; workspace_id?: string; ids?: string[]; sort?: RouteSort }): Promise<PaginatedResponse<RouteDto>> => {
       if (useMockData) {
         await delay(500); // Simulate network delay
         const page = params?.page || 1;
-        const pageSize = params?.pageSize || 20;
+        const pageSize = params?.page_size || 20;
         const start = (page - 1) * pageSize;
         const end = start + pageSize;
         const paginatedRoutes = mockRoutes.slice(start, end);
@@ -1006,9 +1026,9 @@ export const apiService = {
           data: paginatedRoutes,
           pagination: {
             page,
-            pageSize,
-            totalCount: mockRoutes.length,
-            totalPages: Math.ceil(mockRoutes.length / pageSize),
+            page_size: pageSize,
+            total_count: mockRoutes.length,
+            total_pages: Math.ceil(mockRoutes.length / pageSize),
           },
         };
       }
@@ -1023,12 +1043,12 @@ export const apiService = {
     },
 
     // POST /routes responds 201 with the created RouteDto (api crate, render_created).
-    create: async (route: Partial<RouteDto>): Promise<RouteDto> => {
+    create: async (route: CreateRouteDto): Promise<RouteDto> => {
       const response = await routerApi.post('/routes', route);
       return response.data;
     },
 
-    update: async (id: string, route: Partial<RouteDto>) => {
+    update: async (id: string, route: UpdateRouteDto) => {
       const response = await routerApi.put(`/routes/${id}`, route);
       return response.data;
     },
@@ -1054,11 +1074,11 @@ export const apiService = {
     },
 
     suggestLink: async (domainId: string): Promise<{ link: string }> => {
-      const response = await routerApi.get('/routes/suggest-link', { params: { domainId } });
+      const response = await routerApi.get('/routes/suggest-link', { params: { domain_id: domainId } });
       return response.data;
     },
 
-    search: async (params: { q: string; page?: number; pageSize?: number; workspaceId?: string }): Promise<SearchPaginatedResponse<RouteSearchResult>> => {
+    search: async (params: { q: string; page?: number; page_size?: number; workspace_id?: string }): Promise<SearchPaginatedResponse<RouteSearchResult>> => {
       const response = await routerApi.get('/routes/search', { params });
       return response.data;
     },
@@ -1167,7 +1187,7 @@ export const apiService = {
       if (routeIds.length === 0) return {};
       const day = (date: Date) => date.toISOString().slice(0, 10);
       const response = await routerApi.get('/stats/top-routes', {
-        params: { workspaceId, routeIds: routeIds.join(','), fromDate: day(from), toDate: day(to) },
+        params: { workspace_id: workspaceId, route_ids: routeIds.join(','), from: day(from), to: day(to) },
       });
       const counts: Record<string, number> = {};
       for (const row of (response.data ?? []) as { route_id: string; clicks: number }[]) {
@@ -1176,53 +1196,53 @@ export const apiService = {
       return counts;
     },
 
-    getAll: async (params?: { routeId?: string; workspaceId?: string; startDate?: string; endDate?: string }): Promise<ClickStreamEvent[]> => {
+    getAll: async (params?: { route_id?: string; workspace_id?: string; from?: string; to?: string }): Promise<ClickStreamEvent[]> => {
       const response = await routerApi.get('/clickstream', { params });
       return response.data;
     },
 
-    getStats: async (params?: { routeId?: string; workspaceId?: string; startDate?: string; endDate?: string }): Promise<ClickStreamStats> => {
+    getStats: async (params?: { route_id?: string; workspace_id?: string; from?: string; to?: string }): Promise<ClickStreamStats> => {
       const response = await routerApi.get('/stats', { params });
       return response.data;
     },
 
     // Materialized view statistics endpoints
-    getDailyStats: async (params?: { routeId?: string; workspaceId?: string; fromDate?: string; toDate?: string }): Promise<DailyStatsDto[]> => {
+    getDailyStats: async (params?: { route_id?: string; workspace_id?: string; from?: string; to?: string }): Promise<DailyStatsDto[]> => {
       const response = await routerApi.get('/stats/daily', { params });
       return response.data;
     },
 
-    getHourlyStats: async (params?: { routeId?: string; workspaceId?: string; fromHour?: string; toHour?: string }): Promise<HourlyStatsDto[]> => {
+    getHourlyStats: async (params?: { route_id?: string; workspace_id?: string; from?: string; to?: string }): Promise<HourlyStatsDto[]> => {
       const response = await routerApi.get('/stats/hourly', { params });
       return response.data;
     },
 
-    getGeographicStats: async (params?: { routeId?: string; workspaceId?: string; fromDate?: string; toDate?: string }): Promise<GeographicStatsDto[]> => {
+    getGeographicStats: async (params?: { route_id?: string; workspace_id?: string; from?: string; to?: string }): Promise<GeographicStatsDto[]> => {
       const response = await routerApi.get('/stats/geographic', { params });
       return response.data;
     },
 
-    getDeviceStats: async (params?: { routeId?: string; workspaceId?: string; fromDate?: string; toDate?: string }): Promise<DeviceStatsDto[]> => {
+    getDeviceStats: async (params?: { route_id?: string; workspace_id?: string; from?: string; to?: string }): Promise<DeviceStatsDto[]> => {
       const response = await routerApi.get('/stats/devices', { params });
       return response.data;
     },
 
-    getBrowserStats: async (params?: { routeId?: string; workspaceId?: string; fromDate?: string; toDate?: string }): Promise<BrowserStatsDto[]> => {
+    getBrowserStats: async (params?: { route_id?: string; workspace_id?: string; from?: string; to?: string }): Promise<BrowserStatsDto[]> => {
       const response = await routerApi.get('/stats/browsers', { params });
       return response.data;
     },
 
-    getRoutePerformance: async (params?: { workspaceId?: string; fromDate?: string; toDate?: string; limit?: number }): Promise<RoutePerformanceDto[]> => {
+    getRoutePerformance: async (params?: { workspace_id?: string; from?: string; to?: string; limit?: number }): Promise<RoutePerformanceDto[]> => {
       const response = await routerApi.get('/stats/route-performance', { params });
       return response.data;
     },
 
-    getTopDestinations: async (params?: { routeId?: string; workspaceId?: string; fromDate?: string; toDate?: string; limit?: number }): Promise<TopDestinationDto[]> => {
+    getTopDestinations: async (params?: { route_id?: string; workspace_id?: string; from?: string; to?: string; limit?: number }): Promise<TopDestinationDto[]> => {
       const response = await routerApi.get('/stats/top-destinations', { params });
       return response.data;
     },
 
-    getTrafficTypeStats: async (params?: { routeId?: string; workspaceId?: string; fromHour?: string; toHour?: string }): Promise<TrafficTypeStatsDto[]> => {
+    getTrafficTypeStats: async (params?: { route_id?: string; workspace_id?: string; from?: string; to?: string }): Promise<TrafficTypeStatsDto[]> => {
       const response = await routerApi.get('/stats/traffic-types', { params });
       return response.data;
     },
@@ -1252,7 +1272,7 @@ export const apiService = {
 
   // Domains API
   domains: {
-    list: async (params?: { page?: number; pageSize?: number; search?: string }): Promise<PaginatedResponse<DomainDto>> => {
+    list: async (params?: { page?: number; page_size?: number; search?: string }): Promise<PaginatedResponse<DomainDto>> => {
       const response = await routerApi.get('/domains', { params });
       return response.data;
     },
@@ -1329,17 +1349,17 @@ export const apiService = {
     list: async (workspaceId: string): Promise<ApiKeyDto[]> => {
       if (useMockData) return [];
       const response = await routerApi.get(`/workspaces/${workspaceId}/api-keys`);
-      return response.data.map((key: Omit<ApiKeyDto, 'workspaceId'>) => ({ ...key, workspaceId }));
+      return response.data.map((key: Omit<ApiKeyDto, 'workspace_id'>) => ({ ...key, workspace_id: workspaceId }));
     },
 
     create: async (workspaceId: string, input: CreateApiKeyDto): Promise<ApiKeyWithSecretDto> => {
       const response = await routerApi.post(`/workspaces/${workspaceId}/api-keys`, input);
-      return { ...response.data, workspaceId };
+      return { ...response.data, workspace_id: workspaceId };
     },
 
     rotate: async (workspaceId: string, id: string, stopOldNow: boolean): Promise<ApiKeyWithSecretDto> => {
-      const response = await routerApi.post(`/workspaces/${workspaceId}/api-keys/${id}/rotate`, { stopOldNow });
-      return { ...response.data, workspaceId };
+      const response = await routerApi.post(`/workspaces/${workspaceId}/api-keys/${id}/rotate`, { stop_old_now: stopOldNow });
+      return { ...response.data, workspace_id: workspaceId };
     },
 
     revoke: async (workspaceId: string, id: string): Promise<void> => {
@@ -1424,13 +1444,8 @@ export const apiService = {
 
   // Certificates API
   certificates: {
-    list: async (params?: { page?: number; pageSize?: number; search?: string; domainId?: string }): Promise<PaginatedResponse<CertificateDto>> => {
+    list: async (params?: { page?: number; page_size?: number; search?: string; domain_id?: string }): Promise<PaginatedResponse<CertificateDto>> => {
       const response = await routerApi.get('/certificates', { params });
-      return response.data;
-    },
-
-    getByDomain: async (domainId: string): Promise<CertificateDto> => {
-      const response = await routerApi.get(`/certificates/by-domain/${domainId}`);
       return response.data;
     },
 
@@ -1529,7 +1544,7 @@ export const apiService = {
     },
 
     addMember: async (id: string, userId: string, role: string = 'Member'): Promise<void> => {
-      await routerApi.post(`/workspaces/${id}/members`, { userId, role });
+      await routerApi.post(`/workspaces/${id}/members`, { user_id: userId, role });
     },
 
     removeMember: async (id: string, userId: string): Promise<void> => {
@@ -1620,13 +1635,13 @@ export const apiService = {
             id: '00000000-0000-0000-0000-000000000000',
             name: 'My Workspace',
             description: 'Default workspace for organizing your routes',
-            workspaceType: 'User',
-            isSystem: false,
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString(),
-            memberCount: 1,
+            workspace_type: 'User',
+            is_system: false,
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+            member_count: 1,
           },
-          userSettings: mockUserSettings,
+          user_settings: mockUserSettings,
           message: 'User initialization completed successfully',
         };
       }
@@ -1638,10 +1653,10 @@ export const apiService = {
       if (useMockData) {
         await delay(300);
         return {
-          needsInitialization: false,
-          hasWorkspaces: true,
-          hasDomains: true,
-          hasUserSettings: true,
+          needs_initialization: false,
+          has_workspaces: true,
+          has_domains: true,
+          has_user_settings: true,
         };
       }
       const response = await routerApi.get('/user/initialization-status');

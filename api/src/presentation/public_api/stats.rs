@@ -79,15 +79,15 @@ pub async fn totals(req: &mut Request, depot: &mut Depot) -> Reply {
         .map(|day| {
             let (total, unique, bot) =
                 by_day.get(&day).map_or((0, 0, 0), |d| (d.total_clicks, d.unique_clicks, d.bot_clicks));
-            json!({ "date": day, "totalClicks": total, "uniqueClicks": unique, "botClicks": bot })
+            json!({ "date": day, "total_clicks": total, "unique_clicks": unique, "bot_clicks": bot })
         })
         .collect();
     Answer::ok(json!({
         "from": scope.range.from,
         "to": scope.range.to,
-        "totalClicks": summary.total_clicks,
-        "uniqueClicks": summary.unique_clicks,
-        "botClicks": summary.bot_clicks,
+        "total_clicks": summary.total_clicks,
+        "unique_clicks": summary.unique_clicks,
+        "bot_clicks": summary.bot_clicks,
         "daily": daily,
     }))
 }
@@ -126,7 +126,7 @@ pub async fn breakdown(req: &mut Request, depot: &mut Depot) -> Reply {
         _ => {
             let route = route.and_then(|r| uuid::Uuid::parse_str(r).ok());
             let ranking = call.app.links().ranking(call.key.workspace_id, route, scope.range, limit as u32).await?;
-            ranking.iter().map(|r| json!({ "id": r.id, "shortUrl": r.short_url, "clicks": r.clicks })).collect()
+            ranking.iter().map(|r| json!({ "id": r.id, "short_url": r.short_url, "clicks": r.clicks })).collect()
         }
     };
     Answer::ok(json!({ "from": scope.range.from, "to": scope.range.to, "data": data }))
@@ -161,8 +161,8 @@ pub async fn conversion(req: &mut Request, depot: &mut Depot) -> Reply {
             json!({
                 "currency": c["currency"],
                 "conversions": c["conversions"],
-                "netRevenue": c["netRevenue"],
-                "averageValue": c["averageValue"],
+                "net_revenue": c["net_revenue"],
+                "average_value": c["average_value"],
             })
         })
         .collect();
@@ -171,8 +171,8 @@ pub async fn conversion(req: &mut Request, depot: &mut Depot) -> Reply {
         "to": range.to,
         "conversions": figures["conversions"],
         "clicks": figures["clicks"],
-        "convertingClicks": figures["convertingClicks"],
-        "conversionRate": figures["rate"],
+        "converting_clicks": figures["converting_clicks"],
+        "conversion_rate": figures["rate"],
         "revenue": revenue,
     }))
 }

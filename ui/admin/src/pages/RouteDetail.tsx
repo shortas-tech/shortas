@@ -29,9 +29,9 @@ const RouteDetail: React.FC = () => {
 
   const r = route.data;
   const url = shortUrl(r);
-  const blockedByAdmin = !!r.adminBlockedAt;
-  const safetyBlocked = r.safetyBlocked ?? r.status === 'safety';
-  const planSuspended = r.planSuspended ?? r.status === 'plan';
+  const blockedByAdmin = !!r.admin_blocked_at;
+  const safetyBlocked = r.safety_blocked ?? r.status === 'safety';
+  const planSuspended = r.plan_suspended ?? r.status === 'plan';
   const allowed = r.safety?.decision === 'allowed';
 
   return (
@@ -47,7 +47,7 @@ const RouteDetail: React.FC = () => {
             Allow route
           </button>
         )}
-        {safetyBlocked && r.safety?.waitingSince && !blockedByAdmin && (
+        {safetyBlocked && r.safety?.waiting_since && !blockedByAdmin && (
           <button type="button" className="btn" onClick={() => setDialog('keep')}>
             Keep blocked
           </button>
@@ -83,14 +83,14 @@ const RouteDetail: React.FC = () => {
         >
           <strong>Blocked by administrator</strong>
           <p>
-            {new Date(r.adminBlockedAt!).toLocaleString()} by {r.adminBlockedByEmail ?? r.adminBlockedBy}:{' '}
-            {r.adminBlockReason}
+            {new Date(r.admin_blocked_at!).toLocaleString()} by {r.admin_blocked_by_email ?? r.admin_blocked_by}:{' '}
+            {r.admin_block_reason}
           </p>
         </Notice>
       )}
-      {r.ownerBlocked && (
+      {r.owner_blocked && (
         <Notice tone="bad">
-          The workspace's {r.ownerId ? <Link to={`/users/${encodeURIComponent(r.ownerId)}`}>Owner</Link> : 'Owner'} is
+          The workspace's {r.owner_id ? <Link to={`/users/${encodeURIComponent(r.owner_id)}`}>Owner</Link> : 'Owner'} is
           blocked, so the route is served as blocked.
         </Notice>
       )}
@@ -100,12 +100,12 @@ const RouteDetail: React.FC = () => {
         <LedgerSection id="safety-title" title="Safety check" summary={checkTimes(r.safety)}>
           <div className="ledger-body stack">
             <Evidence safety={r.safety} />
-            {r.safety?.decision && r.safety.decidedAt && (
+            {r.safety?.decision && r.safety.decided_at && (
               <div>
                 <strong>{allowed ? 'Allowed by administrator' : 'Kept blocked by administrator'}</strong>
                 <p className="ledger-detail">
-                  {new Date(r.safety.decidedAt).toLocaleString()} by {r.safety.decidedByEmail ?? r.safety.decidedBy}:{' '}
-                  {r.safety.decisionReason}
+                  {new Date(r.safety.decided_at).toLocaleString()} by {r.safety.decided_by_email ?? r.safety.decided_by}:{' '}
+                  {r.safety.decision_reason}
                 </p>
               </div>
             )}
@@ -117,19 +117,19 @@ const RouteDetail: React.FC = () => {
         <dl className="facts">
           <Fact term="Destination">{r.dest ? <Address>{r.dest}</Address> : '—'}</Fact>
           <Fact term="Workspace">
-            {r.workspaceId ? <Link to={`/workspaces/${r.workspaceId}`}>{r.workspace ?? r.workspaceId}</Link> : '—'}
+            {r.workspace_id ? <Link to={`/workspaces/${r.workspace_id}`}>{r.workspace ?? r.workspace_id}</Link> : '—'}
           </Fact>
           <Fact term="Domain">
-            {r.domainId ? (
-              <AddressLink to={`/domains/${r.domainId}`}>{r.domain ?? r.domainId}</AddressLink>
+            {r.domain_id ? (
+              <AddressLink to={`/domains/${r.domain_id}`}>{r.domain ?? r.domain_id}</AddressLink>
             ) : (
               '—'
             )}
           </Fact>
           <Fact term="Owner">
-            {r.ownerId ? <Link to={`/users/${encodeURIComponent(r.ownerId)}`}>{r.ownerEmail ?? r.ownerId}</Link> : '—'}
+            {r.owner_id ? <Link to={`/users/${encodeURIComponent(r.owner_id)}`}>{r.owner_email ?? r.owner_id}</Link> : '—'}
           </Fact>
-          <Fact term="Created">{new Date(r.createdAt).toLocaleString()}</Fact>
+          <Fact term="Created">{new Date(r.created_at).toLocaleString()}</Fact>
         </dl>
       </LedgerSection>
 

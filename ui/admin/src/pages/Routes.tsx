@@ -20,11 +20,11 @@ const STATUS_TONE: Record<RouteStatus, Tone> = { active: 'good', safety: 'bad', 
  * A blocked Owner stops their routes with the same status as an
  * administrator's block of the route, but lifting it is a different action.
  */
-export const StatusBadge: React.FC<{ route: Pick<AdminRoute, 'status' | 'threat' | 'adminBlockedAt'> }> = ({
+export const StatusBadge: React.FC<{ route: Pick<AdminRoute, 'status' | 'threat' | 'admin_blocked_at'> }> = ({
   route,
 }) => (
   <StatusLabel tone={STATUS_TONE[route.status]}>
-    {route.status === 'admin' && !route.adminBlockedAt ? 'Owner blocked' : STATUS_LABELS[route.status]}
+    {route.status === 'admin' && !route.admin_blocked_at ? 'Owner blocked' : STATUS_LABELS[route.status]}
     {route.status === 'safety' && route.threat ? `: ${threatName(route.threat)}` : ''}
   </StatusLabel>
 );
@@ -57,7 +57,7 @@ const Routes: React.FC = () => {
     loading,
     pager,
   } = useUrlPages(
-    (cursor) => api.routes({ status, owner, threat, domain, workspace, allowed: allowed || undefined, q, cursor }),
+    (cursor) => api.routes({ status, owner_id: owner, threat, domain, workspace_id: workspace, allowed: allowed || undefined, q, cursor }),
     [status, owner, threat, domain, workspace, allowed, q]
   );
 
@@ -110,7 +110,7 @@ const Routes: React.FC = () => {
 
       {owner && (
         <FilterNote action="Show every owner" onRemove={() => setFilters({ owner: '' })}>
-          Owned by <Link to={`/users/${encodeURIComponent(owner)}`}>{routes?.[0]?.ownerEmail ?? owner}</Link>
+          Owned by <Link to={`/users/${encodeURIComponent(owner)}`}>{routes?.[0]?.owner_email ?? owner}</Link>
         </FilterNote>
       )}
 
@@ -146,16 +146,16 @@ const Routes: React.FC = () => {
                 <StatusBadge route={r} />
               </Cell>
               <Cell area="workspace" label="Workspace">
-                {r.workspaceId ? <Link to={`/workspaces/${r.workspaceId}`}>{r.workspace ?? r.workspaceId}</Link> : <None />}
+                {r.workspace_id ? <Link to={`/workspaces/${r.workspace_id}`}>{r.workspace ?? r.workspace_id}</Link> : <None />}
               </Cell>
               <Cell area="owner" label="Owner">
-                {r.ownerId ? (
-                  <Link to={`/users/${encodeURIComponent(r.ownerId)}`}>{r.ownerEmail ?? r.ownerId}</Link>
+                {r.owner_id ? (
+                  <Link to={`/users/${encodeURIComponent(r.owner_id)}`}>{r.owner_email ?? r.owner_id}</Link>
                 ) : (
                   <None />
                 )}
               </Cell>
-              <Cell area="created" label="Created" className="muted">{new Date(r.createdAt).toLocaleDateString()}</Cell>
+              <Cell area="created" label="Created" className="muted">{new Date(r.created_at).toLocaleDateString()}</Cell>
             </Row>
           ))}
         </LedgerTable>

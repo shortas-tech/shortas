@@ -5,7 +5,7 @@ description: Find domains for new links, and read limits and usage.
 
 ## `GET /public/v1/domains`
 
-Lists the domains new links can use: the verified ones of the workspace's Owner, and the ones Shortas shares with everyone. It takes `page` and `pageSize`, like every [list](/api/errors/#lists).
+Lists the domains new links can use: the verified ones of the workspace's Owner, and the ones Shortas shares with everyone. It takes `page` and `page_size`, like every [list](/api/errors/#lists).
 
 ```sh
 curl "$SHORTAS_API/public/v1/domains" \
@@ -15,7 +15,7 @@ curl "$SHORTAS_API/public/v1/domains" \
 ```json
 {
   "data": [{ "domain": "go.example.com", "shared": false }],
-  "pagination": { "page": 1, "pageSize": 20, "total": 1, "pages": 1 }
+  "pagination": { "page": 1, "page_size": 20, "total": 1, "pages": 1 }
 }
 ```
 

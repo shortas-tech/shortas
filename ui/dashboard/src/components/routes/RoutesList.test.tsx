@@ -15,13 +15,13 @@ const route = (id: string, link: string, extra: any = {}): any => ({
   switch: 'main',
   link,
   dest: `https://example.com/${link}`,
-  destFormat: 'Http',
+  dest_format: 'Http',
   code: 0,
   ttl: 0,
   status: 'Active',
   terminal: 'External',
   domain: { id: 'd1', name: 'sho.rt' },
-  properties: { routeId: id, ownerId: 'o1' },
+  properties: { route_id: id, owner_id: 'o1' },
   ...extra,
 });
 

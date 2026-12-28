@@ -14,7 +14,6 @@ use super::DomainDto;
 
 /// Route response DTO.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct RouteDto {
     pub id: String,
     #[serde(rename = "switch")]
@@ -42,11 +41,10 @@ pub struct RouteDto {
     pub suspended_by_plan: bool,
     /// Served as blocked because a system admin blocked it or its workspace
     /// Owner. Only an admin can lift it; the admin's reason is never shown.
-    /// Ignored on input.
     #[serde(default)]
     pub admin_blocked: bool,
     /// Why `status` is `Blocked`: the safety check's threat type, such as
-    /// `MALWARE`. Ignored on input.
+    /// `MALWARE`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub block_reason: Option<String>,
 }
@@ -77,7 +75,7 @@ impl RouteDto {
 
 /// Route creation request DTO.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
+#[serde(deny_unknown_fields)]
 pub struct CreateRouteDto {
     #[serde(default = "default_switch")]
     pub switch: String,
@@ -98,7 +96,7 @@ pub struct CreateRouteDto {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub policy: Option<RoutingPolicyDto>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub properties: Option<RoutePropertiesDto>,
+    pub properties: Option<RoutePropertiesInputDto>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub domain_id: Option<String>,
     /// Shorthand for conditional routing (alternative to policy).
@@ -188,7 +186,7 @@ impl CreateRouteDto {
 
 /// Route update request DTO.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
+#[serde(deny_unknown_fields)]
 pub struct UpdateRouteDto {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub dest: Option<String>,
@@ -205,7 +203,7 @@ pub struct UpdateRouteDto {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub policy: Option<RoutingPolicyDto>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub properties: Option<RoutePropertiesDto>,
+    pub properties: Option<RoutePropertiesInputDto>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub conditions: Option<Vec<ConditionDestinationDto>>,
 }
@@ -261,7 +259,7 @@ impl UpdateRouteDto {
 
 /// Routing policy DTO.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-#[serde(tag = "type")]
+#[serde(tag = "type", deny_unknown_fields)]
 pub enum RoutingPolicyDto {
     Basic,
     Conditional { conditions: Vec<ConditionalRoutingDto> },
@@ -319,7 +317,7 @@ impl RoutingPolicyDto {
 
 /// Conditional routing DTO.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
+#[serde(deny_unknown_fields)]
 pub struct ConditionalRoutingDto {
     #[serde(default)]
     pub key: Option<String>,
@@ -353,12 +351,34 @@ fn readable_condition<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Valu
     let value = Value::deserialize(deserializer)?;
     serde_json::from_value::<Condition>(value.clone())
         .map_err(|e| D::Error::custom(format!("invalid condition: {e}")))?;
+    if let Some(unknown) = unknown_criterion(&value) {
+        return Err(D::Error::custom(format!("invalid condition: unknown field `{unknown}`")));
+    }
     Ok(value)
+}
+
+/// The fields of a [`Condition`]. That type itself ignores unknown ones,
+/// because it also reads stored conditions, which must keep working.
+const CRITERIA: [&str; 13] = [
+    "default_operator", "ua", "os", "device", "lang", "country", "date", "rnd", "day_of_week", "day_of_month", "month",
+    "and", "or",
+];
+
+/// The first field of a condition, or of one nested in it, that doesn't exist.
+fn unknown_criterion(condition: &Value) -> Option<&str> {
+    let Value::Object(fields) = condition else { return None };
+    fields.iter().find_map(|(name, value)| {
+        let lower = name.to_ascii_lowercase();
+        if !CRITERIA.contains(&lower.as_str()) || (*name != lower && *name != name.to_ascii_uppercase()) {
+            return Some(name.as_str());
+        }
+        value.as_array().filter(|_| lower == "and" || lower == "or")?.iter().find_map(unknown_criterion)
+    })
 }
 
 /// Shorthand condition-destination for API input.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
+#[serde(deny_unknown_fields)]
 pub struct ConditionDestinationDto {
     /// Optional key for condition branch (auto-generated if not provided)
     #[serde(default)]
@@ -380,6 +400,7 @@ impl ConditionDestinationDto {
 
 /// Challenge routing DTO.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
 pub struct ChallengeRoutingDto {
     pub key: String,
     pub source: String,
@@ -388,13 +409,13 @@ pub struct ChallengeRoutingDto {
 
 /// File routing DTO.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
 pub struct FileRoutingDto {
     pub content_type: String,
 }
 
 /// Route properties DTO.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct RoutePropertiesDto {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub route_id: Option<String>,
@@ -424,9 +445,45 @@ pub struct RoutePropertiesDto {
     pub allow_debug: bool,
     /// Never add a click ID to this route. Unchanged when absent.
     pub conversion_opt_out: Option<bool>,
-    /// Whether redirects add a click ID. Read-only.
-    #[serde(default, skip_deserializing)]
+    /// Whether redirects add a click ID.
+    #[serde(default)]
     pub track_conversions: bool,
+    /// Link preview title. Unchanged when absent; an empty value clears it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub og_title: Option<String>,
+    /// Link preview description. Unchanged when absent; an empty value clears it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub og_description: Option<String>,
+    /// Link preview image (https). Unchanged when absent; an empty value clears it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub og_image_url: Option<String>,
+}
+
+/// The route properties a request can set. The others in
+/// [`RoutePropertiesDto`] are set by the API.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RoutePropertiesInputDto {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub workspace_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub scripts: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tags: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub custom: Option<Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub native: Option<Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bundling: Option<Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub qr_settings: Option<QrSettingsDto>,
+    #[serde(default)]
+    pub opengraph: bool,
+    #[serde(default)]
+    pub allow_debug: bool,
+    /// Never add a click ID to this route. Unchanged when absent.
+    pub conversion_opt_out: Option<bool>,
     /// Link preview title. Unchanged when absent; an empty value clears it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub og_title: Option<String>,
@@ -466,13 +523,15 @@ impl RoutePropertiesDto {
             og_image_url: props.og_image_url.clone(),
         }
     }
+}
 
+impl RoutePropertiesInputDto {
     pub fn to_entity(self) -> RouteProperties {
         RouteProperties {
-            route_id: self.route_id,
-            domain_id: self.domain_id,
-            owner_id: self.owner_id,
-            creator_id: self.creator_id,
+            route_id: None,
+            domain_id: None,
+            owner_id: None,
+            creator_id: None,
             workspace_id: self.workspace_id,
             scripts: self.scripts,
             tags: self.tags,
@@ -492,7 +551,7 @@ impl RoutePropertiesDto {
 
     pub fn merge_with(self, existing: RouteProperties) -> RouteProperties {
         RouteProperties {
-            route_id: self.route_id.or(existing.route_id),
+            route_id: existing.route_id,
             domain_id: existing.domain_id, // Immutable
             owner_id: existing.owner_id,   // Immutable
             creator_id: existing.creator_id, // Immutable
@@ -530,7 +589,7 @@ impl RoutePropertiesDto {
 /// a mismatch here means settings silently fail to round-trip (deserialize
 /// as None) and the designer resets to defaults on reload.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
+#[serde(deny_unknown_fields)]
 pub struct QrSettingsDto {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub dot_style: Option<String>,
@@ -568,12 +627,14 @@ impl QrSettingsDto {
 
 /// Bulk operation request.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
 pub struct BulkRoutesDto {
     pub routes: Vec<CreateRouteDto>,
 }
 
 /// Bulk delete request.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
 pub struct BulkDeleteDto {
     pub ids: Vec<String>,
 }
@@ -593,7 +654,6 @@ pub struct PresignedUrlDto {
 
 /// Pagination metadata matching C# API format.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct PaginationDto {
     pub page: i32,
     pub page_size: i32,
@@ -779,27 +839,27 @@ mod tests {
     fn route_dto_shows_admin_blocks_and_the_threat_type() {
         let json = |route: Route| serde_json::to_value(RouteDto::from_entity(route, None)).unwrap();
         let plain = json(sample_route());
-        assert_eq!(plain["adminBlocked"], false);
-        assert!(plain.get("blockReason").is_none());
-        assert_eq!(json(Route { admin_blocked: true, ..sample_route() })["adminBlocked"], true);
-        assert_eq!(json(Route { owner_blocked: true, ..sample_route() })["adminBlocked"], true);
+        assert_eq!(plain["admin_blocked"], false);
+        assert!(plain.get("block_reason").is_none());
+        assert_eq!(json(Route { admin_blocked: true, ..sample_route() })["admin_blocked"], true);
+        assert_eq!(json(Route { owner_blocked: true, ..sample_route() })["admin_blocked"], true);
         let malware = json(Route {
             status: RouteStatus::Blocked(crate::domain::entities::BlockedReason::Reasoned("MALWARE".into())),
             ..sample_route()
         });
         assert_eq!(malware["status"], "Blocked");
-        assert_eq!(malware["blockReason"], "MALWARE");
+        assert_eq!(malware["block_reason"], "MALWARE");
         let text = json(Route { admin_blocked: true, ..sample_route() }).to_string();
-        assert!(!text.contains("adminBlockReason") && !text.contains("ownerBlocked"));
+        assert!(!text.contains("admin_block_reason") && !text.contains("owner_blocked"));
     }
 
     #[test]
     fn route_dto_shows_plan_suspension() {
         let route = Route { suspended_by_plan: true, ..sample_route() };
         let json = serde_json::to_value(RouteDto::from_entity(route, None)).unwrap();
-        assert_eq!(json["suspendedByPlan"], true);
+        assert_eq!(json["suspended_by_plan"], true);
         let json = serde_json::to_value(RouteDto::from_entity(sample_route(), None)).unwrap();
-        assert_eq!(json["suspendedByPlan"], false);
+        assert_eq!(json["suspended_by_plan"], false);
     }
 
     #[test]
@@ -860,25 +920,10 @@ mod tests {
             status: None,
             terminal: None,
             policy: None,
-            properties: Some(RoutePropertiesDto {
-                route_id: None,
-                domain_id: Some("attempted-override".to_string()),
-                owner_id: Some("attempted-override".to_string()),
-                creator_id: Some("attempted-override".to_string()),
+            properties: Some(RoutePropertiesInputDto {
                 workspace_id: Some("ws-1".to_string()),
-                scripts: None,
-                tags: None,
-                custom: None,
-                native: None,
-                bundling: None,
-                qr_settings: None,
                 opengraph: true,
-                allow_debug: false,
-                conversion_opt_out: None,
-                track_conversions: false,
-                og_title: None,
-                og_description: None,
-                og_image_url: None,
+                ..Default::default()
             }),
             conditions: None,
         };
@@ -893,7 +938,40 @@ mod tests {
         assert!(updated.properties.opengraph);
     }
 
-    fn preview_props(json: serde_json::Value) -> RoutePropertiesDto {
+    #[test]
+    fn unknown_fields_are_refused_by_name() {
+        let base = serde_json::json!({ "dest": "https://example.com" });
+        let refused = |field: &str, value: serde_json::Value| {
+            let mut body = base.clone();
+            body[field] = value;
+            let create = serde_json::from_value::<CreateRouteDto>(body.clone()).unwrap_err().to_string();
+            let update = serde_json::from_value::<UpdateRouteDto>(body).unwrap_err().to_string();
+            assert_eq!(create.split(',').next(), update.split(',').next());
+            create
+        };
+        let condition = |c: serde_json::Value| serde_json::json!([{ "dest": "https://example.com", "condition": c }]);
+        for (field, value, named) in [
+            ("destFormat", serde_json::json!("Http"), "destFormat"),
+            ("admin_blocked", serde_json::json!(false), "admin_blocked"),
+            ("suspended_by_plan", serde_json::json!(false), "suspended_by_plan"),
+            ("properties", serde_json::json!({ "workspaceId": "w" }), "workspaceId"),
+            ("properties", serde_json::json!({ "owner_id": "u" }), "owner_id"),
+            ("properties", serde_json::json!({ "track_conversions": true }), "track_conversions"),
+            ("properties", serde_json::json!({ "qr_settings": { "fgColor": "#000" } }), "fgColor"),
+            ("policy", serde_json::json!({ "type": "File", "file": { "content_type": "x", "path": "y" } }), "path"),
+            ("policy", serde_json::json!({ "type": "Conditional", "conditions": [], "extra": 1 }), "extra"),
+            ("conditions", condition(serde_json::json!({ "dayOfWeek": { "eq": 1 } })), "dayOfWeek"),
+            ("conditions", condition(serde_json::json!({ "and": [{ "browser": { "eq": "x" } }] })), "browser"),
+        ] {
+            let error = refused(field, value);
+            assert!(error.contains(&format!("`{named}`")), "{named}: {error}");
+        }
+        let accepted = condition(serde_json::json!({ "OR": [{ "UA": { "eq": "x" } }, { "day_of_week": { "eq": 1 } }] }));
+        let body = serde_json::json!({ "conditions": accepted });
+        assert!(serde_json::from_value::<UpdateRouteDto>(body).is_ok());
+    }
+
+    fn preview_props(json: serde_json::Value) -> RoutePropertiesInputDto {
         serde_json::from_value(json).unwrap()
     }
 
@@ -901,9 +979,9 @@ mod tests {
     fn test_preview_fields_roundtrip_through_json_and_entity() {
         let dto = preview_props(serde_json::json!({
             "opengraph": true,
-            "ogTitle": "Spring sale",
-            "ogDescription": "Everything 20% off",
-            "ogImageUrl": "https://cdn.example.com/card.png"
+            "og_title": "Spring sale",
+            "og_description": "Everything 20% off",
+            "og_image_url": "https://cdn.example.com/card.png"
         }));
         let entity = dto.to_entity();
         assert_eq!(entity.og_title.as_deref(), Some("Spring sale"));
@@ -911,17 +989,17 @@ mod tests {
         assert_eq!(entity.og_image_url.as_deref(), Some("https://cdn.example.com/card.png"));
 
         let json = serde_json::to_value(RoutePropertiesDto::from_entity(&entity)).unwrap();
-        assert_eq!(json["ogTitle"], "Spring sale");
-        assert_eq!(json["ogDescription"], "Everything 20% off");
-        assert_eq!(json["ogImageUrl"], "https://cdn.example.com/card.png");
+        assert_eq!(json["og_title"], "Spring sale");
+        assert_eq!(json["og_description"], "Everything 20% off");
+        assert_eq!(json["og_image_url"], "https://cdn.example.com/card.png");
     }
 
     #[test]
     fn test_preview_fields_are_trimmed_and_blank_means_absent() {
         let entity = preview_props(serde_json::json!({
-            "ogTitle": "  Spring sale  ",
-            "ogDescription": "   ",
-            "ogImageUrl": ""
+            "og_title": "  Spring sale  ",
+            "og_description": "   ",
+            "og_image_url": ""
         }))
         .to_entity();
         assert_eq!(entity.og_title.as_deref(), Some("Spring sale"));
@@ -946,8 +1024,8 @@ mod tests {
 
         let merged = preview_props(serde_json::json!({
             "opengraph": true,
-            "ogTitle": "New title",
-            "ogDescription": ""
+            "og_title": "New title",
+            "og_description": ""
         }))
         .merge_with(existing);
         assert_eq!(merged.og_title.as_deref(), Some("New title"));
@@ -1020,22 +1098,18 @@ mod tests {
 
     #[test]
     fn conversion_flags_from_clients() {
-        let dto = |json| serde_json::from_value::<RoutePropertiesDto>(json).unwrap();
-        let sent = dto(serde_json::json!({ "trackConversions": true, "conversionOptOut": true }));
+        let sent = preview_props(serde_json::json!({ "conversion_opt_out": true }));
         let created = sent.clone().to_entity();
         assert!(created.conversion_opt_out && !created.track_conversions);
 
-        let existing = RouteProperties { track_conversions: false, ..Default::default() };
-        let merged = sent.merge_with(existing);
+        let merged = sent.merge_with(RouteProperties::default());
         assert!(merged.conversion_opt_out && !merged.track_conversions);
-        let merged = dto(serde_json::json!({ "trackConversions": false })).merge_with(RouteProperties {
-            track_conversions: true,
-            ..merged
-        });
-        assert!(merged.conversion_opt_out && merged.track_conversions, "absent keeps, client value ignored");
+        let merged = preview_props(serde_json::json!({}))
+            .merge_with(RouteProperties { track_conversions: true, ..merged });
+        assert!(merged.conversion_opt_out && merged.track_conversions, "absent keeps both");
 
         let shown = serde_json::to_value(RoutePropertiesDto::from_entity(&merged)).unwrap();
-        assert_eq!(shown["trackConversions"], true);
-        assert_eq!(shown["conversionOptOut"], true);
+        assert_eq!(shown["track_conversions"], true);
+        assert_eq!(shown["conversion_opt_out"], true);
     }
 }

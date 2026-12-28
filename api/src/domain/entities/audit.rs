@@ -77,7 +77,6 @@ pub mod actions {
 
 /// One recorded change. Entries are never edited or deleted.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct AuditEntry {
     pub id: Uuid,
     pub at: DateTime<Utc>,

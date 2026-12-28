@@ -60,7 +60,7 @@ const pick = (name: string) =>
   fireEvent.change(document.querySelector('.qr-file-input') as HTMLInputElement, {
     target: { files: [new File(['fake'], name, { type: 'image/png' })] },
   });
-const settings = { dotStyle: 'rounded', fgColor: '#000000', bgColor: '#ffffff', size: 280 };
+const settings = { dot_style: 'rounded', fg_color: '#000000', bg_color: '#ffffff', size: 280 };
 const LOGO = 'https://images.example.com/route-images/o/r1/qr-logo.png';
 const saveButton = () => screen.getByRole('button', { name: /^save$/i });
 const loaded = () => waitFor(() => expect(screen.queryByText('Loading settings...')).not.toBeInTheDocument());
@@ -225,7 +225,7 @@ describe('QRCodeDesigner', () => {
     render(<QRCodeDesigner routeId="r1" />);
     expect(screen.getByText('Loading settings...')).toBeInTheDocument();
 
-    resolveSettings!({ dotStyle: 'dots', fgColor: '#111111', bgColor: '#eeeeee', size: 320 });
+    resolveSettings!({ dot_style: 'dots', fg_color: '#111111', bg_color: '#eeeeee', size: 320 });
     await waitFor(() => expect(screen.queryByText('Loading settings...')).not.toBeInTheDocument());
 
     expect(screen.getByRole('button', { name: 'Dots' }).className).toContain('active');
@@ -241,7 +241,7 @@ describe('QRCodeDesigner', () => {
   });
 
   it('saves settings (no logo change): uploads the QR SVG and calls updateSettings, showing a success toast', async () => {
-    mockGetSettings.mockResolvedValue({ dotStyle: 'rounded', fgColor: '#000000', bgColor: '#ffffff', size: 280 });
+    mockGetSettings.mockResolvedValue({ dot_style: 'rounded', fg_color: '#000000', bg_color: '#ffffff', size: 280 });
     mockGetUploadUrl.mockResolvedValue({ url: 'https://upload.example.com/qr', expires_at: '' });
     mockUpdateSettings.mockResolvedValue(undefined);
 
@@ -257,9 +257,9 @@ describe('QRCodeDesigner', () => {
       expect.objectContaining({ method: 'PUT' })
     );
     expect(mockUpdateSettings).toHaveBeenCalledWith('r1', expect.objectContaining({
-      dotStyle: 'rounded',
-      fgColor: '#000000',
-      bgColor: '#ffffff',
+      dot_style: 'rounded',
+      fg_color: '#000000',
+      bg_color: '#ffffff',
       size: 280,
     }));
     expect(mockShowToast).toHaveBeenCalledWith('QR code settings saved successfully', 'success');
@@ -267,7 +267,7 @@ describe('QRCodeDesigner', () => {
 
   it('saves settings with a changed logo: uploads the logo first and takes its address from the upload URL', async () => {
     window.__APP_ENV__ = { REACT_APP_ROUTE_IMAGES_BASE_URL: 'https://images.example.com' };
-    mockGetSettings.mockResolvedValue({ dotStyle: 'rounded', fgColor: '#000000', bgColor: '#ffffff', size: 280 });
+    mockGetSettings.mockResolvedValue({ dot_style: 'rounded', fg_color: '#000000', bg_color: '#ffffff', size: 280 });
     mockGetLogoUploadUrl.mockResolvedValue({ url: 'https://images.example.com/route-images/owner1/route1/qr-logo.png?X-Amz-Signature=abc', expires_at: '' });
     mockGetUploadUrl.mockResolvedValue({ url: 'https://upload.example.com/qr', expires_at: '' });
     mockUpdateSettings.mockResolvedValue(undefined);
@@ -290,12 +290,12 @@ describe('QRCodeDesigner', () => {
     );
     expect(mockUpdateSettings).toHaveBeenCalledWith(
       'r1',
-      expect.objectContaining({ centerImageUrl: expect.stringMatching(/^https:\/\/images\.example\.com\/route-images\/owner1\/route1\/qr-logo\.png\?v=\d+$/) })
+      expect.objectContaining({ center_image_url: expect.stringMatching(/^https:\/\/images\.example\.com\/route-images\/owner1\/route1\/qr-logo\.png\?v=\d+$/) })
     );
   });
 
   it('shows an error toast and logs when saving fails', async () => {
-    mockGetSettings.mockResolvedValue({ dotStyle: 'rounded', fgColor: '#000000', bgColor: '#ffffff', size: 280 });
+    mockGetSettings.mockResolvedValue({ dot_style: 'rounded', fg_color: '#000000', bg_color: '#ffffff', size: 280 });
     mockGetUploadUrl.mockRejectedValue(new Error('upload failed'));
 
     render(<QRCodeDesigner routeId="r1" />);
@@ -332,7 +332,7 @@ describe('QRCodeDesigner', () => {
 
   describe('with a saved logo', () => {
     const open = async () => {
-      mockGetSettings.mockResolvedValue({ ...settings, centerImageUrl: LOGO });
+      mockGetSettings.mockResolvedValue({ ...settings, center_image_url: LOGO });
       mockGetUploadUrl.mockResolvedValue({ url: 'https://upload.example.com/qr', expires_at: '' });
       mockGetLogoUploadUrl.mockResolvedValue({ url: 'https://upload.example.com/logo', expires_at: '' });
       const view = render(<QRCodeDesigner routeId="r1" />);
@@ -348,7 +348,7 @@ describe('QRCodeDesigner', () => {
       await waitFor(() => expect(lastDrawing().image).toBe('blob:1'));
 
       fireEvent.click(saveButton());
-      await waitFor(() => expect(mockUpdateSettings).toHaveBeenCalledWith('r1', { ...settings, centerImageUrl: LOGO }));
+      await waitFor(() => expect(mockUpdateSettings).toHaveBeenCalledWith('r1', { ...settings, center_image_url: LOGO }));
       expect(mockGetLogoUploadUrl).not.toHaveBeenCalled();
     });
 
@@ -365,7 +365,7 @@ describe('QRCodeDesigner', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
       fireEvent.click(saveButton());
-      await waitFor(() => expect(mockUpdateSettings).toHaveBeenCalledWith('r1', { ...settings, centerImageUrl: undefined }));
+      await waitFor(() => expect(mockUpdateSettings).toHaveBeenCalledWith('r1', { ...settings, center_image_url: undefined }));
     });
 
     it('can replace a logo that is missing', async () => {
@@ -407,7 +407,7 @@ describe('QRCodeDesigner', () => {
     it('ignores the logo of a route that is no longer shown', async () => {
       let answer: (v: any) => void = () => {};
       (global.fetch as Mock).mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
-      mockGetSettings.mockResolvedValueOnce({ ...settings, centerImageUrl: LOGO }).mockResolvedValueOnce({ ...settings, size: 320 });
+      mockGetSettings.mockResolvedValueOnce({ ...settings, center_image_url: LOGO }).mockResolvedValueOnce({ ...settings, size: 320 });
       const { rerender } = render(<QRCodeDesigner routeId="r1" />);
       await waitFor(() => expect(global.fetch).toHaveBeenCalled());
       rerender(<QRCodeDesigner routeId="r2" />);

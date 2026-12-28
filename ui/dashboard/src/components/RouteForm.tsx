@@ -1,6 +1,17 @@
 import React, { useState, useEffect, useRef, useId } from 'react';
 import { ChevronRight, Shuffle, X } from 'lucide-react';
-import { RouteDto, RoutingPolicy, DomainDto, ConditionRouteDto, ConditionalRouting, apiService } from '../services/api';
+import {
+  RouteDto,
+  CreateRouteDto,
+  UpdateRouteDto,
+  RouteProperties,
+  RoutePropertiesInput,
+  RoutingPolicy,
+  DomainDto,
+  ConditionRouteDto,
+  ConditionalRouting,
+  apiService,
+} from '../services/api';
 import { ConditionsEditor, ConditionsEditorHandle } from './ConditionsEditor';
 import Dropdown from './Dropdown';
 import { useWorkspace } from '../contexts/WorkspaceContext';
@@ -19,25 +30,26 @@ interface RouteFormProps {
   route?: RouteDto | null;
   domains: DomainDto[];
   workspaces?: any[];
-  onSave: (data: Partial<RouteDto>) => Promise<void>;
+  onSave: (data: CreateRouteDto | UpdateRouteDto) => Promise<void>;
   onCancel: () => void;
   showWorkspace?: boolean;
 }
 
-// Fields managed by the API — never sent on create/update
-const API_MANAGED_FIELDS = ['id', 'status', 'terminal', 'ttl', 'domain'] as const;
-
-const stripApiManagedFields = (data: Partial<RouteDto>): Partial<RouteDto> => {
-  const cleaned = { ...data };
-  for (const key of API_MANAGED_FIELDS) {
-    delete (cleaned as any)[key];
-  }
-  if (cleaned.properties) {
-    const { routeId, ownerId, creatorId, ...restProps } = cleaned.properties;
-    cleaned.properties = restProps as any;
-  }
-  return cleaned;
-};
+/** The properties the API lets a client set. It refuses the others. */
+const settableProperties = (properties: Partial<RouteProperties> | undefined): RoutePropertiesInput => ({
+  workspace_id: properties?.workspace_id,
+  scripts: properties?.scripts ?? [],
+  tags: properties?.tags ?? [],
+  custom: properties?.custom ?? {},
+  native: properties?.native,
+  bundling: properties?.bundling,
+  opengraph: properties?.opengraph ?? false,
+  allow_debug: properties?.allow_debug ?? false,
+  conversion_opt_out: properties?.conversion_opt_out,
+  og_title: properties?.og_title,
+  og_description: properties?.og_description,
+  og_image_url: properties?.og_image_url,
+});
 
 const cleanCondition = (condition: any): any => {
   if (!condition || typeof condition !== 'object') return condition;
@@ -131,8 +143,8 @@ const optionsSummary = (properties?: Partial<NonNullable<RouteDto['properties']>
   [
     properties?.tags?.length ? properties.tags.join(', ') : '',
     properties?.opengraph ? 'OpenGraph' : '',
-    properties?.allowDebug ? 'Debug' : '',
-    properties?.conversionOptOut ? 'No conversion tracking' : '',
+    properties?.allow_debug ? 'Debug' : '',
+    properties?.conversion_opt_out ? 'No conversion tracking' : '',
   ]
     .filter(Boolean)
     .join(' · ') || 'Default';
@@ -151,7 +163,7 @@ const RouteForm: React.FC<RouteFormProps> = ({
 
   // Only allow creating routes on verified domains
   // For edit mode, include the current domain even if it became unverified
-  const verifiedDomains = domains.filter((d) => d.verificationStatus === 'Verified');
+  const verifiedDomains = domains.filter((d) => d.verification_status === 'Verified');
   const availableDomains = isEdit ? domains : verifiedDomains;
 
   const buildInitialData = (): Partial<RouteDto> => {
@@ -163,7 +175,7 @@ const RouteForm: React.FC<RouteFormProps> = ({
       return {
         ...route,
         policy: cleanPolicy(route.policy) || 'Basic',
-        domainId: route.domainId || route.properties?.domainId || '',
+        domain_id: route.domain_id || route.properties?.domain_id || '',
         conditions,
       };
     }
@@ -171,20 +183,20 @@ const RouteForm: React.FC<RouteFormProps> = ({
       switch: 'main',
       link: '',
       dest: '',
-      destFormat: 'Http',
+      dest_format: 'Http',
       code: 302,
       policy: 'Basic',
-      domainId: '',
+      domain_id: '',
       conditions: [],
       properties: {
-        routeId: '',
-        domainId: '',
-        ownerId: '',
+        route_id: '',
+        domain_id: '',
+        owner_id: '',
         scripts: [],
         tags: [],
         custom: {},
         opengraph: false,
-        allowDebug: false,
+        allow_debug: false,
       },
     };
   };
@@ -201,7 +213,7 @@ const RouteForm: React.FC<RouteFormProps> = ({
   const initialSections = (data: Partial<RouteDto>): Record<SectionKey, boolean> => ({
     redirect: isEdit && !!data.code && data.code !== 302,
     conditions: (data.conditions?.length ?? 0) > 0,
-    options: isEdit && (optionsSummary(data.properties) !== 'Default' || !data.properties?.workspaceId),
+    options: isEdit && (optionsSummary(data.properties) !== 'Default' || !data.properties?.workspace_id),
   });
   const [openSections, setOpenSections] = useState(() => initialSections(formData));
   const toggleSection = (key: SectionKey) => (open: boolean) =>
@@ -227,9 +239,9 @@ const RouteForm: React.FC<RouteFormProps> = ({
   // Auto-select domain when there is exactly one available and creating a new route
   const singleDomain = !isEdit && verifiedDomains.length === 1;
   useEffect(() => {
-    if (singleDomain && !formData.domainId) {
+    if (singleDomain && !formData.domain_id) {
       const domainId = verifiedDomains[0].id;
-      setFormData((prev) => ({ ...prev, domainId }));
+      setFormData((prev) => ({ ...prev, domain_id: domainId }));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [verifiedDomains, singleDomain]);
@@ -239,17 +251,17 @@ const RouteForm: React.FC<RouteFormProps> = ({
   // workspace available if there's just one.
   const singleWorkspace = !isEdit && (workspaces || []).length === 1;
   useEffect(() => {
-    if (isEdit || formData.properties?.workspaceId) return;
+    if (isEdit || formData.properties?.workspace_id) return;
     if (currentWorkspaceId && (workspaces || []).some((ws: any) => ws.id === currentWorkspaceId)) {
       setFormData((prev) => ({
         ...prev,
-        properties: { ...prev.properties, workspaceId: currentWorkspaceId } as any,
+        properties: { ...prev.properties, workspace_id: currentWorkspaceId } as any,
       }));
     } else if (singleWorkspace) {
       const wsId = workspaces![0].id;
       setFormData((prev) => ({
         ...prev,
-        properties: { ...prev.properties, workspaceId: wsId } as any,
+        properties: { ...prev.properties, workspace_id: wsId } as any,
       }));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -300,8 +312,8 @@ const RouteForm: React.FC<RouteFormProps> = ({
   const validateField = (field: string): string | null => {
     let error: string | null = null;
     switch (field) {
-      case 'domainId':
-        if (!formData.domainId?.trim()) error = 'Domain is required';
+      case 'domain_id':
+        if (!formData.domain_id?.trim()) error = 'Domain is required';
         break;
       case 'link':
         if (!formData.link?.trim()) error = 'Short link is required';
@@ -309,13 +321,13 @@ const RouteForm: React.FC<RouteFormProps> = ({
       case 'dest':
         error = destinationError(formData.dest) ?? null;
         break;
-      case 'ogTitle':
+      case 'og_title':
         if (formData.properties?.opengraph) error = previewTitleError(formData.properties) ?? null;
         break;
-      case 'ogDescription':
+      case 'og_description':
         if (formData.properties?.opengraph) error = previewDescriptionError(formData.properties) ?? null;
         break;
-      case 'ogImageUrl':
+      case 'og_image_url':
         if (formData.properties?.opengraph) error = previewImageUrlError(formData.properties) ?? null;
         break;
     }
@@ -329,10 +341,10 @@ const RouteForm: React.FC<RouteFormProps> = ({
   };
 
   const handleGenerateLink = async () => {
-    const domainId = formData.domainId?.trim();
+    const domainId = formData.domain_id?.trim();
     if (!domainId) {
-      setErrors((prev) => ({ ...prev, domainId: 'Select a domain first to generate a link' }));
-      setTouched((prev) => ({ ...prev, domainId: true }));
+      setErrors((prev) => ({ ...prev, domain_id: 'Select a domain first to generate a link' }));
+      setTouched((prev) => ({ ...prev, domain_id: true }));
       return;
     }
     setGeneratingLink(true);
@@ -356,17 +368,17 @@ const RouteForm: React.FC<RouteFormProps> = ({
 
   const validate = (): boolean => {
     const newErrors: Record<string, string> = {};
-    if (!formData.domainId?.trim()) newErrors.domainId = 'Domain is required';
+    if (!formData.domain_id?.trim()) newErrors.domain_id = 'Domain is required';
     if (!formData.link?.trim()) newErrors.link = 'Short link is required';
     const destError = destinationError(formData.dest);
     if (destError) newErrors.dest = destError;
     Object.assign(newErrors, linkPreviewErrors(formData.properties ?? {}));
     setErrors(newErrors);
-    setTouched({ domainId: true, link: true, dest: true, ogTitle: true, ogDescription: true, ogImageUrl: true });
+    setTouched({ domain_id: true, link: true, dest: true, og_title: true, og_description: true, og_image_url: true });
     // Always call through — it also touches/expands the invalid conditional
     // rules so their errors become visible, not just a short-circuit check.
     const conditionsValid = conditionsRef.current?.validate() ?? true;
-    const previewValid = !newErrors.ogTitle && !newErrors.ogDescription && !newErrors.ogImageUrl;
+    const previewValid = !newErrors.og_title && !newErrors.og_description && !newErrors.og_image_url;
     setOpenSections((sections) => ({
       ...sections,
       conditions: sections.conditions || !conditionsValid,
@@ -386,33 +398,19 @@ const RouteForm: React.FC<RouteFormProps> = ({
     setSaveError(null);
 
     try {
-      const dataToSave: Partial<RouteDto> = {
-        ...formData,
-        switch: 'main',  // Always set switch to 'main' - child routes are managed by API
-        properties: formData.properties
-          ? { ...formData.properties, domainId: formData.domainId! }
-          : {
-              routeId: '',
-              domainId: formData.domainId!,
-              ownerId: '',
-              scripts: [],
-              tags: [],
-              custom: {},
-              opengraph: false,
-              allowDebug: false,
-            },
+      // The policy follows from the conditions. Link and domain are fixed once created.
+      const changes: UpdateRouteDto = {
+        dest: formData.dest,
+        dest_format: formData.dest_format,
+        code: formData.code,
+        conditions: formData.conditions,
+        properties: settableProperties(formData.properties),
       };
-
-      // Remove policy field - it's auto-determined based on conditions
-      delete (dataToSave as any).policy;
-
-      const cleaned = stripApiManagedFields(dataToSave);
-      // Link and domain are immutable after creation — don't send them on update
-      if (isEdit) {
-        delete (cleaned as any).link;
-        delete (cleaned as any).domainId;
-      }
-      await onSave(cleaned);
+      await onSave(
+        isEdit
+          ? changes
+          : { ...changes, switch: 'main', link: formData.link, domain_id: formData.domain_id }
+      );
     } catch (err: any) {
       const message =
         err?.response?.data?.message ||
@@ -448,8 +446,8 @@ const RouteForm: React.FC<RouteFormProps> = ({
     </label>
   );
 
-  const domainName = availableDomains.find((d) => d.id === formData.domainId)?.name ?? route?.domain?.name;
-  const workspaceName = (workspaces || []).find((ws: any) => ws.id === formData.properties?.workspaceId)?.name;
+  const domainName = availableDomains.find((d) => d.id === formData.domain_id)?.name ?? route?.domain?.name;
+  const workspaceName = (workspaces || []).find((ws: any) => ws.id === formData.properties?.workspace_id)?.name;
   const link = (formData.link ?? '').replace(/^\//, '');
   const properties = formData.properties;
 
@@ -504,8 +502,8 @@ const RouteForm: React.FC<RouteFormProps> = ({
                   <Dropdown
                     block
                     label="Workspace"
-                    value={properties?.workspaceId || ''}
-                    onChange={(v) => handlePropertyChange('workspaceId', v)}
+                    value={properties?.workspace_id || ''}
+                    onChange={(v) => handlePropertyChange('workspace_id', v)}
                     disabled={saving || singleWorkspace}
                     placeholder="Select a workspace..."
                     options={(workspaces || []).map((ws: any) => ({ value: ws.id, label: ws.name }))}
@@ -521,27 +519,26 @@ const RouteForm: React.FC<RouteFormProps> = ({
                 <Dropdown
                   block
                   label="Domain"
-                  value={formData.domainId || ''}
+                  value={formData.domain_id || ''}
                   onChange={(v) => {
-                    handleChange('domainId', v);
-                    handlePropertyChange('domainId', v);
+                    handleChange('domain_id', v);
                     // Validate against the newly selected value directly rather than
-                    // handleBlur(), which would re-read formData.domainId from this
+                    // handleBlur(), which would re-read formData.domain_id from this
                     // render's stale closure (still empty) and re-add the error.
-                    setTouched((prev) => ({ ...prev, domainId: true }));
+                    setTouched((prev) => ({ ...prev, domain_id: true }));
                     setErrors((prev) => {
                       const next = { ...prev };
-                      if (!v?.trim()) next.domainId = 'Domain is required';
-                      else delete next.domainId;
+                      if (!v?.trim()) next.domain_id = 'Domain is required';
+                      else delete next.domain_id;
                       return next;
                     });
                   }}
                   disabled={saving || singleDomain}
-                  error={invalid('domainId')}
+                  error={invalid('domain_id')}
                   placeholder="Select a domain..."
-                  options={availableDomains.map((d) => ({ value: d.id, label: `${d.name}${d.isShared ? ' (Shared)' : ''}` }))}
+                  options={availableDomains.map((d) => ({ value: d.id, label: `${d.name}${d.is_shared ? ' (Shared)' : ''}` }))}
                 />
-                {note('domainId', 'Only verified domains are available')}
+                {note('domain_id', 'Only verified domains are available')}
               </div>
 
               <div className="field">
@@ -675,37 +672,37 @@ const RouteForm: React.FC<RouteFormProps> = ({
                 to the destination. Apps keep a preview for a while, so changes can take time to appear there.
               </p>
               <div className="field">
-                {label('ogTitle', 'Preview title', true)}
+                {label('og_title', 'Preview title', true)}
                 <input
-                  {...inputProps('ogTitle')}
+                  {...inputProps('og_title')}
                   type="text"
                   placeholder="Spring sale: everything 20% off"
-                  value={properties.ogTitle || ''}
-                  onChange={(e) => handlePropertyChange('ogTitle', e.target.value)}
+                  value={properties.og_title || ''}
+                  onChange={(e) => handlePropertyChange('og_title', e.target.value)}
                 />
-                {note('ogTitle')}
+                {note('og_title')}
               </div>
               <div className="field">
-                {label('ogDescription', 'Preview description')}
+                {label('og_description', 'Preview description')}
                 <textarea
-                  {...inputProps('ogDescription')}
+                  {...inputProps('og_description')}
                   rows={2}
-                  value={properties.ogDescription || ''}
-                  onChange={(e) => handlePropertyChange('ogDescription', e.target.value)}
+                  value={properties.og_description || ''}
+                  onChange={(e) => handlePropertyChange('og_description', e.target.value)}
                 />
-                {note('ogDescription')}
+                {note('og_description')}
               </div>
               <div className="field">
-                {label('ogImageUrl', 'Preview image URL')}
+                {label('og_image_url', 'Preview image URL')}
                 <input
-                  {...inputProps('ogImageUrl')}
+                  {...inputProps('og_image_url')}
                   type="url"
                   inputMode="url"
                   placeholder="https://example.com/card.png"
-                  value={properties.ogImageUrl || ''}
-                  onChange={(e) => handlePropertyChange('ogImageUrl', e.target.value)}
+                  value={properties.og_image_url || ''}
+                  onChange={(e) => handlePropertyChange('og_image_url', e.target.value)}
                 />
-                {note('ogImageUrl', 'An https address. 1200 x 630 pixels suits most apps.')}
+                {note('og_image_url', 'An https address. 1200 x 630 pixels suits most apps.')}
               </div>
             </div>
           )}
@@ -717,8 +714,8 @@ const RouteForm: React.FC<RouteFormProps> = ({
               role="switch"
               className="switch"
               aria-labelledby={`${optId}-debug`}
-              checked={formData.properties?.allowDebug || false}
-              onChange={(e) => handlePropertyChange('allowDebug', e.target.checked)}
+              checked={formData.properties?.allow_debug || false}
+              onChange={(e) => handlePropertyChange('allow_debug', e.target.checked)}
               disabled={saving}
             />
           </label>
@@ -727,7 +724,7 @@ const RouteForm: React.FC<RouteFormProps> = ({
             <span className="switch-row-text">
               <span id={`${optId}-cv-optout`}>Exclude from conversion tracking</span>
               <small id={`${optId}-cv-optout-help`}>
-                {formData.properties?.workspaceId
+                {formData.properties?.workspace_id
                   ? 'While a conversion covers this route, shortas_cid is added to its destination. Exclude the route if its destination is signed or rejects unknown parameters.'
                   : 'This route belongs to no workspace, so it cannot drive conversions.'}
               </small>
@@ -738,9 +735,9 @@ const RouteForm: React.FC<RouteFormProps> = ({
               className="switch"
               aria-labelledby={`${optId}-cv-optout`}
               aria-describedby={`${optId}-cv-optout-help`}
-              checked={formData.properties?.conversionOptOut || false}
-              onChange={(e) => handlePropertyChange('conversionOptOut', e.target.checked)}
-              disabled={saving || !formData.properties?.workspaceId}
+              checked={formData.properties?.conversion_opt_out || false}
+              onChange={(e) => handlePropertyChange('conversion_opt_out', e.target.checked)}
+              disabled={saving || !formData.properties?.workspace_id}
             />
           </label>
         </div>

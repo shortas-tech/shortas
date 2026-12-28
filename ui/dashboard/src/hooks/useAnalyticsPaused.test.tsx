@@ -9,7 +9,7 @@ const workspace = (used: number | null, limit: number | null = 10_000) => ({
   currentWorkspaceId: 'ws1',
   entitlements: {
     entitlements: { values: { monthly_clicks: limit } },
-    clickUsage: { used, resetsAt: '2027-01-01T00:00:00Z' },
+    click_usage: { used, resets_at: '2027-01-01T00:00:00Z' },
   },
 });
 

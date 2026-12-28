@@ -33,13 +33,19 @@ All paths are under `/api/v1`.
 
 Health endpoints live outside `/api/v1`: `/health`, `/health/live`, `/health/ready`.
 
+## Format
+
+- Parameters and fields are named in snake_case, such as `workspace_id`. Values keep their own spelling, such as `Active`.
+- A parameter or a field of the body that a request doesn't have is refused with 400 and named, so that a typing mistake can't widen a filter or lose a value.
+- Periods are always `from` and `to`. They are UTC days (`2026-12-01`, both included), or RFC 3339 times for hourly figures, single clicks and the audit log. Swagger says which. A value that can't be read is refused.
+
 ## Blocked links
 
 A link stops redirecting when it is blocked, for one of these reasons:
 
-- **A safety check** found one of its destinations on the threat list. `status` is `Blocked` and `blockReason` names the threat type, such as `MALWARE` or `SOCIAL_ENGINEERING`.
-- **A system administrator** blocked it, or blocked the Owner of its workspace. `adminBlocked` is `true`. The administrator's reason is not shown.
-- **The Owner's plan** allows fewer links. `suspendedByPlan` is `true`.
+- **A safety check** found one of its destinations on the threat list. `status` is `Blocked` and `block_reason` names the threat type, such as `MALWARE` or `SOCIAL_ENGINEERING`.
+- **A system administrator** blocked it, or blocked the Owner of its workspace. `admin_blocked` is `true`. The administrator's reason is not shown.
+- **The Owner's plan** allows fewer links. `suspended_by_plan` is `true`.
 
 Only a system administrator can lift a block. There is no unblock endpoint for link owners, and `status` sent in a create, edit or bulk edit is ignored on edits. A blocked link can still be edited and deleted.
 
@@ -74,9 +80,9 @@ When a plan or grant shrinks, what no longer fits is **suspended by plan** withi
 - A suspended domain's links are served as blocked.
 - A suspended workspace is read-only; its links keep working, and its Owner can still delete it.
 - A suspended member has no access; opening the workspace returns 402.
-- Without `conversions`, conversions keep their status but act as paused (`suspendedByPlan: true`), and links stop adding click IDs.
+- Without `conversions`, conversions keep their status but act as paused (`suspended_by_plan: true`), and links stop adding click IDs.
 
-Domains, workspaces, members and conversions carry `suspendedByPlan`; the workspace list also says whether your own membership is suspended (`membershipSuspended`).
+Domains, workspaces, members and conversions carry `suspended_by_plan`; the workspace list also says whether your own membership is suspended (`membership_suspended`).
 
 ### Plan administration
 
@@ -84,20 +90,20 @@ For system administrators (the `admin` realm role in Keycloak, or the Cognito gr
 
 | Method | Path | Body |
 |---|---|---|
-| `GET`, `POST` | `admin/plans` | `{ "key", "name", "price": { "amountCents", "currency", "interval": "month" \| "year" }, "isDefault", "entitlements": { "<key>": <value> } }` |
-| `GET`, `PUT`, `DELETE` | `admin/plans/{plan_id}` | `PUT` replaces the plan; add `updatedAt` to refuse an outdated edit. The default plan, plans users are on, and plans linked to a payment product cannot be deleted (409) |
+| `GET`, `POST` | `admin/plans` | `{ "key", "name", "price": { "amount_cents", "currency", "interval": "month" \| "year" }, "is_default", "entitlements": { "<key>": <value> } }` |
+| `GET`, `PUT`, `DELETE` | `admin/plans/{plan_id}` | `PUT` replaces the plan; add `updated_at` to refuse an outdated edit. The default plan, plans users are on, and plans linked to a payment product cannot be deleted (409) |
 | `POST` | `admin/plans/{plan_id}/preview` | `{ "entitlements": { "<key>": <value> } }`. Returns what replacing the plan's values would do, and stores nothing |
-| `GET`, `PUT` | `admin/users/{user_id}/plan` | `{ "planId" }` |
+| `GET`, `PUT` | `admin/users/{user_id}/plan` | `{ "plan_id" }` |
 | `PUT`, `DELETE` | `admin/users/{user_id}/grants/{key}` | `{ "value": <value> }` |
 
 Making a plan the default unsets the previous default. Unknown keys and values of the wrong kind are rejected with 400 and named. A key left out of `entitlements` is off, or 0.
 
-Reading plans also returns `users`, how many are on each plan, and `linkedToPayment`, whether billing sells it. The links come from the billing configuration and are read when the API starts, so a new plan that the configuration already names can be bought only after a restart.
+Reading plans also returns `users`, how many are on each plan, and `linked_to_payment`, whether billing sells it. The links come from the billing configuration and are read when the API starts, so a new plan that the configuration already names can be bought only after a restart.
 
 When editing a plan:
 
 - **Its key is fixed.** `PUT` needs the current `key` and answers 400 to another one.
-- **Outdated edits are refused.** Send the `updatedAt` you read. If the plan has changed since, the answer is 409 and nothing is stored. Without `updatedAt`, the last edit wins.
+- **Outdated edits are refused.** Send the `updated_at` you read. If the plan has changed since, the answer is 409 and nothing is stored. Without `updated_at`, the last edit wins.
 - **Users are re-checked only if a value changes.** What no longer fits is then suspended, and what fits again is restored. A new name, price or default suspends nothing.
 
 The preview counts what that re-check would do, with each user's grants taken into account:
@@ -105,17 +111,17 @@ The preview counts what that re-check would do, with each user's grants taken in
 ```json
 {
   "users": 120,
-  "affectedUsers": 14,
+  "affected_users": 14,
   "suspends": { "routes": 210, "domains": 3, "workspaces": 0, "members": 2, "conversions": 0 },
   "restores": { "routes": 0, "domains": 0, "workspaces": 0, "members": 0, "conversions": 0 },
-  "routesStopping": 230,
-  "routesStarting": 0,
+  "routes_stopping": 230,
+  "routes_starting": 0,
   "losing": { "conversions": 0, "mcp": 9, "api": 0 },
   "gaining": { "conversions": 0, "mcp": 0, "api": 0 }
 }
 ```
 
-`routesStopping` counts routes that redirect now and would not, including those on a suspended domain. Users over a lower `monthly_clicks` are not counted. A preview that takes longer than 10 seconds is stopped with 503.
+`routes_stopping` counts routes that redirect now and would not, including those on a suspended domain. Users over a lower `monthly_clicks` are not counted. A preview that takes longer than 10 seconds is stopped with 503.
 
 Every change made under `admin/` (plans, a user's plan, grants, and the blocks below) is recorded in the [audit log](#audit-log) in the same transaction: if the entry cannot be stored, the change is not applied.
 
@@ -127,17 +133,17 @@ The [admin panel](../operate/admin-panel.md) uses these endpoints. They are for 
 
 | Method | Path | Returns |
 |---|---|---|
-| `GET` | `admin/overview` | Users in total, per plan (`usersByPlan`) and blocked; workspaces; domains; main routes in total and by status; `waitingForReview`, the safety blocks in the [review queue](#reviewing-safety-blocks). Up to 30 seconds old |
-| `GET` | `admin/users` | Users, newest first, with plan, grants (`[{ "key", "value" }]`), block, owned workspaces and route count. Query: `q` (part of the email or name), `plan` (plan id), `blocked` (`true` or `false`) |
+| `GET` | `admin/overview` | Users in total, per plan (`users_by_plan`) and blocked; workspaces; domains; main routes in total and by status; `waiting_for_review`, the safety blocks in the [review queue](#reviewing-safety-blocks). Up to 30 seconds old |
+| `GET` | `admin/users` | Users, newest first, with plan, grants (`[{ "key", "value" }]`), block, owned workspaces and route count. Query: `q` (part of the email or name), `plan_id`, `blocked` (`true` or `false`) |
 | `GET` | `admin/users/{user_id}` | One user with the workspaces they own. Their plan, grants and effective entitlements are at `admin/users/{user_id}/plan` |
-| `GET` | `admin/routes` | Main routes of every workspace, newest first, with status, `safetyBlocked`, threat type, `planSuspended`, admin block, workspace and Owner. Query: `status`, `threat` (such as `MALWARE`), `owner` (user id), `domain` (domain name or id), `workspace` (workspace id), `allowed` (`true` for routes an administrator allowed although they are flagged, `false` for the others), `q` (part of the short URL or destination; a pasted short URL matches without its scheme, query and fragment) |
+| `GET` | `admin/routes` | Main routes of every workspace, newest first, with status, `safety_blocked`, threat type, `plan_suspended`, admin block, workspace and Owner. Query: `status`, `threat` (such as `MALWARE`), `owner_id`, `domain` (domain name or id), `workspace_id`, `allowed` (`true` for routes an administrator allowed although they are flagged, `false` for the others), `q` (part of the short URL or destination; a pasted short URL matches without its scheme, query and fragment) |
 | `GET` | `admin/routes/{route_id}` | One main route, the same fields |
-| `GET` | `admin/domains` | Every domain, newest first, with `dnsStatus` and `dnsReason`, `lastCheckAt`, `nextCheckAt`, `planSuspended`, owner and number of main routes. Query: `status` (`verified`, `failed`, `pending` or `shared`), `suspended` (`true` or `false`), `owner` (user id), `q` (part of the name or the owner's email) |
+| `GET` | `admin/domains` | Every domain, newest first, with `dns_status` and `dns_reason`, `last_check_at`, `next_check_at`, `plan_suspended`, owner and number of main routes. Query: `status` (`verified`, `failed`, `pending` or `shared`), `suspended` (`true` or `false`), `owner_id`, `q` (part of the name or the owner's email) |
 | `GET` | `admin/domains/{domain_id}` | One domain, the same fields plus `certificate` and `records`: see [Domains](#domains-for-administrators) |
-| `GET` | `admin/workspaces` | Every workspace, newest first, with type, Owner, `members`, `routes` and `planSuspended`. Query: `suspended`, `owner` (user id), `q` (part of the name or the Owner's email) |
+| `GET` | `admin/workspaces` | Every workspace, newest first, with type, Owner, `members`, `routes` and `plan_suspended`. Query: `suspended`, `owner_id`, `q` (part of the name or the Owner's email) |
 | `GET` | `admin/workspaces/{workspace_id}` | One workspace, the same fields |
-| `GET` | `admin/workspaces/{workspace_id}/members` | Members, longest-standing first, with role, `joinedAt` and `planSuspended` |
-| `GET` | `admin/workspaces/{workspace_id}/invitations` | Invitations that can still be accepted, newest first, with role, sender and `expiresAt`. Never with their token |
+| `GET` | `admin/workspaces/{workspace_id}/members` | Members, longest-standing first, with role, `joined_at` and `plan_suspended` |
+| `GET` | `admin/workspaces/{workspace_id}/invitations` | Invitations that can still be accepted, newest first, with role, sender and `expires_at`. Never with their token |
 
 A route's `status` is how visitors are served, in this order:
 
@@ -146,17 +152,17 @@ A route's `status` is how visitors are served, in this order:
 3. `safety`: blocked by a safety check; `threat` names the threat type.
 4. `active`: it redirects.
 
-A route with several blocks is counted and listed once, under the first that applies. `safetyBlocked`, `planSuspended`, `adminBlockedAt` and `ownerBlocked` say which of them stand. Variants are not counted as routes.
+A route with several blocks is counted and listed once, under the first that applies. `safety_blocked`, `plan_suspended`, `admin_blocked_at` and `owner_blocked` say which of them stand. Variants are not counted as routes.
 
-Lists return `{ "items": [...], "nextCursor" }`. Pass `nextCursor` back as `cursor` for the next page; it is absent on the last page. `limit` is 1 to 200, 50 by default.
+Lists return `{ "items": [...], "next_cursor" }`. Pass `next_cursor` back as `cursor` for the next page; it is absent on the last page. `limit` is 1 to 200, 50 by default.
 
 ### Domains for administrators
 
-- **`dnsStatus`** is the result of the last DNS check. A `failed` domain may still redirect: the router doesn't look at this status. `shared` domains are trusted by configuration and not checked, so they have no `dnsReason`, check times or owner.
-- **`dnsReason`** is `not_checked`, `txt_record_missing`, `txt_record_mismatch`, `a_record_missing`, `a_record_invalid`, `aaaa_record_invalid`, `dns_timeout`, `dns_error: <message>`, or for a passed check `txt_record_valid` or `a_record_valid`.
-- **`nextCheckAt`** is absent until the first check after this field was introduced. A time that is long past means that checks have stopped.
-- **`certificate`** is `{ "state", "expiresAt" }`, read from the router's API: `valid`, `expired`, `none`, or `unknown` when it doesn't answer within 2 seconds.
-- **`records`** are the DNS records the domain needs: `{ "txtName", "txtValue", "ipv4", "ipv6" }`. Absent for a shared domain, and when the verification service doesn't answer within 2 seconds.
+- **`dns_status`** is the result of the last DNS check. A `failed` domain may still redirect: the router doesn't look at this status. `shared` domains are trusted by configuration and not checked, so they have no `dns_reason`, check times or owner.
+- **`dns_reason`** is `not_checked`, `txt_record_missing`, `txt_record_mismatch`, `a_record_missing`, `a_record_invalid`, `aaaa_record_invalid`, `dns_timeout`, `dns_error: <message>`, or for a passed check `txt_record_valid` or `a_record_valid`.
+- **`next_check_at`** is absent until the first check after this field was introduced. A time that is long past means that checks have stopped.
+- **`certificate`** is `{ "state", "expires_at" }`, read from the router's API: `valid`, `expired`, `none`, or `unknown` when it doesn't answer within 2 seconds.
+- **`records`** are the DNS records the domain needs: `{ "txt_name", "txt_value", "ipv4", "ipv6" }`. Absent for a shared domain, and when the verification service doesn't answer within 2 seconds.
 
 ### Blocking routes and users
 
@@ -195,40 +201,40 @@ A route blocked by a safety check waits in a queue until an administrator decide
 | `POST` | `admin/routes/{route_id}/keep-blocked` | The route stays blocked and leaves the queue. It returns when a check finds a threat not in `findings`, or no threat any more |
 | `POST` | `admin/routes/{route_id}/unblock` | Allows the route. Later checks that find only the threats in `findings` do not block it again; any other threat does. The approval is for this route alone |
 
-Both take `{ "reason": "...", "findings": [{ "url", "threat" }] }` and return 204. `findings` is what the administrator was shown: the route's `safety.findings`, or `[]` when `safety.clearedAt` is set. If it is not what is flagged now, or the safety block is gone, the answer is 409 and nothing changes. Allowing with `[]` lifts the block and approves nothing.
+Both take `{ "reason": "...", "findings": [{ "url", "threat" }] }` and return 204. `findings` is what the administrator was shown: the route's `safety.findings`, or `[]` when `safety.cleared_at` is set. If it is not what is flagged now, or the safety block is gone, the answer is 409 and nothing changes. Allowing with `[]` lifts the block and approves nothing.
 
-A route with a safety block or an approval has `safety`: `findings` (each flagged address with its threat type; empty for a block from before they were recorded), `flaggedSince`, `lastCheckedAt`, `clearedAt` (since when checks find nothing any more; `findings` is then what was flagged before), `waitingSince`, and the decision: `decision` (`kept` or `allowed`), `decidedFindings`, `decidedBy`, `decidedByEmail`, `decidedAt` and `decisionReason`. A passed check never unblocks a route by itself.
+A route with a safety block or an approval has `safety`: `findings` (each flagged address with its threat type; empty for a block from before they were recorded), `flagged_since`, `last_checked_at`, `cleared_at` (since when checks find nothing any more; `findings` is then what was flagged before), `waiting_since`, and the decision: `decision` (`kept` or `allowed`), `decided_findings`, `decided_by`, `decided_by_email`, `decided_at` and `decision_reason`. A passed check never unblocks a route by itself.
 
 ### Audit log
 
-`GET admin/audit` lists administrators' changes, newest first. Query: `actor` (administrator's user id), `action`, `targetType` (`plan`, `user` or `route`), `targetId`, and `from` and `to` (RFC 3339 times; `from` included, `to` excluded). Paged like the lists above.
+`GET admin/audit` lists administrators' changes, newest first. Query: `actor_id` (the administrator), `action`, `target_type` (`plan`, `user` or `route`), `target_id`, and `from` and `to` (RFC 3339 times; `from` included, `to` excluded). Paged like the lists above.
 
-Each entry holds `at`, `actorId`, `actorEmail`, `action`, `targetType`, `targetId`, `targetLabel`, `before`, `after` and `reason`. `targetLabel` is the target's current name: a user's email, a route's short URL or a plan's name. It is absent when the target was deleted, except for plans, which keep their recorded name. Actions are `plan.create`, `plan.update`, `plan.delete`, `user.plan.set`, `user.grant.set`, `user.grant.delete`, `user.block`, `user.unblock`, `route.block`, `route.unblock` and `route.keep_blocked`. Entries are never changed or deleted by the API.
+Each entry holds `at`, `actor_id`, `actor_email`, `action`, `target_type`, `target_id`, `target_label`, `before`, `after` and `reason`. `target_label` is the target's current name: a user's email, a route's short URL or a plan's name. It is absent when the target was deleted, except for plans, which keep their recorded name. Actions are `plan.create`, `plan.update`, `plan.delete`, `user.plan.set`, `user.grant.set`, `user.grant.delete`, `user.block`, `user.unblock`, `route.block`, `route.unblock` and `route.keep_blocked`. Entries are never changed or deleted by the API.
 
 ## Conversions
 
 Members can read a workspace's conversions. Owners and Admins can change them. People outside the workspace get 404.
 
-Create a draft. The response is the only time `secretKey` is shown:
+Create a draft. The response is the only time `secret_key` is shown:
 
 ```bash
 curl -X POST "$API/api/v1/workspaces/$WORKSPACE/conversions" \
   -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{
     "name": "Purchase",
     "currency": "EUR",
-    "windowDays": 30,
+    "window_days": 30,
     "counting": "OncePerClick",
-    "allowedOrigins": ["https://shop.example"],
+    "allowed_origins": ["https://shop.example"],
     "steps": [
       { "key": "cart", "name": "Added to cart" },
-      { "key": "purchase", "name": "Purchase", "defaultValue": "5.00" }
+      { "key": "purchase", "name": "Purchase", "default_value": "5.00" }
     ]
   }'
 ```
 
 - The last step is the conversion. A step's `key` cannot be renamed. Removing a step after the first activation archives it.
 - `counting` is `OncePerClick` or `Every`.
-- `routeIds` limits the conversion to those routes. Leave it out to cover the whole workspace.
+- `route_ids` limits the conversion to those routes. Leave it out to cover the whole workspace.
 - Values are decimal strings with up to 4 decimals.
 
 Replace the definition. Send the `version` you read; if someone else saved first, the response is 409:
@@ -239,7 +245,7 @@ curl -X PUT "$API/api/v1/workspaces/$WORKSPACE/conversions/$CONVERSION" \
     "version": 1,
     "name": "Purchase",
     "currency": "EUR",
-    "windowDays": 30,
+    "window_days": 30,
     "counting": "Every",
     "steps": [{ "key": "purchase", "name": "Purchase" }]
   }'
@@ -282,7 +288,7 @@ The last path segment is one of:
 
 | Statistics | Returns |
 |---|---|
-| `summary` | Key figures for the period and the one of equal length before it, and `incompleteFrom` |
+| `summary` | Key figures for the period and the one of equal length before it, and `incomplete_from` |
 | `timeseries` | One entry per day, with days without data as zero |
 | `funnel` | Trackable clicks, then each step: clicks, observed clicks, completion, median time from the previous stage |
 | `time-to-convert` | Converting clicks in `<1h`, `1-24h`, `1-3d`, `3-7d` and `7d+` |
@@ -291,7 +297,7 @@ The last path segment is one of:
 Query parameters:
 
 - `from` and `to` are UTC days, both included. The default is the last 30 days, and the longest period is 366 days.
-- `routeId`, `country`, `device` and `browser` filter every figure: clicks and conversions alike. Unattributed events cannot be filtered, so they are left out and `unattributed` is `null`.
+- `route_id`, `country`, `device` and `browser` filter every figure: clicks and conversions alike. Unattributed events cannot be filtered, so they are left out and `unattributed` is `null`.
 
 How the figures are defined:
 
@@ -301,8 +307,8 @@ How the figures are defined:
 - **Net revenue** is the sum of final-step values less valid refunds, per currency. It is never added across currencies. A refund counts on the date of the conversion it refunds: refunding part of a March purchase in April lowers March and leaves April unchanged. A refund of an unattributed conversion lowers the total but no route.
 - **Average value** is net revenue divided by conversions in that currency.
 - **Revenue per click** is the attributed net revenue of the period's clicks divided by trackable clicks.
-- **Incomplete dates.** Clicks can convert until the attribution window ends, and an event can become attributed up to 72 hours after it is received. Click dates on or after `incompleteFrom` can still rise, and each such day has `incomplete: true`. `incompleteFrom` is today less the time within which 90% of this conversion's clicks convert, measured over the last 90 days. That time is never less than 72 hours or more than the window. With fewer than 50 conversions in those 90 days, the window is used.
-- **Funnel.** A click counts at a step when it fired that step or any later one. `observed` counts clicks that fired the step themselves; the difference is inferred. `completion` is the share of the previous stage. `medianMs` is the median time from the previous stage, using each click's first event at each step, over clicks observed at both stages (`timedClicks`). It is `null` below 5 such clicks.
+- **Incomplete dates.** Clicks can convert until the attribution window ends, and an event can become attributed up to 72 hours after it is received. Click dates on or after `incomplete_from` can still rise, and each such day has `incomplete: true`. `incomplete_from` is today less the time within which 90% of this conversion's clicks convert, measured over the last 90 days. That time is never less than 72 hours or more than the window. With fewer than 50 conversions in those 90 days, the window is used.
+- **Funnel.** A click counts at a step when it fired that step or any later one. `observed` counts clicks that fired the step themselves; the difference is inferred. `completion` is the share of the previous stage. `median_ms` is the median time from the previous stage, using each click's first event at each step, over clicks observed at both stages (`timed_clicks`). It is `null` below 5 such clicks.
 - **Breakdowns** count attributed events by the day of the click, with net revenue per currency. Sources have no click count.
 
 Two summaries span conversions:
@@ -338,7 +344,7 @@ A key looks like `shortas_<id>_<secret>` and is sent as `Authorization: Bearer`.
 
 ### What counts as a breaking change
 
-Programs depend on the format, so it has its own types in `api/src/presentation/public_api`. Requests, parameters and fields are named like the dashboard's, in camel case. Adding a request, an optional field of a request or a field of an answer is fine. Removing or renaming one, changing its meaning or type, or making a field required breaks programs and needs `/public/v2`.
+Programs depend on the format, so it has its own types in `api/src/presentation/public_api`. Parameters and fields are named in snake_case, as everywhere in the API. Adding a request, an optional field of a request or a field of an answer is fine. Removing or renaming one, changing its meaning or type, or making a field required breaks programs and needs `/public/v2`.
 
 ### Add a request
 

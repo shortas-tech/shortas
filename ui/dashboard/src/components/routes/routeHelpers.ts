@@ -47,7 +47,7 @@ export const statusLabel = (status: string): string =>
 
 /** The status the route is served with: an administrator's block wins. */
 export const effectiveStatus = (route: RouteDto): string =>
-  route.adminBlocked ? 'Blocked' : route.status;
+  route.admin_blocked ? 'Blocked' : route.status;
 
 /** Threat types from Safe Browsing, in words. */
 const THREAT_LABELS: Record<string, string> = {
@@ -62,11 +62,11 @@ const THREAT_LABELS: Record<string, string> = {
  * the block. Null for a route that is not blocked.
  */
 export const blockNote = (route: RouteDto): string | null => {
-  if (route.adminBlocked) {
+  if (route.admin_blocked) {
     return 'Blocked by an administrator. Contact support to have it reviewed.';
   }
   if (!isRouteBlocked(route.status)) return null;
-  const threat = route.blockReason ? THREAT_LABELS[route.blockReason] ?? route.blockReason.toLowerCase() : null;
+  const threat = route.block_reason ? THREAT_LABELS[route.block_reason] ?? route.block_reason.toLowerCase() : null;
   return `${threat ? `Blocked by a safety check: ${threat}.` : 'Blocked by a safety check.'} Only an administrator can lift the block; contact support.`;
 };
 
@@ -77,8 +77,8 @@ export const shortUrl = (route: RouteDto): string => {
 };
 
 export const faviconUrl = (route: RouteDto, refreshKey: number): string | null => {
-  if (!route.properties?.ownerId || !route.id) return null;
-  return `${getRouteImagesBaseUrl()}/route-images/${route.properties.ownerId}/${route.id}/fav.ico${refreshKey ? `?t=${refreshKey}` : ''}`;
+  if (!route.properties?.owner_id || !route.id) return null;
+  return `${getRouteImagesBaseUrl()}/route-images/${route.properties.owner_id}/${route.id}/fav.ico${refreshKey ? `?t=${refreshKey}` : ''}`;
 };
 
 /** The host and path of a destination, without its scheme. */

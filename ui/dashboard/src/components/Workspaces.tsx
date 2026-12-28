@@ -225,9 +225,9 @@ const MembersModal: React.FC<MembersModalProps> = ({ workspace, canManage, isOwn
   }, []);
 
   const handleRoleChange = async (member: UserWorkspaceDto, role: string) => {
-    setBusyUserId(member.userId);
+    setBusyUserId(member.user_id);
     try {
-      await apiService.workspaces.updateMemberRole(workspace.id, member.userId, role);
+      await apiService.workspaces.updateMemberRole(workspace.id, member.user_id, role);
       await loadMembers();
     } catch (err: any) {
       showToast(err.response?.data?.message || 'Failed to update role', 'error');
@@ -243,9 +243,9 @@ const MembersModal: React.FC<MembersModalProps> = ({ workspace, canManage, isOwn
       { confirmLabel: 'Remove', variant: 'danger' }
     );
     if (!confirmed) return;
-    setBusyUserId(member.userId);
+    setBusyUserId(member.user_id);
     try {
-      await apiService.workspaces.removeMember(workspace.id, member.userId);
+      await apiService.workspaces.removeMember(workspace.id, member.user_id);
       await Promise.all([loadMembers(), loadEntitlements()]);
     } catch (err: any) {
       showToast(err.response?.data?.message || 'Failed to remove member', 'error');
@@ -282,7 +282,7 @@ const MembersModal: React.FC<MembersModalProps> = ({ workspace, canManage, isOwn
 
   const handleRevokeInvitation = async (invitation: InvitationDto) => {
     const confirmed = await showConfirm(
-      `Revoke the pending invitation to ${invitation.invitedEmail}?`,
+      `Revoke the pending invitation to ${invitation.invited_email}?`,
       'Revoke invitation',
       { confirmLabel: 'Revoke', variant: 'danger' }
     );
@@ -300,9 +300,9 @@ const MembersModal: React.FC<MembersModalProps> = ({ workspace, canManage, isOwn
 
   /** Restore a suspended member's access in place of an active one. */
   const handleSwap = async (member: UserWorkspaceDto, withUserId: string) => {
-    setBusyUserId(member.userId);
+    setBusyUserId(member.user_id);
     try {
-      await apiService.plans.swapMember(workspace.id, member.userId, withUserId);
+      await apiService.plans.swapMember(workspace.id, member.user_id, withUserId);
       showToast('Access restored. The member you chose is now suspended.', 'success');
       await Promise.all([loadMembers(), loadEntitlements()]);
     } catch (err: any) {
@@ -315,10 +315,10 @@ const MembersModal: React.FC<MembersModalProps> = ({ workspace, canManage, isOwn
   const formatDate = (iso?: string) =>
     iso ? new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Unknown';
 
-  const suspended = entitlements?.suspended ?? !!workspace.suspendedByPlan;
+  const suspended = entitlements?.suspended ?? !!workspace.suspended_by_plan;
   const memberRoom = !entitlements
-    || hasRoom(entitlements.entitlements.values, 'workspace_members', entitlements.memberUsage.used);
-  const activeMembers = members.filter((m) => m.role !== 'Owner' && !m.suspendedByPlan);
+    || hasRoom(entitlements.entitlements.values, 'workspace_members', entitlements.member_usage.used);
+  const activeMembers = members.filter((m) => m.role !== 'Owner' && !m.suspended_by_plan);
 
   const trimmedInviteEmail = inviteEmail.trim();
   const inviteEmailHasError = trimmedInviteEmail.length > 0 && !isValidEmail(trimmedInviteEmail);
@@ -339,21 +339,21 @@ const MembersModal: React.FC<MembersModalProps> = ({ workspace, canManage, isOwn
       ) : (
         <ul className="ledger-rows">
           {members.map((member) => {
-            const isSelf = currentUserId && member.userId === currentUserId;
-            const isBusy = busyUserId === member.userId;
-            const displayName = member.email || member.userId;
+            const isSelf = currentUserId && member.user_id === currentUserId;
+            const isBusy = busyUserId === member.user_id;
+            const displayName = member.email || member.user_id;
             const canChange = canManage && member.role !== 'Owner';
             return (
-              <li key={member.userId} className="wm-row">
+              <li key={member.user_id} className="wm-row">
                 <div className="wm-info">
                   <div className="ledger-name" title={displayName}>
                     {displayName}{isSelf ? ' (You)' : ''}
                   </div>
-                  <div className="ledger-detail">Joined {formatDate(member.joinedAt)}</div>
+                  <div className="ledger-detail">Joined {formatDate(member.joined_at)}</div>
                 </div>
                 <div className="wm-actions">
-                  {member.suspendedByPlan && <SuspendedBadge title="No access: the Owner's plan allows fewer members." />}
-                  {member.suspendedByPlan && isOwnerViewer && activeMembers.length > 0 && (
+                  {member.suspended_by_plan && <SuspendedBadge title="No access: the Owner's plan allows fewer members." />}
+                  {member.suspended_by_plan && isOwnerViewer && activeMembers.length > 0 && (
                     <select
                       className="form-control form-control-sm"
                       aria-label={`Restore ${displayName} in place of`}
@@ -363,7 +363,7 @@ const MembersModal: React.FC<MembersModalProps> = ({ workspace, canManage, isOwn
                     >
                       <option value="">Swap with…</option>
                       {activeMembers.map((m) => (
-                        <option key={m.userId} value={m.userId}>{m.email || m.userId}</option>
+                        <option key={m.user_id} value={m.user_id}>{m.email || m.user_id}</option>
                       ))}
                     </select>
                   )}
@@ -405,14 +405,14 @@ const MembersModal: React.FC<MembersModalProps> = ({ workspace, canManage, isOwn
             {pendingInvitations.map((invitation) => (
               <li key={invitation.id} className="wm-row">
                 <div className="wm-info">
-                  <div className="ledger-name" title={invitation.invitedEmail}>{invitation.invitedEmail}</div>
+                  <div className="ledger-name" title={invitation.invited_email}>{invitation.invited_email}</div>
                   <div className="ledger-detail">Invited as {roleLabel(invitation.role)}</div>
                 </div>
                 <button
                   type="button"
                   className="row-btn"
                   title="Revoke invitation"
-                  aria-label={`Revoke invitation to ${invitation.invitedEmail}`}
+                  aria-label={`Revoke invitation to ${invitation.invited_email}`}
                   disabled={busyInvitationId === invitation.id}
                   onClick={() => handleRevokeInvitation(invitation)}
                 >
@@ -429,7 +429,7 @@ const MembersModal: React.FC<MembersModalProps> = ({ workspace, canManage, isOwn
         <UpgradeHint
           entitlement="workspace_members"
           viewerIsOwner={isOwnerViewer}
-          message={`The Owner's plan allows ${entitlements.entitlements.values.workspace_members} members and invitations, and ${entitlements.memberUsage.used} are in use.`}
+          message={`The Owner's plan allows ${entitlements.entitlements.values.workspace_members} members and invitations, and ${entitlements.member_usage.used} are in use.`}
         />
       )}
       {canManage && !suspended && memberRoom && (
@@ -528,7 +528,7 @@ const Workspaces: React.FC = () => {
             .then((members) => ({
               id: ws.id,
               count: members.length,
-              mine: members.find((m) => m.userId === currentUserId),
+              mine: members.find((m) => m.user_id === currentUserId),
             }))
             .catch(() => ({ id: ws.id, count: 0, mine: undefined }))
         )
@@ -580,14 +580,14 @@ const Workspaces: React.FC = () => {
     ws.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
     ws.description.toLowerCase().includes(searchTerm.toLowerCase())
   );
-  const myWorkspaces = filtered.filter((ws) => ws.userRole !== 'Admin' && ws.userRole !== 'Member');
-  const sharedWorkspaces = filtered.filter((ws) => ws.userRole === 'Admin' || ws.userRole === 'Member');
+  const myWorkspaces = filtered.filter((ws) => ws.user_role !== 'Admin' && ws.user_role !== 'Member');
+  const sharedWorkspaces = filtered.filter((ws) => ws.user_role === 'Admin' || ws.user_role === 'Member');
 
   const formatDate = (iso?: string) =>
     iso ? new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Unknown';
 
   // Owned, non-personal workspaces the plan keeps active: what a suspended one can swap with.
-  const activeOwned = workspaces.filter((ws) => !ws.isSystem && ws.userRole === 'Owner' && !ws.suspendedByPlan);
+  const activeOwned = workspaces.filter((ws) => !ws.is_system && ws.user_role === 'Owner' && !ws.suspended_by_plan);
 
   const handleSwap = async (ws: WorkspaceDto, withId: string) => {
     try {
@@ -614,10 +614,10 @@ const Workspaces: React.FC = () => {
   );
 
   const renderRow = (ws: WorkspaceDto) => {
-    const isSystem = ws.isSystem;
+    const isSystem = ws.is_system;
     const myMembership = myMemberships[ws.id];
-    const canEdit = !isSystem && !ws.suspendedByPlan && (myMembership?.isOwner || myMembership?.isAdmin);
-    const canDelete = !isSystem && myMembership?.isOwner;
+    const canEdit = !isSystem && !ws.suspended_by_plan && (myMembership?.is_owner || myMembership?.is_admin);
+    const canDelete = !isSystem && myMembership?.is_owner;
     const memberCount = memberCounts[ws.id];
 
     return (
@@ -627,14 +627,14 @@ const Workspaces: React.FC = () => {
             <h4 className="ledger-name" title={ws.name}>{ws.name}</h4>
             {isSystem && <span className="status-label info">System</span>}
             {myMembership?.role && <span className="status-label">{roleLabel(myMembership.role)}</span>}
-            {ws.suspendedByPlan && <SuspendedBadge title="Read-only: the Owner's plan allows fewer workspaces." />}
-            {ws.membershipSuspended && <SuspendedBadge title="Your membership is suspended: the Owner's plan allows fewer members." />}
+            {ws.suspended_by_plan && <SuspendedBadge title="Read-only: the Owner's plan allows fewer workspaces." />}
+            {ws.membership_suspended && <SuspendedBadge title="Your membership is suspended: the Owner's plan allows fewer members." />}
           </div>
           <div className="ledger-detail">{ws.description || 'No description.'}</div>
-          <div className="ledger-detail">Created {formatDate(ws.createdAt)}</div>
+          <div className="ledger-detail">Created {formatDate(ws.created_at)}</div>
         </div>
         <div className="ledger-row-actions">
-          {ws.suspendedByPlan && ws.userRole === 'Owner' && activeOwned.length > 0 && (
+          {ws.suspended_by_plan && ws.user_role === 'Owner' && activeOwned.length > 0 && (
             <select
               className="form-control form-control-sm"
               aria-label={`Make ${ws.name} active in place of`}
@@ -742,8 +742,8 @@ const Workspaces: React.FC = () => {
       {membersWorkspace && (
         <MembersModal
           workspace={membersWorkspace}
-          canManage={!!(myMemberships[membersWorkspace.id]?.isOwner || myMemberships[membersWorkspace.id]?.isAdmin)}
-          isOwnerViewer={!!myMemberships[membersWorkspace.id]?.isOwner}
+          canManage={!!(myMemberships[membersWorkspace.id]?.is_owner || myMemberships[membersWorkspace.id]?.is_admin)}
+          isOwnerViewer={!!myMemberships[membersWorkspace.id]?.is_owner}
           currentUserId={currentUserId}
           onClose={() => setMembersWorkspace(undefined)}
           onMemberCountChange={handleMemberCountChange}

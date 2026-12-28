@@ -30,14 +30,14 @@ let mockState: any = {};
 vi.mock('../contexts/WorkspaceContext', () => ({ useWorkspace: () => mockState }));
 
 const workspace = (used: number) => ({
-  workspaces: [{ id: 'ws1', name: 'w', userRole: 'Owner' }],
+  workspaces: [{ id: 'ws1', name: 'w', user_role: 'Owner' }],
   currentWorkspaceId: 'ws1',
   entitlements: {
-    workspaceId: 'ws1',
-    entitlements: { planKey: 'free', values: { monthly_clicks: 10_000, conversions: true } },
+    workspace_id: 'ws1',
+    entitlements: { plan_key: 'free', values: { monthly_clicks: 10_000, conversions: true } },
     suspended: false,
-    memberUsage: { used: 0, suspended: 0 },
-    clickUsage: { used, resetsAt: '2027-01-01T00:00:00Z' },
+    member_usage: { used: 0, suspended: 0 },
+    click_usage: { used, resets_at: '2027-01-01T00:00:00Z' },
   },
   plan: null,
 });
