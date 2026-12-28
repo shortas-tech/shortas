@@ -54,6 +54,9 @@ services:
     build:
       context: ./landing
       dockerfile: Dockerfile
+      args:
+        # Show the policies before they are published, marked as drafts.
+        LEGAL_DRAFTS: "true"
     container_name: shortas-landing
     ports:
       - "3002:80"

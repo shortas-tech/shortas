@@ -16,7 +16,7 @@ const assetManifest = (): Plugin => ({
 });
 
 export default defineConfig({
-  plugins: [react(), legalPages(import.meta.dirname), assetManifest()],
+  plugins: [react(), legalPages(import.meta.dirname, process.env.LEGAL_DRAFTS === 'true'), assetManifest()],
   envPrefix: 'REACT_APP_',
   server: { port: Number(process.env.PORT) || 3000 },
   build: {

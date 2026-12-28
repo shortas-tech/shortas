@@ -6,17 +6,18 @@ const LINKS = 'virtual:legal-pages';
 
 /**
  * Adds the published policy pages and 404.html to the build. `npm start` also
- * shows drafts. The app gets links to the published ones from
+ * shows drafts, and with `drafts` the build has them too, marked as such: only
+ * for the local stack. The app gets links to the pages of the build from
  * `virtual:legal-pages`.
  */
-export const legalPages = (root: string): Plugin => {
+export const legalPages = (root: string, drafts = false): Plugin => {
   const dir = join(root, 'legal');
   const pages = loadPages(dir);
   const company = loadCompany(dir);
-  const published = pages.filter((page) => page.published);
+  const built = pages.filter((page) => page.published || drafts);
   const files = new Map<string, () => string>([
     [resolve(root, '404.html'), () => renderNotFound(pages)],
-    ...published.map((page): [string, () => string] => [
+    ...built.map((page): [string, () => string] => [
       resolve(root, `.${page.path}index.html`),
       () => renderPage(page, pages, company),
     ]),
@@ -36,7 +37,7 @@ export const legalPages = (root: string): Plugin => {
     },
     load(id) {
       if (id === `\0${LINKS}`) {
-        const links = published.filter((page) => !page.replaced).map(({ path, label }) => ({ path, label }));
+        const links = built.filter((page) => !page.replaced).map(({ path, label }) => ({ path, label }));
         return `export default ${JSON.stringify(links)};`;
       }
       return files.get(id)?.();

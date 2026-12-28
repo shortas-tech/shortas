@@ -84,7 +84,7 @@ Front matter: `title`, `version`, `updated`, `published`. Replaced Terms move to
 
 The company's details are in one file, `legal/company.json`, and the texts refer to them as `{{company.name}}` and so on. Until there is a legal entity it holds a template: the name "Shortas Ltd", `[TODO: ...]` for number, address, country and privacy contact, and `"template": true`. Registering a company, under whatever name, then changes one file. The texts must not assume a country's law: governing law and supervisory authority are fields too.
 
-Only pages with `published: true` are built. The build fails if one of them contains `[TODO` or if the company is still a template. The name alone looks real, so it needs that mark: a page must not present an unregistered company as "Ltd". The development server also shows drafts, with a notice. The footer uses the same list, as `GUIDE_PAGES` does for the guide.
+Only pages with `published: true` are built. The build fails if one of them contains `[TODO` or if the company is still a template. The name alone looks real, so it needs that mark: a page must not present an unregistered company as "Ltd". The development server also shows drafts, with a notice, and so does the landing page of the local Docker stack, which is built with `LEGAL_DRAFTS=true`. The footer uses the same list, as `GUIDE_PAGES` does for the guide.
 
 *Alternative:* pages in React with a router. Rejected: they would need JavaScript, and add a router to a site with one page.
 

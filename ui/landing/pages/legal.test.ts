@@ -2,6 +2,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { legalPages } from './plugin.ts';
 import { checkPublished, Company, loadCompany, loadPages, renderNotFound, renderPage } from './legal.ts';
 
 const company: Company = { name: 'Example <GmbH>', privacyEmail: 'privacy@example.com' };
@@ -120,4 +121,17 @@ describe('the policies in legal/', () => {
     const pages = loadPages(real).map((page) => ({ ...page, published: true }));
     expect(() => checkPublished(pages, { ...loadCompany(real), template: true })).toThrow(/template/);
   });
+});
+
+it('the build has drafts only when asked to', () => {
+  write('legal/terms.md', 'x', { published: false });
+  write('legal/privacy.md', 'x', { label: 'Privacy' });
+  writeFileSync(join(dir, 'legal/company.json'), JSON.stringify(company));
+  const load = (id: string, drafts?: boolean) => (legalPages(dir, drafts).load as (id: string) => string | undefined)(id);
+  const terms = join(dir, 'terms/index.html');
+  expect(load(terms)).toBeUndefined();
+  expect(load('\0virtual:legal-pages')).not.toContain('/terms/');
+  expect(load(terms, true)).toContain('<strong>Draft.</strong>');
+  expect(load('\0virtual:legal-pages', true)).toContain('/terms/');
+  expect(load('\0virtual:legal-pages', true)).toContain('/privacy/');
 });
