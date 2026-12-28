@@ -6,7 +6,6 @@ authors.workspace = true
 license.workspace = true
 repository.workspace = true
 homepage.workspace = true
-documentation.workspace = true
 
 [dependencies]
 shortas-common.workspace = true
@@ -23,10 +22,8 @@ anyhow.workspace = true
 async-trait.workspace = true
 clap.workspace = true
 config.workspace = true
-derive_more.workspace = true
 dotenv.workspace = true
 dyn-clone.workspace = true
-env_logger.workspace = true
 mongodb.workspace = true
 serde.workspace = true
 serde_derive.workspace = true
@@ -38,7 +35,6 @@ tracing.workspace = true
 chrono.workspace = true
 lapin.workspace = true
 uuid.workspace = true
-tokio-graceful-shutdown.workspace = true
 futures.workspace = true
 
 # DNS resolution

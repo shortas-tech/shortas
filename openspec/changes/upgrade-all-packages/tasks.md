@@ -13,11 +13,11 @@ Each group is one pull request on its own branch from `main`. "Rust tests" means
 
 ## 2. Compatible updates and clean-up
 
-- [ ] 2.1 Remove the five unused Rust packages from all manifests and verify that both workspaces build, including tests and benchmarks
-- [ ] 2.2 Update both lock files to the latest compatible versions and verify that packages used by both workspaces have the same version, and that the Rust tests pass
+- [x] 2.1 Remove the five unused Rust packages from all manifests and verify that both workspaces build, including tests and benchmarks
+- [x] 2.2 Update both lock files to the latest compatible versions and verify that packages used by both workspaces have the same version, and that the Rust tests pass
 - [ ] 2.3 Update the CI actions to their latest major versions after reading their breaking changes, and verify that the documentation, guide and Terraform workflows pass on the pull request
 - [ ] 2.4 List which updated actions run only after a merge or a release (`rust.yml`, `docker-publish.yml`, `release-aws.yml`) in the pull request, and verify the first two on the next merge
-- [ ] 2.5 Update the two fonts of the customer guide and verify that `npm run build` and `npm test` pass in `ui/docs`
+- [x] 2.5 Update the two fonts of the customer guide and verify that `npm run build` and `npm test` pass in `ui/docs`
 
 ## 3. Breaking Rust updates: libraries
 

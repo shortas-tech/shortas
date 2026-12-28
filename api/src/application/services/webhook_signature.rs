@@ -95,6 +95,14 @@ pub(crate) mod tests {
     const BODY: &[u8] = br#"{"type":"subscription.active","data":{}}"#;
     const NOW: i64 = 1_796_000_000;
 
+    /// Computed with OpenSSL, so a mistake shared by `sign` and the check shows.
+    #[test]
+    fn a_signature_computed_elsewhere_is_valid() {
+        let sig = "v1,pfv++GNmF0krSIxDjqIxR1du/C/KCzHOh9C67TOg3Hs=";
+        assert_eq!(sign(&standard_key(), "msg_1", NOW, BODY), sig);
+        assert_eq!(check(SECRET, Some("msg_1"), Some(&NOW.to_string()), Some(sig), BODY, NOW), Ok(()));
+    }
+
     #[test]
     fn valid_with_standard_key() {
         let sig = sign(&standard_key(), "msg_1", NOW, BODY);

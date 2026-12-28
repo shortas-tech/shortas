@@ -51,13 +51,11 @@ cookie.workspace = true
 multimap.workspace = true
 indexmap.workspace = true
 uuid.workspace = true
-kafka.workspace = true
 ulid.workspace = true
 rdkafka.workspace = true
 base64.workspace = true
 fluvio.workspace = true
 shortas-stream.workspace = true
-typed-builder.workspace = true
 hyper-rustls.workspace = true
 string_format.workspace = true
 futures.workspace = true
@@ -79,7 +77,7 @@ tower-http = { version = "0.6", features = ["trace", "cors", "timeout"] }
 tower-cookies = "0.10"
 mimalloc = "0.1.52"
 tokio-rustls = { version = "0.26", default-features = false }
-rcgen = { version = "0.14", default-features = false, features = ["ring", "pem"] }
+rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "pem"] }
 
 [dev-dependencies]
 shortas-common = { workspace = true, features = ["testing"] }
