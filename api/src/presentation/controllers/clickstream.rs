@@ -12,8 +12,8 @@ use crate::domain::entities::ApiError;
 use crate::application::services::AnalyticsAccess;
 use crate::domain::traits::RouteInfo;
 use crate::infrastructure::http_clients::{
-    BrowserDistribution, BrowserStats, ClickStats, DailyStats, DeviceDistribution, DeviceStats,
-    GeoDistribution, GeographicStats, HourlyStats, RoutePerformance, TimeSeriesPoint,
+    BrowserStats, DailyStats, DeviceStats,
+    GeographicStats, HourlyStats, RoutePerformance,
     TopDestination, TopRoute, TrafficTypeStats,
     ActivityCell, SourcesStats, StatsScope, SummaryStats, VariantsStats,
 };
@@ -127,99 +127,64 @@ fn state_and_user<'a>(depot: &'a Depot, res: &mut Response) -> Option<(&'a AppSt
     }
 }
 
-/// Build clickstream controller router.
+/// Single clicks.
 pub fn clickstream_controller() -> Router {
     Router::with_path("clickstream")
         .options(cors_preflight)
         // Raw clickstream data
         .get(get_clickstream)
-        // Route-specific endpoints (legacy)
+}
+
+/// Counted figures, at `stats`: totals, days, countries, devices and more.
+pub fn stats_controller() -> Router {
+    Router::with_path("stats")
+        .options(cors_preflight)
+        .get(get_stats)
         .push(
-            Router::with_path("routes/{route_id}")
-                .get(get_route_stats)
-                .options(cors_preflight)
-                .push(
-                    Router::with_path("timeseries")
-                        .get(get_route_time_series)
-                        .options(cors_preflight),
-                )
-                .push(
-                    Router::with_path("geo")
-                        .get(get_route_geo)
-                        .options(cors_preflight),
-                )
-                .push(
-                    Router::with_path("devices")
-                        .get(get_route_devices)
-                        .options(cors_preflight),
-                )
-                .push(
-                    Router::with_path("browsers")
-                        .get(get_route_browsers)
-                        .options(cors_preflight),
-                ),
+            Router::with_path("daily")
+                .get(get_daily_stats)
+                .options(cors_preflight),
         )
-        // Workspace-level endpoints (legacy)
         .push(
-            Router::with_path("workspaces/{workspace_id}")
-                .get(get_workspace_stats)
-                .options(cors_preflight)
-                .push(
-                    Router::with_path("top-routes")
-                        .get(get_workspace_top_routes)
-                        .options(cors_preflight),
-                ),
+            Router::with_path("hourly")
+                .get(get_hourly_stats)
+                .options(cors_preflight),
         )
-        // Stats endpoints (new, matching click-aggregator-api)
         .push(
-            Router::with_path("stats")
-                .options(cors_preflight)
-                .get(get_stats)
-                .push(
-                    Router::with_path("daily")
-                        .get(get_daily_stats)
-                        .options(cors_preflight),
-                )
-                .push(
-                    Router::with_path("hourly")
-                        .get(get_hourly_stats)
-                        .options(cors_preflight),
-                )
-                .push(
-                    Router::with_path("geographic")
-                        .get(get_geographic_stats)
-                        .options(cors_preflight),
-                )
-                .push(
-                    Router::with_path("devices")
-                        .get(get_device_stats)
-                        .options(cors_preflight),
-                )
-                .push(
-                    Router::with_path("browsers")
-                        .get(get_browser_stats)
-                        .options(cors_preflight),
-                )
-                .push(
-                    Router::with_path("route-performance")
-                        .get(get_route_performance)
-                        .options(cors_preflight),
-                )
-                .push(
-                    Router::with_path("top-destinations")
-                        .get(get_top_destinations)
-                        .options(cors_preflight),
-                )
-                .push(
-                    Router::with_path("traffic-types")
-                        .get(get_traffic_type_stats)
-                        .options(cors_preflight),
-                )
-                .push(Router::with_path("summary").get(get_summary_stats).options(cors_preflight))
-                .push(Router::with_path("activity").get(get_activity_stats).options(cors_preflight))
-                .push(Router::with_path("sources").get(get_sources_stats).options(cors_preflight))
-                .push(Router::with_path("variants").get(get_variants_stats).options(cors_preflight)),
+            Router::with_path("geographic")
+                .get(get_geographic_stats)
+                .options(cors_preflight),
         )
+        .push(
+            Router::with_path("devices")
+                .get(get_device_stats)
+                .options(cors_preflight),
+        )
+        .push(
+            Router::with_path("browsers")
+                .get(get_browser_stats)
+                .options(cors_preflight),
+        )
+        .push(
+            Router::with_path("route-performance")
+                .get(get_route_performance)
+                .options(cors_preflight),
+        )
+        .push(
+            Router::with_path("top-destinations")
+                .get(get_top_destinations)
+                .options(cors_preflight),
+        )
+        .push(
+            Router::with_path("traffic-types")
+                .get(get_traffic_type_stats)
+                .options(cors_preflight),
+        )
+        .push(Router::with_path("top-routes").get(get_top_routes).options(cors_preflight))
+        .push(Router::with_path("summary").get(get_summary_stats).options(cors_preflight))
+        .push(Router::with_path("activity").get(get_activity_stats).options(cors_preflight))
+        .push(Router::with_path("sources").get(get_sources_stats).options(cors_preflight))
+        .push(Router::with_path("variants").get(get_variants_stats).options(cors_preflight))
 }
 
 /// Get the totals of a whole period.
@@ -1245,362 +1210,10 @@ pub async fn get_traffic_type_stats(req: &mut Request, depot: &mut Depot, res: &
     }
 }
 
-// ============================================================================
-// Legacy route-specific endpoints
-// ============================================================================
-
-/// Get route statistics.
-#[endpoint(
-    operation_id = "get_route_stats",
-    summary = "Get route stats",
-    description = "Get click statistics for a route",
-    tags("ClickStream"),
-    parameters(
-        ("route_id" = String, Path, description = "Route ID"),
-        ("from" = Option<String>, Query, description = "Start date (ISO 8601)"),
-        ("to" = Option<String>, Query, description = "End date (ISO 8601)")
-    ),
-    responses(
-        (status_code = 200, description = "Route statistics", body = ClickStats)
-    )
-)]
-pub async fn get_route_stats(req: &mut Request, depot: &mut Depot, res: &mut Response) {
-    let app_state = match depot.app_state() {
-        Ok(state) => state,
-        Err(e) => {
-            render_error(res, ApiError::internal(e.to_string()));
-            return;
-        }
-    };
-
-    let user_id = match depot.user_id() {
-        Ok(id) => id,
-        Err(e) => {
-            render_error(res, ApiError::unauthorized(e.to_string()));
-            return;
-        }
-    };
-    let route_id: String = req.param("route_id").unwrap_or_default();
-    if let Err(e) = analytics_access(app_state).authorize_route(&user_id, &route_id).await {
-        render_error(res, e);
-        return;
-    }
-    let from: Option<DateTime<Utc>> = req
-        .query::<String>("from")
-        .and_then(|s| DateTime::parse_from_rfc3339(&s).ok())
-        .map(|dt| dt.with_timezone(&Utc));
-    let to: Option<DateTime<Utc>> = req
-        .query::<String>("to")
-        .and_then(|s| DateTime::parse_from_rfc3339(&s).ok())
-        .map(|dt| dt.with_timezone(&Utc));
-
-    match app_state
-        .click_aggregator
-        .get_route_stats(&route_id, from, to)
-        .await
-    {
-        Ok(stats) => render_success(res, stats),
-        Err(e) => render_error(res, ApiError::external_service(e.to_string())),
-    }
-}
-
-/// Get route time series data.
-#[endpoint(
-    operation_id = "get_route_time_series",
-    summary = "Get route time series",
-    description = "Get time series click data for a route",
-    tags("ClickStream"),
-    parameters(
-        ("route_id" = String, Path, description = "Route ID"),
-        ("from" = String, Query, description = "Start date (ISO 8601)"),
-        ("to" = String, Query, description = "End date (ISO 8601)"),
-        ("interval" = Option<String>, Query, description = "Interval (hour, day, week, month)")
-    ),
-    responses(
-        (status_code = 200, description = "Time series data", body = Vec<TimeSeriesPoint>)
-    )
-)]
-pub async fn get_route_time_series(req: &mut Request, depot: &mut Depot, res: &mut Response) {
-    let app_state = match depot.app_state() {
-        Ok(state) => state,
-        Err(e) => {
-            render_error(res, ApiError::internal(e.to_string()));
-            return;
-        }
-    };
-
-    let user_id = match depot.user_id() {
-        Ok(id) => id,
-        Err(e) => {
-            render_error(res, ApiError::unauthorized(e.to_string()));
-            return;
-        }
-    };
-    let route_id: String = req.param("route_id").unwrap_or_default();
-    if let Err(e) = analytics_access(app_state).authorize_route(&user_id, &route_id).await {
-        render_error(res, e);
-        return;
-    }
-    let from_str: String = req.query("from").unwrap_or_default();
-    let to_str: String = req.query("to").unwrap_or_default();
-    let interval: String = req.query("interval").unwrap_or_else(|| "day".to_string());
-
-    let from = match DateTime::parse_from_rfc3339(&from_str) {
-        Ok(dt) => dt.with_timezone(&Utc),
-        Err(_) => {
-            render_error(res, ApiError::validation("Invalid 'from' date format"));
-            return;
-        }
-    };
-
-    let to = match DateTime::parse_from_rfc3339(&to_str) {
-        Ok(dt) => dt.with_timezone(&Utc),
-        Err(_) => {
-            render_error(res, ApiError::validation("Invalid 'to' date format"));
-            return;
-        }
-    };
-
-    match app_state
-        .click_aggregator
-        .get_route_time_series(&route_id, from, to, &interval)
-        .await
-    {
-        Ok(series) => render_success(res, series),
-        Err(e) => render_error(res, ApiError::external_service(e.to_string())),
-    }
-}
-
-/// Get route geographic distribution.
-#[endpoint(
-    operation_id = "get_route_geo",
-    summary = "Get route geo distribution",
-    description = "Get geographic distribution of clicks for a route",
-    tags("ClickStream"),
-    parameters(
-        ("route_id" = String, Path, description = "Route ID"),
-        ("from" = Option<String>, Query, description = "Start date (ISO 8601)"),
-        ("to" = Option<String>, Query, description = "End date (ISO 8601)"),
-        ("limit" = Option<i32>, Query, description = "Maximum results")
-    ),
-    responses(
-        (status_code = 200, description = "Geographic distribution", body = Vec<GeoDistribution>)
-    )
-)]
-pub async fn get_route_geo(req: &mut Request, depot: &mut Depot, res: &mut Response) {
-    let app_state = match depot.app_state() {
-        Ok(state) => state,
-        Err(e) => {
-            render_error(res, ApiError::internal(e.to_string()));
-            return;
-        }
-    };
-
-    let user_id = match depot.user_id() {
-        Ok(id) => id,
-        Err(e) => {
-            render_error(res, ApiError::unauthorized(e.to_string()));
-            return;
-        }
-    };
-    let route_id: String = req.param("route_id").unwrap_or_default();
-    if let Err(e) = analytics_access(app_state).authorize_route(&user_id, &route_id).await {
-        render_error(res, e);
-        return;
-    }
-    let from: Option<DateTime<Utc>> = req
-        .query::<String>("from")
-        .and_then(|s| DateTime::parse_from_rfc3339(&s).ok())
-        .map(|dt| dt.with_timezone(&Utc));
-    let to: Option<DateTime<Utc>> = req
-        .query::<String>("to")
-        .and_then(|s| DateTime::parse_from_rfc3339(&s).ok())
-        .map(|dt| dt.with_timezone(&Utc));
-    let limit: Option<i32> = req.query("limit");
-
-    match app_state
-        .click_aggregator
-        .get_route_geo(&route_id, from, to, limit)
-        .await
-    {
-        Ok(geo) => render_success(res, geo),
-        Err(e) => render_error(res, ApiError::external_service(e.to_string())),
-    }
-}
-
-/// Get route device distribution.
-#[endpoint(
-    operation_id = "get_route_devices",
-    summary = "Get route device distribution",
-    description = "Get device type distribution of clicks for a route",
-    tags("ClickStream"),
-    parameters(
-        ("route_id" = String, Path, description = "Route ID"),
-        ("from" = Option<String>, Query, description = "Start date (ISO 8601)"),
-        ("to" = Option<String>, Query, description = "End date (ISO 8601)")
-    ),
-    responses(
-        (status_code = 200, description = "Device distribution", body = Vec<DeviceDistribution>)
-    )
-)]
-pub async fn get_route_devices(req: &mut Request, depot: &mut Depot, res: &mut Response) {
-    let app_state = match depot.app_state() {
-        Ok(state) => state,
-        Err(e) => {
-            render_error(res, ApiError::internal(e.to_string()));
-            return;
-        }
-    };
-
-    let user_id = match depot.user_id() {
-        Ok(id) => id,
-        Err(e) => {
-            render_error(res, ApiError::unauthorized(e.to_string()));
-            return;
-        }
-    };
-    let route_id: String = req.param("route_id").unwrap_or_default();
-    if let Err(e) = analytics_access(app_state).authorize_route(&user_id, &route_id).await {
-        render_error(res, e);
-        return;
-    }
-    let from: Option<DateTime<Utc>> = req
-        .query::<String>("from")
-        .and_then(|s| DateTime::parse_from_rfc3339(&s).ok())
-        .map(|dt| dt.with_timezone(&Utc));
-    let to: Option<DateTime<Utc>> = req
-        .query::<String>("to")
-        .and_then(|s| DateTime::parse_from_rfc3339(&s).ok())
-        .map(|dt| dt.with_timezone(&Utc));
-
-    match app_state
-        .click_aggregator
-        .get_route_devices(&route_id, from, to)
-        .await
-    {
-        Ok(devices) => render_success(res, devices),
-        Err(e) => render_error(res, ApiError::external_service(e.to_string())),
-    }
-}
-
-/// Get route browser distribution.
-#[endpoint(
-    operation_id = "get_route_browsers",
-    summary = "Get route browser distribution",
-    description = "Get browser distribution of clicks for a route",
-    tags("ClickStream"),
-    parameters(
-        ("route_id" = String, Path, description = "Route ID"),
-        ("from" = Option<String>, Query, description = "Start date (ISO 8601)"),
-        ("to" = Option<String>, Query, description = "End date (ISO 8601)")
-    ),
-    responses(
-        (status_code = 200, description = "Browser distribution", body = Vec<BrowserDistribution>)
-    )
-)]
-pub async fn get_route_browsers(req: &mut Request, depot: &mut Depot, res: &mut Response) {
-    let app_state = match depot.app_state() {
-        Ok(state) => state,
-        Err(e) => {
-            render_error(res, ApiError::internal(e.to_string()));
-            return;
-        }
-    };
-
-    let user_id = match depot.user_id() {
-        Ok(id) => id,
-        Err(e) => {
-            render_error(res, ApiError::unauthorized(e.to_string()));
-            return;
-        }
-    };
-    let route_id: String = req.param("route_id").unwrap_or_default();
-    if let Err(e) = analytics_access(app_state).authorize_route(&user_id, &route_id).await {
-        render_error(res, e);
-        return;
-    }
-    let from: Option<DateTime<Utc>> = req
-        .query::<String>("from")
-        .and_then(|s| DateTime::parse_from_rfc3339(&s).ok())
-        .map(|dt| dt.with_timezone(&Utc));
-    let to: Option<DateTime<Utc>> = req
-        .query::<String>("to")
-        .and_then(|s| DateTime::parse_from_rfc3339(&s).ok())
-        .map(|dt| dt.with_timezone(&Utc));
-
-    match app_state
-        .click_aggregator
-        .get_route_browsers(&route_id, from, to)
-        .await
-    {
-        Ok(browsers) => render_success(res, browsers),
-        Err(e) => render_error(res, ApiError::external_service(e.to_string())),
-    }
-}
-
-// ============================================================================
-// Legacy workspace endpoints
-// ============================================================================
-
-/// Get workspace statistics.
-#[endpoint(
-    operation_id = "get_workspace_stats",
-    summary = "Get workspace stats",
-    description = "Get aggregated click statistics for a workspace",
-    tags("ClickStream"),
-    parameters(
-        ("workspace_id" = String, Path, description = "Workspace ID"),
-        ("from" = Option<String>, Query, description = "Start date (ISO 8601)"),
-        ("to" = Option<String>, Query, description = "End date (ISO 8601)")
-    ),
-    responses(
-        (status_code = 200, description = "Workspace statistics", body = ClickStats)
-    )
-)]
-pub async fn get_workspace_stats(req: &mut Request, depot: &mut Depot, res: &mut Response) {
-    let app_state = match depot.app_state() {
-        Ok(state) => state,
-        Err(e) => {
-            render_error(res, ApiError::internal(e.to_string()));
-            return;
-        }
-    };
-
-    let user_id = match depot.user_id() {
-        Ok(id) => id,
-        Err(e) => {
-            render_error(res, ApiError::unauthorized(e.to_string()));
-            return;
-        }
-    };
-    let workspace_id: String = req.param("workspace_id").unwrap_or_default();
-    if let Err(e) = analytics_access(app_state).authorize_workspace(&user_id, &workspace_id).await {
-        render_error(res, e);
-        return;
-    }
-    let from: Option<DateTime<Utc>> = req
-        .query::<String>("from")
-        .and_then(|s| DateTime::parse_from_rfc3339(&s).ok())
-        .map(|dt| dt.with_timezone(&Utc));
-    let to: Option<DateTime<Utc>> = req
-        .query::<String>("to")
-        .and_then(|s| DateTime::parse_from_rfc3339(&s).ok())
-        .map(|dt| dt.with_timezone(&Utc));
-
-    match app_state
-        .click_aggregator
-        .get_workspace_stats(&workspace_id, from, to)
-        .await
-    {
-        Ok(stats) => render_success(res, stats),
-        Err(e) => render_error(res, ApiError::external_service(e.to_string())),
-    }
-}
-
 /// Most route ids one top-routes request may name.
 const MAX_TOP_ROUTE_IDS: usize = 100;
 
-/// Parses the comma-separated `routeIds` filter of the workspace top routes.
+/// Parses the comma-separated `routeIds` filter of the top routes.
 fn parse_top_route_ids(raw: Option<&str>) -> Result<Option<Vec<Uuid>>, ApiError> {
     let Some(raw) = raw else { return Ok(None) };
     let ids = raw
@@ -1616,74 +1229,44 @@ fn parse_top_route_ids(raw: Option<&str>) -> Result<Option<Vec<Uuid>>, ApiError>
     Ok(Some(ids))
 }
 
-/// Get top routes for a workspace.
+/// Get a workspace's most clicked routes.
 #[endpoint(
-    operation_id = "get_workspace_top_routes",
-    summary = "Get workspace top routes",
-    description = "Get top performing routes in a workspace by clicks",
+    operation_id = "get_top_routes",
+    summary = "Get top routes",
+    description = "Get the most clicked routes of a workspace",
     tags("ClickStream"),
     parameters(
-        ("workspace_id" = String, Path, description = "Workspace ID"),
+        ("workspaceId" = String, Query, description = "Workspace ID (must be a workspace you belong to)"),
         ("routeIds" = Option<String>, Query, description = "Only these routes: comma-separated route IDs, at most 100. Routes without clicks in the period are absent; limit is ignored"),
-        ("from" = Option<String>, Query, description = "Start date (ISO 8601)"),
-        ("to" = Option<String>, Query, description = "End date (ISO 8601)"),
-        ("limit" = Option<i32>, Query, description = "Maximum results")
+        ("fromDate" = Option<String>, Query, description = "Start date (YYYY-MM-DD)"),
+        ("toDate" = Option<String>, Query, description = "End date (YYYY-MM-DD)"),
+        ("limit" = Option<u32>, Query, description = "Maximum results")
     ),
     responses(
         (status_code = 200, description = "Top routes", body = Vec<TopRoute>),
-        (status_code = 400, description = "Invalid routeIds")
+        (status_code = 400, description = "Missing workspaceId, or invalid routeIds")
     )
 )]
-pub async fn get_workspace_top_routes(req: &mut Request, depot: &mut Depot, res: &mut Response) {
-    let app_state = match depot.app_state() {
-        Ok(state) => state,
-        Err(e) => {
-            render_error(res, ApiError::internal(e.to_string()));
-            return;
-        }
-    };
-
-    let user_id = match depot.user_id() {
-        Ok(id) => id,
-        Err(e) => {
-            render_error(res, ApiError::unauthorized(e.to_string()));
-            return;
-        }
-    };
-    let workspace_id: String = req.param("workspace_id").unwrap_or_default();
+pub async fn get_top_routes(req: &mut Request, depot: &mut Depot, res: &mut Response) {
+    let Some((app_state, user_id)) = state_and_user(depot, res) else { return };
+    let workspace_id: String = req.query("workspaceId").unwrap_or_default();
     if let Err(e) = analytics_access(app_state).authorize_workspace(&user_id, &workspace_id).await {
-        render_error(res, e);
-        return;
+        return render_error(res, e);
     }
-    let from: Option<DateTime<Utc>> = req
-        .query::<String>("from")
-        .and_then(|s| DateTime::parse_from_rfc3339(&s).ok())
-        .map(|dt| dt.with_timezone(&Utc));
-    let to: Option<DateTime<Utc>> = req
-        .query::<String>("to")
-        .and_then(|s| DateTime::parse_from_rfc3339(&s).ok())
-        .map(|dt| dt.with_timezone(&Utc));
-    let limit: Option<i32> = req.query("limit");
     let route_ids = match parse_top_route_ids(req.query::<String>("routeIds").as_deref()) {
         Ok(ids) => ids,
-        Err(e) => {
-            render_error(res, e);
-            return;
-        }
+        Err(e) => return render_error(res, e),
     };
-
-    match app_state
-        .click_aggregator
-        .get_workspace_top_routes(&workspace_id, route_ids.as_deref(), from, to, limit)
-        .await
-    {
+    let date = |name: &str| req.query::<String>(name).and_then(|s| NaiveDate::parse_from_str(&s, "%Y-%m-%d").ok());
+    let (from, to, limit) = (date("fromDate"), date("toDate"), req.query("limit"));
+    match app_state.click_aggregator.get_top_routes(&workspace_id, route_ids.as_deref(), from, to, limit).await {
         Ok(routes) => render_success(res, routes),
         Err(e) => render_error(res, ApiError::external_service(e.to_string())),
     }
 }
 
 #[cfg(test)]
-mod top_route_ids_tests {
+mod top_routes_tests {
     use super::*;
 
     #[test]

@@ -1134,10 +1134,10 @@ export const apiService = {
       to: Date
     ): Promise<Record<string, number>> => {
       if (routeIds.length === 0) return {};
-      const response = await routerApi.get(
-        `/clickstream/workspaces/${encodeURIComponent(workspaceId)}/top-routes`,
-        { params: { routeIds: routeIds.join(','), from: from.toISOString(), to: to.toISOString() } }
-      );
+      const day = (date: Date) => date.toISOString().slice(0, 10);
+      const response = await routerApi.get('/stats/top-routes', {
+        params: { workspaceId, routeIds: routeIds.join(','), fromDate: day(from), toDate: day(to) },
+      });
       const counts: Record<string, number> = {};
       for (const row of (response.data ?? []) as { route_id: string; clicks: number }[]) {
         counts[row.route_id] = row.clicks;
@@ -1150,76 +1150,71 @@ export const apiService = {
       return response.data;
     },
 
-    getByRoute: async (routeId: string, params?: { startDate?: string; endDate?: string }): Promise<ClickStreamEvent[]> => {
-      const response = await routerApi.get(`/clickstream/${routeId}`, { params });
-      return response.data;
-    },
-
     getStats: async (params?: { routeId?: string; workspaceId?: string; startDate?: string; endDate?: string }): Promise<ClickStreamStats> => {
-      const response = await routerApi.get('/clickstream/stats', { params });
+      const response = await routerApi.get('/stats', { params });
       return response.data;
     },
 
     // Materialized view statistics endpoints
     getDailyStats: async (params?: { routeId?: string; workspaceId?: string; fromDate?: string; toDate?: string }): Promise<DailyStatsDto[]> => {
-      const response = await routerApi.get('/clickstream/stats/daily', { params });
+      const response = await routerApi.get('/stats/daily', { params });
       return response.data;
     },
 
     getHourlyStats: async (params?: { routeId?: string; workspaceId?: string; fromHour?: string; toHour?: string }): Promise<HourlyStatsDto[]> => {
-      const response = await routerApi.get('/clickstream/stats/hourly', { params });
+      const response = await routerApi.get('/stats/hourly', { params });
       return response.data;
     },
 
     getGeographicStats: async (params?: { routeId?: string; workspaceId?: string; fromDate?: string; toDate?: string }): Promise<GeographicStatsDto[]> => {
-      const response = await routerApi.get('/clickstream/stats/geographic', { params });
+      const response = await routerApi.get('/stats/geographic', { params });
       return response.data;
     },
 
     getDeviceStats: async (params?: { routeId?: string; workspaceId?: string; fromDate?: string; toDate?: string }): Promise<DeviceStatsDto[]> => {
-      const response = await routerApi.get('/clickstream/stats/devices', { params });
+      const response = await routerApi.get('/stats/devices', { params });
       return response.data;
     },
 
     getBrowserStats: async (params?: { routeId?: string; workspaceId?: string; fromDate?: string; toDate?: string }): Promise<BrowserStatsDto[]> => {
-      const response = await routerApi.get('/clickstream/stats/browsers', { params });
+      const response = await routerApi.get('/stats/browsers', { params });
       return response.data;
     },
 
     getRoutePerformance: async (params?: { workspaceId?: string; fromDate?: string; toDate?: string; limit?: number }): Promise<RoutePerformanceDto[]> => {
-      const response = await routerApi.get('/clickstream/stats/route-performance', { params });
+      const response = await routerApi.get('/stats/route-performance', { params });
       return response.data;
     },
 
     getTopDestinations: async (params?: { routeId?: string; workspaceId?: string; fromDate?: string; toDate?: string; limit?: number }): Promise<TopDestinationDto[]> => {
-      const response = await routerApi.get('/clickstream/stats/top-destinations', { params });
+      const response = await routerApi.get('/stats/top-destinations', { params });
       return response.data;
     },
 
     getTrafficTypeStats: async (params?: { routeId?: string; workspaceId?: string; fromHour?: string; toHour?: string }): Promise<TrafficTypeStatsDto[]> => {
-      const response = await routerApi.get('/clickstream/stats/traffic-types', { params });
+      const response = await routerApi.get('/stats/traffic-types', { params });
       return response.data;
     },
 
     /** Period totals, with visitors counted once across the whole period. */
     getSummaryStats: async (params: StatsPeriodParams): Promise<SummaryStatsDto> => {
-      const response = await routerApi.get('/clickstream/stats/summary', { params });
+      const response = await routerApi.get('/stats/summary', { params });
       return response.data;
     },
 
     /** Clicks by weekday and hour in time zone `tz` (IANA). */
     getActivityStats: async (params: StatsPeriodParams & { tz: string }): Promise<ActivityCellDto[]> => {
-      const response = await routerApi.get('/clickstream/stats/activity', { params });
+      const response = await routerApi.get('/stats/activity', { params });
       return response.data;
     },
 
     getSourcesStats: async (params: StatsPeriodParams & { limit?: number }): Promise<SourcesStatsDto> => {
-      const response = await routerApi.get('/clickstream/stats/sources', { params });
+      const response = await routerApi.get('/stats/sources', { params });
       return response.data;
     },
 
     getVariantsStats: async (params: StatsPeriodParams): Promise<VariantsStatsDto> => {
-      const response = await routerApi.get('/clickstream/stats/variants', { params });
+      const response = await routerApi.get('/stats/variants', { params });
       return response.data;
     },
   },

@@ -24,7 +24,8 @@ All paths are under `/api/v1`.
 | `invitations` | Accept or decline an invitation |
 | `notifications` | In-app notification list and read state |
 | `certificates` | TLS certificates issued for your domains |
-| `clickstream` | Analytics: time series, geography, devices, top routes and destinations |
+| `stats` | Analytics: totals, time series, geography, devices, sources, top routes and destinations |
+| `clickstream` | Single clicks |
 | `user`, `users` | Your profile and onboarding; user search for invites |
 | `user/plan`, `workspaces/{id}/entitlements` | Plans: what your plan allows, swapping suspended resources |
 | `admin` | System administration: plans, users, routes, blocks and the audit log ([Administration](#administration)) |

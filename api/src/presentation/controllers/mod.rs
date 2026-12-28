@@ -92,6 +92,7 @@ pub fn api_routes(jwt_settings: JwtSettings, mcp_settings: McpSettings, billing_
         .push(notifications::notifications_controller())
         .push(certificates::certificates_controller())
         .push(clickstream::clickstream_controller())
+        .push(clickstream::stats_controller())
         .push(user::user_controller());
     let protected_routes =
         if billing_enabled { protected_routes.push(billing::billing_controller()) } else { protected_routes };
