@@ -21,7 +21,7 @@ pub struct ClickhouseClickStreamStore {
     table: String,
 }
 
-#[derive(Clone, Default, Debug, Serialize, Deserialize)]
+#[derive(Clone, Default, Debug, Row, Serialize, Deserialize)]
 pub struct ClickStreamItemRow {
     pub id: String,
     pub owner_id: String,
@@ -60,37 +60,6 @@ pub struct ClickStreamItemRow {
     pub variant: String,
 }
 
-impl Row for ClickStreamItemRow {
-    const COLUMN_NAMES: &'static [&'static str] = &[
-        "id",
-        "owner_id",
-        "creator_id",
-        "route_id",
-        "workspace_id",
-        "created",
-        "dest",
-        "ip",
-        "continent",
-        "country",
-        "location",
-        "os_family",
-        "os_version",
-        "user_agent_family",
-        "user_agent_version",
-        "device_brand",
-        "device_family",
-        "device_model",
-        "session_first",
-        "session_clicks",
-        "is_unique",
-        "is_bot",
-        "is_trackable",
-        "referrer_host",
-        "in_app",
-        "variant",
-    ];
-}
-
 impl ClickhouseClickStreamStore {
     pub fn new(settings: &ClickStreamStoreConfig) -> Self {
         let mut client = Client::default()
@@ -115,7 +84,7 @@ impl ClickhouseClickStreamStore {
             return Ok(());
         }
         tokio::time::timeout(INSERT_TIMEOUT, async {
-            let mut insert = self.client.insert::<ClickStreamItemRow>(&self.table)?;
+            let mut insert = self.client.insert::<ClickStreamItemRow>(&self.table).await?;
             for row in rows {
                 insert.write(row).await?;
             }

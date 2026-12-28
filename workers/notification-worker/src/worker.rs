@@ -57,8 +57,8 @@ impl NotificationWorker {
 
         let mut consumer = channel
             .basic_consume(
-                &self.settings.notifications_queue,
-                "notification-worker",
+                self.settings.notifications_queue.as_str().into(),
+                "notification-worker".into(),
                 BasicConsumeOptions::default(),
                 FieldTable::default(),
             )
@@ -120,8 +120,8 @@ impl NotificationWorker {
     async fn dead_letter(&self, channel: &lapin::Channel, body: &[u8]) {
         let result = channel
             .basic_publish(
-                "",
-                &self.settings.notifications_dead_queue,
+                "".into(),
+                self.settings.notifications_dead_queue.as_str().into(),
                 BasicPublishOptions::default(),
                 body,
                 BasicProperties::default().with_delivery_mode(2),
@@ -302,15 +302,9 @@ mod tests {
         if let Some(headers) = headers {
             properties = properties.with_headers(headers);
         }
-        Delivery {
-            delivery_tag: 1,
-            exchange: "".into(),
-            routing_key: "".into(),
-            redelivered: false,
-            properties,
-            data: Vec::new(),
-            acker: Default::default(),
-        }
+        let mut delivery = Delivery::mock(1, "".into(), "".into(), false, Vec::new());
+        delivery.properties = properties;
+        delivery
     }
 
     fn death(queue: &str, reason: &str, count: i64) -> AMQPValue {

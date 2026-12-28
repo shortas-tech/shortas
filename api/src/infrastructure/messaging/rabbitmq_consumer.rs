@@ -153,7 +153,7 @@ impl RabbitMqConsumer {
 
         channel
             .exchange_declare(
-                exchange_name,
+                exchange_name.into(),
                 ExchangeKind::Fanout,
                 ExchangeDeclareOptions {
                     durable: true,
@@ -165,7 +165,7 @@ impl RabbitMqConsumer {
 
         channel
             .queue_declare(
-                queue_name,
+                queue_name.into(),
                 QueueDeclareOptions {
                     durable: true,
                     ..Default::default()
@@ -176,9 +176,9 @@ impl RabbitMqConsumer {
 
         channel
             .queue_bind(
-                queue_name,
-                exchange_name,
-                "",
+                queue_name.into(),
+                exchange_name.into(),
+                "".into(),
                 QueueBindOptions::default(),
                 FieldTable::default(),
             )
@@ -186,8 +186,8 @@ impl RabbitMqConsumer {
 
         let consumer = channel
             .basic_consume(
-                queue_name,
-                "api",
+                queue_name.into(),
+                "api".into(),
                 BasicConsumeOptions::default(),
                 FieldTable::default(),
             )

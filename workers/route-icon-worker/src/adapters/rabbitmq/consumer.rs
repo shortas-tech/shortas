@@ -57,7 +57,7 @@ impl RouteEventConsumer {
 
         channel
             .exchange_declare(
-                &self.settings.route_exchange,
+                self.settings.route_exchange.as_str().into(),
                 ExchangeKind::Fanout,
                 ExchangeDeclareOptions {
                     durable: true,
@@ -69,7 +69,7 @@ impl RouteEventConsumer {
 
         let queue = channel
             .queue_declare(
-                "",
+                "".into(),
                 QueueDeclareOptions {
                     exclusive: true,
                     auto_delete: true,
@@ -81,9 +81,9 @@ impl RouteEventConsumer {
 
         channel
             .queue_bind(
-                queue.name().as_str(),
-                &self.settings.route_exchange,
-                "",
+                queue.name().as_str().into(),
+                self.settings.route_exchange.as_str().into(),
+                "".into(),
                 QueueBindOptions::default(),
                 FieldTable::default(),
             )
@@ -91,8 +91,8 @@ impl RouteEventConsumer {
 
         let mut consumer = channel
             .basic_consume(
-                queue.name().as_str(),
-                "route-icon-worker",
+                queue.name().as_str().into(),
+                "route-icon-worker".into(),
                 BasicConsumeOptions {
                     no_ack: false,
                     ..Default::default()

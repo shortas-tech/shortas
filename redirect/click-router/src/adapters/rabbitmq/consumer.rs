@@ -61,7 +61,7 @@ async fn run_consumer(
     // Declare fanout exchanges (idempotent)
     channel
         .exchange_declare(
-            &settings.route_exchange,
+            settings.route_exchange.as_str().into(),
             ExchangeKind::Fanout,
             ExchangeDeclareOptions {
                 durable: true,
@@ -73,7 +73,7 @@ async fn run_consumer(
 
     channel
         .exchange_declare(
-            &settings.user_settings_exchange,
+            settings.user_settings_exchange.as_str().into(),
             ExchangeKind::Fanout,
             ExchangeDeclareOptions {
                 durable: true,
@@ -85,7 +85,7 @@ async fn run_consumer(
 
     channel
         .exchange_declare(
-            &settings.certificate_exchange,
+            settings.certificate_exchange.as_str().into(),
             ExchangeKind::Fanout,
             ExchangeDeclareOptions {
                 durable: true,
@@ -97,7 +97,7 @@ async fn run_consumer(
 
     channel
         .exchange_declare(
-            &settings.conversion_exchange,
+            settings.conversion_exchange.as_str().into(),
             ExchangeKind::Fanout,
             ExchangeDeclareOptions {
                 durable: true,
@@ -110,7 +110,7 @@ async fn run_consumer(
     // Declare exclusive auto-delete queues
     let routes_queue = channel
         .queue_declare(
-            "",
+            "".into(),
             QueueDeclareOptions {
                 exclusive: true,
                 auto_delete: true,
@@ -122,7 +122,7 @@ async fn run_consumer(
 
     let user_settings_queue = channel
         .queue_declare(
-            "",
+            "".into(),
             QueueDeclareOptions {
                 exclusive: true,
                 auto_delete: true,
@@ -134,7 +134,7 @@ async fn run_consumer(
 
     let certificates_queue = channel
         .queue_declare(
-            "",
+            "".into(),
             QueueDeclareOptions {
                 exclusive: true,
                 auto_delete: true,
@@ -146,7 +146,7 @@ async fn run_consumer(
 
     let conversions_queue = channel
         .queue_declare(
-            "",
+            "".into(),
             QueueDeclareOptions {
                 exclusive: true,
                 auto_delete: true,
@@ -159,9 +159,9 @@ async fn run_consumer(
     // Bind queues to exchanges
     channel
         .queue_bind(
-            certificates_queue.name().as_str(),
-            &settings.certificate_exchange,
-            "",
+            certificates_queue.name().as_str().into(),
+            settings.certificate_exchange.as_str().into(),
+            "".into(),
             QueueBindOptions::default(),
             FieldTable::default(),
         )
@@ -169,9 +169,9 @@ async fn run_consumer(
 
     channel
         .queue_bind(
-            conversions_queue.name().as_str(),
-            &settings.conversion_exchange,
-            "",
+            conversions_queue.name().as_str().into(),
+            settings.conversion_exchange.as_str().into(),
+            "".into(),
             QueueBindOptions::default(),
             FieldTable::default(),
         )
@@ -179,9 +179,9 @@ async fn run_consumer(
 
     channel
         .queue_bind(
-            routes_queue.name().as_str(),
-            &settings.route_exchange,
-            "",
+            routes_queue.name().as_str().into(),
+            settings.route_exchange.as_str().into(),
+            "".into(),
             QueueBindOptions::default(),
             FieldTable::default(),
         )
@@ -189,9 +189,9 @@ async fn run_consumer(
 
     channel
         .queue_bind(
-            user_settings_queue.name().as_str(),
-            &settings.user_settings_exchange,
-            "",
+            user_settings_queue.name().as_str().into(),
+            settings.user_settings_exchange.as_str().into(),
+            "".into(),
             QueueBindOptions::default(),
             FieldTable::default(),
         )
@@ -200,8 +200,8 @@ async fn run_consumer(
     // Start consuming from both queues
     let mut routes_consumer = channel
         .basic_consume(
-            routes_queue.name().as_str(),
-            "click-router-routes",
+            routes_queue.name().as_str().into(),
+            "click-router-routes".into(),
             BasicConsumeOptions {
                 no_ack: false,
                 ..Default::default()
@@ -212,8 +212,8 @@ async fn run_consumer(
 
     let mut user_settings_consumer = channel
         .basic_consume(
-            user_settings_queue.name().as_str(),
-            "click-router-user-settings",
+            user_settings_queue.name().as_str().into(),
+            "click-router-user-settings".into(),
             BasicConsumeOptions {
                 no_ack: false,
                 ..Default::default()
@@ -224,8 +224,8 @@ async fn run_consumer(
 
     let mut certificates_consumer = channel
         .basic_consume(
-            certificates_queue.name().as_str(),
-            "click-router-certificates",
+            certificates_queue.name().as_str().into(),
+            "click-router-certificates".into(),
             BasicConsumeOptions {
                 no_ack: false,
                 ..Default::default()
@@ -236,8 +236,8 @@ async fn run_consumer(
 
     let mut conversions_consumer = channel
         .basic_consume(
-            conversions_queue.name().as_str(),
-            "click-router-conversions",
+            conversions_queue.name().as_str().into(),
+            "click-router-conversions".into(),
             BasicConsumeOptions {
                 no_ack: false,
                 ..Default::default()

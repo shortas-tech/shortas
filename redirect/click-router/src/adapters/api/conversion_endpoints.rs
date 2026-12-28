@@ -115,7 +115,7 @@ impl ConversionEndpoints {
 
     pub fn router(self) -> Router {
         let routes = Router::new()
-            .route("/c/:file", get(script))
+            .route("/c/{file}", get(script))
             .route("/v1/events", post(browser_event))
             .route("/v1/conversions", post(server_event))
             .route("/v1/refunds", post(refund))
@@ -128,7 +128,7 @@ impl ConversionEndpoints {
 pub fn not_found_prefix() -> Router {
     Router::new()
         .route(&format!("{PREFIX}/"), axum::routing::any(not_found))
-        .route(&format!("{PREFIX}/*rest"), axum::routing::any(not_found))
+        .route(&format!("{PREFIX}/{{*rest}}"), axum::routing::any(not_found))
 }
 
 async fn not_found() -> StatusCode {

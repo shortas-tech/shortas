@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use anyhow::Result;
 use chrono::{DateTime, Utc};
-use clickhouse::{Client, Compression, Row};
+use clickhouse::{Client, Compression, Row, RowOwned, RowWrite};
 use serde::{Deserialize, Serialize};
 
 use crate::settings::Clickhouse;
@@ -310,11 +310,11 @@ impl ConversionStore {
         self.insert_rows("conversion_pending", batch.pending).await
     }
 
-    async fn insert_rows<T: Row + Serialize>(&self, table: &str, rows: Vec<T>) -> Result<()> {
+    async fn insert_rows<T: RowOwned + RowWrite>(&self, table: &str, rows: Vec<T>) -> Result<()> {
         if rows.is_empty() {
             return Ok(());
         }
-        let mut insert = self.client.insert(table)?;
+        let mut insert = self.client.insert::<T>(table).await?;
         for row in &rows {
             insert.write(row).await?;
         }

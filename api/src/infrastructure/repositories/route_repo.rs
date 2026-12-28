@@ -1,7 +1,7 @@
 //! Route repository implementation using SQLx.
 
 use async_trait::async_trait;
-use sqlx::{PgPool, Row};
+use sqlx::{AssertSqlSafe, PgPool, Row};
 use uuid::Uuid;
 
 use std::collections::BTreeMap;
@@ -430,7 +430,7 @@ impl RouteRepository for PgRouteRepository {
             "#,
             order_by = filters.sort.order_by(),
         );
-        let rows = sqlx::query(&data_sql)
+        let rows = sqlx::query(AssertSqlSafe(data_sql))
         .bind(filters.status.as_deref())
         .bind(filters.owner_id.as_deref())
         .bind(filters.workspace_id.as_deref())
@@ -619,7 +619,7 @@ impl RouteRepository for PgRouteRepository {
                 // A freed place goes to the oldest plan-suspended route.
                 let owner: Option<String> = existing.try_get("plan_owner").ok().flatten();
                 if let Some(owner) = owner {
-                    let (_, suspended): (i64, i64) = sqlx::query_as(&plan_limits::route_usage_sql())
+                    let (_, suspended): (i64, i64) = sqlx::query_as(AssertSqlSafe(plan_limits::route_usage_sql()))
                         .bind(&owner)
                         .fetch_one(&mut *tx)
                         .await
@@ -759,7 +759,7 @@ impl RouteRepository for PgRouteRepository {
             "SELECT id FROM ({}) owned WHERE $2::uuid IS NULL OR id > $2 ORDER BY id LIMIT $3",
             plan_limits::owned_routes_of_one()
         );
-        sqlx::query_scalar(&sql)
+        sqlx::query_scalar(AssertSqlSafe(sql))
             .bind(owner_id)
             .bind(after)
             .bind(limit)

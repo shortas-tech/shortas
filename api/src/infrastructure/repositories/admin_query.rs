@@ -3,7 +3,7 @@
 //! filter by sharing code with these.
 
 use sqlx::postgres::PgRow;
-use sqlx::{PgPool, Row};
+use sqlx::{AssertSqlSafe, PgPool, Row};
 use uuid::Uuid;
 
 use super::plan_repo::parse_value;
@@ -121,12 +121,12 @@ pub(crate) async fn overview(pool: &PgPool) -> Result<Overview> {
     let domains: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM route_domains").fetch_one(pool).await.map_err(db_err)?;
 
     let waiting_for_review: i64 =
-        sqlx::query_scalar(&format!("{ADMIN_ROUTES} SELECT COUNT(*) FROM admin_routes WHERE {WAITING}"))
+        sqlx::query_scalar(AssertSqlSafe(format!("{ADMIN_ROUTES} SELECT COUNT(*) FROM admin_routes WHERE {WAITING}")))
             .fetch_one(pool)
             .await
             .map_err(db_err)?;
     let mut routes = RouteCounts::default();
-    let rows = sqlx::query(&format!("{ADMIN_ROUTES} SELECT effective, COUNT(*) AS n FROM admin_routes GROUP BY effective"))
+    let rows = sqlx::query(AssertSqlSafe(format!("{ADMIN_ROUTES} SELECT effective, COUNT(*) AS n FROM admin_routes GROUP BY effective")))
         .fetch_all(pool)
         .await
         .map_err(db_err)?;
@@ -216,14 +216,14 @@ fn short_url_text(q: &str) -> Option<String> {
 
 pub(crate) async fn users(pool: &PgPool, filters: &UserFilters) -> Result<Page<AdminUser>> {
     let limit = filters.limit.clamp(1, 200);
-    let rows = sqlx::query(&format!(
+    let rows = sqlx::query(AssertSqlSafe(format!(
         "{ADMIN_USERS} \
          WHERE ($1::text IS NULL OR u.email ILIKE $1 OR u.name ILIKE $1) \
            AND ($2::uuid IS NULL OR u.plan_id = $2) \
            AND ($3::bool IS NULL OR (u.blocked_at IS NOT NULL) = $3) \
            AND ($4::timestamptz IS NULL OR (u.created_at, u.id) < ($4, $5)) \
          ORDER BY u.created_at DESC, u.id DESC LIMIT $6"
-    ))
+    )))
     .bind(contains(&filters.q))
     .bind(filters.plan_id)
     .bind(filters.blocked)
@@ -244,7 +244,7 @@ pub(crate) async fn users(pool: &PgPool, filters: &UserFilters) -> Result<Page<A
 }
 
 pub(crate) async fn user(pool: &PgPool, user_id: &str) -> Result<Option<AdminUserDetail>> {
-    let Some(row) = sqlx::query(&format!("{ADMIN_USERS} WHERE u.id = $1"))
+    let Some(row) = sqlx::query(AssertSqlSafe(format!("{ADMIN_USERS} WHERE u.id = $1")))
         .bind(user_id)
         .fetch_optional(pool)
         .await
@@ -286,7 +286,7 @@ pub(crate) async fn routes(pool: &PgPool, filters: &RouteFiltersAdmin) -> Result
         Some(DomainFilter::Name(name)) => (None, Some(name)),
         None => (None, None),
     };
-    let rows = sqlx::query(&format!(
+    let rows = sqlx::query(AssertSqlSafe(format!(
         "{ADMIN_ROUTES} SELECT * FROM admin_routes \
          WHERE ($1::text IS NULL OR effective = $1) \
            AND ($2::text IS NULL OR (status <> 'Active' AND status_reason = $2)) \
@@ -299,7 +299,7 @@ pub(crate) async fn routes(pool: &PgPool, filters: &RouteFiltersAdmin) -> Result
            AND ($12::text IS NULL OR LOWER(workspace_id) = $12) \
            AND ($6::timestamptz IS NULL OR (created_at, id) < ($6, $7)) \
          ORDER BY created_at DESC, id DESC LIMIT $8"
-    ))
+    )))
     .bind(filters.status.map(|s| s.as_str()))
     .bind(&filters.threat)
     .bind(&filters.owner_id)
@@ -332,11 +332,11 @@ const WAITING: &str = "waiting_since IS NOT NULL AND status <> 'Active' AND effe
 
 pub(crate) async fn reviews(pool: &PgPool, cursor: Option<Cursor>, limit: i64) -> Result<Page<AdminRoute>> {
     let limit = limit.clamp(1, 200);
-    let rows = sqlx::query(&format!(
+    let rows = sqlx::query(AssertSqlSafe(format!(
         "{ADMIN_ROUTES} SELECT * FROM admin_routes \
          WHERE {WAITING} AND ($1::timestamptz IS NULL OR (waiting_since, id) > ($1, $2)) \
          ORDER BY waiting_since, id LIMIT $3"
-    ))
+    )))
     .bind(cursor.map(|c| c.at))
     .bind(cursor.map(|c| c.id))
     .bind(limit + 1)
@@ -356,7 +356,7 @@ pub(crate) async fn reviews(pool: &PgPool, cursor: Option<Cursor>, limit: i64) -
 }
 
 pub(crate) async fn route(pool: &PgPool, route_id: Uuid) -> Result<Option<AdminRoute>> {
-    sqlx::query(&format!("{ADMIN_ROUTES} SELECT * FROM admin_routes WHERE id = $1"))
+    sqlx::query(AssertSqlSafe(format!("{ADMIN_ROUTES} SELECT * FROM admin_routes WHERE id = $1")))
         .bind(route_id)
         .fetch_optional(pool)
         .await

@@ -1204,12 +1204,12 @@ mod tests {
         // Refused by the audit log alone.
         let unlogged = format!("unlogged-{}", Uuid::new_v4().simple());
         let constraint = format!("no_{}", Uuid::new_v4().simple());
-        sqlx::query(&format!("ALTER TABLE admin_audit_log ADD CONSTRAINT {constraint} CHECK (actor_id <> '{unlogged}') NOT VALID"))
+        sqlx::query(sqlx::AssertSqlSafe(format!("ALTER TABLE admin_audit_log ADD CONSTRAINT {constraint} CHECK (actor_id <> '{unlogged}') NOT VALID")))
             .execute(&r.pool).await.unwrap();
         let by = Actor::new(unlogged.as_str(), None).with_reason("phishing").unwrap();
         let kept = r.repo.keep_blocked(r.id, malware_at(&[A]), &by).await;
         let allowed = r.repo.unblock_route(r.id, Some(malware_at(&[A])), &by).await;
-        sqlx::query(&format!("ALTER TABLE admin_audit_log DROP CONSTRAINT {constraint}")).execute(&r.pool).await.unwrap();
+        sqlx::query(sqlx::AssertSqlSafe(format!("ALTER TABLE admin_audit_log DROP CONSTRAINT {constraint}"))).execute(&r.pool).await.unwrap();
         assert!(kept.is_err() && allowed.is_err());
         assert!(r.blocked().await && r.waiting().await);
         assert_eq!(r.route().await.safety.unwrap().decision, None);
@@ -1312,7 +1312,7 @@ mod tests {
         let migration = include_str!("../../../migrations/20240117000000_route_safety.sql");
         let insert = migration[migration.find("INSERT INTO route_safety").unwrap()..].trim().trim_end_matches(';');
         let ids = vec![active.id, blocked.id, stopped.id, variant.id];
-        sqlx::query(&format!("{insert} AND id = ANY($1)")).bind(&ids).execute(&pool).await.unwrap();
+        sqlx::query(sqlx::AssertSqlSafe(format!("{insert} AND id = ANY($1)"))).bind(&ids).execute(&pool).await.unwrap();
         let rows: Vec<(Uuid, bool)> = sqlx::query_as(
             "SELECT s.route_id, s.waiting_since = r.updated_at FROM route_safety s JOIN routes r ON r.id = s.route_id \
              WHERE s.route_id = ANY($1)",

@@ -49,7 +49,7 @@ async fn run_consumer(
 
     channel
         .exchange_declare(
-            &settings.user_settings_exchange,
+            settings.user_settings_exchange.as_str().into(),
             ExchangeKind::Fanout,
             ExchangeDeclareOptions {
                 durable: true,
@@ -61,7 +61,7 @@ async fn run_consumer(
 
     let user_settings_queue = channel
         .queue_declare(
-            "",
+            "".into(),
             QueueDeclareOptions {
                 exclusive: true,
                 auto_delete: true,
@@ -73,9 +73,9 @@ async fn run_consumer(
 
     channel
         .queue_bind(
-            user_settings_queue.name().as_str(),
-            &settings.user_settings_exchange,
-            "",
+            user_settings_queue.name().as_str().into(),
+            settings.user_settings_exchange.as_str().into(),
+            "".into(),
             QueueBindOptions::default(),
             FieldTable::default(),
         )
@@ -83,8 +83,8 @@ async fn run_consumer(
 
     let mut user_settings_consumer = channel
         .basic_consume(
-            user_settings_queue.name().as_str(),
-            "click-tracker-user-settings",
+            user_settings_queue.name().as_str().into(),
+            "click-tracker-user-settings".into(),
             BasicConsumeOptions {
                 no_ack: false,
                 ..Default::default()

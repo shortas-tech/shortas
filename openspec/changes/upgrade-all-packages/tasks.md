@@ -30,15 +30,15 @@ Each group is one pull request on its own branch from `main`. "Rust tests" means
 
 ## 4. Breaking Rust updates: HTTP and services
 
-- [ ] 4.1 Update `axum`, `axum-server`, `tower-http` and `tower-cookies` in Click Router, and verify redirects, cookies, HTTPS and the start page in a running router
-- [ ] 4.2 Update `reqwest` in both workspaces, compare its TLS and redirect settings before and after, and verify the tests for link checks, icon fetching and Polar
-- [ ] 4.3 Update `sqlx`, check each query built at runtime as described in design.md, and verify all tests that need PostgreSQL and that the migrations run on an empty and on an existing database
-- [ ] 4.4 Check whether `rsa` is still in the root lock file and verify the result against the open security alert
-- [ ] 4.5 Update `lapin` in all publishers and consumers, and verify that messages arrive in each queue and that consumers recover after a restart of RabbitMQ
-- [ ] 4.6 Update `redis` and verify session detection against a local Redis, with and without TLS
-- [ ] 4.7 Update `clickhouse` and verify the ClickHouse tests, and that clicks and conversions are written and read
-- [ ] 4.8 Update `rdkafka` and verify that Click Router builds and its image starts
-- [ ] 4.9 Follow a click from redirect to statistics and a notification to the inbox on the local stack, and verify that both arrive
+- [x] 4.1 Update `axum`, `axum-server`, `tower-http` and `tower-cookies` in Click Router, and verify redirects, cookies, HTTPS and the start page in a running router
+- [x] 4.2 Update `reqwest` in both workspaces, compare its TLS and redirect settings before and after, and verify the tests for link checks, icon fetching and Polar
+- [x] 4.3 Update `sqlx`, check each query built at runtime as described in design.md, and verify all tests that need PostgreSQL and that the migrations run on an empty and on an existing database
+- [x] 4.4 Check whether `rsa` is still in the root lock file and verify the result against the open security alert
+- [x] 4.5 Update `lapin` in all publishers and consumers, and verify that messages arrive in each queue and that consumers recover after a restart of RabbitMQ
+- [x] 4.6 Update `redis` and verify session detection against a local Redis, with and without TLS
+- [x] 4.7 Update `clickhouse` and verify the ClickHouse tests, and that clicks and conversions are written and read
+- [x] 4.8 Update `rdkafka` and verify that Click Router builds and its image starts
+- [x] 4.9 Follow a click from redirect to statistics and a notification to the inbox on the local stack, and verify that both arrive
 
 ## 5. Web build: landing page
 

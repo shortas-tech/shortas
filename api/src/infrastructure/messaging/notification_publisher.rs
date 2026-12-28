@@ -52,8 +52,8 @@ impl NotificationPublisher {
 
         self.channel
             .basic_publish(
-                &self.exchange,
-                notification_id,
+                self.exchange.as_str().into(),
+                notification_id.into(),
                 BasicPublishOptions::default(),
                 &body,
                 BasicProperties::default().with_delivery_mode(2), // persistent
