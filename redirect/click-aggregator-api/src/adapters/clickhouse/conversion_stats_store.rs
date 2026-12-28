@@ -18,6 +18,8 @@ use chrono::{DateTime, Duration, NaiveDate, Utc};
 use rust_decimal::Decimal;
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 
+use super::request::send;
+
 /// Longest period, in days.
 pub const MAX_DAYS: i64 = 366;
 /// Attributed figures can change this long after an event is received.
@@ -592,14 +594,12 @@ impl ConversionStatsStore {
             ("output_format_json_quote_64bit_integers".into(), "0".into()),
         ];
         query.extend(params.0.iter().map(|(k, v)| (format!("param_{k}"), v.clone())));
-        let response = self
+        let request = self
             .http_client
             .post(&self.url)
             .query(&query)
-            .body(format!("{sql}\nFORMAT JSONEachRow"))
-            .send()
-            .await?;
-        let (status, text) = (response.status(), response.text().await?);
+            .body(format!("{sql}\nFORMAT JSONEachRow"));
+        let (status, text) = send(request).await?;
         if !status.is_success() {
             bail!("ClickHouse: {text}");
         }

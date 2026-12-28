@@ -84,6 +84,7 @@ Vitest needs Node 22.12 or later, and Node 20 is past end of life. Version 26 is
 - **ESLint uses `@babel/eslint-parser`**, because `typescript-eslint` does not support TypeScript 7 yet.
 - **`reqwest` 0.13 uses `rustls` instead of OpenSSL.** Redirects and sensitive headers behave as before, and HTTP/2 is now used where a server offers it. Servers that only offer outdated ciphers (CBC or DHE) can no longer be reached. This can only affect fetching the icon of a link's destination.
 - **Reconnecting to RabbitMQ (agreed on 2026-12-28).** The check for `lapin` showed an older bug: the Management API and Notification Worker never reconnected after RabbitMQ restarted. They now connect again after 5 seconds, like the other services. The API's publisher connects again with the next message, and notifications are retried until RabbitMQ accepts them.
+- **ClickHouse query limit (agreed on 2026-12-28).** One dashboard page could send more than the 50 queries ClickHouse allows at once. Click Aggregator API now runs at most 8 per copy and lets the others wait. The server limit is 100, which leaves room for 6 copies, a deployment and the services that write.
 
 ## Risks / Trade-offs
 

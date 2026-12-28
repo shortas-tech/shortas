@@ -1,6 +1,8 @@
 use anyhow::{bail, Result};
 use serde::{Deserialize, Serialize};
 
+use super::request::send;
+
 /// A conversion event, refund or rejected event.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, salvo::oapi::ToSchema)]
 pub struct ConversionLogItem {
@@ -109,7 +111,7 @@ impl ConversionLogStore {
     ) -> Result<ConversionLog> {
         // One more, to know whether there are more.
         let (rows, offset) = ((limit + 1).to_string(), offset.to_string());
-        let response = self
+        let request = self
             .http_client
             .post(&self.url)
             .query(&[
@@ -123,10 +125,8 @@ impl ConversionLogStore {
                 ("param_limit", &rows),
                 ("param_offset", &offset),
             ])
-            .body(SQL)
-            .send()
-            .await?;
-        let (status, text) = (response.status(), response.text().await?);
+            .body(SQL);
+        let (status, text) = send(request).await?;
         if !status.is_success() {
             bail!("ClickHouse: {text}");
         }

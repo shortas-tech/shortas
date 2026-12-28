@@ -5,6 +5,7 @@ use chrono::{DateTime, Utc};
 use tracing::{debug, error, warn};
 use crate::core::clickstream_store::ClickStreamStore;
 use crate::model::clickstream::{ClickStreamItem, ClickStreamQuery, ClickStreamResponse};
+use super::request::send;
 use crate::dto::clickstream_dto::{ActivityCellDto, SourcesStatsDto, SummaryStatsDto, VariantsStatsDto};
 
 /// Custom deserializer for ClickHouse UInt8 (0/1) to bool
@@ -605,16 +606,13 @@ impl ClickHouseClickStreamStore {
         for (name, value) in &sql.params {
             query.push((format!("param_{name}"), value));
         }
-        let response = self
+        let request = self
             .http_client
             .get(&self.url)
             .header("X-ClickHouse-User", &self.user)
             .header("X-ClickHouse-Key", &self.password)
-            .query(&query)
-            .send()
-            .await?;
-        let status = response.status();
-        let text = response.text().await?;
+            .query(&query);
+        let (status, text) = send(request).await?;
         if !status.is_success() {
             anyhow::bail!("ClickHouse query failed ({status}): {}", text.trim());
         }
