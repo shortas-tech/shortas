@@ -1078,31 +1078,10 @@ input.form-control:not(.form-control-sm),
   max-height: 100%;
 }
 
-.world-map-container .rsm-geography {
-  cursor: pointer;
-  transition: filter 0.2s ease;
-}
-
-.world-map-container .rsm-geography:hover {
-  filter: brightness(1.05);
-}
-
 /* Ensure map is visible */
 .world-map-container .rsm-svg {
   width: 100% !important;
   height: 100% !important;
-}
-
-/* Flat map styling */
-.world-map-container .rsm-svg path {
-  stroke-width: 0.5;
-  stroke: #d1d5db;
-  transition: stroke-width 0.2s ease;
-}
-
-.world-map-container .rsm-svg path:hover {
-  stroke-width: 0.75;
-  stroke: #1f2937;
 }
 
 /* ==========================================================================
