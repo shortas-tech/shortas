@@ -22,7 +22,7 @@ The system SHALL store plans, each with a unique key, a name, an optional price 
 - **THEN** users can pay for Pro through checkout
 
 ### Requirement: Entitlement keys
-Entitlement keys SHALL be a fixed set defined by the system. Each key SHALL be either a flag (on or off) or a limit (a non-negative count, or unlimited). The keys SHALL be `conversions` and `mcp` (flags), `custom_domains`, `workspaces`, `workspace_members`, `routes` and `monthly_clicks` (limits). The seeded Pro and Agency plans SHALL have `mcp` on and the seeded Free plan SHALL have it off.
+Entitlement keys SHALL be a fixed set defined by the system. Each key SHALL be either a flag (on or off) or a limit (a non-negative count, or unlimited). The keys SHALL be `conversions`, `mcp` and `api` (flags), `custom_domains`, `workspaces`, `workspace_members`, `routes` and `monthly_clicks` (limits). The seeded Pro and Agency plans SHALL have `mcp` and `api` on and the seeded Free plan SHALL have them off.
 
 #### Scenario: Unknown key rejected
 - **WHEN** an admin sets a value for a key the system does not define
@@ -43,6 +43,10 @@ Entitlement keys SHALL be a fixed set defined by the system. Each key SHALL be e
 #### Scenario: MCP access by plan
 - **WHEN** the plans are seeded
 - **THEN** Pro and Agency have `mcp` on and Free has it off, and an admin can change any of them or grant `mcp` to one user
+
+#### Scenario: API access by plan
+- **WHEN** the plans are seeded
+- **THEN** Pro and Agency have `api` on and Free has it off, and an admin can change any of them or grant `api` to one user
 
 ### Requirement: Default plan
 Exactly one plan SHALL be the default. A user seen by the system for the first time SHALL be assigned the default plan.
@@ -210,15 +214,15 @@ A new installation SHALL start with the plans Free, Pro and Agency. Free SHALL b
 
 #### Scenario: Free
 - **WHEN** a new installation is set up
-- **THEN** Free allows 50 routes, 10,000 monthly clicks, 1 custom domain, 1 workspace and 2 workspace members, with `conversions` and `mcp` off
+- **THEN** Free allows 50 routes, 10,000 monthly clicks, 1 custom domain, 1 workspace and 2 workspace members, with `conversions`, `mcp` and `api` off
 
 #### Scenario: Pro
 - **WHEN** a new installation is set up
-- **THEN** Pro allows 1,000 routes, 100,000 monthly clicks, 3 custom domains, 3 workspaces and 10 workspace members, with `conversions` and `mcp` on
+- **THEN** Pro allows 1,000 routes, 100,000 monthly clicks, 3 custom domains, 3 workspaces and 10 workspace members, with `conversions`, `mcp` and `api` on
 
 #### Scenario: Agency
 - **WHEN** a new installation is set up
-- **THEN** Agency allows 10,000 routes, 1,000,000 monthly clicks, 50 custom domains, 50 workspaces and 50 workspace members, with `conversions` and `mcp` on
+- **THEN** Agency allows 10,000 routes, 1,000,000 monthly clicks, 50 custom domains, 50 workspaces and 50 workspace members, with `conversions`, `mcp` and `api` on
 
 ### Requirement: Updated seed values keep an administrator's changes
 When an update changes a seeded plan, the system SHALL replace only values that still equal the earlier seed. The new limits SHALL then apply to users already on the plan, as after a plan edit.
