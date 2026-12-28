@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import './AiAssistants.css';
 import { ArrowRightIcon } from './Icons';
 import { getDashboardUrl } from '../config/runtimeEnv';
+import { track } from '../consent/analytics';
 import { EXTERNAL, getGuideLink } from '../config/links';
 
 const CLIENTS = ['Claude', 'Claude Code', 'Cursor', 'VS Code'];
@@ -74,7 +75,7 @@ const AiAssistants: React.FC = () => {
             </p>
 
             <div className="ai-actions">
-              <a href={`${dashboard}/ai`} className="btn btn-brand">
+              <a href={`${dashboard}/ai`} className="btn btn-brand" onClick={() => track('start_free', { place: 'ai_assistants' })}>
                 Connect an assistant
                 <ArrowRightIcon width={18} height={18} />
               </a>

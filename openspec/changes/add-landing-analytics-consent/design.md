@@ -48,13 +48,14 @@ There is no record on our side of who agreed. Keeping one would mean identifying
 | Setting | Value | Why |
 |---|---|---|
 | `cookie_domain` | `none` | the cookie stays on this host |
-| `cookie_expires` | 6 months, in seconds | not longer than the choice |
+| `cookie_expires` | what is left of the choice's 6 months, in seconds | a cookie set on a later visit doesn't outlast the choice |
 | `cookie_update` | `false` | visits don't extend it |
 | `allow_google_signals` | `false` | no advertising features |
 | `allow_ad_personalization_signals` | `false` | same |
 | consent for `ad_storage`, `ad_user_data`, `ad_personalization` | `denied` | same |
+| consent for `analytics_storage` | `granted`, and `denied` on withdrawal | cookies aren't set again after they were deleted |
 
-Check these names against Google's current documentation when building. In the Google Analytics property, set the shortest data retention that is useful, and turn off Google signals and links to Google Ads.
+The names were checked against Google's documentation in December 2026. It now prefers `gtag('set')` or Tag Manager for settings, but says that `config` keeps working; `config` is used because it needs no further tool. In the Google Analytics property, set the shortest data retention that is useful, and turn off Google signals and links to Google Ads.
 
 ### 5. Withdrawing
 
@@ -78,7 +79,7 @@ The footer button and the address `/#cookie-settings` open the banner. The polic
 
 ### 9. The setting
 
-`REACT_APP_GA_MEASUREMENT_ID` in `env.js`, empty by default. The example files show the template `G-XXXXXXXXXX`. It has the form of a real ID, so the code names it and treats it as empty. So does any value that isn't `G-` followed by capital letters and digits, because it becomes part of a script address. Tests and local trials use a made-up ID, `G-TEST000000`, with Google's answers replaced. In Terraform it is a variable of the environment.
+`REACT_APP_GA_MEASUREMENT_ID` in `env.js`, empty by default. The example files show the template `G-XXXXXXXXXX`. It has the form of a real ID, so the code names it and treats it as empty. So does any value that isn't `G-` followed by capital letters and digits, because it becomes part of a script address. Terraform accepts an ID only together with `policies_published`, because the banner links to the cookie policy. Tests and local trials use a made-up ID, `G-TEST000000`, with Google's answers replaced. In Terraform it is a variable of the environment.
 
 ## Risks / Trade-offs
 

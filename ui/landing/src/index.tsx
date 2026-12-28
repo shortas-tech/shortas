@@ -5,7 +5,10 @@ import '@fontsource-variable/jetbrains-mono';
 import '@fontsource-variable/plus-jakarta-sans';
 import './index.css';
 import App from './App';
+import { initConsent } from './consent/consent';
 import reportWebVitals from './reportWebVitals';
+
+initConsent();
 
 const root = ReactDOM.createRoot(
   document.getElementById('root') as HTMLElement

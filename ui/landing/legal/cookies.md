@@ -8,9 +8,25 @@ This page lists everything Shortas stores in browsers: cookies, and entries in t
 
 ## Our website, guide and dashboard
 
-We only store what is needed for the service or for a setting you chose. That needs no consent, so we don't show a cookie banner. We use no cookies for advertising or for measuring visits.
+Without asking, we only store what is needed for the service or for a setting you chose. That needs no consent. We use no cookies for advertising.
 
-The website and the customer guide set no cookies. The guide remembers whether you chose light or dark colours, as `starlight-theme` in local storage until you clear it, and which parts of its menu are open, as `sl-sidebar-state` in session storage until the tab is closed.
+### Website
+
+If you accept, our website measures visits with Google Analytics, to see how visitors find us and what they click. Until you accept, and if you reject, it sends nothing to Google and sets no cookies. It stores:
+
+| Name | Kind | What for | How long |
+|---|---|---|---|
+| `shortas.consent` | local storage | whether you accepted or rejected, so that we don't ask each time | counts for 6 months |
+| `_ga` | cookie, only if you accept | Google Analytics: tells visitors apart | until your choice ends, at most 6 months |
+| `_ga_` followed by an ID | cookie, only if you accept | Google Analytics: remembers the current visit | until your choice ends, at most 6 months |
+
+These cookies are sent only to our website, not to the dashboard or to short links. You can [change your choice](/#cookie-settings) at any time. If you then reject, the cookies are deleted.
+
+### Guide
+
+The customer guide sets no cookies. It remembers whether you chose light or dark colours, as `starlight-theme` in local storage until you clear it, and which parts of its menu are open, as `sl-sidebar-state` in session storage until the tab is closed.
+
+### Dashboard
 
 Our sign-in page, and the dashboard after you sign in, store:
 

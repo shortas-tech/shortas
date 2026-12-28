@@ -100,6 +100,34 @@ For anything else:
 2. Change `terms.md` and give it a new `version`, without `updated`. Release the landing site.
 3. Set the new version as above. Everyone is asked again, and told that the Terms have changed.
 
+## Analytics
+
+The landing page can count visits with Google Analytics. It asks each visitor first, and contacts Google only after they accept. The dashboard, the guide and the policy pages never do. Without a measurement ID there is no banner and nothing is counted.
+
+1. [Publish the policies](#publish-the-policies). The privacy and cookie policies already describe Google Analytics.
+2. In [Google Analytics](https://analytics.google.com), create a property and a web data stream for the landing page's address. Accept Google's data processing terms in the account settings.
+3. In the property, use these settings. The policies promise the first two:
+
+   | Setting | Value |
+   |---|---|
+   | Data retention for events and users | 2 months, and don't reset it on new activity |
+   | Google signals, and links to Google Ads | off |
+   | Enhanced measurement: outbound clicks | off, because the page counts its buttons itself |
+
+4. Set the measurement ID of the stream, which looks like `G-XXXXXXXXXX`. That template itself counts as empty:
+
+   | Target | Setting |
+   |---|---|
+   | AWS | `ga_measurement_id` in the platform's `terraform.tfvars`, then apply the platform and release the landing site |
+   | Hetzner, both | `REACT_APP_GA_MEASUREMENT_ID` in `.env`, then redeploy the landing page |
+   | Local | `REACT_APP_GA_MEASUREMENT_ID`, for example the made-up `G-TEST000000` to see the banner |
+
+5. Open the landing page in a private window and accept. In the browser's tools, `_ga` and `_ga_…` must belong to the landing page's own host and last no longer than 6 months. Then choose **Cookie settings** in the footer and reject: both must be gone.
+
+The events are `start_free`, with the `place` of the button, and `select_plan`, with the `plan`. To see these two in reports, register them as custom dimensions. Many visitors reject, so compare sources with each other and take the number of sign-ups from the database.
+
+To turn analytics off, empty the ID. If the purpose or the recipients change, raise `VERSION` in `ui/landing/src/consent/consent.ts` and update the policies: everyone is asked again.
+
 ## Before going live
 
 ### Certificates

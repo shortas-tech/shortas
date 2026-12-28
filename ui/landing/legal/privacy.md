@@ -49,7 +49,7 @@ If the owner measures conversions, the address of the page you are sent to gets 
 
 **AI assistants.** If you connect an assistant, it can read and change what you can in Shortas. What its provider does with that data is governed by your agreement with that provider.
 
-**Our website.** Our pages load nothing from other companies, and we use no advertising. What is stored in your browser is in the [cookie policy](/cookies/).
+**Our website.** If you accept it, we measure visits to our website with Google Analytics: the pages you open, the website or campaign you came from, clicks on our sign-up and plan buttons, your approximate location, and your device and browser. We use this to improve the website and our campaigns. The legal basis is your consent, which you can [withdraw](/#cookie-settings) at any time. Google keeps the data of single visits for 2 months; totals remain. Google's advertising features are off. Without your consent, our website loads nothing from other companies. The cookies are in the [cookie policy](/cookies/).
 
 We make no decisions about you by automated means that have legal effects. Links to dangerous destinations are blocked automatically; you can ask us to have a person check that.
 
@@ -61,10 +61,11 @@ We do not sell personal data. These companies process it for us, or receive it b
 |---|---|---|
 | Amazon Web Services | servers, databases, sign-in and email | United States |
 | Polar | selling and billing paid plans | United States |
+| Google | statistics about visits to our website, only if you accept | European Union and United States |
 
 We also give data to authorities if the law obliges us to.
 
-**Outside the EU.** Our servers are in the United States. [TODO: lawyer to confirm the basis for this transfer, such as the EU-US Data Privacy Framework or standard contractual clauses]
+**Outside the EU.** Our servers are in the United States, and Google may process website statistics there. [TODO: lawyer to confirm the basis for these transfers, such as the EU-US Data Privacy Framework or standard contractual clauses]
 
 ## Your rights
 

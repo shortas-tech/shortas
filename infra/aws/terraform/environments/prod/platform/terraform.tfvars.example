@@ -8,3 +8,6 @@ shared_domains = ["links.example.com"]
 # See docs/operate/deployment.md, "Terms and policies".
 # policies_published = true
 # terms_version      = "2027-01-15"
+
+# See docs/operate/deployment.md, "Analytics".
+# ga_measurement_id = "G-XXXXXXXXXX"

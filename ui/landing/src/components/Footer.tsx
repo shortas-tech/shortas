@@ -3,11 +3,13 @@ import legalPages from 'virtual:legal-pages';
 import './Footer.css';
 import { getSalesEmail } from '../config/runtimeEnv';
 import { EXTERNAL, getGuideLink } from '../config/links';
+import { openSettings, useConsent } from '../consent/consent';
 import BrandMark from './BrandMark';
 
 const Footer: React.FC = () => {
   const year = new Date().getFullYear();
   const salesEmail = getSalesEmail();
+  const { enabled: asksForConsent } = useConsent();
   const guides = [
     { href: getGuideLink('conversionTracking'), label: 'Set up conversion tracking' },
     { href: getGuideLink('aiAssistants'), label: 'Connect an AI assistant' },
@@ -58,13 +60,16 @@ const Footer: React.FC = () => {
             </div>
           )}
 
-          {legalPages.length > 0 && (
+          {(legalPages.length > 0 || asksForConsent) && (
             <div className="footer-section">
               <h4>Legal</h4>
               <ul>
                 {legalPages.map((page) => (
                   <li key={page.path}><a href={page.path}>{page.label}</a></li>
                 ))}
+                {asksForConsent && (
+                  <li><button type="button" onClick={openSettings}>Cookie settings</button></li>
+                )}
               </ul>
             </div>
           )}

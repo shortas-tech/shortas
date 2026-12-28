@@ -13,12 +13,14 @@ escape_js() {
 DASHBOARD_URL="${REACT_APP_DASHBOARD_URL:-}"
 SALES_EMAIL="${REACT_APP_SALES_EMAIL:-}"
 DOCS_URL="${REACT_APP_DOCS_URL:-}"
+GA_MEASUREMENT_ID="${REACT_APP_GA_MEASUREMENT_ID:-}"
 
 cat > "$ENV_JS" << EOF
 window.__APP_ENV__=window.__APP_ENV__||{};
 window.__APP_ENV__.REACT_APP_DASHBOARD_URL="$(escape_js "$DASHBOARD_URL")";
 window.__APP_ENV__.REACT_APP_SALES_EMAIL="$(escape_js "$SALES_EMAIL")";
 window.__APP_ENV__.REACT_APP_DOCS_URL="$(escape_js "$DOCS_URL")";
+window.__APP_ENV__.REACT_APP_GA_MEASUREMENT_ID="$(escape_js "$GA_MEASUREMENT_ID")";
 EOF
 
 exec nginx -g "daemon off;"

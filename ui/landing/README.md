@@ -23,6 +23,7 @@ The container writes these into `env.js` at startup; `npm start` reads them from
 | `REACT_APP_DASHBOARD_URL` | `http://localhost:3000` | "Start free", "Connect an assistant" and the Free and Pro pricing buttons |
 | `REACT_APP_SALES_EMAIL` | `sales@shortas.com` | "Contact sales" and the footer contact |
 | `REACT_APP_DOCS_URL` | none | Links to the customer guide. Without it they are left out |
+| `REACT_APP_GA_MEASUREMENT_ID` | none | Google Analytics and the banner that asks for consent. Without an ID, and with the template `G-XXXXXXXXXX`, there is neither. See [Analytics](../../docs/operate/deployment.md#analytics) |
 
 ## Policy pages
 
