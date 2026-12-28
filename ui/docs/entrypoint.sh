@@ -14,6 +14,7 @@ cat > "$ENV_JS" << EOF
 window.__APP_ENV__=window.__APP_ENV__||{};
 window.__APP_ENV__.REACT_APP_DASHBOARD_URL="$(escape_js "${REACT_APP_DASHBOARD_URL:-}")";
 window.__APP_ENV__.REACT_APP_PROXY_API_URL="$(escape_js "${REACT_APP_PROXY_API_URL:-}")";
+window.__APP_ENV__.REACT_APP_LANDING_URL="$(escape_js "${REACT_APP_LANDING_URL:-}")";
 EOF
 
 exec nginx -g "daemon off;"

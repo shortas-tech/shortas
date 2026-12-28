@@ -1,4 +1,5 @@
 import React from 'react';
+import legalPages from 'virtual:legal-pages';
 import './Footer.css';
 import { getSalesEmail } from '../config/runtimeEnv';
 import { EXTERNAL, getGuideLink } from '../config/links';
@@ -52,6 +53,17 @@ const Footer: React.FC = () => {
               <ul>
                 {guides.map((guide) => (
                   <li key={guide.label}><a href={guide.href} {...EXTERNAL}>{guide.label}</a></li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {legalPages.length > 0 && (
+            <div className="footer-section">
+              <h4>Legal</h4>
+              <ul>
+                {legalPages.map((page) => (
+                  <li key={page.path}><a href={page.path}>{page.label}</a></li>
                 ))}
               </ul>
             </div>

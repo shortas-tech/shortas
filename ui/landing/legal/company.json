@@ -1,0 +1,11 @@
+{
+  "template": true,
+  "name": "Shortas Ltd",
+  "number": "[TODO: registration number]",
+  "address": "[TODO: registered address]",
+  "country": "[TODO: country]",
+  "privacyEmail": "[TODO: privacy contact]",
+  "law": "[TODO: governing law]",
+  "courts": "[TODO: courts]",
+  "authority": "[TODO: data protection authority]"
+}

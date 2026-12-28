@@ -130,6 +130,7 @@ locals {
       APP__ELASTICSEARCH__URL         = local.p.search_url
       APP__MINIO__BUCKET              = local.p.images_bucket
       APP__SHARED_DOMAINS__NAMES      = join(",", local.p.shared_domains)
+      APP__TERMS__VERSION             = local.p.terms_version
     })
     "notification-worker" = merge(local.common, local.database["notification-worker"], local.email, {
       APP__MINIO__BUCKET = local.p.templates_bucket

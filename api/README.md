@@ -29,6 +29,7 @@ It listens on 8080 (published as 8090 in compose). Swagger UI is at `/swagger-ui
 | `rabbitmq` | Outbox publishing, status consumers, notification queues |
 | `shared_domains` | Domains every workspace can shorten under |
 | `email` | `provider` is `smtp` or `ses` (the default when unset). Any other value stops the service at startup |
+| `terms` | `version` of the Terms that users must accept, a date such as `2027-01-15`. Empty, the default, asks nobody. Any other value stops the service at startup. See [Terms and policies](../docs/operate/deployment.md#terms-and-policies) |
 | `billing.polar` | Paid plans through Polar. Billing is off while this section is absent |
 
 ## Billing

@@ -1,0 +1,29 @@
+---
+// Starlight's footer, then the policies on the landing site. env-links.js
+// shows the links in environments that have one.
+import Default from '@astrojs/starlight/components/Footer.astro';
+---
+
+<Default />
+<div class="policies">
+	<span data-env-link="REACT_APP_LANDING_URL" data-env-path="/terms/" hidden><a>Terms</a></span>
+	<span data-env-link="REACT_APP_LANDING_URL" data-env-path="/privacy/" hidden><a>Privacy</a></span>
+</div>
+
+<style>
+	.policies {
+		display: flex;
+		gap: 1.5rem;
+		margin-top: 1.5rem;
+		font-size: var(--sl-text-sm);
+	}
+	.policies [hidden] {
+		display: none;
+	}
+	.policies a {
+		color: var(--sl-color-gray-3);
+	}
+	.policies a:hover {
+		color: var(--sl-color-white);
+	}
+</style>

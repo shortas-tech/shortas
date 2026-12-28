@@ -62,6 +62,33 @@ pub struct Settings {
     pub mcp: McpSettings,
     #[serde(default)]
     pub billing: BillingSettings,
+    #[serde(default)]
+    pub terms: TermsSettings,
+}
+
+/// The Terms users have to accept.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct TermsSettings {
+    /// The current version: the date from which it applies, `2027-01-15`, as
+    /// on the landing site's Terms page. Empty asks nobody to accept anything.
+    pub version: String,
+}
+
+impl TermsSettings {
+    pub fn current_version(&self) -> Option<String> {
+        let version = self.version.trim();
+        (!version.is_empty()).then(|| version.to_string())
+    }
+
+    fn validate(&self) -> Result<(), ConfigError> {
+        match self.current_version() {
+            Some(v) if v.len() != 10 || chrono::NaiveDate::parse_from_str(&v, "%Y-%m-%d").is_err() => Err(ConfigError::Message(
+                format!("terms.version must be a date like 2027-01-15, or empty (APP__TERMS__VERSION is {v:?})"),
+            )),
+            _ => Ok(()),
+        }
+    }
 }
 
 /// Paid plans. Billing is off unless `billing.polar` is configured; with it
@@ -631,6 +658,7 @@ impl Settings {
     pub fn validate(&self) -> Result<(), ConfigError> {
         self.validate_billing()?;
         self.jwt.validate()?;
+        self.terms.validate()?;
         if self.mcp.enabled {
             let ok = url::Url::parse(&self.mcp.resource_url)
                 .is_ok_and(|u| matches!(u.scheme(), "http" | "https") && u.host_str().is_some());
@@ -692,6 +720,7 @@ impl Default for Settings {
             email: EmailSettings::default(),
             mcp: McpSettings::default(),
             billing: BillingSettings::default(),
+            terms: TermsSettings::default(),
         }
     }
 }
@@ -727,6 +756,27 @@ mod tests {
     fn keycloak_needs_an_audience() {
         let jwt = JwtSettings { audience: " ".into(), ..Default::default() };
         assert!(jwt.validate().unwrap_err().to_string().contains("audience"));
+    }
+
+    #[test]
+    fn nobody_is_asked_to_accept_terms_by_default() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/config");
+        for mode in ["development", "production"] {
+            let settings = Settings::load_unvalidated(Some(mode), Some(path), &[]).expect("config loads");
+            assert_eq!(settings.terms.current_version(), None, "{mode}");
+        }
+        // Deployments pass an unset value as an empty string.
+        TermsSettings { version: " ".into() }.validate().unwrap();
+    }
+
+    #[test]
+    fn a_terms_version_is_a_date() {
+        let terms = TermsSettings { version: " 2027-01-15 ".into() };
+        terms.validate().unwrap();
+        assert_eq!(terms.current_version().as_deref(), Some("2027-01-15"));
+        for wrong in ["draft", "2027-13-01", "2027-1-15", "15.01.2027"] {
+            assert!(TermsSettings { version: wrong.into() }.validate().is_err(), "{wrong} was accepted");
+        }
     }
 
     #[test]

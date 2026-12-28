@@ -75,6 +75,8 @@ app() { # version, then files as for image
   image index.html="$js" favicon.ico=icon "$js=$js" "asset-manifest.json={\"files\": {\"main.js\": \"/$js\", \"index.html\": \"/index.html\"}}" "$@"
 }
 guide() { local css="_astro/page.$1.css"; shift; image index.html="$css" 404.html=missing "$css=$css" pagefind/entry.json="$css" "$@"; }
+# The landing site: pages, with an app's list of files.
+landing() { local version="$1"; shift; app "$version" 404.html=missing "$@"; }
 empty() { rm -rf "$T/bucket" "$T/caching"; mkdir "$T/bucket" "$T/caching"; echo terraform > "$T/bucket/env.js"; }
 publish() { : > "$T/log"; code=0; out=$("$script" image bucket distribution 2>&1) || code=$?; }
 age() { touch -d "$2 days ago" "$T/bucket/$1"; }
@@ -132,6 +134,22 @@ ok "with its files, however old" has _astro/page.1.css
 ok "the settings stay Terraform's" grep -qx terraform "$T/bucket/env.js"
 age _astro/page.2.css 31; publish
 ok "files replaced 30 days ago go" hasnt _astro/page.2.css
+
+# ── Pages built like an app ──────────────────────────────────────────────
+empty; app 1 old.png=old; publish
+landing 2 terms/index.html=terms; publish
+ok "an app can become a site of pages" [ "$code" = 0 ]
+ok "with every page" has terms/index.html
+ok "and the page for unknown addresses" has 404.html
+ok "pages come after their files" after terms/index.html static/js/main.2.js
+for file in index.html terms/index.html 404.html; do ok "$file is not kept by browsers" cached "$file" no-cache; done
+ok "hashed files are kept" cached static/js/main.2.js "$year"
+ok "the app's files stay for open tabs" has static/js/main.1.js
+ok "what it no longer has goes" hasnt old.png
+ok "its own list of files is used" grep -q '"index.html"' "$T/bucket/asset-manifest.json"
+ok "the settings stay Terraform's" grep -qx terraform "$T/bucket/env.js"
+landing 2; publish
+ok "a page that is no longer published goes" hasnt terms/index.html
 
 # ── Neither ──────────────────────────────────────────────────────────────
 for files in "index.html=x" "index.html=x 404.html=x" "404.html=x _astro/a.css=x"; do

@@ -3,6 +3,7 @@
 use salvo::oapi::ToSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::application::services::TermsStatus;
 use crate::domain::entities::{User, UserOnboarding, UserProfile, Workspace};
 
 /// User profile response DTO.
@@ -21,6 +22,38 @@ pub struct UserProfileDto {
     /// with `ACCOUNT_SUSPENDED`.
     #[serde(default)]
     pub is_blocked: bool,
+    /// Absent when there are no Terms to accept.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub terms: Option<TermsStatusDto>,
+}
+
+/// What the user has to know about the Terms.
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct TermsStatusDto {
+    /// The current version, a date such as `2027-01-15`.
+    pub version: String,
+    /// The user has to accept this version: until then, other requests are
+    /// refused with `TERMS_NOT_ACCEPTED`.
+    pub required: bool,
+    /// The user accepted an earlier version. Only told while `required`.
+    pub previously_accepted: bool,
+}
+
+impl From<TermsStatus> for TermsStatusDto {
+    fn from(status: TermsStatus) -> Self {
+        Self {
+            version: status.version,
+            required: status.required,
+            previously_accepted: status.previously_accepted,
+        }
+    }
+}
+
+/// Accepts the Terms.
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct AcceptTermsDto {
+    /// The version the user was shown.
+    pub version: String,
 }
 
 impl UserProfileDto {
@@ -34,6 +67,7 @@ impl UserProfileDto {
             email_verified: profile.email_verified,
             is_admin,
             is_blocked: false,
+            terms: None,
         }
     }
 }

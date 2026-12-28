@@ -169,6 +169,20 @@ Each takes `{ "reason": "..." }`, 1 to 500 characters, and returns 204. The reas
 
 A blocked user can still sign in. Every request they make gets 403 with code `ACCOUNT_SUSPENDED`, except `GET user/me`, which returns `"is_blocked": true` so the dashboard can tell them to contact support. A block takes effect within 30 seconds on every API instance.
 
+### Accepting the Terms
+
+When the API is configured with a [version of the Terms](../operate/deployment.md#terms-and-policies), every request of a user who has not accepted that version gets 403 with code `TERMS_NOT_ACCEPTED`, and so does every MCP call. The message has the dashboard's address, where users accept. Redirects are not affected.
+
+These still work:
+
+| Method | Path | Does |
+|---|---|---|
+| `GET` | `user/me` | Returns `"terms": { "version", "required", "previously_accepted" }`. Without a configured version, `terms` is absent |
+| `POST` | `user/terms-acceptance` | Takes `{ "version": "2027-01-15" }` and returns 204. Accepting twice keeps the first time. 409 if it isn't the current version |
+| any | `admin`, `admin/...` | The administration |
+
+The table `terms_acceptances` keeps who accepted which version and when. A blocked user gets `ACCOUNT_SUSPENDED`, also when they try to accept.
+
 ### Reviewing safety blocks
 
 A route blocked by a safety check waits in a queue until an administrator decides on it.

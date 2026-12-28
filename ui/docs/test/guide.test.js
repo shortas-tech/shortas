@@ -35,6 +35,17 @@ test('both links are in the built pages, hidden until filled in', () => {
   assert.match(file('dist/api/index.html'), /<p data-env-link="REACT_APP_PROXY_API_URL"[^>]* hidden/);
 });
 
+test('every page ends with links to the policies, hidden until filled in', () => {
+  for (const page of pages.filter((p) => p !== '404.html')) {
+    const html = file(`dist/${page}`);
+    for (const path of ['/terms/', '/privacy/']) {
+      assert.match(html, new RegExp(`<span data-env-link="REACT_APP_LANDING_URL" data-env-path="${path}" hidden`), page);
+    }
+  }
+  assert.equal(show({ REACT_APP_LANDING_URL: 'https://example.com' }, 'REACT_APP_LANDING_URL', '/terms/'), 'https://example.com/terms/');
+  assert.equal(show({ REACT_APP_LANDING_URL: '' }, 'REACT_APP_LANDING_URL', '/terms/'), null);
+});
+
 test('no page names what customers should not see', () => {
   const unwanted = /github|gitlab|self-host|open.source|docker|hetzner|terraform|keycloak|cognito|clickhouse|postgres|mongo|redis|rabbitmq|fluvio|click-router|admin panel|localhost|shortas\.(work|space|com)/i;
   assert.ok(pages.length > 10);

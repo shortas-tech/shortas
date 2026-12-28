@@ -8,11 +8,11 @@ use std::sync::Arc;
 use crate::application::services::{
     BlockedUsers,
     BillingService, ConversionService, ConversionStatsService, CoverageSignal, CoverageSync, EntitlementService,
-    PlanEnforcementService, RouteService,
+    PlanEnforcementService, RouteService, Terms,
 };
 use crate::domain::traits::{
     AdminRepository, CertificateRepository, ClickCounter, ConversionRepository, DomainRepository, InvitationRepository, NotificationRepository,
-    OutboxRepository, PlanRepository, RouteRepository, RouteSafetyRepository, SubscriptionRepository, UserRepository, WorkspaceRepository,
+    OutboxRepository, PlanRepository, RouteRepository, RouteSafetyRepository, SubscriptionRepository, TermsRepository, UserRepository, WorkspaceRepository,
 };
 use crate::infrastructure::{
     email::{build_email_sender, EmailSender},
@@ -20,7 +20,7 @@ use crate::infrastructure::{
     repositories::{
         PgAdminRepository, PgCertificateRepository, PgConversionRepository, PgDomainRepository, PgInvitationRepository,
         PgNotificationRepository, PgOutboxRepository, PgPlanRepository, PgRouteRepository,
-        PgRouteSafetyRepository, PgSubscriptionRepository, PgUserRepository, PgWorkspaceRepository,
+        PgRouteSafetyRepository, PgSubscriptionRepository, PgTermsRepository, PgUserRepository, PgWorkspaceRepository,
     },
     search::ElasticsearchService,
     storage::MinioService,
@@ -47,6 +47,8 @@ pub struct AppState {
     pub user_repo: Arc<dyn UserRepository>,
     /// Users a system admin blocked, cached for the auth middleware.
     pub blocked_users: Arc<BlockedUsers>,
+    /// Who accepted the current Terms, cached for the auth middleware.
+    pub terms: Arc<Terms>,
     /// The admin overview, cached for 30 seconds.
     pub admin_overview: Arc<OverviewCache>,
     pub invitation_repo: Arc<dyn InvitationRepository>,
@@ -88,6 +90,7 @@ pub struct Repositories {
     pub subscription: Arc<dyn SubscriptionRepository>,
     pub admin: Arc<dyn AdminRepository>,
     pub route_safety: Arc<dyn RouteSafetyRepository>,
+    pub terms: Arc<dyn TermsRepository>,
 }
 
 impl Repositories {
@@ -107,6 +110,7 @@ impl Repositories {
             subscription: Arc::new(PgSubscriptionRepository::new(pool.clone())),
             admin: Arc::new(PgAdminRepository::new(pool.clone())),
             route_safety: Arc::new(PgRouteSafetyRepository::new(pool.clone())),
+            terms: Arc::new(PgTermsRepository::new(pool.clone())),
         }
     }
 }
@@ -140,6 +144,7 @@ impl AppState {
             subscription: subscription_repo,
             admin: admin_repo,
             route_safety: route_safety_repo,
+            terms: terms_repo,
         } = repos;
 
         // Create HTTP clients
@@ -213,6 +218,7 @@ impl AppState {
             certificate_repo,
             outbox_repo,
             blocked_users: Arc::new(BlockedUsers::new(user_repo.clone())),
+            terms: Arc::new(Terms::new(terms_repo, settings.terms.current_version())),
             admin_overview: Arc::default(),
             user_repo,
             invitation_repo,

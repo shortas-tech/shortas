@@ -48,7 +48,7 @@ An error has a `code` for your program and a `message` for people:
 | 400 | Something in the request is wrong. The message names it. |
 | 401 | The token is missing or no longer valid. |
 | 402 | The plan doesn't allow it. `entitlement` names the limit. See [Plans and limits](/plans/). |
-| 403 | Your role doesn't allow it, or your account is suspended. |
+| 403 | Your role doesn't allow it, or your account is suspended. With the code `TERMS_NOT_ACCEPTED`, open the dashboard and accept the current Terms. |
 | 404 | It doesn't exist, or you can't see it. |
 | 409 | It exists already, such as a short link that is taken. |
 | 429 | Too many requests. Wait as many seconds as `Retry-After` says. |

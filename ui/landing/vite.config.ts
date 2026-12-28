@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import react from '@vitejs/plugin-react';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
+import { legalPages } from './pages/plugin.ts';
 
 /** The list of the build's files, which infra/aws/scripts/publish-site.sh reads. */
 const assetManifest = (): Plugin => ({
@@ -15,7 +16,7 @@ const assetManifest = (): Plugin => ({
 });
 
 export default defineConfig({
-  plugins: [react(), assetManifest()],
+  plugins: [react(), legalPages(import.meta.dirname), assetManifest()],
   envPrefix: 'REACT_APP_',
   server: { port: Number(process.env.PORT) || 3000 },
   build: {

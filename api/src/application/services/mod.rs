@@ -12,6 +12,7 @@ pub mod entitlement_service;
 pub mod plan_enforcement;
 pub mod route_service;
 pub mod shared_domains;
+pub mod terms;
 pub mod webhook_signature;
 pub mod workspace_access;
 
@@ -24,4 +25,5 @@ pub use coverage_sync::*;
 pub use entitlement_service::*;
 pub use plan_enforcement::*;
 pub use route_service::*;
+pub use terms::*;
 pub use workspace_access::*;

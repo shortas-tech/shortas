@@ -3,8 +3,9 @@
 #
 #   publish-site.sh <image> <bucket> <CloudFront distribution>
 #
-# There are two kinds, told apart by what the image holds: an app has one page
-# and an asset-manifest.json, a site of pages (the guide) has a 404.html.
+# There are two kinds, told apart by what the image holds: a site of pages (the
+# landing site, the guide) has a 404.html, an app has one page. Files with a
+# hash in their name are in static/, or in the guide's _astro/.
 #
 # Open tabs keep working: files of earlier versions that have a hash in their
 # name stay for 30 days after they were replaced. Pages that a version doesn't
@@ -27,10 +28,11 @@ cd "$work/site"
 rm -f env.js 50x.html # 50x.html is nginx's own
 if [ -f index.html ] && [ -f asset-manifest.json ] && [ -d static ]; then
   kind=app hashed=static
+  [ ! -f 404.html ] || kind=pages
 elif [ -f index.html ] && [ -f 404.html ] && [ -d _astro ]; then
   kind=pages hashed=_astro
-  # Apps come with this list of their files, by which the next release knows
-  # what it replaces.
+  # The others come with this list of their files, by which the next release
+  # knows what it replaces.
   find _astro -type f | jq -Rn '{files: ([inputs | {key: ., value: "/\(.)"}] | from_entries)}' > asset-manifest.json
 else
   echo "$image has no site in it" >&2
@@ -61,12 +63,12 @@ if [ "$kind" = app ]; then
 else
   # The search index belongs to the pages, so neither is kept by browsers.
   aws s3 cp . "s3://$bucket" --recursive --only-show-errors --cache-control no-cache \
-    --exclude "_astro/*" --exclude "*.html" --exclude asset-manifest.json
+    --exclude "$hashed/*" --exclude "*.html" --exclude asset-manifest.json
   aws s3 cp . "s3://$bucket" --recursive --only-show-errors --cache-control no-cache --exclude "*" --include "*.html"
   # What this version doesn't have goes, or going back would leave new pages.
   find . -type f -printf '%P\n' | sort > "$work/all-new"
   aws s3api list-objects-v2 --bucket "$bucket" --output json | jq -r '.Contents // [] | .[].Key' \
-    | { grep -vE '^(_astro/|env\.js$|asset-manifest\.json$)' || true; } | sort | comm -23 - "$work/all-new" > "$work/gone"
+    | { grep -vE "^($hashed/|env\.js$|asset-manifest\.json$)" || true; } | sort | comm -23 - "$work/all-new" > "$work/gone"
   while read -r key; do
     aws s3 rm "s3://$bucket/$key" --only-show-errors
   done < "$work/gone"

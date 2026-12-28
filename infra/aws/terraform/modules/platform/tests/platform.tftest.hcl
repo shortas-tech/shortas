@@ -495,14 +495,44 @@ run "guide" {
   }
 
   assert {
-    condition     = { for name, site in local.sites : name => lookup(site, "kind", "app") } == { dashboard = "app", admin = "app", landing = "app", docs = "pages" }
-    error_message = "Only the guide is a site of pages."
+    condition     = { for name, site in local.sites : name => lookup(site, "kind", "app") } == { dashboard = "app", admin = "app", landing = "pages", docs = "pages" }
+    error_message = "The landing site and the guide are sites of pages."
   }
 
   assert {
     condition     = local.sites.landing.env.REACT_APP_DOCS_URL == "https://docs.${var.domain}"
     error_message = "The landing page must link to the guide of its own environment."
   }
+}
+
+run "policies_are_off_by_default" {
+  command = plan
+
+  assert {
+    condition     = local.sites.dashboard.env.REACT_APP_LANDING_URL == "" && local.sites.docs.env.REACT_APP_LANDING_URL == "" && output.platform.terms_version == ""
+    error_message = "Nothing may link to policies, or ask for them, before they are published."
+  }
+}
+
+run "policies" {
+  command = plan
+  variables {
+    policies_published = true
+    terms_version      = "2027-01-15"
+  }
+
+  assert {
+    condition     = alltrue([for site in ["dashboard", "docs"] : local.sites[site].env.REACT_APP_LANDING_URL == "https://${var.domain}"]) && output.platform.terms_version == "2027-01-15"
+    error_message = "The dashboard and the guide link to the policies, and the services know the version."
+  }
+}
+
+run "terms_need_published_policies" {
+  command = plan
+  variables {
+    terms_version = "2027-01-15"
+  }
+  expect_failures = [var.terms_version]
 }
 
 run "images" {

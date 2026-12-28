@@ -15,8 +15,8 @@ import subprocess
 import sys
 from urllib.parse import unquote
 
-# The guide's pages link to site addresses, which its own build checks.
-SKIP = ("openspec/", ".claude/", "ui/docs/src/content/")
+# The guide and the policies are pages of websites, and link to their addresses.
+SKIP = ("openspec/", ".claude/", "ui/docs/src/content/", "ui/landing/legal/")
 
 FENCE = re.compile(r"^\s*(`{3,}|~{3,})\s*([\w-]*)")
 # Boxes, lines and arrows. Languages with a name are code, where "->" and

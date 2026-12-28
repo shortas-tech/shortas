@@ -652,6 +652,7 @@ services:
       APP__EMAIL__SMTP_PASSWORD: ${SMTP_PASSWORD}
       APP__EMAIL__FROM_ADDRESS: ${EMAIL_FROM_ADDRESS}
       APP__EMAIL__DASHBOARD_BASE_URL: https://${DASHBOARD_HOSTNAME}
+      APP__TERMS__VERSION: ${TERMS_VERSION:-}
       <<: *polar-billing
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
@@ -814,6 +815,7 @@ services:
       REACT_APP_KEYCLOAK_REALM: ${KEYCLOAK_REALM}
       REACT_APP_PROXY_API_URL: https://${API_HOSTNAME}
       REACT_APP_ROUTE_IMAGES_BASE_URL: https://${S3_PUBLIC_HOSTNAME}
+      REACT_APP_LANDING_URL: ${REACT_APP_LANDING_URL:-}
     networks:
       - shortas-net
 
@@ -836,6 +838,7 @@ services:
     environment:
       REACT_APP_DASHBOARD_URL: https://${DASHBOARD_HOSTNAME}
       REACT_APP_PROXY_API_URL: https://${API_HOSTNAME}
+      REACT_APP_LANDING_URL: ${REACT_APP_LANDING_URL:-}
     networks:
       - shortas-net
 

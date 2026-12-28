@@ -21,5 +21,5 @@ In the full compose stack the dashboard is served by nginx on port 3000.
 | `REACT_APP_PROXY_API_URL` | Management API base URL (`http://localhost:8090` locally) |
 | `REACT_APP_KEYCLOAK_URL`, `REACT_APP_KEYCLOAK_CLIENT_ID` | OIDC provider and client |
 | `REACT_APP_ROUTE_IMAGES_BASE_URL` | Where favicons and QR assets are served (`minio-nginx`, `http://localhost:9003`) |
-| `REACT_APP_LANDING_URL` | Link back to the landing page |
+| `REACT_APP_LANDING_URL` | The landing site, for the links to the Terms and policies. Set it once they are published there; without it the links are left out |
 | `REACT_APP_USE_MOCK_DATA` | `true` uses mock data and skips sign-in |

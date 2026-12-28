@@ -15,6 +15,8 @@ pub enum ErrorCode {
     Forbidden,
     /// 403 Forbidden - A system admin blocked this account.
     AccountSuspended,
+    /// 403 Forbidden - The caller has not accepted the current Terms.
+    TermsNotAccepted,
     /// 404 Not Found - Resource doesn't exist.
     NotFound,
     /// 402 Payment Required - The owner's plan does not allow this.
@@ -42,6 +44,7 @@ impl ErrorCode {
             ErrorCode::UpgradeRequired => 402,
             ErrorCode::Forbidden => 403,
             ErrorCode::AccountSuspended => 403,
+            ErrorCode::TermsNotAccepted => 403,
             ErrorCode::NotFound => 404,
             ErrorCode::Conflict => 409,
             ErrorCode::UnprocessableEntity => 422,
@@ -60,6 +63,7 @@ impl ErrorCode {
             ErrorCode::UpgradeRequired => "UPGRADE_REQUIRED",
             ErrorCode::Forbidden => "FORBIDDEN",
             ErrorCode::AccountSuspended => "ACCOUNT_SUSPENDED",
+            ErrorCode::TermsNotAccepted => "TERMS_NOT_ACCEPTED",
             ErrorCode::NotFound => "NOT_FOUND",
             ErrorCode::Conflict => "CONFLICT",
             ErrorCode::UnprocessableEntity => "UNPROCESSABLE_ENTITY",
@@ -136,6 +140,14 @@ impl ApiError {
         Self::new(
             ErrorCode::AccountSuspended,
             "This account is suspended. Contact support to have it reviewed.",
+        )
+    }
+
+    /// The caller has to accept the current Terms in the dashboard first.
+    pub fn terms_not_accepted(dashboard_url: &str) -> Self {
+        Self::new(
+            ErrorCode::TermsNotAccepted,
+            format!("The current Terms have not been accepted. Open the Shortas dashboard to accept them: {dashboard_url}"),
         )
     }
 

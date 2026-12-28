@@ -14,6 +14,7 @@ declare global {
       REACT_APP_AUTH_CLIENT_ID?: string;
       REACT_APP_AUTH_COGNITO_DOMAIN?: string;
       REACT_APP_PROXY_API_URL?: string;
+      REACT_APP_LANDING_URL?: string;
     };
   }
 }
@@ -62,6 +63,19 @@ export const getAccountUrl = (): string | null =>
   getAuthProvider() === 'cognito'
     ? null
     : `${getKeycloakUrl().replace(/\/+$/, '')}/realms/${encodeURIComponent(getKeycloakRealm())}/account`;
+
+/** A page of the landing site, or nothing when this environment has none. */
+const landingPage = (path: string): string | undefined => {
+  const url = getRuntimeEnv('REACT_APP_LANDING_URL').replace(/\/+$/, '');
+  return url ? `${url}${path}` : undefined;
+};
+
+/** The published policies. */
+export const getPolicyLinks = () => ({
+  terms: landingPage('/terms/'),
+  privacy: landingPage('/privacy/'),
+  dpa: landingPage('/dpa/'),
+});
 
 export const getProxyApiUrl = (): string =>
   getRuntimeEnv('REACT_APP_PROXY_API_URL') || 'http://localhost:8090';

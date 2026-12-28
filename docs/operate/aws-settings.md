@@ -133,6 +133,8 @@ Port 8080, health at `/health`.
 
 To turn on paid plans, also set `APP__BILLING__POLAR__ACCESS_TOKEN`, `APP__BILLING__POLAR__WEBHOOK_SECRET`, `APP__BILLING__POLAR__SUCCESS_URL`, `APP__BILLING__POLAR__PRODUCTS__PRO` and `APP__BILLING__POLAR__PRODUCTS__AGENCY`. See [Paid plans](deployment.md#paid-plans) for the settings in Polar.
 
+`APP__TERMS__VERSION` names the Terms that users must accept. Terraform sets it from `terms_version`: see [Terms and policies](deployment.md#terms-and-policies).
+
 ## Notification Worker
 
 | Required | Value |

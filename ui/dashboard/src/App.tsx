@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useState, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 // Global styles load before any component, so a component's own rules win
 // over these at equal specificity.
@@ -6,7 +6,7 @@ import './App.css';
 import './components/DesignSystem.css';
 import { initAuth, login, updateToken } from './config/auth';
 import { useMockData } from './config/development';
-import { apiService, ACCOUNT_SUSPENDED_EVENT, isAccountSuspended } from './services/api';
+import { apiService, ACCOUNT_SUSPENDED_EVENT, isAccountSuspended, TERMS_NOT_ACCEPTED_EVENT, TermsStatus } from './services/api';
 import { ThemeProvider } from './contexts/ThemeContext';
 import { AlertProvider, useAlert } from './contexts/AlertContext';
 import { WorkspaceProvider } from './contexts/WorkspaceContext';
@@ -25,6 +25,7 @@ import LoadingSpinner from './components/LoadingSpinner';
 import LoggedOut from './components/LoggedOut';
 import KeycloakError from './components/KeycloakError';
 import AccountSuspended from './components/AccountSuspended';
+import TermsAcceptance from './components/TermsAcceptance';
 import InitializationWizard from './components/InitializationWizard';
 import InviteAccept from './components/InviteAccept';
 
@@ -57,7 +58,29 @@ function AppContent() {
     return () => window.removeEventListener(ACCOUNT_SUSPENDED_EVENT, onSuspended);
   }, []);
 
+  // Terms the user still has to accept: only that screen is shown. Accepting
+  // starts the app again, at the address the user was going to.
+  const [terms, setTerms] = useState<TermsStatus | null>(null);
+  const [starts, setStarts] = useState(0);
+
+  const readTerms = useCallback(async () => {
+    const me = await apiService.user.me().catch(() => null);
+    if (me?.terms?.required) setTerms(me.terms);
+  }, []);
+
   useEffect(() => {
+    window.addEventListener(TERMS_NOT_ACCEPTED_EVENT, readTerms);
+    return () => window.removeEventListener(TERMS_NOT_ACCEPTED_EVENT, readTerms);
+  }, [readTerms]);
+
+  const startAgain = () => {
+    setState((prev) => ({ ...prev, loading: true, checkingInitialization: true }));
+    setTerms(null);
+    setStarts((n) => n + 1);
+  };
+
+  useEffect(() => {
+    let refresh: ReturnType<typeof setInterval> | undefined;
     const initKeycloak = async () => {
       try {
         // Skip Keycloak initialization in mock data mode
@@ -96,7 +119,7 @@ function AppContent() {
         }
 
         // Set up token refresh
-        setInterval(() => {
+        refresh = setInterval(() => {
           updateToken(70).catch(() => {
             console.error('Failed to refresh token');
           });
@@ -107,6 +130,19 @@ function AppContent() {
         const me = await apiService.user.me().catch(() => null);
         if (me?.is_blocked) {
           setSuspended(true);
+          setState({
+            keycloakInitialized: true,
+            authenticated: true,
+            loading: false,
+            error: null,
+            needsInitialization: false,
+            checkingInitialization: false,
+          });
+          return;
+        }
+
+        if (me?.terms?.required) {
+          setTerms(me.terms);
           setState({
             keycloakInitialized: true,
             authenticated: true,
@@ -169,7 +205,8 @@ function AppContent() {
     };
 
     initKeycloak();
-  }, []);
+    return () => clearInterval(refresh);
+  }, [starts]);
 
   if (state.loading || state.checkingInitialization) {
     return <LoadingSpinner message={state.loading ? "Initializing authentication..." : "Checking setup status..."} />;
@@ -177,6 +214,10 @@ function AppContent() {
 
   if (state.authenticated && suspended) {
     return <AccountSuspended />;
+  }
+
+  if (state.authenticated && terms) {
+    return <TermsAcceptance terms={terms} onAccepted={startAgain} onOutdated={readTerms} />;
   }
 
   if (state.error) {

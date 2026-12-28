@@ -339,6 +339,29 @@ async fn is_suspended(req: &Request, depot: &Depot, profile: &UserProfile) -> bo
     }
 }
 
+/// Accepting the Terms, which has to be possible before they are accepted.
+const ACCEPT_TERMS_PATH: &str = "/api/v1/user/terms-acceptance";
+
+/// The admin panel's requests. They need the administrator role, and don't
+/// depend on the administrator's own acceptance.
+const ADMIN_PATH: &str = "/api/v1/admin";
+
+/// The refusal if the caller still has to accept the current Terms. Covers
+/// the MCP server too, like `is_suspended`.
+async fn terms_refusal(req: &Request, depot: &Depot, profile: &UserProfile) -> Option<ApiError> {
+    use salvo::http::Method;
+    let path = req.uri().path();
+    let exempt = (req.method() == Method::GET && path == SUSPENDED_USER_PATH)
+        || (req.method() == Method::POST && path == ACCEPT_TERMS_PATH)
+        || path.strip_prefix(ADMIN_PATH).is_some_and(|rest| rest.is_empty() || rest.starts_with('/'));
+    if exempt {
+        return None;
+    }
+    let state = depot.app_state().ok()?;
+    let required = state.terms.is_required(&profile.id).await;
+    required.then(|| ApiError::terms_not_accepted(&state.settings.email.dashboard_base_url))
+}
+
 #[async_trait]
 impl Handler for JwtAuth {
     async fn handle(
@@ -395,6 +418,11 @@ impl Handler for JwtAuth {
                     ctrl.skip_rest();
                     return;
                 }
+                if let Some(refusal) = terms_refusal(req, depot, &user_profile).await {
+                    render_error(res, refusal);
+                    ctrl.skip_rest();
+                    return;
+                }
                 depot.insert_typed(user_profile);
                 ctrl.call_next(req, depot, res).await;
             }
@@ -448,6 +476,12 @@ mod tests {
     use crate::presentation::middleware::AppStateMiddleware;
     use salvo::prelude::*;
 
+    /// Stands in for controllers that these tests don't need.
+    #[handler]
+    async fn reached(res: &mut Response) {
+        res.render(Json(json!({ "reached": true })));
+    }
+
     async fn api(world: &World, server: &MockServer) -> Service {
         let state = world.app_state(server).await;
         Service::new(
@@ -455,7 +489,9 @@ mod tests {
                 .hoop(AppStateMiddleware::new(state))
                 .hoop(jwt_auth())
                 .push(user_controller())
-                .push(routes_controller()),
+                .push(routes_controller())
+                .push(Router::with_path("admin").get(reached).push(Router::with_path("users").get(reached)))
+                .push(Router::with_path("administrator").get(reached)),
         )
     }
 
@@ -486,6 +522,80 @@ mod tests {
             assert_eq!(body["code"], "ACCOUNT_SUSPENDED", "{what}: {body}");
         }
         assert!(world.saved.lock().unwrap().is_empty(), "no route was created");
+    }
+
+    const ME_URL: &str = "http://localhost/api/v1/user/me";
+    const ACCEPT_URL: &str = "http://localhost/api/v1/user/terms-acceptance";
+
+    fn routes() -> salvo::test::RequestBuilder {
+        TestClient::get("http://localhost/api/v1/routes")
+    }
+
+    #[tokio::test]
+    async fn a_user_can_do_nothing_else_until_they_accept_the_terms() {
+        let world = World { terms: Some("2027-01-15"), ..World::default() };
+        let server = MockServer::start().await;
+        let service = api(&world, &server).await;
+
+        let (status, body) = send(&service, TestClient::get(ME_URL)).await;
+        assert_eq!(status, 200);
+        assert_eq!(body["terms"], json!({ "version": "2027-01-15", "required": true, "previously_accepted": false }));
+
+        let create = TestClient::post("http://localhost/api/v1/routes")
+            .json(&json!({ "dest": "https://me.test/x", "domainId": world.my_domain.id }));
+        for (what, req) in [
+            ("list routes", routes()),
+            ("create a route", create),
+            ("initialize", TestClient::post("http://localhost/api/v1/user/initialize")),
+            ("a path like the administration's", TestClient::get("http://localhost/api/v1/administrator")),
+        ] {
+            let (status, body) = send(&service, req).await;
+            assert_eq!(status, 403, "{what}");
+            assert_eq!(body["code"], "TERMS_NOT_ACCEPTED", "{what}: {body}");
+        }
+        assert!(world.saved.lock().unwrap().is_empty(), "no route was created");
+
+        let (status, body) = send(&service, TestClient::post(ACCEPT_URL).json(&json!({ "version": "2026-01-01" }))).await;
+        assert_eq!((status, &body["code"]), (409, &json!("CONFLICT")), "an outdated version");
+        assert_eq!(send(&service, routes()).await.0, 403);
+
+        for _ in 0..2 {
+            let (status, _) = send(&service, TestClient::post(ACCEPT_URL).json(&json!({ "version": "2027-01-15" }))).await;
+            assert_eq!(status, 204);
+        }
+        assert_ne!(send(&service, routes()).await.0, 403, "accepting counts at once");
+        assert_eq!(send(&service, TestClient::get(ME_URL)).await.1["terms"]["required"], false);
+    }
+
+    #[tokio::test]
+    async fn the_administration_does_not_depend_on_accepted_terms() {
+        let world = World { terms: Some("2027-01-15"), ..World::default() };
+        let server = MockServer::start().await;
+        let service = api(&world, &server).await;
+        for path in ["admin", "admin/users"] {
+            let (status, body) = send(&service, TestClient::get(format!("http://localhost/api/v1/{path}"))).await;
+            assert_eq!((status, &body["reached"]), (200, &json!(true)), "{path}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_blocked_user_is_told_about_the_block_and_can_not_accept() {
+        let world = World { terms: Some("2027-01-15"), blocked: true, ..World::default() };
+        let server = MockServer::start().await;
+        let service = api(&world, &server).await;
+        for req in [routes(), TestClient::post(ACCEPT_URL).json(&json!({ "version": "2027-01-15" }))] {
+            let (status, body) = send(&service, req).await;
+            assert_eq!((status, &body["code"]), (403, &json!("ACCOUNT_SUSPENDED")));
+        }
+    }
+
+    #[tokio::test]
+    async fn without_terms_nothing_is_said_about_them() {
+        let world = World::default();
+        let server = MockServer::start().await;
+        let service = api(&world, &server).await;
+        assert_eq!(send(&service, TestClient::get(ME_URL)).await.1.get("terms"), None);
+        assert_ne!(send(&service, routes()).await.0, 403);
     }
 
     #[tokio::test]

@@ -19,6 +19,7 @@ export default defineConfig({
         '@fontsource-variable/jetbrains-mono',
         './src/styles/theme.css',
       ],
+      components: { Footer: './src/components/Footer.astro' },
       head: [
         { tag: 'link', attrs: { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' } },
         // Written when the site is served; see public/env.js.

@@ -4,7 +4,7 @@ use serde_json::{json, Value};
 use wiremock::matchers::{method, path_regex};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
-use super::test_world::{World, ME};
+use super::test_world::{World, DASHBOARD, ME};
 use crate::domain::entities::{BlockedReason, ConditionalRouting, RouteStatus, RoutingPolicy};
 
 /// A wiremock server whose click-router accepts every route.
@@ -457,6 +457,28 @@ async fn a_blocked_user_is_refused_every_tool_with_account_suspended() {
         let (status, body) = mcp.http_call(tool, args).await;
         assert_eq!(status, 403, "{tool}");
         assert_eq!(body["code"], "ACCOUNT_SUSPENDED", "{tool}: {body}");
+    }
+    assert_eq!(router_puts(&server).await, 0, "nothing was created");
+    assert!(world.saved.lock().unwrap().is_empty());
+}
+
+// The caller has not accepted the Terms ---------------------------------------
+
+#[tokio::test]
+async fn every_tool_sends_a_user_who_has_not_accepted_the_terms_to_the_dashboard() {
+    let world = World { terms: Some("2027-01-15"), ..World::default() };
+    let server = server().await;
+    let mcp = world.service(&server).await;
+    // Nothing can be listed before accepting, so the names come from a world
+    // without Terms.
+    let tools = World::default().service(&server).await.tools().await;
+    assert!(!tools.is_empty());
+    for tool in tools {
+        let tool = tool["name"].as_str().unwrap();
+        let (status, body) = mcp.http_call(tool, json!({})).await;
+        assert_eq!(status, 403, "{tool}");
+        assert_eq!(body["code"], "TERMS_NOT_ACCEPTED", "{tool}: {body}");
+        assert!(body["message"].as_str().unwrap().contains(DASHBOARD), "{tool}: {body}");
     }
     assert_eq!(router_puts(&server).await, 0, "nothing was created");
     assert!(world.saved.lock().unwrap().is_empty());
