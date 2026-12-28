@@ -504,3 +504,21 @@ run "guide" {
     error_message = "The landing page must link to the guide of its own environment."
   }
 }
+
+run "images" {
+  command = plan
+
+  assert {
+    condition     = data.aws_cloudfront_response_headers_policy.images.name == "Managed-CORS-and-SecurityHeadersPolicy"
+    error_message = "The dashboard must be allowed to read a saved QR logo."
+  }
+
+  assert {
+    condition = toset(flatten([
+      for key in aws_cloudfront_cache_policy.images.parameters_in_cache_key_and_forwarded_to_origin : [
+        for query in key.query_strings_config : [for names in query.query_strings : names.items]
+      ]
+    ])) == toset(["t", "v"])
+    error_message = "A replaced icon or logo must not be served from the cache."
+  }
+}

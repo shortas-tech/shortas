@@ -1,3 +1,5 @@
+import { getRouteImagesBaseUrl } from '../config/runtimeEnv';
+
 /** An object URL for an image, once it is known that the browser can draw it. */
 export const toImageUrl = (blob: Blob): Promise<string> =>
   new Promise((resolve, reject) => {
@@ -32,11 +34,14 @@ export const LOGO_EXTENSIONS: Record<string, string> = {
 
 /**
  * Where a file uploaded to a presigned URL can be read: the same address
- * without the signature. A new file can replace one at the same address, so it
- * gets a version, which browsers cache apart.
+ * without the signature, or on AWS, where uploads go to S3 but only CloudFront
+ * may read it, the same path at the images address. A new file can replace one
+ * at the same address, so it gets a version, which caches keep apart.
  */
 export const publicUrl = (uploadUrl: string): string => {
-  const url = new URL(uploadUrl);
+  let url = new URL(uploadUrl);
+  const images = getRouteImagesBaseUrl();
+  if (images && new URL(images).origin !== url.origin) url = new URL(`/route-images${url.pathname}`, images);
   url.search = `?v=${Date.now()}`;
   return url.toString();
 };

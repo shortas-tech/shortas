@@ -73,6 +73,7 @@ describe('QRCodeDesigner', () => {
   let consoleError: MockInstance;
   afterEach(() => {
     global.Image = RealImage;
+    window.__APP_ENV__ = undefined;
     consoleError.mockRestore();
   });
 
@@ -265,6 +266,7 @@ describe('QRCodeDesigner', () => {
   });
 
   it('saves settings with a changed logo: uploads the logo first and takes its address from the upload URL', async () => {
+    window.__APP_ENV__ = { REACT_APP_ROUTE_IMAGES_BASE_URL: 'https://images.example.com' };
     mockGetSettings.mockResolvedValue({ dotStyle: 'rounded', fgColor: '#000000', bgColor: '#ffffff', size: 280 });
     mockGetLogoUploadUrl.mockResolvedValue({ url: 'https://images.example.com/route-images/owner1/route1/qr-logo.png?X-Amz-Signature=abc', expires_at: '' });
     mockGetUploadUrl.mockResolvedValue({ url: 'https://upload.example.com/qr', expires_at: '' });
