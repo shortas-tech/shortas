@@ -48,7 +48,7 @@ A breakdown by browser and version, device and operating system, destination, co
 - **THEN** the source breakdown shows `news.example.com` with 12 clicks and `blog.example.com` with 8, before and after storage merges
 
 ### Requirement: Statistics filter by workspace, route and period
-Every click statistic SHALL be filterable by workspace, by one or more routes, and by a date or time period. It SHALL include only clicks matching all given filters.
+Every click statistic SHALL be for one workspace, and SHALL be filterable by one or more of its routes and by a date or time period. It SHALL include only clicks matching all given filters.
 
 #### Scenario: Workspace filter
 - **WHEN** statistics are requested for workspace W over a month
@@ -108,3 +108,16 @@ Statistics by country SHALL count each country's clicks as one, whether or not a
 #### Scenario: Visitor seen in two cities
 - **WHEN** one IP address has clicks recorded in Berlin and later in Munich on the same day
 - **THEN** it counts as one unique IP for Germany
+
+### Requirement: Clicks of a moved route
+Statistics and the click list of a single route SHALL include its clicks from before it was moved to its current workspace. Totals of a workspace SHALL count each click in the workspace the route was in when it was clicked.
+
+#### Scenario: Route after a move
+- **GIVEN** a route got 40 clicks in workspace A, was moved to B, and got 2 more
+- **WHEN** a member of B opens the route's statistics
+- **THEN** they show 42 clicks
+
+#### Scenario: Workspace totals after a move
+- **GIVEN** the same route
+- **WHEN** members open the Dashboards of A and B for that period
+- **THEN** the route's clicks add 40 to the total of A and 2 to the total of B

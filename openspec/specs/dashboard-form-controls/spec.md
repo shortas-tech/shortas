@@ -69,9 +69,8 @@ A dashboard form control that turns a saved setting on or off SHALL be shown as 
 - **THEN** it reports a switch with that label and its current on or off state
 
 #### Scenario: Disabled switch
-- **GIVEN** the route has no workspace
-- **WHEN** the route form is shown
-- **THEN** the Exclude from conversion tracking switch looks disabled and cannot be turned on
+- **WHEN** the route form is being saved
+- **THEN** the Exclude from conversion tracking switch looks disabled and cannot be changed
 
 ### Requirement: Switch rows
 Each switch SHALL be shown in a row spanning the width of its form section, with its label at the start, the switch at the end, and any helper text below the label. Activating anywhere on the row's label or switch SHALL toggle it.

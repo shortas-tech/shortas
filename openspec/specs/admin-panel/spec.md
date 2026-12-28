@@ -492,17 +492,6 @@ A workspace's page SHALL list its pending invitations with the invited email, ro
 - **WHEN** an administrator opens the workspace
 - **THEN** it is not listed
 
-### Requirement: Links to workspaces and domains
-A user's page SHALL link to each workspace they own and to their domains. A route's page SHALL link to its workspace and to its domain.
-
-#### Scenario: From a route to its domain
-- **WHEN** an administrator opens a route on `go.acme.com` and selects the domain
-- **THEN** the page of `go.acme.com` is shown
-
-#### Scenario: Route without a workspace
-- **WHEN** an administrator opens a route that belongs to no workspace
-- **THEN** no workspace link is shown
-
 ### Requirement: The review queue leads the overview
 The overview SHALL show the number of routes waiting for review above all other figures, with a link to the queue. When no route waits it SHALL say that nothing needs review.
 
@@ -543,3 +532,10 @@ At every screen width from 360px, the tables of the admin panel SHALL show all t
 - **GIVEN** a destination too long for its column
 - **WHEN** an administrator opens that route's page
 - **THEN** the whole destination is shown
+
+### Requirement: Links from users and routes
+A user's page SHALL link to each workspace they own and to their domains. A route's page SHALL link to its workspace and to its domain.
+
+#### Scenario: From a route to its domain
+- **WHEN** an administrator opens a route on `go.acme.com` and selects the domain
+- **THEN** the page of `go.acme.com` is shown
