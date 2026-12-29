@@ -14,7 +14,8 @@
 - [ ] 2.2 Write the site publishing step. Verify in `dev` the cache headers, that a tab opened before a release still loads its files, and that `env.js` is untouched.
   - 2026-12-25: written. Tried with the real dashboard images against MinIO: first release, repeat, going back, and removal after 30 days. In `dev`, the pages, `env.js` and versioned files have the right cache headers. Open: an old tab after a second release.
 - [ ] 2.3 Write `release.sh` with the steps in the design. Verify in `dev` a release, a repeated release that changes nothing, and a return to the previous commit.
-  - 2026-12-25: written, with tests against stand-ins for AWS that also run in CI. The first release to `dev` succeeded. Open: a repeated one, and going back.
+  - 2026-12-25: written, with tests against stand-ins for AWS that also run in CI. The first release to `dev` succeeded.
+  - 2026-12-29, in `dev`: going back one commit took 11 minutes. About 360 requests each to a link, the API and the dashboard were all answered correctly meanwhile. A repeated release was only planned: no changes. Open: running it, and a release with changes going forward.
 - [ ] 2.4 Test failures in `dev`: a broken migration, and a Management API image that does not become healthy. Verify that the previous versions keep serving and that the release reports the cause.
   - 2026-12-25: both failures are covered by the tests against stand-ins. In `dev`, ECS put back the working version of Route Icon Worker after three failed starts, in two and a half minutes; the old one kept running. Open: both failures through a real release.
 - [ ] 2.5 Add the GitHub workflow with one role per environment and approval for `prod`. Verify a release to `dev` from GitHub, and that the role cannot change the `platform` resources.
@@ -29,7 +30,7 @@
 - [ ] 3.2 Add the metrics container and the list of metrics. Verify that each listed metric appears in CloudWatch and that no per-link label does.
   - 2026-12-25: written. The agent was run locally with the container settings from Terraform against a stand-in for CloudWatch Logs: listed metrics arrive with the service as their only dimension, others don't, and counters arrive as increases. 33 MB of memory. In `dev`, metrics arrive with the service as their only dimension. Click Router counted requests twice (#54). Open: comparing the whole list.
 - [ ] 3.3 Add the alarms and the SNS topic. Verify by triggering each one in `dev`, or for limits by lowering its threshold, and by confirming that it notifies and returns to normal.
-  - 2026-12-25: written, except the backup alarm (4.2). Tested with AWS mocked only. Open: every alarm in `dev`. Stopping Conversion Attributor in `dev` set off both of its alarms after 6 minutes. Look closely at the metric names and dimensions of RabbitMQ, OpenSearch and Container Insights.
+  - 2026-12-25: written, except the backup alarm (4.2). Tested with AWS mocked only. Open: every other alarm in `dev`, and an email for one that goes off. Stopping Conversion Attributor in `dev` set off both of its alarms after 6 minutes. Look closely at the metric names and dimensions of RabbitMQ, OpenSearch and Container Insights.
 - [ ] 3.4 Add the CloudWatch dashboard and a runbook entry for every alarm. Verify that each alarm's description links to its entry.
   - 2026-12-25: written, and a test checks that every alarm has an entry. In `dev`, all links are right; only the automatic recovery of ClickHouse has none. Open: the dashboard.
 
@@ -47,6 +48,7 @@
 ## 5. Whole system on AWS
 
 - [ ] 5.1 Send 50,000 clicks to `dev` while the tracker and aggregator are killed and restarted, and again while a stream changes its shards. Verify that every click is stored.
+  - 2026-12-29, in `dev`: twice 50,000 clicks at 800 a second, while Click Tracker was stopped twice and Click Aggregator once. All were stored exactly once. One Click Router task used at most 23% of its CPU. Open: killing the services without letting them finish, and changing a stream's shards.
 - [ ] 5.2 Stop ClickHouse in `dev` for an hour while clicks arrive. Verify that links keep redirecting, the alarm fires, and all clicks are stored afterwards.
 - [ ] 5.3 Test the main customer steps in `dev`: sign up, invite by email, create a link with a QR code, add a custom domain, report a conversion, subscribe in Polar's sandbox. Verify each, and record the results here.
 - [ ] 5.4 Review WAF's counted requests in `dev`, exclude false matches and turn on blocking. Verify that creating links with unusual destination URLs still works.
@@ -61,8 +63,10 @@
 - [x] 7.1 Choose one of the mockups of the sign-in pages with the maintainer. Decided 2026-12-24: the "Ledger" mockup, a new design instead of the Keycloak themes, at an address of its own, `auth.<domain>`.
 - [ ] 7.2 Put sign-in at `auth.<domain>`, on Cognito's managed login pages. Verify in `dev` signing in to and out of both apps there.
   - 2026-12-24: built and tested without AWS. Cognito refuses the address until the domain has a public record, so `prod` uses Cognito's own address until `publish_dns` is on. Everyone signed in at that moment has to sign in again.
+  - 2026-12-29: signing in to the dashboard at `auth.dev.shortas.com` works. Open: the admin panel.
 - [ ] 7.3 Add the chosen design to Terraform as a style for the dashboard and one for the admin panel. Verify in `dev` signing up, signing in, a wrong password, resetting a password and MFA, in light and dark, on desktop and mobile widths.
   - 2026-12-24: seen on Cognito with a temporary user pool: signing in, an error, signing up and a forgotten password, light and dark. Still to verify in `dev`: the pages for codes and MFA, and the flows themselves. The thick line is the form's background image, since logos may be at most four times as wide as high. Cognito has no settings for the thin lines, so they are left out. A change takes a few minutes to show. The admin page also shows "Create an account", because sign-up is switched on for the whole user pool; only members of `admin` get in.
+  - 2026-12-29, in `dev`: signing up, signing in and resetting a password work. The dashboard's menu showed Cognito's internal ID (#103). Open: MFA, and dark and mobile.
 - [ ] 7.4 Give the emails Cognito sends (verification code, password reset) the look of our other emails, sent from our own address through SES. Verify that each arrives and reads correctly.
 
 ## 8. Scaling
