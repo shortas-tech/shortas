@@ -42,3 +42,4 @@ hickory-resolver.workspace = true
 
 [dev-dependencies]
 shortas-common = { workspace = true, features = ["testing"] }
+salvo = { workspace = true, features = ["test"] }

@@ -3,7 +3,7 @@ use chrono::{DateTime, Utc};
 use futures::TryStreamExt;
 use mongodb::{
     bson::{doc, to_document, Document},
-    options::{FindOptions, CountOptions, UpdateOptions},
+    options::{CountOptions, FindOptions, ReturnDocument, UpdateOptions},
     Collection, Database,
 };
 
@@ -146,6 +146,23 @@ impl RouteStore for MongodbRouteStore {
         Ok(routes)
     }
 
+    async fn take_for_check(
+        &self,
+        route_id: &str,
+        now: DateTime<Utc>,
+        until: DateTime<Utc>,
+    ) -> Result<Option<RouteToVerify>> {
+        // Null also matches a missing field.
+        let filter = doc! {
+            "_id": route_id,
+            "$or": [{ "next_safety_check": { "$lte": now.timestamp_millis() } }, { "next_safety_check": null }]
+        };
+        let update = doc! { "$set": { "next_safety_check": until.timestamp_millis() } };
+        let taken =
+            self.collection.find_one_and_update(filter, update).return_document(ReturnDocument::After).await?;
+        Ok(taken.map(mongodb::bson::from_document).transpose()?)
+    }
+
     async fn update_safety_check_timestamps(
         &self,
         route_id: &str,
@@ -190,5 +207,20 @@ impl RouteStore for MongodbRouteStore {
 
         self.collection.update_one(filter, update).await?;
         Ok(())
+    }
+}
+
+/// Against MongoDB, with `TEST_MONGODB_URL` set.
+#[cfg(test)]
+mod mongo_tests {
+    use super::*;
+
+    #[tokio::test]
+    #[ignore = "needs MongoDB"]
+    async fn one_of_several_copies_takes_a_due_route() {
+        let client = mongodb::Client::with_uri_str(std::env::var("TEST_MONGODB_URL").unwrap()).await.unwrap();
+        let database = client.database(&format!("test-{}", uuid::Uuid::new_v4().simple()));
+        crate::test_support::check_taking(&MongodbRouteStore::new(&database, "routes")).await;
+        database.drop().await.unwrap();
     }
 }

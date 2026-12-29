@@ -4,6 +4,10 @@ use dyn_clone::DynClone;
 
 use crate::model::RouteToVerify;
 
+/// How long a copy of the service has for one check. After that, the route is
+/// due again, in case the copy was killed.
+pub const CHECK_LIMIT: chrono::Duration = chrono::Duration::minutes(10);
+
 /// Trait for accessing and updating routes for safety verification.
 #[async_trait::async_trait]
 pub trait RouteStore: DynClone + Send + Sync {
@@ -34,6 +38,16 @@ pub trait RouteStore: DynClone + Send + Sync {
         before: DateTime<Utc>,
         limit: usize,
     ) -> Result<Vec<RouteToVerify>>;
+
+    /// Takes a route that is due at `now`, by moving its next check to `until`.
+    /// Returns it as it is then, or `None` if it isn't due (anymore): of
+    /// several copies that try, one gets it.
+    async fn take_for_check(
+        &self,
+        route_id: &str,
+        now: DateTime<Utc>,
+        until: DateTime<Utc>,
+    ) -> Result<Option<RouteToVerify>>;
 
     /// Update the safety check timestamps for a route.
     async fn update_safety_check_timestamps(

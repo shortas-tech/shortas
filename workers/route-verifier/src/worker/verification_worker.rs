@@ -6,6 +6,7 @@ use tracing::{error, info, warn};
 
 use crate::adapters::api::app_state::AppState;
 use crate::adapters::rabbitmq::messages::RouteStatusChangedMessage;
+use crate::core::CHECK_LIMIT;
 use crate::settings::WorkerSettings;
 
 pub struct VerificationWorker {
@@ -72,10 +73,20 @@ impl VerificationWorker {
 
         info!("Processing {} routes for safety verification", routes.len());
 
-        for route in routes {
+        for due in routes {
             if stop.is_cancelled() {
                 return;
             }
+            let now = Utc::now();
+            let route = match self.app_state.route_store.take_for_check(&due.id, now, now + CHECK_LIMIT).await {
+                Ok(Some(route)) => route,
+                // Another copy has it, or it was changed or removed.
+                Ok(None) => continue,
+                Err(e) => {
+                    error!("Failed to take route {}: {}", due.id, e);
+                    continue;
+                }
+            };
             let route_id = &route.id;
 
             // Check all destinations against Safe Browsing
@@ -92,10 +103,12 @@ impl VerificationWorker {
                 .check_urls(&route.destinations)
                 .await;
 
-            // Destinations changed since the batch was read: the result is about
-            // the old ones, and the route is already due again for the new ones.
+            // Registered again or checked since it was taken: the result is
+            // outdated, and new destinations are already due.
             match self.app_state.route_store.get_route(route_id).await {
-                Ok(Some(current)) if current.destinations == route.destinations => {}
+                Ok(Some(current))
+                    if current.next_safety_check == route.next_safety_check
+                        && current.destinations == route.destinations => {}
                 Ok(_) => continue,
                 Err(e) => {
                     error!("Failed to re-read route {}: {}", route_id, e);
@@ -315,5 +328,42 @@ mod tests {
         publishing_worker(&store, &safe_browsing, &publisher).process_batch(&CancellationToken::new()).await;
 
         assert_eq!(publisher.sent(), [("a-bad".into(), "Blocked".into(), 2), ("c-good".into(), "Safe".into(), 0)]);
+    }
+
+    #[tokio::test]
+    async fn two_copies_share_the_due_routes() {
+        let safe_browsing = SafeBrowsingMock::ready().await;
+        let ids: Vec<String> = (0..100).map(|n| format!("r{n:02}")).collect();
+        let routes: Vec<(&str, &[&str])> = ids.iter().map(|id| (id.as_str(), &["https://example.com"][..])).collect();
+        let store = MemoryRouteStore::with(&routes);
+        let publisher = RecordingPublisher::default();
+        let copies = [(); 2].map(|_| publishing_worker(&store, &safe_browsing, &publisher));
+
+        let stop = CancellationToken::new();
+        tokio::join!(copies[0].process_batch(&stop), copies[1].process_batch(&stop));
+
+        let mut sent: Vec<_> = publisher.sent().into_iter().map(|(id, ..)| id).collect();
+        sent.sort();
+        assert_eq!(sent, ids);
+    }
+
+    #[tokio::test]
+    async fn a_result_is_ignored_when_the_route_was_checked_meanwhile() {
+        let safe_browsing = SafeBrowsingMock::ready().await;
+        safe_browsing.delay("https://slow.example.com", std::time::Duration::from_millis(500)).await;
+        let store = MemoryRouteStore::with(&[("r", &["https://slow.example.com"])]);
+        let publisher = RecordingPublisher::default();
+        let worker = publishing_worker(&store, &safe_browsing, &publisher);
+
+        let next = Utc::now() + Duration::hours(1);
+        let checked = async {
+            tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+            store.update_safety_check_timestamps("r", Utc::now(), next).await.unwrap();
+        };
+        let stop = CancellationToken::new();
+        tokio::join!(worker.process_batch(&stop), checked);
+
+        assert!(publisher.sent().is_empty());
+        assert_eq!(store.get("r").next_safety_check, Some(next.timestamp_millis()));
     }
 }
