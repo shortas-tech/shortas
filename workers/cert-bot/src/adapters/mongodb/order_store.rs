@@ -1,5 +1,6 @@
 use anyhow::Result;
 use async_trait::async_trait;
+use chrono::{SecondsFormat, Utc};
 use mongodb::{
     bson::doc,
     options::ClientOptions,
@@ -51,11 +52,16 @@ impl OrderStore for MongodbOrderStore {
         Ok(self.collection.find_one(filter).await?)
     }
 
-    async fn get_orders_by_status(&self, status: OrderStatus, limit: usize) -> Result<Vec<CertificateOrder>> {
+    async fn get_due_orders(&self, status: OrderStatus, limit: usize) -> Result<Vec<CertificateOrder>> {
         use futures::TryStreamExt;
 
         let status_str = serde_json::to_string(&status)?;
-        let filter = doc! { "status": status_str.trim_matches('"') };
+        // Times are stored as text in this form, which sorts by time.
+        let now = Utc::now().to_rfc3339_opts(SecondsFormat::AutoSi, true);
+        let filter = doc! {
+            "status": status_str.trim_matches('"'),
+            "$or": [{ "next_retry_at": null }, { "next_retry_at": { "$lte": now } }],
+        };
 
         let cursor = self.collection.find(filter).limit(limit as i64).await?;
         let orders: Vec<CertificateOrder> = cursor.try_collect().await?;
@@ -75,5 +81,33 @@ impl OrderStore for MongodbOrderStore {
         let filter = doc! { "order_id": order_id };
         self.collection.delete_one(filter).await?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use chrono::Duration;
+
+    /// Needs `TEST_MONGODB_URL`.
+    #[tokio::test]
+    #[ignore = "needs MongoDB"]
+    async fn waiting_orders_are_left_out_and_take_no_place() {
+        let store = MongodbOrderStore::new(&MongodbSettings {
+            uri: std::env::var("TEST_MONGODB_URL").unwrap(),
+            database: "test".into(),
+            orders_collection: format!("orders-{}", uuid::Uuid::new_v4()),
+        })
+        .await
+        .unwrap();
+        for (domain, minutes) in [("a", Some(5)), ("b", Some(5)), ("due", Some(-1)), ("new", None)] {
+            let mut order = CertificateOrder::new(domain.into(), "u".into(), 3);
+            order.next_retry_at = minutes.map(|m| Utc::now() + Duration::minutes(m));
+            store.store_order(&order).await.unwrap();
+        }
+        let due = store.get_due_orders(OrderStatus::Pending, 2).await.unwrap();
+        assert_eq!(due.iter().map(|o| o.domain.as_str()).collect::<Vec<_>>(), ["due", "new"]);
+        assert!(store.get_due_orders(OrderStatus::ChallengeCreated, 2).await.unwrap().is_empty());
+        assert!(store.get_active_order_for_domain("a").await.unwrap().is_some(), "waiting is still active");
     }
 }

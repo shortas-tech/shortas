@@ -53,12 +53,12 @@ impl OrderStore for OrderStoreType {
         }
     }
 
-    async fn get_orders_by_status(&self, status: OrderStatus, limit: usize) -> Result<Vec<CertificateOrder>> {
+    async fn get_due_orders(&self, status: OrderStatus, limit: usize) -> Result<Vec<CertificateOrder>> {
         match self {
-            OrderStoreType::Mongodb(store) => store.get_orders_by_status(status, limit).await,
-            OrderStoreType::Dynamo(store) => store.get_orders_by_status(status, limit).await,
+            OrderStoreType::Mongodb(store) => store.get_due_orders(status, limit).await,
+            OrderStoreType::Dynamo(store) => store.get_due_orders(status, limit).await,
             #[cfg(test)]
-            OrderStoreType::Test(store) => store.get_orders_by_status(status, limit).await,
+            OrderStoreType::Test(store) => store.get_due_orders(status, limit).await,
         }
     }
 
