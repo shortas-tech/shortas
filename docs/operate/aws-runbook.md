@@ -95,7 +95,7 @@ aws ecs describe-tasks --cluster shortas-$ENVIRONMENT --tasks \
 More than 5% of the requests to the Management API fail, and at least 5 in 5 minutes. The dashboard and customers' own integrations are affected; links aren't.
 
 1. Look for `ERROR` in the logs of `api`.
-2. Ask the API what it can't reach: `curl -s https://api.<domain>/health`.
+2. Ask the API what it can't reach: `curl -s https://api.<domain>/health/dependencies`.
 3. Connection errors to PostgreSQL, RabbitMQ or OpenSearch: see their entries below. Errors from an internal API: see that service's logs.
 
 ## Database near its limits

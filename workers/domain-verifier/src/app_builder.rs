@@ -1,7 +1,9 @@
 use anyhow::Result;
 use mongodb::Client;
 use salvo::prelude::*;
+use shortas_common::shutdown::finish_within;
 use std::sync::Arc;
+use tokio_util::sync::CancellationToken;
 use tracing::{info, warn};
 
 use crate::adapters;
@@ -59,7 +61,7 @@ impl Api {
         }
     }
 
-    async fn start_server(self) -> Result<()> {
+    async fn start_server(self, stop: CancellationToken) -> Result<()> {
         let port = self.settings.server.port;
         info!("Starting server on port {}", port);
 
@@ -103,22 +105,21 @@ impl Api {
 
         // Start verification worker in background
         let worker = VerificationWorker::new(app_state_arc.clone(), self.settings.worker.clone());
-        tokio::spawn(async move {
-            worker.run().await;
-        });
+        let worker = tokio::spawn(worker.run(stop.clone()));
 
         let bind_address = format!("0.0.0.0:{}", port);
         info!("Binding to {}", bind_address);
         let acceptor = TcpListener::new(bind_address).bind().await;
 
-        Server::new(acceptor).serve(router).await;
+        shortas_common::server::serve(acceptor, router, "public/ready", &stop, &self.settings.shutdown).await;
+        // The check it is working on.
+        let _ = finish_within(self.settings.shutdown.finish(), &stop, worker).await;
 
         Ok(())
     }
 
-    pub async fn run(self) -> Result<()> {
-        self.start_server().await?;
-        Ok(())
+    pub async fn run(self, stop: CancellationToken) -> Result<()> {
+        self.start_server(stop).await
     }
 }
 

@@ -65,6 +65,7 @@ async fn main() -> Result<()> {
         args.config_path
     );
 
+    let stop = shortas_common::shutdown::on_signal()?;
     let settings = Settings::new(Some(args.run_mode.as_str()), Some(args.config_path.as_str()))
         .expect("Failed to load settings");
 
@@ -82,7 +83,7 @@ async fn main() -> Result<()> {
         .await
         .with_dns_verifier()
         .build()?
-        .run()
+        .run(stop)
         .await?;
 
     Ok(())

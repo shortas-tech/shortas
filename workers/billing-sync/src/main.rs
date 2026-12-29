@@ -7,6 +7,7 @@ use std::time::Duration;
 
 use anyhow::Result;
 use clap::Parser;
+use shortas_common::shutdown;
 use sqlx::postgres::PgPoolOptions;
 use tracing::info;
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt, EnvFilter};
@@ -63,6 +64,7 @@ async fn main() -> Result<()> {
     init_tracing();
     info!("Starting billing-sync v{}", env!("CARGO_PKG_VERSION"));
 
+    let stop = shutdown::on_signal()?;
     let args = Args::parse();
     // Only `database` and `billing` are read here; the API's other checks
     // (such as the domain TXT secret) don't apply.
@@ -84,19 +86,17 @@ async fn main() -> Result<()> {
             .await?;
 
     let interval = Duration::from_secs(args.interval_secs.max(60));
-    loop {
-        worker::run_once(&billing, subscriptions.as_ref()).await?;
+    while !stop.is_cancelled() {
+        let pass = worker::run_once(&billing, subscriptions.as_ref(), &stop);
+        if let Some(result) = shutdown::finish_within(settings.shutdown.work(), &stop, pass).await {
+            result?;
+        }
         if args.once {
-            return Ok(());
+            break;
         }
-        tokio::select! {
-            _ = tokio::time::sleep(interval) => {}
-            _ = tokio::signal::ctrl_c() => {
-                info!("Received shutdown signal");
-                return Ok(());
-            }
-        }
+        stop.run_until_cancelled(tokio::time::sleep(interval)).await;
     }
+    Ok(())
 }
 
 #[cfg(test)]

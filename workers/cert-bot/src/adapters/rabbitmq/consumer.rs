@@ -5,6 +5,7 @@ use lapin::{
     types::FieldTable,
     Connection, ConnectionProperties,
 };
+use shortas_common::shutdown::CancellationToken;
 use std::future::Future;
 use tracing::{error, info, warn};
 
@@ -29,39 +30,39 @@ impl RabbitMqConsumer {
         Self { settings, config }
     }
 
-    /// Run the consumer with automatic reconnection
+    /// Run the consumer with automatic reconnection until `stop` is cancelled
     ///
     /// The handler function is called for each message received.
     /// If the handler returns Ok(()), the message is acknowledged.
     /// If the handler returns Err, the error is logged but the message is still acknowledged.
-    pub async fn run<F, Fut>(&self, handler: F) -> Result<()>
+    pub async fn run<F, Fut>(&self, stop: &CancellationToken, handler: F) -> Result<()>
     where
         F: Fn(Vec<u8>) -> Fut + Send + Sync,
         Fut: Future<Output = Result<()>> + Send,
     {
         info!("RabbitMQ consumer starting...");
 
-        loop {
-            if let Err(e) = self.consume(&handler).await {
+        while !stop.is_cancelled() {
+            if let Err(e) = self.consume(stop, &handler).await {
                 warn!("RabbitMQ consumer error: {}, reconnecting...", e);
             }
 
-            tokio::time::sleep(tokio::time::Duration::from_secs(
-                self.settings.reconnect_seconds,
-            ))
-            .await;
+            let delay = tokio::time::Duration::from_secs(self.settings.reconnect_seconds);
+            stop.run_until_cancelled(tokio::time::sleep(delay)).await;
         }
+        Ok(())
     }
 
-    async fn consume<F, Fut>(&self, handler: &F) -> Result<()>
+    async fn consume<F, Fut>(&self, stop: &CancellationToken, handler: &F) -> Result<()>
     where
         F: Fn(Vec<u8>) -> Fut + Send + Sync,
         Fut: Future<Output = Result<()>> + Send,
     {
         info!("Connecting to RabbitMQ...");
 
-        let conn =
-            Connection::connect(&self.settings.uri, ConnectionProperties::default()).await?;
+        let connecting = Connection::connect(&self.settings.uri, ConnectionProperties::default());
+        let Some(conn) = stop.run_until_cancelled(connecting).await else { return Ok(()) };
+        let conn = conn?;
 
         let channel = conn.create_channel().await?;
 
@@ -103,7 +104,7 @@ impl RabbitMqConsumer {
             )
             .await?;
 
-        while let Some(delivery) = consumer.next().await {
+        while let Some(Some(delivery)) = stop.run_until_cancelled(consumer.next()).await {
             match delivery {
                 Ok(delivery) => {
                     if let Err(e) = handler(delivery.data.clone()).await {

@@ -2,8 +2,6 @@ use anyhow::{Context, Result};
 use clap::Parser;
 use click_aggregator::{core::metrics::METRICS, Settings};
 use shortas_stream::{metrics_server, Tasks};
-use tokio::signal::unix::{signal, SignalKind};
-use tokio_util::sync::CancellationToken;
 
 #[derive(Parser, Debug)]
 #[command(version)]
@@ -40,21 +38,6 @@ fn init_tracing() {
     }
 }
 
-/// Cancels `token` on SIGTERM or SIGINT.
-fn cancel_on_signals(token: CancellationToken) -> Result<()> {
-    let mut term = signal(SignalKind::terminate())?;
-    let mut int = signal(SignalKind::interrupt())?;
-    tokio::spawn(async move {
-        tokio::select! {
-            _ = term.recv() => {},
-            _ = int.recv() => {},
-        }
-        tracing::info!("Shutting down");
-        token.cancel();
-    });
-    Ok(())
-}
-
 /// Runs until a signal, or until any task stops, which is an error.
 #[tokio::main]
 async fn main() -> Result<()> {
@@ -72,8 +55,7 @@ async fn main() -> Result<()> {
     lazy_static::initialize(&METRICS);
     lazy_static::initialize(&click_aggregator::storer::INSERT_RETRIES);
 
-    let token = CancellationToken::new();
-    cancel_on_signals(token.clone())?;
+    let token = shortas_common::shutdown::on_signal()?;
 
     let mut tasks = Tasks::default();
     let metrics_token = token.clone();

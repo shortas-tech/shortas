@@ -27,8 +27,6 @@ use click_tracker::{
     tracker::Tracker,
 };
 use shortas_stream::{Counters, ReaderConfig, Tasks, metrics_server};
-use tokio::signal::unix::{SignalKind, signal};
-use tokio_util::sync::CancellationToken;
 
 /// Most hits in a batch, and so the most a crash can publish twice.
 const MAX_BATCH: usize = 1_000;
@@ -127,21 +125,6 @@ fn init_tracing() {
     }
 }
 
-/// Cancels `token` on SIGTERM or SIGINT.
-fn cancel_on_signals(token: CancellationToken) -> Result<()> {
-    let mut term = signal(SignalKind::terminate())?;
-    let mut int = signal(SignalKind::interrupt())?;
-    tokio::spawn(async move {
-        tokio::select! {
-            _ = term.recv() => {},
-            _ = int.recv() => {},
-        }
-        tracing::info!("Shutting down");
-        token.cancel();
-    });
-    Ok(())
-}
-
 /// Runs until a signal, or until any task stops, which is an error.
 #[tokio::main]
 async fn main() -> Result<()> {
@@ -158,8 +141,7 @@ async fn main() -> Result<()> {
         .unwrap_or(9093);
     metrics::init();
 
-    let token = CancellationToken::new();
-    cancel_on_signals(token.clone())?;
+    let token = shortas_common::shutdown::on_signal()?;
 
     if let (Some(rmq), Some(user_settings_cache)) = (
         settings.rabbitmq.as_ref(),

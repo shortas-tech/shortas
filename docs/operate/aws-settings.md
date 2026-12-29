@@ -22,6 +22,16 @@ Any other value in `aws.toml` can be changed the same way. `APP__SECTION__KEY` s
 | `RUST_LOG` | Optional log level, such as `info`. The default is `warn` for most services. |
 | `NO_COLOR` | Set it to `1`. Otherwise logs contain colour codes, which break searches in CloudWatch. |
 
+When ECS stops a task, the service finishes what it is doing. Its log says `Shutting down`. These optional variables limit how long that takes, in seconds:
+
+| Variable | Default | Limits |
+|---|---|---|
+| `APP__SHUTDOWN__ACCEPT_SECONDS` | `0` | How long new requests are still accepted. ECS takes a task out of the load balancer before it stops it, so leave it at 0. |
+| `APP__SHUTDOWN__REQUEST_SECONDS` | `5` | How long open requests may take after that |
+| `APP__SHUTDOWN__FINISH_SECONDS` | `4` | How long background work may take after that |
+
+Their sum must stay below the 30 seconds after which ECS kills the task. Services without requests, such as Notification Worker, use the last two together. For Cert Bot the variables start with `CERTBOT__`. Click Router doesn't read them yet, and Click Tracker, Click Aggregator and Conversion Attributor always take at most 8 seconds.
+
 Don't set AWS access keys. Services use the role of their ECS task, and ECS provides the region. Addresses that start with `rediss://`, `amqps://` and `https://` are encrypted, and a server whose certificate isn't trusted is refused.
 
 Names of tables, streams, buckets and queues are up to the environment. Tables need the keys and indexes in `infra/aws/terraform/modules/platform/stores.tf`.
@@ -48,7 +58,7 @@ Leave `APP__NETWORK__TRUSTED_PROXIES` unset. Visitors connect through a network 
 
 ## Click Router API
 
-Port 5810, health at `/public/health`.
+Port 5810, health at `/public/health`, readiness at `/public/ready`.
 
 | Required | Value |
 |---|---|
@@ -97,7 +107,7 @@ Health and metrics on `METRICS_PORT`, by default 9095.
 
 ## Click Aggregator API
 
-Port 5820, health at `/public/health`.
+Port 5820, health at `/public/health`, readiness at `/public/ready`.
 
 | Required | Value |
 |---|---|
@@ -107,7 +117,7 @@ Port 5820, health at `/public/health`.
 
 ## Management API
 
-Port 8080, health at `/health`.
+Port 8080, health at `/health`, readiness at `/health/ready`, and the state of what it depends on at `/health/dependencies`.
 
 | Required | Value |
 |---|---|
@@ -175,7 +185,7 @@ The ACME account key is kept at `/etc/cert-bot/account.key`, which must outlive 
 
 ## Domain Verifier
 
-Port 5830, health at `/public/health`.
+Port 5830, health at `/public/health`, readiness at `/public/ready`.
 
 | Required | Value |
 |---|---|
@@ -187,7 +197,7 @@ Port 5830, health at `/public/health`.
 
 ## Route Verifier
 
-Port 5831, health at `/public/health`.
+Port 5831, health at `/public/health`, readiness at `/public/ready`.
 
 | Required | Value |
 |---|---|

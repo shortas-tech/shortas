@@ -1,6 +1,7 @@
 use anyhow::{Context, Result};
 use chrono::Utc;
 use instant_acme::{Account, AuthorizationStatus, ChallengeType, Identifier, NewAccount, NewOrder, OrderStatus as AcmeOrderStatus};
+use shortas_common::shutdown::CancellationToken;
 use rcgen::{CertificateParams, DistinguishedName, KeyPair};
 use std::sync::Arc;
 use tokio::time::{interval, Duration};
@@ -143,9 +144,13 @@ impl CertificateWorker {
         Ok(())
     }
 
-    pub async fn run(mut self) -> Result<()> {
+    /// Works on orders until `stop` is cancelled, and finishes the current one.
+    pub async fn run(mut self, stop: CancellationToken) -> Result<()> {
         // Initialize ACME account
-        self.init_account().await?;
+        match stop.run_until_cancelled(self.init_account()).await {
+            Some(result) => result?,
+            None => return Ok(()),
+        }
 
         info!(
             "Certificate worker started (interval: {}s)",
@@ -155,27 +160,32 @@ impl CertificateWorker {
         let mut ticker = interval(Duration::from_secs(self.settings.worker.check_interval_seconds));
 
         loop {
-            ticker.tick().await;
+            if stop.run_until_cancelled(ticker.tick()).await.is_none() {
+                return Ok(());
+            }
 
             // Process pending orders
-            if let Err(e) = self.process_pending_orders().await {
+            if let Err(e) = self.process_pending_orders(&stop).await {
                 error!("Error processing pending orders: {}", e);
             }
 
             // Check challenge validation for orders waiting
-            if let Err(e) = self.check_challenge_validation().await {
+            if let Err(e) = self.check_challenge_validation(&stop).await {
                 error!("Error checking challenge validation: {}", e);
             }
         }
     }
 
-    async fn process_pending_orders(&self) -> Result<()> {
+    async fn process_pending_orders(&self, stop: &CancellationToken) -> Result<()> {
         let orders = self
             .order_store
             .get_orders_by_status(OrderStatus::Pending, self.settings.worker.batch_size)
             .await?;
 
         for mut order in orders {
+            if stop.is_cancelled() {
+                break;
+            }
             info!("Processing pending order for domain: {}", order.domain);
 
             match self.process_order(&mut order).await {
@@ -254,13 +264,16 @@ impl CertificateWorker {
         Ok(())
     }
 
-    async fn check_challenge_validation(&self) -> Result<()> {
+    async fn check_challenge_validation(&self, stop: &CancellationToken) -> Result<()> {
         let orders = self
             .order_store
             .get_orders_by_status(OrderStatus::ChallengeCreated, self.settings.worker.batch_size)
             .await?;
 
         for mut order in orders {
+            if stop.is_cancelled() {
+                break;
+            }
             match self.check_and_finalize_order(&mut order).await {
                 Ok(_) => {}
                 Err(e) => {

@@ -1,5 +1,7 @@
 //! Health check endpoints.
 
+use std::{future::Future, time::Duration};
+
 use salvo::prelude::*;
 use serde::Serialize;
 
@@ -16,6 +18,19 @@ pub struct HealthStatus {
     pub elasticsearch: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub storage: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub click_router: Option<String>,
+}
+
+/// Longest that one dependency gets to answer.
+const CHECK_TIMEOUT: Duration = Duration::from_secs(3);
+
+/// `ok`, or `error` when the check fails, says no or takes too long.
+async fn state_of<E>(check: impl Future<Output = Result<bool, E>>) -> &'static str {
+    match tokio::time::timeout(CHECK_TIMEOUT, check).await {
+        Ok(Ok(true)) => "ok",
+        _ => "error",
+    }
 }
 
 /// Basic health check.
@@ -35,70 +50,43 @@ pub async fn health_check(res: &mut Response) {
         database: None,
         elasticsearch: None,
         storage: None,
+        click_router: None,
     }));
 }
 
-/// Readiness check (checks all dependencies).
+/// State of what this service needs. For people and alerts: load balancers
+/// ask `/health/ready` instead, because every copy shares these.
 #[endpoint(
-    operation_id = "readiness_check",
-    summary = "Readiness check",
-    description = "Check if service is ready to accept traffic",
+    operation_id = "dependencies_check",
+    summary = "Dependencies check",
+    description = "Check the services that the API depends on",
     tags("Health"),
     responses(
-        (status_code = 200, description = "Service is ready", body = HealthStatus),
-        (status_code = 503, description = "Service is not ready", body = HealthStatus)
+        (status_code = 200, description = "All dependencies answer", body = HealthStatus),
+        (status_code = 503, description = "At least one dependency doesn't answer", body = HealthStatus)
     )
 )]
-pub async fn readiness_check(depot: &mut Depot, res: &mut Response) {
-    let app_state = match depot.app_state() {
-        Ok(state) => state,
-        Err(_) => {
-            res.status_code(StatusCode::SERVICE_UNAVAILABLE);
-            res.render(Json(HealthStatus {
-                status: "error".to_string(),
-                version: env!("CARGO_PKG_VERSION").to_string(),
-                database: Some("unknown".to_string()),
-                elasticsearch: Some("unknown".to_string()),
-                storage: Some("unknown".to_string()),
-            }));
-            return;
-        }
+pub async fn dependencies_check(depot: &mut Depot, res: &mut Response) {
+    let Ok(state) = depot.app_state() else {
+        res.status_code(StatusCode::INTERNAL_SERVER_ERROR);
+        return;
     };
+    let (database, elasticsearch, storage, click_router) = tokio::join!(
+        state_of(async { state.plan_repo.list().await.map(|_| true) }),
+        state_of(state.search_service.health_check()),
+        state_of(state.storage_service.health_check()),
+        state_of(state.click_router.health_check()),
+    );
+    let all_ok = [database, elasticsearch, storage, click_router].iter().all(|state| *state == "ok");
 
-    // Check Elasticsearch
-    let es_status = match app_state.search_service.health_check().await {
-        Ok(true) => "ok",
-        _ => "error",
-    };
-
-    // Check MinIO
-    let storage_status = match app_state.storage_service.health_check().await {
-        Ok(true) => "ok",
-        _ => "error",
-    };
-
-    // Check Click Router
-    let _click_router_status = match app_state.click_router.health_check().await {
-        Ok(true) => "ok",
-        _ => "error",
-    };
-
-    let all_ok = es_status == "ok" && storage_status == "ok";
-
-    let status = if all_ok { "ok" } else { "degraded" };
-    let status_code = if all_ok {
-        StatusCode::OK
-    } else {
-        StatusCode::SERVICE_UNAVAILABLE
-    };
-
-    res.status_code(status_code);
+    res.status_code(if all_ok { StatusCode::OK } else { StatusCode::SERVICE_UNAVAILABLE });
     res.render(Json(HealthStatus {
-        status: status.to_string(),
+        status: if all_ok { "ok" } else { "degraded" }.to_string(),
         version: env!("CARGO_PKG_VERSION").to_string(),
-        database: Some("ok".to_string()), // We're running if we got here
-        elasticsearch: Some(es_status.to_string()),
-        storage: Some(storage_status.to_string()),
+        database: Some(database.to_string()),
+        elasticsearch: Some(elasticsearch.to_string()),
+        storage: Some(storage.to_string()),
+        click_router: Some(click_router.to_string()),
     }));
 }
 
@@ -119,5 +107,6 @@ pub async fn liveness_check(res: &mut Response) {
         database: None,
         elasticsearch: None,
         storage: None,
+        click_router: None,
     }));
 }

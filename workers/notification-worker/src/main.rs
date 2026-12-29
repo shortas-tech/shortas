@@ -9,7 +9,7 @@ use std::sync::Arc;
 use anyhow::Result;
 use clap::Parser;
 use sqlx::postgres::PgPoolOptions;
-use tokio::sync::broadcast;
+use shortas_common::shutdown;
 use tracing::{info, Level};
 use tracing_subscriber::FmtSubscriber;
 
@@ -59,6 +59,7 @@ async fn main() -> Result<()> {
 
     dotenv::from_filename("./.env").ok();
 
+    let stop = shutdown::on_signal()?;
     let args = Args::parse();
     // Not `Settings::new`: its checks cover settings only the API uses.
     let settings = Settings::load_unvalidated(Some(&args.run_mode), Some(&args.config_path), REQUIRED_ON_AWS)?;
@@ -76,28 +77,15 @@ async fn main() -> Result<()> {
     let storage = Arc::new(MinioService::new(&settings.minio).await?);
     let template_store = Arc::new(TemplateStore::new(storage));
 
-    let (shutdown_tx, shutdown_rx) = broadcast::channel::<()>(1);
-
-    let worker = Arc::new(worker::NotificationWorker::new(
+    let worker = worker::NotificationWorker::new(
         settings.rabbitmq.clone(),
         notification_repo,
         user_repo,
         email_sender,
         template_store,
-    ));
+    );
 
-    let worker_handle = {
-        let worker = worker.clone();
-        tokio::spawn(async move { worker.run(shutdown_rx).await })
-    };
-
-    tokio::select! {
-        _ = worker_handle => {}
-        _ = tokio::signal::ctrl_c() => {
-            info!("Received shutdown signal");
-            let _ = shutdown_tx.send(());
-        }
-    }
+    let _ = shutdown::finish_within(settings.shutdown.work(), &stop, worker.run(&stop)).await;
 
     info!("notification-worker shutdown complete");
     Ok(())

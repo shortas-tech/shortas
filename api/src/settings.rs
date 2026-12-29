@@ -2,6 +2,7 @@
 
 use config::{Config, ConfigError, Environment, File};
 use serde::Deserialize;
+use shortas_common::shutdown::ShutdownSettings;
 
 const DEV_RUN_MODE: &str = "development";
 
@@ -64,6 +65,8 @@ pub struct Settings {
     pub billing: BillingSettings,
     #[serde(default)]
     pub terms: TermsSettings,
+    #[serde(default)]
+    pub shutdown: ShutdownSettings,
 }
 
 /// The Terms users have to accept.
@@ -721,6 +724,7 @@ impl Default for Settings {
             mcp: McpSettings::default(),
             billing: BillingSettings::default(),
             terms: TermsSettings::default(),
+            shutdown: ShutdownSettings::default(),
         }
     }
 }

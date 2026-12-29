@@ -1,5 +1,6 @@
 use config::{Config, ConfigError, Environment, File};
 use serde_derive::Deserialize;
+use shortas_common::shutdown::ShutdownSettings;
 
 #[derive(Debug, Deserialize, Clone)]
 #[allow(unused)]
@@ -24,6 +25,8 @@ pub struct ClickHouse {
 pub struct Settings {
     pub server: Server,
     pub clickhouse: ClickHouse,
+    #[serde(default)]
+    pub shutdown: ShutdownSettings,
 }
 const DEV_RUN_MODE: &str = "development";
 

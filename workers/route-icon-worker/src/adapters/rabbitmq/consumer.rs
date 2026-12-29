@@ -8,7 +8,7 @@ use lapin::{
     types::FieldTable,
     Connection, ConnectionProperties, ExchangeKind,
 };
-use std::sync::Arc;
+use shortas_common::shutdown::CancellationToken;
 use tokio::sync::mpsc;
 use tracing::{error, info, warn};
 
@@ -29,12 +29,13 @@ impl RouteEventConsumer {
         }
     }
 
-    pub fn start(self: Arc<Self>) {
-        let consumer = self.clone();
+    /// Consumes until `stop` is cancelled, and then closes the message
+    /// channel, so that the icon worker stops after the messages in it.
+    pub fn start(self, stop: CancellationToken) {
         tokio::spawn(async move {
-            loop {
+            while !stop.is_cancelled() {
                 info!("RabbitMQ consumer connecting...");
-                match consumer.run_consumer().await {
+                match self.run_consumer(&stop).await {
                     Ok(_) => {
                         warn!("RabbitMQ consumer disconnected, reconnecting...");
                     }
@@ -42,17 +43,16 @@ impl RouteEventConsumer {
                         warn!("RabbitMQ consumer error: {}, reconnecting...", e);
                     }
                 }
-                tokio::time::sleep(tokio::time::Duration::from_secs(
-                    consumer.settings.reconnect_seconds,
-                ))
-                .await;
+                let delay = tokio::time::Duration::from_secs(self.settings.reconnect_seconds);
+                stop.run_until_cancelled(tokio::time::sleep(delay)).await;
             }
         });
     }
 
-    async fn run_consumer(&self) -> Result<()> {
-        let conn =
-            Connection::connect(&self.settings.uri, ConnectionProperties::default()).await?;
+    async fn run_consumer(&self, stop: &CancellationToken) -> Result<()> {
+        let connecting = Connection::connect(&self.settings.uri, ConnectionProperties::default());
+        let Some(conn) = stop.run_until_cancelled(connecting).await else { return Ok(()) };
+        let conn = conn?;
         let channel = conn.create_channel().await?;
 
         channel
@@ -106,7 +106,7 @@ impl RouteEventConsumer {
             queue.name()
         );
 
-        while let Some(delivery) = consumer.next().await {
+        while let Some(Some(delivery)) = stop.run_until_cancelled(consumer.next()).await {
             match delivery {
                 Ok(delivery) => {
                     match serde_json::from_slice::<RouteChangedMessage>(&delivery.data) {

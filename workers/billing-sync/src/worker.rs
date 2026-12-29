@@ -3,6 +3,7 @@
 use api::application::services::{BillingService, SyncOutcome};
 use api::domain::entities::Result;
 use api::domain::traits::SubscriptionRepository;
+use shortas_common::shutdown::CancellationToken;
 use tracing::{info, warn};
 
 /// What one pass did.
@@ -14,11 +15,19 @@ pub struct RunReport {
 }
 
 /// Sync every user whose subscription is still open. A failing user is logged
-/// and skipped; only failing to list the users fails the pass.
-pub async fn run_once(billing: &BillingService, subscriptions: &dyn SubscriptionRepository) -> Result<RunReport> {
+/// and skipped; only failing to list the users fails the pass. Cancelling
+/// `stop` ends it after the current user.
+pub async fn run_once(
+    billing: &BillingService,
+    subscriptions: &dyn SubscriptionRepository,
+    stop: &CancellationToken,
+) -> Result<RunReport> {
     let users = subscriptions.due_for_resync().await?;
     let mut report = RunReport::default();
     for user in users {
+        if stop.is_cancelled() {
+            break;
+        }
         match billing.sync_user(&user).await {
             Ok(SyncOutcome::Synced { plan_changed, .. }) => {
                 report.synced += 1;
@@ -99,7 +108,7 @@ mod tests {
         .await
         .unwrap();
 
-        let report = run_once(&billing, subs.as_ref()).await.unwrap();
+        let report = run_once(&billing, subs.as_ref(), &CancellationToken::new()).await.unwrap();
         assert_eq!(report, RunReport { synced: 3, plan_changes: 1, failed: 1 });
     }
 
@@ -114,6 +123,6 @@ mod tests {
             BillingService::new(Arc::new(MockBillingProvider::new()), subs.clone(), Arc::new(plans), BTreeMap::new())
                 .await
                 .unwrap();
-        assert!(run_once(&billing, subs.as_ref()).await.is_err());
+        assert!(run_once(&billing, subs.as_ref(), &CancellationToken::new()).await.is_err());
     }
 }

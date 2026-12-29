@@ -1,6 +1,7 @@
 use config::{Config, ConfigError, Environment, File};
 use serde::{Deserialize as _, Deserializer};
 use serde_derive::Deserialize;
+use shortas_common::shutdown::ShutdownSettings;
 
 use crate::adapters::aws::settings::AwsSettings;
 
@@ -86,6 +87,8 @@ pub struct Settings {
     pub rabbitmq: Option<RabbitMqSettings>,
     pub dns: DnsSettings,
     pub worker: WorkerSettings,
+    #[serde(default)]
+    pub shutdown: ShutdownSettings,
 }
 
 const DEV_RUN_MODE: &str = "development";

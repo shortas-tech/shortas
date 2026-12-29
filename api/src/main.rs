@@ -9,7 +9,7 @@ use clap::Parser;
 use salvo::prelude::*;
 use sqlx::postgres::PgPoolOptions;
 use std::sync::Arc;
-use tokio::sync::broadcast;
+use tokio::task::JoinSet;
 use tracing::{info, Level};
 use tracing_subscriber::FmtSubscriber;
 
@@ -20,6 +20,7 @@ use api::infrastructure::messaging::{
 use api::presentation::controllers::api_routes;
 use api::presentation::middleware::{AppState, AppStateMiddleware};
 use api::settings::Settings;
+use shortas_common::shutdown;
 
 /// Command-line arguments for the Management API.
 #[derive(Parser, Debug)]
@@ -45,6 +46,8 @@ async fn main() -> Result<()> {
     tracing::subscriber::set_global_default(subscriber)?;
 
     info!("Starting Management API v{}", env!("CARGO_PKG_VERSION"));
+
+    let stop = shutdown::on_signal()?;
 
     // Load .env file if present
     dotenv::from_filename("./.env").ok();
@@ -82,13 +85,11 @@ async fn main() -> Result<()> {
     )
     .await?;
 
-    // Create shutdown channel
-    let (shutdown_tx, _) = broadcast::channel::<()>(1);
-
-    // Start background services
+    // Start background services, which end when `stop` is cancelled
+    let mut background = JoinSet::new();
     let notification_publisher = Arc::new(NotificationPublisher::new(&settings.rabbitmq).await?);
 
-    let outbox_processor = Arc::new(OutboxProcessor::new(
+    let outbox_processor = OutboxProcessor::new(
         app_state.outbox_repo.clone(),
         app_state.search_service.clone(),
         app_state.route_repo.clone(),
@@ -101,31 +102,28 @@ async fn main() -> Result<()> {
         app_state.click_router.clone(),
         app_state.plan_enforcement.clone(),
         app_state.route_service.clone(),
-    ));
+    );
 
-    let outbox_shutdown = shutdown_tx.subscribe();
-    let outbox = outbox_processor.clone();
-    tokio::spawn(async move {
-        outbox.start(outbox_shutdown).await;
-    });
+    let outbox_stop = stop.clone();
+    background.spawn(async move { outbox_processor.start(&outbox_stop).await });
     info!("Started outbox processor");
 
     // Send conversion coverage to the router and finish activations
     let coverage_sync = app_state.coverage_sync.clone();
-    let coverage_shutdown = shutdown_tx.subscribe();
-    tokio::spawn(async move { coverage_sync.run(coverage_shutdown).await });
+    let coverage_stop = stop.clone();
+    background.spawn(async move { coverage_sync.run(&coverage_stop).await });
 
     // Start RabbitMQ consumers
     let consumer = Arc::new(RabbitMqConsumer::new(&settings.rabbitmq));
 
     let domain_consumer = consumer.clone();
     let domain_repo = app_state.domain_repo.clone();
-    let domain_shutdown = shutdown_tx.subscribe();
-    tokio::spawn(async move { domain_consumer.run_domain_verification_consumer(domain_repo, domain_shutdown).await });
+    let domain_stop = stop.clone();
+    background.spawn(async move { domain_consumer.run_domain_verification_consumer(domain_repo, &domain_stop).await });
 
     let routes = app_state.route_safety_repo.clone();
-    let status_shutdown = shutdown_tx.subscribe();
-    tokio::spawn(async move { consumer.run_route_status_consumer(routes, status_shutdown).await });
+    let status_stop = stop.clone();
+    background.spawn(async move { consumer.run_route_status_consumer(routes, &status_stop).await });
 
     // Build router
     let api_router = api_routes(settings.jwt.clone(), settings.mcp.clone(), settings.billing.enabled());
@@ -147,16 +145,8 @@ async fn main() -> Result<()> {
     let bind_address: &'static str = Box::leak(bind_address.into_boxed_str());
     let acceptor = TcpListener::new(bind_address).bind().await;
 
-    // Handle graceful shutdown
-    let server = Server::new(acceptor);
-
-    tokio::select! {
-        _ = server.serve(router) => {}
-        _ = tokio::signal::ctrl_c() => {
-            info!("Received shutdown signal");
-            let _ = shutdown_tx.send(());
-        }
-    }
+    shortas_common::server::serve(acceptor, router, "health/ready", &stop, &settings.shutdown).await;
+    let _ = shutdown::finish_within(settings.shutdown.finish(), &stop, background.join_all()).await;
 
     info!("Server shutdown complete");
     Ok(())

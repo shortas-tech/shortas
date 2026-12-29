@@ -10,7 +10,7 @@ use lapin::{
     types::{AMQPValue, FieldTable},
     BasicProperties,
 };
-use tokio::sync::broadcast;
+use shortas_common::shutdown::CancellationToken;
 use tracing::{error, info, warn};
 
 use api::domain::entities::{Notification, NotificationEvent};
@@ -45,31 +45,24 @@ impl NotificationWorker {
         }
     }
 
-    /// Consumes notifications until shutdown, connecting again whenever the
-    /// connection is lost.
-    pub async fn run(&self, mut shutdown: broadcast::Receiver<()>) {
-        let consume = async {
-            loop {
-                if let Err(e) = self.consume().await {
-                    warn!("Consumer stopped, reconnecting: {:#}", e);
-                }
-                tokio::time::sleep(RECONNECT_DELAY).await;
+    /// Consumes notifications until `stop` is cancelled, connecting again
+    /// whenever the connection is lost.
+    pub async fn run(&self, stop: &CancellationToken) {
+        while !stop.is_cancelled() {
+            if let Err(e) = self.consume(stop).await {
+                warn!("Consumer stopped, reconnecting: {:#}", e);
+                stop.run_until_cancelled(tokio::time::sleep(RECONNECT_DELAY)).await;
             }
-        };
-        tokio::select! {
-            _ = shutdown.recv() => info!("Shutting down notification worker"),
-            () = consume => {}
         }
     }
 
-    /// Consumes over one connection, and returns when it is lost.
-    async fn consume(&self) -> anyhow::Result<()> {
+    async fn open(&self) -> anyhow::Result<(lapin::Connection, lapin::Channel, lapin::Consumer)> {
         let connection = connect(&self.settings).await?;
         let channel = connection.create_channel().await?;
 
         declare_notification_topology(&channel, &self.settings).await?;
 
-        let mut consumer = channel
+        let consumer = channel
             .basic_consume(
                 self.settings.notifications_queue.as_str().into(),
                 "notification-worker".into(),
@@ -77,14 +70,22 @@ impl NotificationWorker {
                 FieldTable::default(),
             )
             .await?;
+        Ok((connection, channel, consumer))
+    }
+
+    /// Consumes over one connection. Returns an error when that is lost, and
+    /// `Ok` once `stop` is cancelled and the message being handled is confirmed.
+    async fn consume(&self, stop: &CancellationToken) -> anyhow::Result<()> {
+        let Some(opened) = stop.run_until_cancelled(self.open()).await else { return Ok(()) };
+        let (connection, channel, mut consumer) = opened?;
 
         info!(
             "notification-worker consuming queue '{}'",
             self.settings.notifications_queue
         );
 
-        while let Some(delivery) = consumer.next().await {
-            let delivery = delivery?;
+        while let Some(next) = stop.run_until_cancelled(consumer.next()).await {
+            let delivery = next.ok_or_else(|| anyhow::anyhow!("the consumer was closed"))??;
 
             match serde_json::from_slice::<NotificationEvent>(&delivery.data) {
                 Ok(event) => {
@@ -117,7 +118,9 @@ impl NotificationWorker {
                 }
             }
         }
-        anyhow::bail!("the consumer was closed")
+        // Sends the confirmations that are still on their way.
+        connection.close(200, "stopping".into()).await?;
+        Ok(())
     }
 
     /// Publish a message straight to the dead queue (bypassing the
