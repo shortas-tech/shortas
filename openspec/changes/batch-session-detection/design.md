@@ -29,6 +29,7 @@ And Redis alone, with 300,000 visitors:
 
 **Goals:**
 - One request to Redis per batch.
+- No click that can make its batch repeat forever.
 - One way of working for all modules, without losing the parallel work of those that compute.
 - Sessions that depend on the times of the clicks, not on when they are tracked.
 - A Redis that hangs costs a fraction of a second now and then, not the statistics.
@@ -43,12 +44,25 @@ And Redis alone, with 300,000 visitors:
 
 ```rust
 trait TrackingModule {
-    /// An error means that the whole batch must be repeated.
+    /// An error means that the whole batch must be repeated, because something
+    /// outside the clicks is unavailable.
     async fn execute(&self, clicks: &mut [TrackingPipeContext]) -> Result<()>;
 }
 ```
 
-A module deals with a click it can't enrich itself: it leaves the click without that information and counts it. So an error has one meaning, and `Tracker` no longer checks whether the failed module is called `aggregate`.
+Session and Aggregate implement it. Location and UserAgent, which only compute, have a simpler one without an error (below). A click that can't be enriched goes on without that information. So an error has one meaning, and `Tracker` no longer checks whether the failed module is called `aggregate`.
+
+**Only causes outside the clicks repeat a batch:** the stream doesn't take them, or the lease is lost. Those end, and giving up would lose clicks that wait safely in the stream. A click that fails by itself fails every time, so:
+
+- **Modules that compute have no error to return.** Their trait is `fn enrich(&self, clicks: &mut [TrackingPipeContext])`.
+- **A crash (panic) in one is caught** in the worker. The module then goes through the same part again, click by click, and leaves out the one that crashes: what the module may have half filled in is cleared, and the click goes on. The other modules still run for it. The slow way is used only for a part that crashed.
+- **Aggregate skips a click whose message can't be built,** as it does with one that is too large.
+- **The log has the click's ID and the module,** not the address or the browser text, which are personal data.
+- **Counted** in `tracker_module_errors_total{module}` and, for skipped clicks, `tracker_clicks_total{outcome="skipped"}`.
+
+A crash that ends the whole process can't be caught, such as running out of memory or stack. It would still repeat. The restarts and the reader's lag show it.
+
+*Alternative:* skipping a batch after a number of tries ends every loop, but an outage of a few minutes would then throw away up to 1,000 good clicks at a time.
 
 **The tracker decides how much of a batch a module gets.** Location and UserAgent only compute. If they got the whole batch, they would run on one core. Session and Aggregate wait for the network once per batch.
 
@@ -97,7 +111,8 @@ The second rule makes a repeated first click start its session again. Without it
 
 ## Risks / Trade-offs
 
-- [A module that fails for one click makes the whole batch repeat, which stops the statistics if it fails every time] → Location and UserAgent have no error to return for a click. A test sends clicks without an address, link, browser or known place through all modules.
+- [A batch repeats for as long as the stream is unavailable, which looks like a loop] → That is intended. The alert on the reader's lag, a task of `replicated-click-stream`, makes it visible.
+- [Catching a crash hides a bug] → It is logged as an error and counted.
 - [Half a second is too short after a hiccup] → The batch is recorded without sessions and counted. An alert on `unavailable` belongs to the deployment.
 - [A request that timed out was applied after all] → First clicks in it have no session, although Redis has counted one. Same loss as an outage, and counted.
 - [Redis needs up to twice the memory] → `hetzner-cluster` has to plan for it. When full, Redis on AWS drops the least recently used sessions; those visitors count as new.

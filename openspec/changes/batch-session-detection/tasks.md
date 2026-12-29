@@ -9,11 +9,14 @@
 
 ## 2. Modules in batches
 
-- [ ] 2.1 Change `TrackingModule` to take a batch, and Location and UserAgent with it. Remove `Init`
+- [ ] 2.1 Change `TrackingModule` to take a batch, and add the trait without an error for Location and UserAgent. Remove `Init`
 - [ ] 2.2 Let the pipeline say which modules get the whole batch and which get parts. Split evenly among workers, join in the same order, and remove the grouping by visitor
-- [ ] 2.3 Let Aggregate queue the whole batch and wait for its confirmation. An error of any module repeats the batch, without looking at the module's name
+- [ ] 2.3 Let Aggregate queue the whole batch and wait for its confirmation. Only an error returned by a module repeats the batch, without looking at the module's name
 - [ ] 2.4 Test that a batch keeps its order and loses no click for any size and number of workers, that an error leaves the batch uncommitted, and that clicks without an address, link, browser or known place are published
-- [ ] 2.5 Update the benches
+- [ ] 2.5 Catch a crash in Location or UserAgent, go through that part click by click, and record the crashing click without what the module adds. Log its ID and the module, and count it
+- [ ] 2.6 Let Aggregate skip and count a click whose message can't be built
+- [ ] 2.7 Test with a module that crashes on one click, at the start, middle and end of a part and in several parts at once: every click is published once and the position moves on. Test that a refusing stream still repeats the batch
+- [ ] 2.8 Update the benches
 
 ## 3. Sessions in the pipeline
 
