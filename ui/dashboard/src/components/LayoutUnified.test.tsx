@@ -158,6 +158,14 @@ describe('LayoutUnified', () => {
     expect(screen.getAllByText('User').length).toBeGreaterThan(0);
   });
 
+  it('shows only the email in the user menu when there is no name', () => {
+    (getUserInfo as Mock).mockReturnValue({ sub: 'u3', email: 'ana@example.com' });
+    const { container } = renderLayout();
+    fireEvent.click(screen.getByRole('button', { name: /account menu/i }));
+    expect(container.querySelector('.app-user-menu-header')?.textContent).toBe('ana@example.com');
+    expect(container.querySelector('.topbar-user-avatar')).toHaveTextContent('A');
+  });
+
   it('opens the user menu and navigates to settings, closing the menu', () => {
     renderLayout();
     fireEvent.click(screen.getByRole('button', { name: /jane@example.com/i }));
