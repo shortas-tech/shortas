@@ -349,9 +349,15 @@ const Domains: React.FC = () => {
               'TXT',
               'Ownership verification',
               copyable(`${config.txt_record_name}.${domain.name}`, `txt-name-${domain.id}`, 'TXT record name'),
-              domain.txt_challenge_value
-                ? copyable(domain.txt_challenge_value, `txt-value-${domain.id}`, 'TXT record value')
-                : 'Remove and re-add this domain to get its verification record',
+              <>
+                {domain.txt_challenge_value
+                  ? copyable(domain.txt_challenge_value, `txt-value-${domain.id}`, 'TXT record value')
+                  : <span>Remove and re-add this domain to get its verification record</span>}
+                <p className="field-hint">
+                  This TXT record proves you own the domain. It stays the same if you remove and re-add the domain with
+                  the same account email.
+                </p>
+              </>,
               'dns-txt'
             )}
             {target
@@ -359,10 +365,6 @@ const Domains: React.FC = () => {
               : addressRecords}
           </tbody>
         </table>
-        <p className="field-hint">
-          This TXT record proves you own the domain. It stays the same if you remove and re-add the domain with the same
-          account email.
-        </p>
         {target ? (
           <div className="dom-dns-root">
             <h4 className="field-label">For a root domain, such as example.com</h4>
