@@ -39,6 +39,7 @@ use tokio::time::{timeout, Duration};
 use click_router::{
     adapters::{
         axum::{page_client::PageClient, parse_queries, AxumRequest, AxumResponse},
+        proxy_protocol::ProxyProtocol,
         tls::SniAcceptor,
         RequestType, ResponseType,
     },
@@ -306,6 +307,8 @@ async fn main() {
 
     let tls_settings = settings.tls.clone();
     let shutdown_settings = settings.shutdown.clone();
+    let proxy_protocol =
+        ProxyProtocol::new(&settings.network, &settings.tls).expect("Invalid network settings");
 
     let app_builder = AppBuilder::new(settings)
         .with_trusted_proxies()
@@ -394,6 +397,9 @@ async fn main() {
     }
 
     // Start main application server
+    if proxy_protocol.is_some() {
+        tracing::info!("Trusted proxies must send a PROXY protocol header");
+    }
     if tls_settings.sni_enabled && crypto_cache.is_some() {
         tracing::info!("🔐 Certificates are selected by server name");
     } else {
@@ -414,7 +420,7 @@ async fn main() {
     tracing::info!("   HTTPS: https://0.0.0.0:4433");
     tracing::info!("");
 
-    server::serve(http, https, acceptor, app, &stop, &shutdown_settings)
+    server::serve(http, https, acceptor, proxy_protocol, app, &stop, &shutdown_settings)
         .await
         .expect("HTTP or HTTPS server failed");
 

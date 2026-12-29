@@ -23,7 +23,7 @@ ClickHouse's cold data and its backups each have a private bucket of their own.
    - a **private** bucket for ClickHouse's cold data, ideally with credentials that reach only that bucket (`CH_COLD_*` in `.env.data`). Raw clicks hold visitor IPs, so never point this at the route-images bucket, which is public.
    - a second **private** bucket for ClickHouse backups (`CH_BACKUP_*` in `.env.data`), so losing one bucket never loses both the cold data and its backup.
 5. **Load balancers** (two LB11, TCP passthrough, targets are both app nodes on their private IPs):
-   - **click**: 443→4433 and 80→5800, health check on 5800.
+   - **click**: 443→4433 and 80→5800, TCP health check on 5800, and *Proxy protocol* on for both. Click Router needs [matching settings](#client-addresses).
    - **app**: 443→443 and 80→80, health check on 80. Caddy terminates TLS behind it.
 6. **Firewalls**: data and platform nodes allow only SSH from your admin IP. App nodes allow SSH from your admin IP, plus 80 and 443 from the load balancers.
 7. **DNS**:
@@ -80,7 +80,25 @@ Each reader continues from the position its consumer committed before, and topic
 
 ### Client addresses
 
-Click Router takes each click's address, and so its country, from the connection. It ignores `X-Forwarded-For` unless the connection comes from a trusted proxy. Here clients connect to Click Router directly, so no proxy is trusted. If you put a proxy or CDN in front of it (Caddy, Cloudflare, a load balancer), list its networks in `APP__NETWORK__TRUSTED_PROXIES`, separated by commas, for example `APP__NETWORK__TRUSTED_PROXIES: "10.0.0.0/8"`. Otherwise every click is recorded from the proxy's address.
+Click Router takes each click's address, and so its country, from the connection. Here every visitor connects through the **click** load balancer, so without the settings below all clicks are recorded from the load balancer's address.
+
+The load balancer can name the visitor with the PROXY protocol. Turn it on in both places, one right after the other:
+
+1. In `docker-compose.app.yml`, under `click-router`, then `./deploy.sh app click-router` on both app nodes:
+
+   ```yaml
+   APP__NETWORK__PROXY_PROTOCOL: "true"
+   APP__NETWORK__TRUSTED_PROXIES: "10.0.0.7"   # the private IP of the click load balancer
+   ```
+
+2. In the Hetzner console, on both services of the **click** load balancer (443 and 80): *Proxy protocol*. Leave it off on the **app** load balancer, because Caddy doesn't expect it.
+
+- **While only one side has it on, no short link opens.** `click_router_proxy_headers_total{result="missing"}` on port 9092 rises when it is off in the load balancer. When it is off in Click Router, visitors get a 400 or a failed TLS connection.
+- **Use a TCP health check** on port 5800. An HTTP check works only if the load balancer sends the header with it too.
+- **List only the load balancer's address, not the whole network.** Anything else on the list must send the header as well.
+- **Never list a load balancer that passes on TCP while the PROXY protocol is off.** Visitors could then choose their own address with an `X-Forwarded-For` header.
+
+If you put a proxy in front that works on HTTP instead (Caddy, Cloudflare), leave the PROXY protocol off and list its networks in `APP__NETWORK__TRUSTED_PROXIES`, separated by commas. Click Router then believes the `X-Forwarded-For` they send, and nobody else's.
 
 ## ClickHouse
 

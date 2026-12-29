@@ -230,7 +230,7 @@ where
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::{
         adapters::{
@@ -317,6 +317,16 @@ mod tests {
         name: Option<&str>,
         alpn: &[u8],
     ) -> tokio_rustls::client::TlsStream<tokio::net::TcpStream> {
+        let stream = tokio::net::TcpStream::connect(addr).await.unwrap();
+        handshake(stream, name, alpn).await.unwrap()
+    }
+
+    /// Accepts any certificate.
+    pub(crate) async fn handshake(
+        stream: tokio::net::TcpStream,
+        name: Option<&str>,
+        alpn: &[u8],
+    ) -> io::Result<tokio_rustls::client::TlsStream<tokio::net::TcpStream>> {
         let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
         let mut config = rustls::ClientConfig::builder_with_provider(provider.clone())
             .with_safe_default_protocol_versions()
@@ -326,12 +336,8 @@ mod tests {
             .with_no_client_auth();
         config.enable_sni = name.is_some();
         config.alpn_protocols = vec![alpn.to_vec()];
-        let stream = tokio::net::TcpStream::connect(addr).await.unwrap();
         let server = name.unwrap_or("ignored.test").to_string().try_into().unwrap();
-        tokio_rustls::TlsConnector::from(Arc::new(config))
-            .connect(server, stream)
-            .await
-            .unwrap()
+        tokio_rustls::TlsConnector::from(Arc::new(config)).connect(server, stream).await
     }
 
     /// The leaf certificate presented for `name`, or for no name at all.

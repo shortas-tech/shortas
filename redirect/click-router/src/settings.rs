@@ -73,6 +73,9 @@ pub struct Network {
     /// commas.
     #[serde(deserialize_with = "list_or_commas")]
     pub trusted_proxies: Vec<String>,
+    /// Trusted proxies start every connection to the HTTP and HTTPS ports with
+    /// a PROXY protocol header, which names the visitor.
+    pub proxy_protocol: bool,
 }
 
 /// A list, or one string of comma-separated items as environment variables
@@ -235,8 +238,10 @@ mod tests {
     #[test]
     fn no_run_mode_trusts_a_proxy() {
         for mode in ["development", "production", "test"] {
-            assert!(load(mode, &[]).network.trusted_proxies.is_empty(), "{mode}");
+            let network = load(mode, &[]).network;
+            assert!(network.trusted_proxies.is_empty() && !network.proxy_protocol, "{mode}");
         }
+        assert!(load("production", &[("APP__NETWORK__PROXY_PROTOCOL", "true")]).network.proxy_protocol);
     }
 
     #[test]
@@ -255,6 +260,7 @@ mod tests {
             let settings = c.try_deserialize::<Settings>()?;
             // Visitors connect directly, so nothing they claim is believed.
             assert!(settings.network.trusted_proxies.is_empty());
+            assert!(!settings.network.proxy_protocol);
             Ok(settings)
         });
     }

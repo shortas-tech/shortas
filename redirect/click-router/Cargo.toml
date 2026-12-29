@@ -70,6 +70,7 @@ sha2.workspace = true
 hex.workspace = true
 subtle = "2.6"
 ipnet = "2.11"
+ppp = "2.3"
 
 # Project-specific dependencies
 axum = "0.8.9"

@@ -18,10 +18,10 @@ Each group can be merged on its own. Group 1 comes first; the others depend only
 
 ## 3. PROXY protocol
 
-- [ ] 3.1 Add the acceptor and the setting `network.proxy_protocol`, including the error for an empty list of trusted proxies. Verify with tests for versions 1 and 2, IPv4 and IPv6, a connection of the proxy's own, and a header that is missing, broken, too long, cut into single bytes, or never completed.
-- [ ] 3.2 Hand the address to the handlers for clicks and conversions, and count the results in a metric. Verify every scenario of the `client-address` spec on both ports, including `X-Forwarded-For` together with a PROXY header.
-- [ ] 3.3 Try it behind a real proxy that sends the header, such as HAProxy in Docker, in TCP mode for both ports. Verify that a click through it is stored with the client's address, and that turning the setting off on either side fails visibly.
-- [ ] 3.4 Document it in the Hetzner README and the architecture page, and correct the README's claim that clients connect to Click Router directly. Verify that `check-docs.py` passes.
+- [x] 3.1 Add the acceptor and the setting `network.proxy_protocol`, including the error for an empty list of trusted proxies. Verify with tests for versions 1 and 2, IPv4 and IPv6, a connection of the proxy's own, and a header that is missing, broken, too long, cut into single bytes, or never completed.
+- [x] 3.2 Hand the address to the handlers for clicks and conversions, and count the results in a metric. Verify every scenario of the `client-address` spec on both ports, including `X-Forwarded-For` together with a PROXY header.
+- [x] 3.3 Try it behind a real proxy that sends the header, such as HAProxy in Docker, in TCP mode for both ports. Verify that a click through it is stored with the client's address, and that turning the setting off on either side fails visibly.
+- [x] 3.4 Document it in the Hetzner README and the architecture page, and correct the README's claim that clients connect to Click Router directly. Verify that `check-docs.py` passes.
 
 ## 4. Outbox
 
