@@ -60,7 +60,7 @@ Readiness is a flag in the process and asks nobody else. If it asked the databas
 
 The clicks wait in memory, in a queue inside each stream's producer. Click Router's `HitRegistrar` gets a method that waits until nothing is waiting or being sent, and gives up at the time limit with the number left. It is called after the last request is finished.
 
-Both providers need it: a count of records that are queued or being sent, and for Fluvio a flush at the end. `replicated-click-stream` later replaces the Fluvio part.
+Both providers count the records that are queued or being sent. Fluvio's client also keeps records in batches of its own, so for Fluvio the clicks sent in the last 10 seconds are remembered with their confirmation, and the end flushes the batches and waits for those. `replicated-click-stream` later replaces the Fluvio part.
 
 ### 4. A PostgreSQL advisory lock for the outbox
 
@@ -113,6 +113,7 @@ This needs no new field, and both stores support it: a filtered update in MongoD
 - [A connection pooler would break the advisory lock] → Noted in the settings. A second copy would show it at once: the test with two copies runs against the real setup in `hetzner-cluster`.
 - [A failed readiness flag hides a broken dependency from the load balancer] → That is the intention. Alerts watch the dependencies instead.
 - [An existing queue can't be declared again with other properties] → The name is new. Changing its properties later needs another new name.
+- [A connection still in its TLS handshake is closed when Click Router stops accepting] → `accept_seconds` gives load balancers time to send new connections elsewhere first.
 - [Long requests are cut at the time limit] → Redirects and API calls are short. Streams to AI assistants over `/mcp` are cut, and clients connect again.
 - [PROXY protocol on at the load balancer but off in the service, or the reverse, breaks all short links] → Both are set in one place in `hetzner-cluster`, and its tests cover it.
 

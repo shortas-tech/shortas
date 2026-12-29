@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use crate::model::Hit;
 use anyhow::Result;
 use lazy_static::lazy_static;
@@ -17,4 +19,9 @@ lazy_static! {
 #[async_trait::async_trait()]
 pub trait HitRegistrar {
     async fn register(&self, hit: &Hit) -> Result<()>;
+
+    /// Waits until the clicks registered so far are published, for at most
+    /// `limit`. Returns how many are not known to be. For the end of the
+    /// process, when no more are registered.
+    async fn finish(&self, limit: Duration) -> usize;
 }

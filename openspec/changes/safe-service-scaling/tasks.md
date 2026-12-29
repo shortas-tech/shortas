@@ -12,9 +12,9 @@ Each group can be merged on its own. Group 1 comes first; the others depend only
 
 ## 2. Click Router
 
-- [ ] 2.1 Serve port 5800 with `axum_server` and stop both ports gracefully, with `/ready` on the metrics port. Verify that the existing tests pass, and with a test that a request open on either port at SIGTERM is answered.
-- [ ] 2.2 Publish held clicks before the exit, for Kinesis and Fluvio. Verify with tests that a full queue is emptied, and that with an unavailable stream the exit is on time and logs the number lost. In the local stack, stop Click Router during 50,000 redirects and compare the clicks stored with the redirects answered.
-- [ ] 2.3 Measure requests per second over HTTP and HTTPS before and after 2.1. Verify that neither is more than 5% slower.
+- [x] 2.1 Serve port 5800 with `axum_server` and stop both ports gracefully, with `/ready` on the metrics port. Verify that the existing tests pass, and with a test that a request open on either port at SIGTERM is answered.
+- [x] 2.2 Publish held clicks before the exit, for Kinesis and Fluvio. Verify with tests that a full queue is emptied, and that with an unavailable stream the exit is on time and logs the number lost. In the local stack, stop Click Router during 50,000 redirects and compare the clicks stored with the redirects answered.
+- [x] 2.3 Measure requests per second over HTTP and HTTPS before and after 2.1. Verify that neither is more than 5% slower.
 
 ## 3. PROXY protocol
 

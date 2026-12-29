@@ -20,7 +20,7 @@ async fn main() {
     println!();
 
     // Create metrics router
-    let metrics_router = click_router::core::metrics_endpoint::create_metrics_router();
+    let metrics_router = click_router::core::metrics_endpoint::create_metrics_router(tokio_util::sync::CancellationToken::new());
 
     // Start metrics server in background
     let listener = tokio::net::TcpListener::bind("127.0.0.1:9090")
@@ -175,7 +175,7 @@ pub fn integrate_metrics_into_main_app() -> Router {
         .route("/redirect/{path}", get(redirect_handler));
 
     // Metrics routes (typically on a separate port or path)
-    let metrics_router = click_router::core::metrics_endpoint::create_metrics_router();
+    let metrics_router = click_router::core::metrics_endpoint::create_metrics_router(tokio_util::sync::CancellationToken::new());
 
     // Combine them or serve on different ports
     Router::new()

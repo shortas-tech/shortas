@@ -46,12 +46,14 @@ use click_router::{
     core::{
         flow_router::{FlowRouterResult, RedirectType},
         metrics::{Timer, METRICS},
+        hits_register::HitRegistrar,
         metrics_endpoint::create_metrics_router,
     },
-    get_flow_router, init_flow_router,
+    get_flow_router, init_flow_router, server,
     settings::Settings,
 };
 use lazy_static::lazy_static;
+use shortas_common::shutdown;
 
 lazy_static! {
     /// Shared client for the `pages` service (not-found, blocked and index
@@ -288,6 +290,8 @@ async fn main() {
 
     eprintln!("click-router: tracing initialized");
 
+    let stop = shutdown::on_signal().expect("Failed to listen for signals");
+
     dotenv::from_filename("./.env").ok();
 
     let args = Args::parse();
@@ -301,6 +305,7 @@ async fn main() {
     .unwrap();
 
     let tls_settings = settings.tls.clone();
+    let shutdown_settings = settings.shutdown.clone();
 
     let app_builder = AppBuilder::new(settings)
         .with_trusted_proxies()
@@ -344,8 +349,7 @@ async fn main() {
         .route("/", get(redirect_handler))
         .route("/{*rest_path}", get(redirect_handler))
         .layer(CookieManagerLayer::new())
-        .layer(TraceLayer::new_for_http())
-        .into_make_service_with_connect_info::<std::net::SocketAddr>();
+        .layer(TraceLayer::new_for_http());
 
     tracing::info!("🚀 Starting Click Router");
     tracing::info!("   HTTP server: http://0.0.0.0:5800");
@@ -353,12 +357,16 @@ async fn main() {
 
     // Start metrics server if enabled
     if args.enable_metrics {
-        let metrics_router = create_metrics_router();
+        let metrics_router = create_metrics_router(stop.clone());
 
         tracing::info!("📊 Metrics endpoints enabled:");
         tracing::info!("   Metrics server: http://{}", args.metrics_addr);
         tracing::info!(
             "   • GET {}/health        - Health check",
+            args.metrics_addr
+        );
+        tracing::info!(
+            "   • GET {}/ready         - Readiness check",
             args.metrics_addr
         );
         tracing::info!(
@@ -392,32 +400,30 @@ async fn main() {
         tracing::warn!("⚠️ Every HTTPS connection gets the fallback certificate");
     }
 
-    // Start HTTPS server on port 4433
     let acceptor =
         SniAcceptor::new(&tls_settings, crypto_cache).expect("Failed to set up the TLS certificate");
-    let app_clone = app.clone();
-    tokio::spawn(async move {
-        tracing::info!("🔐 HTTPS server listening on https://0.0.0.0:4433");
-        axum_server::bind(std::net::SocketAddr::from(([0, 0, 0, 0], 4433)))
-            .acceptor(acceptor)
-            .serve(app_clone)
-            .await
-            .expect("HTTPS server failed");
-    });
-
-    // Start HTTP server on port 5800
-    let listener = tokio::net::TcpListener::bind("0.0.0.0:5800")
+    let http = tokio::net::TcpListener::bind("0.0.0.0:5800")
         .await
         .expect("Failed to bind HTTP server");
+    let https = tokio::net::TcpListener::bind("0.0.0.0:4433")
+        .await
+        .expect("Failed to bind HTTPS server");
 
     tracing::info!("✅ Click Router started successfully!");
     tracing::info!("   HTTP:  http://0.0.0.0:5800");
     tracing::info!("   HTTPS: https://0.0.0.0:4433");
     tracing::info!("");
 
-    axum::serve(listener, app)
+    server::serve(http, https, acceptor, app, &stop, &shutdown_settings)
         .await
-        .expect("HTTP server failed");
+        .expect("HTTP or HTTPS server failed");
+
+    // The clicks of the requests that were answered last.
+    let limit = shutdown_settings.finish();
+    let lost = get_flow_router().hit_registrar().finish(limit).await;
+    if lost > 0 {
+        tracing::error!(clicks = lost, "Stopped before all clicks were published");
+    }
 }
 
 #[cfg(test)]

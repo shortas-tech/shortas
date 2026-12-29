@@ -24,7 +24,7 @@ impl FluvioConversionPublisher {
 impl ConversionPublisher for FluvioConversionPublisher {
     async fn publish(&self, record: &ConversionRecord) -> Result<()> {
         self.producer
-            .send(serde_json::to_vec(record)?, true, ACKNOWLEDGE_TIMEOUT)
+            .send(serde_json::to_vec(record)?, ACKNOWLEDGE_TIMEOUT)
             .await
     }
 }
