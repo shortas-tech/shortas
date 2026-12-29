@@ -37,12 +37,15 @@ impl CertificateResponse {
     /// Expiry of the certificate: the API's `expires_at` if present,
     /// otherwise the leaf certificate's notAfter parsed from the PEM.
     pub fn expiry(&self) -> Option<DateTime<Utc>> {
-        self.expires_at.or_else(|| {
-            let (_, pem) = x509_parser::pem::parse_x509_pem(self.cert.as_bytes()).ok()?;
-            let cert = pem.parse_x509().ok()?;
-            DateTime::from_timestamp(cert.validity().not_after.timestamp(), 0)
-        })
+        self.expires_at.or_else(|| certificate_expiry(&self.cert))
     }
+}
+
+/// When the first certificate of a PEM chain expires.
+pub fn certificate_expiry(chain: &str) -> Option<DateTime<Utc>> {
+    let (_, pem) = x509_parser::pem::parse_x509_pem(chain.as_bytes()).ok()?;
+    let cert = pem.parse_x509().ok()?;
+    DateTime::from_timestamp(cert.validity().not_after.timestamp(), 0)
 }
 
 /// Information about a certificate that needs renewal

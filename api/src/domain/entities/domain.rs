@@ -68,6 +68,12 @@ pub struct RouteDomain {
     /// Next scheduled verification check.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub next_verification_check: Option<DateTime<Utc>>,
+    /// When the last certificate that was reported expires.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub certificate_expires_at: Option<DateTime<Utc>>,
+    /// When issuing failed, if no certificate was reported since.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub certificate_failed_at: Option<DateTime<Utc>>,
     /// Custom index page URL.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub custom_index_url: Option<String>,
@@ -93,7 +99,41 @@ pub struct RouteDomain {
     pub suspended_by_plan: bool,
 }
 
+/// What Cert Bot reports about a domain's certificate.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum CertificateReport {
+    Issued { expires_at: DateTime<Utc> },
+    /// An order was given up. A certificate the domain already has stays.
+    Failed,
+}
+
+/// Whether browsers accept a verified domain's certificate.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, salvo::oapi::ToSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum CertificateState {
+    Valid,
+    Expired,
+    /// There is none, and issuing one failed.
+    Failed,
+    /// There is none, and nothing was reported yet.
+    Issuing,
+}
+
 impl RouteDomain {
+    /// `None` for a domain that gets no certificate now: one that isn't
+    /// verified, or a shared one, which users don't care for.
+    pub fn certificate_state(&self, now: DateTime<Utc>) -> Option<CertificateState> {
+        if !self.is_verified() || self.is_shared {
+            return None;
+        }
+        Some(match (self.certificate_expires_at, self.certificate_failed_at) {
+            (Some(at), _) if at > now => CertificateState::Valid,
+            (Some(_), _) => CertificateState::Expired,
+            (None, Some(_)) => CertificateState::Failed,
+            (None, None) => CertificateState::Issuing,
+        })
+    }
+
     /// Create a new domain with the given name and owner.
     pub fn new(name: String, owner_id: String) -> Self {
         Self {

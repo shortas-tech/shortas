@@ -496,6 +496,13 @@ export interface PresignedUrlResponseDto {
 // Domain Types
 export type DomainVerificationStatus = 'Pending' | 'Verified' | 'Failed';
 
+/** The certificate of a verified domain, as last reported. */
+export interface DomainCertificateDto {
+  /** `failed`: there is none. `issuing`: nothing was reported yet. */
+  state: 'valid' | 'expired' | 'failed' | 'issuing';
+  expires_at?: string;
+}
+
 export interface DomainDto {
   id: string;
   name: string;
@@ -507,6 +514,8 @@ export interface DomainDto {
   is_shared?: boolean;
   /** Value for the domain's TXT challenge record; absent for shared domains. */
   txt_challenge_value?: string;
+  /** Only for a verified domain that isn't shared. */
+  certificate?: DomainCertificateDto;
   /** The owner's plan allows fewer domains: its links are served as blocked. */
   suspended_by_plan?: boolean;
 }

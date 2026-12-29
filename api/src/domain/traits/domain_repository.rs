@@ -4,7 +4,7 @@ use async_trait::async_trait;
 use uuid::Uuid;
 
 use super::route_repository::PaginatedResult;
-use crate::domain::entities::{Result, RouteDomain};
+use crate::domain::entities::{CertificateReport, Result, RouteDomain};
 
 /// Domain repository trait for database operations.
 #[cfg_attr(any(test, feature = "mocks"), mockall::automock)]
@@ -71,4 +71,8 @@ pub trait DomainRepository: Send + Sync {
         reason: &str,
         next_check: Option<chrono::DateTime<chrono::Utc>>,
     ) -> Result<()>;
+
+    /// Store a report about the certificate of the domain named `name`, if
+    /// there is one.
+    async fn apply_certificate_report(&self, name: &str, report: CertificateReport) -> Result<()>;
 }

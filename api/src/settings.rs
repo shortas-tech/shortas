@@ -472,6 +472,12 @@ pub struct RabbitMqSettings {
     /// The consumer's queue must be bound to this exchange or messages are dropped.
     #[serde(default = "default_route_status_exchange")]
     pub route_status_exchange: String,
+    /// Where Cert Bot's reports wait for the API.
+    #[serde(default = "default_certificate_state_queue")]
+    pub certificate_state_queue: String,
+    /// Fanout exchange Cert Bot publishes its reports to.
+    #[serde(default = "default_certificate_state_exchange")]
+    pub certificate_state_exchange: String,
     #[serde(default = "default_notifications_exchange")]
     pub notifications_exchange: String,
     #[serde(default = "default_notifications_queue")]
@@ -494,6 +500,14 @@ fn default_domain_state_exchange() -> String {
 
 fn default_route_status_exchange() -> String {
     "route.status.changed".to_string()
+}
+
+fn default_certificate_state_queue() -> String {
+    "certificate-state".to_string()
+}
+
+fn default_certificate_state_exchange() -> String {
+    "certificate.state.changed".to_string()
 }
 
 fn default_notifications_exchange() -> String {
@@ -595,6 +609,8 @@ impl Default for RabbitMqSettings {
             route_status_queue: "route-status".to_string(),
             domain_state_exchange: default_domain_state_exchange(),
             route_status_exchange: default_route_status_exchange(),
+            certificate_state_queue: default_certificate_state_queue(),
+            certificate_state_exchange: default_certificate_state_exchange(),
             notifications_exchange: default_notifications_exchange(),
             notifications_queue: default_notifications_queue(),
             notifications_retry_queue: default_notifications_retry_queue(),

@@ -25,7 +25,9 @@ mod worker;
 use adapters::aws::dynamo::order_store::DynamoOrderStore;
 use adapters::click_router_api::ClickRouterApiClient;
 use adapters::mongodb::MongodbOrderStore;
+use adapters::rabbitmq::RabbitMqReporter;
 use adapters::OrderStoreType;
+use crate::core::CertificateReporter;
 use settings::Settings;
 use worker::{CertificateWorker, DomainConsumer, RenewalWorker};
 
@@ -121,10 +123,12 @@ async fn main() -> anyhow::Result<()> {
     };
     let api_client = Arc::new(ClickRouterApiClient::new(&settings.click_router_api)?);
 
+    let reporter: Arc<dyn CertificateReporter> = Arc::new(RabbitMqReporter::new(settings.rabbitmq.clone()));
+
     info!("Cert-Bot initialized, starting workers...");
 
     // Initialize workers
-    let certificate_worker = CertificateWorker::new(settings.clone(), order_store.clone()).await?;
+    let certificate_worker = CertificateWorker::new(settings.clone(), order_store.clone(), reporter.clone()).await?;
     let renewal_worker = RenewalWorker::new(
         settings.clone(),
         order_store.clone(),
@@ -134,6 +138,7 @@ async fn main() -> anyhow::Result<()> {
         settings.clone(),
         order_store,
         Arc::clone(&api_client),
+        reporter,
     );
 
     // Run all workers until a signal, or until one stops by itself

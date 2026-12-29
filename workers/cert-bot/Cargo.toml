@@ -58,3 +58,5 @@ uuid.workspace = true
 [dev-dependencies]
 shortas-common = { workspace = true, features = ["testing"] }
 wiremock.workspace = true
+bytes = "1"
+http.workspace = true

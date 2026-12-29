@@ -109,6 +109,7 @@ The workers report results through RabbitMQ:
 | Exchange | From | To |
 |---|---|---|
 | `domain.state.changed` | Domain Verifier | Management API, Cert Bot |
+| `certificate.state.changed` | Cert Bot | Management API |
 | `route.status.changed` | Route Verifier | Management API |
 | `notifications` | Management API | Notification Worker |
 | `cache.invalidation.routes` | Click Router API | Click Router, Route Icon Worker |
@@ -129,6 +130,8 @@ The Management API computes the TXT value when the domain is added: `shortas-ver
 Shared domains, which people without a domain of their own can use, are listed in the Management API's setting `shared_domains.names`. They need no TXT record.
 
 ### Certificates
+
+Cert Bot orders a certificate from Let's Encrypt when a domain is verified, and again 30 days before it expires. It publishes the result to `certificate.state.changed`: issued, with the expiry time, or failed. After each check that finds a domain verified it repeats what the domain has, so a lost message is made up for within 30 minutes. The Management API stores the result with the domain and shows it to the owner without asking another service.
 
 Click Router handles TLS itself, also on AWS, where the load balancer in front passes connections through. It picks the certificate by the requested name and keeps it in memory. For a name without one, it uses the files in `tls.fallback_cert_path` and `tls.fallback_key_path`, or a certificate it creates at startup, which browsers reject. With `tls.sni_enabled = false` it always does that.
 

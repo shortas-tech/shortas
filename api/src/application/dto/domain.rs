@@ -4,7 +4,15 @@ use salvo::oapi::ToSchema;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::domain::entities::RouteDomain;
+use crate::domain::entities::{CertificateState, RouteDomain};
+
+/// The certificate of a verified domain, as last reported.
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct DomainCertificateDto {
+    pub state: CertificateState,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub expires_at: Option<String>,
+}
 
 /// Domain response DTO.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
@@ -29,6 +37,9 @@ pub struct DomainDto {
     pub txt_challenge_value: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub created_at: Option<String>,
+    /// Only for a verified domain that isn't shared.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub certificate: Option<DomainCertificateDto>,
     /// The owner's plan allows fewer domains: its links are served as blocked.
     pub suspended_by_plan: bool,
 }
@@ -37,6 +48,10 @@ impl DomainDto {
     pub fn from_entity(domain: RouteDomain) -> Self {
         Self {
             suspended_by_plan: domain.suspended_by_plan,
+            certificate: domain.certificate_state(chrono::Utc::now()).map(|state| DomainCertificateDto {
+                state,
+                expires_at: domain.certificate_expires_at.map(|dt| dt.to_rfc3339()),
+            }),
             id: domain.id.to_string(),
             name: domain.name,
             owner_id: domain.owner_id,
@@ -215,6 +230,7 @@ impl PaginatedDomainsDto {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::entities::DomainVerificationStatus;
 
     #[test]
     fn asking_for_a_shared_domain_is_refused() {
@@ -230,6 +246,40 @@ mod tests {
         domain.txt_challenge_value = Some("shortas-verify=0123456789abcdef0123456789abcdef".into());
         let json = serde_json::to_value(DomainDto::from_entity(domain)).unwrap();
         assert_eq!(json["txt_challenge_value"], "shortas-verify=0123456789abcdef0123456789abcdef");
+    }
+
+    #[test]
+    fn a_verified_domain_carries_its_certificate_state() {
+        let now = chrono::Utc::now();
+        let in_days = |days| Some(now + chrono::Duration::days(days));
+        let failed = Some(now);
+        for (expires_at, failed_at, state) in [
+            (None, None, "issuing"),
+            (None, failed, "failed"),
+            (in_days(20), None, "valid"),
+            (in_days(20), failed, "valid"), // a renewal failed in time
+            (in_days(-1), None, "expired"),
+            (in_days(-1), failed, "expired"),
+        ] {
+            let domain = RouteDomain {
+                verification_status: DomainVerificationStatus::Verified,
+                certificate_expires_at: expires_at,
+                certificate_failed_at: failed_at,
+                ..RouteDomain::new("example.com".into(), "owner-1".into())
+            };
+            let json = serde_json::to_value(DomainDto::from_entity(domain.clone())).unwrap();
+            assert_eq!(json["certificate"]["state"], state, "{expires_at:?} {failed_at:?}");
+            assert_eq!(json["certificate"].get("expires_at").is_some(), expires_at.is_some());
+
+            for other in [
+                RouteDomain { is_shared: true, ..domain.clone() },
+                RouteDomain { verification_status: DomainVerificationStatus::Failed, ..domain.clone() },
+                RouteDomain { verification_status: DomainVerificationStatus::Pending, ..domain },
+            ] {
+                let json = serde_json::to_value(DomainDto::from_entity(other)).unwrap();
+                assert!(json.get("certificate").is_none(), "{json}");
+            }
+        }
     }
 
     #[test]

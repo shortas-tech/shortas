@@ -122,6 +122,11 @@ async fn main() -> Result<()> {
     let domain_stop = stop.clone();
     background.spawn(async move { domain_consumer.run_domain_verification_consumer(domain_repo, &domain_stop).await });
 
+    let certificate_consumer = consumer.clone();
+    let certified_domains = app_state.domain_repo.clone();
+    let certificate_stop = stop.clone();
+    background.spawn(async move { certificate_consumer.run_certificate_consumer(certified_domains, &certificate_stop).await });
+
     let routes = app_state.route_safety_repo.clone();
     let status_stop = stop.clone();
     background.spawn(async move { consumer.run_route_status_consumer(routes, &status_stop).await });

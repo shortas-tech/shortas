@@ -1,5 +1,7 @@
 pub mod aws;
 pub mod click_router_api;
+#[cfg(test)]
+pub mod memory;
 pub mod mongodb;
 pub mod rabbitmq;
 
@@ -18,6 +20,8 @@ use anyhow::Result;
 pub enum OrderStoreType {
     Mongodb(MongodbOrderStore),
     Dynamo(DynamoOrderStore),
+    #[cfg(test)]
+    Test(std::sync::Arc<memory::MemoryOrderStore>),
 }
 
 #[async_trait::async_trait]
@@ -26,6 +30,8 @@ impl OrderStore for OrderStoreType {
         match self {
             OrderStoreType::Mongodb(store) => store.store_order(order).await,
             OrderStoreType::Dynamo(store) => store.store_order(order).await,
+            #[cfg(test)]
+            OrderStoreType::Test(store) => store.store_order(order).await,
         }
     }
 
@@ -33,6 +39,8 @@ impl OrderStore for OrderStoreType {
         match self {
             OrderStoreType::Mongodb(store) => store.update_order(order).await,
             OrderStoreType::Dynamo(store) => store.update_order(order).await,
+            #[cfg(test)]
+            OrderStoreType::Test(store) => store.update_order(order).await,
         }
     }
 
@@ -40,6 +48,8 @@ impl OrderStore for OrderStoreType {
         match self {
             OrderStoreType::Mongodb(store) => store.get_order(order_id).await,
             OrderStoreType::Dynamo(store) => store.get_order(order_id).await,
+            #[cfg(test)]
+            OrderStoreType::Test(store) => store.get_order(order_id).await,
         }
     }
 
@@ -47,6 +57,8 @@ impl OrderStore for OrderStoreType {
         match self {
             OrderStoreType::Mongodb(store) => store.get_orders_by_status(status, limit).await,
             OrderStoreType::Dynamo(store) => store.get_orders_by_status(status, limit).await,
+            #[cfg(test)]
+            OrderStoreType::Test(store) => store.get_orders_by_status(status, limit).await,
         }
     }
 
@@ -54,6 +66,8 @@ impl OrderStore for OrderStoreType {
         match self {
             OrderStoreType::Mongodb(store) => store.get_active_order_for_domain(domain).await,
             OrderStoreType::Dynamo(store) => store.get_active_order_for_domain(domain).await,
+            #[cfg(test)]
+            OrderStoreType::Test(store) => store.get_active_order_for_domain(domain).await,
         }
     }
 
@@ -61,6 +75,8 @@ impl OrderStore for OrderStoreType {
         match self {
             OrderStoreType::Mongodb(store) => store.delete_order(order_id).await,
             OrderStoreType::Dynamo(store) => store.delete_order(order_id).await,
+            #[cfg(test)]
+            OrderStoreType::Test(store) => store.delete_order(order_id).await,
         }
     }
 }

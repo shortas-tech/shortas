@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { AlertCircle, Check, CheckCircle, ChevronDown, ChevronUp, Clock, Copy, ExternalLink, Plus, RefreshCw, Search, Settings, Trash2 } from 'lucide-react';
-import { apiService, DomainDto, DnsConfigDto, DomainVerificationStatus } from '../services/api';
+import { apiService, DomainCertificateDto, DomainDto, DnsConfigDto, DomainVerificationStatus } from '../services/api';
 import { useAlert } from '../contexts/AlertContext';
 import LoadingSpinner from './LoadingSpinner';
 import ActionsMenu from './ActionsMenu';
@@ -16,6 +16,21 @@ interface CustomPagesState {
   indexUrl: string;
   notFoundUrl: string;
 }
+
+const CERTIFICATE_POLL_MS = 10_000;
+
+const NO_CERTIFICATE_HINT = "browsers warn your visitors. We keep trying. If the domain has a CAA record, it must allow letsencrypt.org.";
+
+/** What to say about a certificate that browsers don't accept. */
+const CERTIFICATE_NOTES: Partial<Record<DomainCertificateDto['state'], { mod: string; label: string; note: string }>> = {
+  issuing: {
+    mod: 'wait',
+    label: 'Issuing certificate',
+    note: 'Links open without a browser warning once the certificate is ready, usually within two minutes.',
+  },
+  failed: { mod: 'bad', label: 'No certificate', note: `We couldn't get a certificate, so ${NO_CERTIFICATE_HINT}` },
+  expired: { mod: 'bad', label: 'Certificate expired', note: `We couldn't renew the certificate, so ${NO_CERTIFICATE_HINT}` },
+};
 
 const Domains: React.FC = () => {
   const { showToast, showConfirm } = useAlert();
@@ -50,13 +65,20 @@ const Domains: React.FC = () => {
     fetchDomains();
   }, []);
 
+  const lastLoad = useRef(0);
+  /** An answer that a later one has overtaken is dropped. */
+  const loadDomains = async () => {
+    const load = ++lastLoad.current;
+    const response = await apiService.domains.list({ page: 1, page_size: 100 });
+    if (load === lastLoad.current) setDomains(response.data);
+  };
+
   const fetchDomains = async () => {
     // `loading` starts true and covers the first load only: reloads after
     // an edit keep the list on screen instead of flashing the page spinner.
     try {
       setError(null);
-      const response = await apiService.domains.list({ page: 1, page_size: 100 });
-      setDomains(response.data);
+      await loadDomains();
     } catch (err) {
       console.error('Failed to fetch domains:', err);
       setError('Failed to load domains. Please try again.');
@@ -64,6 +86,15 @@ const Domains: React.FC = () => {
       setLoading(false);
     }
   };
+
+  const issuing = domains.some((d) => d.certificate?.state === 'issuing');
+  useEffect(() => {
+    if (!issuing) return;
+    // Quiet: a failed refresh leaves the page as it is.
+    const refresh = () => loadDomains().catch((err) => console.error('Failed to refresh domains:', err));
+    const timer = setInterval(refresh, CERTIFICATE_POLL_MS);
+    return () => clearInterval(timer);
+  }, [issuing]);
 
   const fetchDnsConfig = async () => {
     if (dnsConfig || dnsConfigLoading) return;
@@ -428,6 +459,8 @@ const Domains: React.FC = () => {
     const reason = domain.verification_status !== 'Verified' && domain.verification_reason
       ? formatVerificationReason(domain.verification_reason)
       : null;
+    const certificate = domain.certificate && CERTIFICATE_NOTES[domain.certificate.state];
+    const CertificateIcon = certificate?.mod === 'wait' ? Clock : AlertCircle;
     return (
       <li key={domain.id} className="dom-item">
         <div className="ledger-row wraps dom-row">
@@ -435,6 +468,12 @@ const Domains: React.FC = () => {
             <div className="ledger-row-head">
               <h4 className="ledger-name address" title={domain.name}>{domain.name}</h4>
               {statusLabel(domain.verification_status)}
+              {certificate && (
+                <span className={`status-label ${certificate.mod}`}>
+                  <CertificateIcon size={12} aria-hidden="true" />
+                  {certificate.label}
+                </span>
+              )}
               {domain.suspended_by_plan && (
                 <SuspendedBadge title="Its links are served as blocked: your plan allows fewer custom domains." />
               )}
@@ -443,6 +482,7 @@ const Domains: React.FC = () => {
               {reason && <><span>{reason}</span> · </>}
               ID <span className="address">{domain.id}</span>
             </div>
+            {certificate && <p className="field-hint">{certificate.note}</p>}
           </div>
           <div className="ledger-row-actions">
             {domain.suspended_by_plan && activeOwn.length > 0 && (
