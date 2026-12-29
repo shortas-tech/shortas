@@ -82,7 +82,8 @@ services:
       APP__REDIS__HOST: redis://:${REDIS_PASSWORD}@redis:6379
       APP__RABBITMQ__URI: amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@shortas-rabbitmq:5672/%2f
     ports:
-      - "5810:5810"
+      # No authentication, so only for scripts on this host (prune-deleted-routes.sh).
+      - "127.0.0.1:5810:5810"
     networks:
       - shortas-net
 
