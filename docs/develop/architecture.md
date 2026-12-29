@@ -84,7 +84,22 @@ Click Router API, Click Aggregator API and the APIs of the verifiers don't ask w
 | Notification Worker | Delivers notifications in the dashboard and by email |
 | Billing Sync | Compares subscriptions with Polar once a day, in case a message about a payment was missed |
 
-They report results through RabbitMQ:
+### Several copies
+
+Services that only answer requests keep nothing that another copy needs, so any number can run. Where copies work in the background, they share the work:
+
+| Service | How |
+|---|---|
+| Management API | One copy processes the outbox, the one that holds a lock in PostgreSQL |
+| Domain Verifier, Route Verifier | A copy takes a due check by moving the next one 10 minutes ahead. If it dies, the check is due again after that. |
+| Route Icon Worker | One queue, and one copy works at a time, so that the changes of a link stay in order |
+| Notification Worker | One queue, and each message goes to one copy |
+
+Click Tracker, Click Aggregator, Conversion Attributor and Cert Bot [must run only once](../operate/deployment.md).
+
+### Messages
+
+The workers report results through RabbitMQ:
 
 | Exchange | From | To |
 |---|---|---|

@@ -40,6 +40,8 @@ For services that answer requests:
    exit
 ```
 
+`pages` is nginx, which would stop at once. A small script starts it, and does the first two steps with the same setting.
+
 A worker without requests has the last two limits together. The stream readers keep their own limit of 8 seconds.
 
 The defaults add up to less than the 10 seconds after which Docker kills a container. Kubernetes and ECS allow 30, so `hetzner-cluster` sets `accept_seconds` to what its load balancers need. On AWS it stays 0, because ECS takes a task out of the load balancer before it stops it.
@@ -53,6 +55,7 @@ The defaults add up to less than the 10 seconds after which Docker kills a conta
 | Click Router | `/health` on the metrics port | `/ready` on the metrics port |
 | Click Router API, Click Aggregator API, both verifiers | `/public/health` | `/public/ready` |
 | Management API | `/health/live` | `/health/ready` |
+| `pages` | none | `/health` |
 
 Readiness is a flag in the process and asks nobody else. If it asked the database, an outage there would remove all copies at once, and visitors would get the load balancer's error instead of an answer of ours. The Management API's present report of its dependencies moves to `/health/dependencies`, where it also covers the database, which it always called fine, and Click Router API, which it checked but left out. No Terraform, Compose file or script uses `/health/ready` today, so nothing has to change with it. The AWS runbook says that `/health` names what can't be reached, which it doesn't, and is corrected.
 

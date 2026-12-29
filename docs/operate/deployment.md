@@ -11,7 +11,15 @@ The same service images run everywhere. What differs is how many servers there a
 
 The budget setup suits a demo or little traffic. It uses the same images and names of settings as the setup with four servers, so moving up means adding servers. The README of the latter shows [which service runs where](../../infra/hetzner/README.md).
 
-Click Tracker, Click Aggregator, Conversion Attributor and Cert Bot must run only once, on every target. Everything else can run several times.
+Not every service of Shortas may run in several copies, whatever the target:
+
+| Copies | Services |
+|---|---|
+| Any number | Click Router, `pages`, Click Router API, Click Aggregator API, Management API, Domain Verifier, Route Verifier, Route Icon Worker, Notification Worker, and the web pages: dashboard, admin panel, landing page and docs |
+| Only one | Click Tracker, Click Aggregator, Conversion Attributor and Cert Bot |
+| One is enough | Billing Sync: a second copy would only make the same comparison again |
+
+Copies can be restarted one after another without failed requests if the load balancer follows their readiness and `APP__SHUTDOWN__ACCEPT_SECONDS` is longer than it takes to notice. The default is 0. How the work is shared is described in [Architecture](../develop/architecture.md#several-copies).
 
 ## AWS
 
