@@ -101,6 +101,7 @@ describe('DNS instructions', () => {
 
     expect(txt.getByText('_shortas-domain-challenge.go.example.com')).toBeInTheDocument();
     expect(txt.getByText(VALUE)).toBeInTheDocument();
+    expect(txt.getByText(/proves you own the domain/)).toBeInTheDocument();
     expect(txt.queryByText('d1')).not.toBeInTheDocument();
 
     const [copyName, copyValue] = txt.getAllByTitle('Copy');
