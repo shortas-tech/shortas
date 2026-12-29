@@ -13,6 +13,10 @@ use crate::settings::Settings;
 /// By now several renewals must have failed.
 const OVERDUE_DAYS: i64 = 14;
 
+/// How soon to check again after a check failed, such as when Click Router API
+/// isn't up yet.
+const RETRY_AFTER: TokioDuration = TokioDuration::from_secs(300);
+
 /// Worker that checks for certificates nearing expiration and creates renewal orders
 pub struct RenewalWorker {
     settings: Settings,
@@ -49,6 +53,7 @@ impl RenewalWorker {
 
             if let Err(e) = self.check_renewals().await {
                 error!("Error checking renewals: {}", e);
+                ticker.reset_after(RETRY_AFTER);
             }
         }
     }

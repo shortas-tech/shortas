@@ -97,7 +97,10 @@ terraform -chdir="$root" plan -no-color -lock="$lock" -out="$work/tfplan" \
 terraform -chdir="$root" show -json "$work/tfplan" > "$work/plan.json"
 
 jq -r '
-  def containers: .container_definitions // "[]" | fromjson;
+  # AWS adds empty settings and the host port, which are no changes.
+  def plain: with_entries(select(.value != null and .value != []))
+    | if .portMappings then .portMappings |= map({containerPort, protocol}) else . end;
+  def containers: .container_definitions // "[]" | fromjson | map(plain);
   def container: containers[0] // {};
   def pairs($list): [$list // [] | .[] | {key: .name, value: (.value // .valueFrom)}] | from_entries;
   def different($a; $b): [($a + $b | keys[]) | select($a[.] != $b[.])];

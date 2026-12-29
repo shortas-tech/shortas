@@ -186,7 +186,8 @@ Administrators are members of the Cognito group `admin`: see [Admin panel](../..
 Problems are reported to one SNS topic per environment. Addresses aren't in Terraform, because this repository is public, so subscribe each one by hand. Do it after the first release: until then, Click Router's addresses don't answer and the alarms say so.
 
 ```bash
-export ALARMS=$(terraform -chdir=environments/$ENVIRONMENT/platform output -raw alarm_topic)
+export ALARMS=$(aws sns list-topics --output text \
+  --query "Topics[?ends_with(TopicArn, ':shortas-$ENVIRONMENT-alarms')].TopicArn")
 aws sns subscribe --topic-arn $ALARMS --protocol email --notification-endpoint <address>
 aws sns list-subscriptions-by-topic --topic-arn $ALARMS --query 'Subscriptions[].[Endpoint,SubscriptionArn]' --output table
 ```

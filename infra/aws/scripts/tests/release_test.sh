@@ -82,9 +82,11 @@ cat > "$T/platform.json" <<'JSON'
  "sites": {"dashboard": {"bucket": "b", "distribution": "d"}},
  "db_setup": {"subnets": ["s"], "security_group": "g", "log_group": "/shortas/dev/db-setup", "task": {"family": "f", "containerDefinitions": [{"image": "r/db-setup"}]}}}
 JSON
-container() { jq -nc --arg image "$1" --arg level "$2" '[{image: $image, environment: [{name: "LEVEL", value: $level}, {name: "KEPT", value: "x"}]}] | tojson'; }
+container() { jq -nc --arg image "$1" --arg level "$2" --argjson more "${3:-{\}}" '[{image: $image, environment: [{name: "LEVEL", value: $level}, {name: "KEPT", value: "x"}], portMappings: [{containerPort: 80, protocol: "tcp"}]} + $more] | tojson'; }
+# What AWS returns has its defaults filled in.
+aws_defaults='{"portMappings": [{"containerPort": 80, "hostPort": 80, "protocol": "tcp"}], "systemControls": [], "volumesFrom": []}'
 plan() {
-  jq -n --argjson old "$(container r/api:1 info)" --argjson new "$(container r/api:2 "$1")" --argjson tasks "$2" '{resource_changes: [
+  jq -n --argjson old "$(container r/api:1 info "$aws_defaults")" --argjson new "$(container r/api:2 "$1")" --argjson tasks "$2" '{resource_changes: [
     {address: "module.services.module.service[\"api\"].aws_ecs_task_definition.this", type: "aws_ecs_task_definition",
      change: {actions: ["create", "delete"], before: {cpu: "256", container_definitions: $old}, after: {cpu: "512", container_definitions: $new}}},
     {address: "module.services.module.service[\"api\"].aws_ecs_service.this", type: "aws_ecs_service", change: {actions: ["update"], before: {}, after: {desired_count: $tasks}}},
@@ -118,6 +120,7 @@ ok "a plan changes nothing" log_is ""
 ok "a plan takes no lock" grep -qx lock=false "$T/lock"
 ok "a plan names what changes" has 'module.service["api"].aws_ecs_task_definition.this: image; cpu 256 → 512'
 ok "a plan leaves out what stays" hasnt "module.services.same"
+ok "a plan leaves out AWS's defaults" hasnt "container "
 plan secret-looking 1
 run dev "$branch" --plan
 ok "a plan names changed settings without their values" has "settings LEVEL"
