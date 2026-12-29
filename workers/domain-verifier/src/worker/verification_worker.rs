@@ -188,7 +188,7 @@ mod tests {
 
     fn publishing_worker(store: &InMemoryDomainStore, dns: &Dns, publisher: Arc<Publisher>) -> VerificationWorker {
         let settings =
-            DnsSettings { txt_record_name: "_c".into(), allowed_ipv4: vec!["127.0.0.1".into()], allowed_ipv6: vec![] };
+            DnsSettings { txt_record_name: "_c".into(), allowed_ipv4: vec!["127.0.0.1".into()], allowed_ipv6: vec![], target_name: None };
         let verifier = DnsVerifier::with_lookup(&settings, Arc::new(dns.clone()));
         VerificationWorker::new(
             Arc::new(AppState::new(Box::new(store.clone()), Some(publisher), verifier, settings)),

@@ -255,6 +255,8 @@ services:
       # dashboard shows every IP here as the records to set.
       APP__DNS__ALLOWED_IPV4: ${DOMAIN_ALLOWED_IPV4:?set DOMAIN_ALLOWED_IPV4 in .env}
       APP__DNS__ALLOWED_IPV6: ${DOMAIN_ALLOWED_IPV6:-}
+      # The name customers point a CNAME at. Its addresses must be in the lists.
+      APP__DNS__TARGET_NAME: ${DOMAIN_TARGET_NAME:-}
     ports:
       # Only for this host: the Management API uses the Docker network.
       - "127.0.0.1:5830:5830"

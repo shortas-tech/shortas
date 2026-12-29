@@ -64,9 +64,17 @@ Because clients connect to Click Router directly, it takes each click's address,
 | Host | A record |
 |---|---|
 | `yourdomain.com`, `dashboard.`, `admin.`, `docs.`, `api.`, `auth.`, `images.` | primary IP |
-| short-link domains, e.g. `shortas.space` | Floating IP |
+| short-link domains, e.g. `shortas.space`, and the target name for customers' domains | Floating IP |
 
 Set `DOMAIN_ALLOWED_IPV4` in `.env` to the Floating IP. Domain Verifier accepts a custom domain when one of its A records is in this comma-separated list, and the dashboard shows these IPs in its DNS instructions. `DOMAIN_ALLOWED_IPV6` works the same way and can stay empty.
+
+**Target name.** Customers point their domains at a name, not at the address, so the address can change without them. Set `DOMAIN_TARGET_NAME` to it, and the dashboard shows it for a CNAME record.
+
+- Choose a name under a domain you will keep, such as `links.yourdomain.com`, and do it before the first customer adds a domain. It has to exist for as long as anyone uses it.
+- Give its records a short lifetime, such as 300 seconds.
+- Don't put a CAA record on it, or allow `letsencrypt.org` there: it also applies to every domain that points at it.
+- All its addresses must be in `DOMAIN_ALLOWED_IPV4`. If it has an AAAA record and `DOMAIN_ALLOWED_IPV6` isn't empty, that address must be in there.
+- **To change the address:** add the new one to the allowed list and deploy, change the record, and remove the old address once the checks have run with the new one. Domains with an A record of their own must be changed by their owners first.
 
 ## 5. SSH in
 

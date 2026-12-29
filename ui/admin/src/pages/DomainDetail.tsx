@@ -112,6 +112,11 @@ const DomainDetail: React.FC = () => {
               <Fact term="TXT value">
                 <Address>{d.records.txt_value ?? '—'}</Address>
               </Fact>
+              {d.records.target_name && (
+                <Fact term="CNAME, recommended">
+                  <Address>{d.records.target_name}</Address>
+                </Fact>
+              )}
               <Fact term="A, one of">
                 <Address>{d.records.ipv4.join(', ') || '—'}</Address>
               </Fact>

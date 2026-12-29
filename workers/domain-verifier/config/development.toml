@@ -15,6 +15,7 @@ reconnect_seconds = 5
 txt_record_name = "_shortas-domain-challenge"
 allowed_ipv4 = ["127.0.0.1", "203.0.113.10"]
 allowed_ipv6 = []
+target_name = "domains.example.net"
 
 [worker]
 check_interval_seconds = 30

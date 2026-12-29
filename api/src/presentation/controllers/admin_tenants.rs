@@ -59,6 +59,9 @@ pub struct DomainCertificate {
 pub struct DomainRecords {
     pub txt_name: String,
     pub txt_value: Option<String>,
+    /// The name a CNAME record should point at, if there is one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub target_name: Option<String>,
     /// An A record must be one of these.
     pub ipv4: Vec<String>,
     /// An AAAA record, if there is one, must be one of these. Not checked if empty.
@@ -98,6 +101,7 @@ async fn detail(s: &AdminServices, domain: AdminDomain, txt_value: Option<String
         Some(DomainRecords {
             txt_name: format!("{}.{}", dns.txt_record_name, domain.name),
             txt_value,
+            target_name: dns.target_name,
             ipv4: dns.allowed_ipv4,
             ipv6: dns.allowed_ipv6,
         })
@@ -349,7 +353,7 @@ mod tests {
 
     fn dns() -> ResponseTemplate {
         ResponseTemplate::new(200).set_body_json(
-            json!({ "txt_record_name": "_shortas-domain-challenge", "allowed_ipv4": ["203.0.113.7"], "allowed_ipv6": [] }),
+            json!({ "txt_record_name": "_shortas-domain-challenge", "allowed_ipv4": ["203.0.113.7"], "allowed_ipv6": [], "target_name": "links.example.net" }),
         )
     }
 
@@ -369,7 +373,7 @@ mod tests {
                 body["records"],
                 json!({
                     "txt_name": "_shortas-domain-challenge.go.acme.com", "txt_value": "shortas-verify=1",
-                    "ipv4": ["203.0.113.7"], "ipv6": [],
+                    "target_name": "links.example.net", "ipv4": ["203.0.113.7"], "ipv6": [],
                 })
             );
         }

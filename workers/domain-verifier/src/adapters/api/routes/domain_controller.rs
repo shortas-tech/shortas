@@ -289,5 +289,6 @@ pub async fn get_dns_config(_req: &mut Request, depot: &mut Depot, res: &mut Res
         txt_record_name: app_state.dns_settings.txt_record_name.clone(),
         allowed_ipv4: app_state.dns_settings.allowed_ipv4.clone(),
         allowed_ipv6: app_state.dns_settings.allowed_ipv6.clone(),
+        target_name: app_state.dns_settings.target_name.clone(),
     }));
 }

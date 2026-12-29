@@ -46,6 +46,9 @@ pub struct DnsConfig {
     pub allowed_ipv4: Vec<String>,
     #[serde(default)]
     pub allowed_ipv6: Vec<String>,
+    /// The name a domain's CNAME record should point at, if there is one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target_name: Option<String>,
 }
 
 /// Domain Verifier API client.
@@ -312,6 +315,23 @@ mod tests {
         let json = serde_json::to_value(&cfg).unwrap();
         assert_eq!(json["txt_record_name"], "_shortas-domain-challenge");
         assert_eq!(json["allowed_ipv4"][1], "203.0.113.11");
+        assert!(json.get("target_name").is_none(), "an older domain-verifier sends none");
+    }
+
+    #[tokio::test]
+    async fn the_target_name_is_passed_on() {
+        let sent = serde_json::json!({
+            "txt_record_name": "_c", "allowed_ipv4": ["203.0.113.10"], "allowed_ipv6": [],
+            "target_name": "links.example.net"
+        });
+        let server = MockServer::start().await;
+        Mock::given(path("/v1/dns-config"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(&sent))
+            .mount(&server)
+            .await;
+
+        let cfg = test_client(server.uri()).get_dns_config().await.unwrap();
+        assert_eq!(serde_json::to_value(&cfg).unwrap(), sent);
     }
 
     #[tokio::test]

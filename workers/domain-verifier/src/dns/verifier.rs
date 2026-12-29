@@ -39,8 +39,12 @@ pub struct HickoryLookup {
 
 impl HickoryLookup {
     pub fn new() -> Result<Self> {
+        Self::with_servers(ResolverConfig::udp_and_tcp(&GOOGLE))
+    }
+
+    fn with_servers(servers: ResolverConfig) -> Result<Self> {
         let mut builder = TokioResolver::builder_with_config(
-            ResolverConfig::udp_and_tcp(&GOOGLE),
+            servers,
             TokioRuntimeProvider::default(),
         );
         let opts = builder.options_mut();
@@ -358,6 +362,7 @@ mod tests {
             txt_record_name: "_shortas-domain-challenge".into(),
             allowed_ipv4: ipv4.into_iter().map(String::from).collect(),
             allowed_ipv6: ipv6.into_iter().map(String::from).collect(),
+            target_name: None,
         }
     }
 
@@ -750,4 +755,60 @@ mod tests {
         );
     }
 
+    // CNAME records, with the real lookup
+
+    use hickory_resolver::config::{ConnectionConfig, NameServerConfig};
+    use hickory_resolver::proto::op::{Message, ResponseCode};
+    use hickory_resolver::proto::rr::{rdata, Name, Record, RecordType};
+
+    /// Answers like a public DNS server: a CNAME along with the records of
+    /// the name it leads to. The TXT record always proves the ownership.
+    async fn dns_server(cname: &'static str, addresses: &'static [&'static str]) -> HickoryLookup {
+        let socket = tokio::net::UdpSocket::bind("127.0.0.1:0").await.unwrap();
+        let mut connection = ConnectionConfig::udp();
+        connection.port = socket.local_addr().unwrap().port();
+        tokio::spawn(async move {
+            let mut buffer = [0; 1500];
+            loop {
+                let (length, client) = socket.recv_from(&mut buffer).await.unwrap();
+                let query = Message::from_vec(&buffer[..length]).unwrap();
+                let mut answer = query.clone().into_response();
+                answer.metadata.recursion_available = true;
+                answer.metadata.response_code = ResponseCode::NoError;
+                let asked = &query.queries[0];
+                let target = Name::from_ascii(cname).unwrap();
+                if asked.query_type() == RecordType::TXT {
+                    let txt = RData::TXT(rdata::TXT::try_new([VALUE.as_bytes()].into_iter()).unwrap());
+                    answer.add_answer(Record::from_rdata(asked.name().clone(), 60, txt));
+                } else {
+                    let to = RData::CNAME(rdata::CNAME(target.clone()));
+                    answer.add_answer(Record::from_rdata(asked.name().clone(), 60, to));
+                    if asked.query_type() == RecordType::A {
+                        for address in addresses {
+                            let a = RData::A(rdata::A(address.parse().unwrap()));
+                            answer.add_answer(Record::from_rdata(target.clone(), 60, a));
+                        }
+                    }
+                }
+                socket.send_to(&answer.to_vec().unwrap(), client).await.unwrap();
+            }
+        });
+        let server = NameServerConfig::new("127.0.0.1".parse().unwrap(), true, vec![connection]);
+        HickoryLookup::with_servers(ResolverConfig::from_parts(None, vec![], vec![server])).unwrap()
+    }
+
+    #[tokio::test]
+    async fn a_cname_counts_by_the_addresses_it_leads_to() {
+        for (cname, addresses, expected) in [
+            ("links.example.net.", &["203.0.113.10"][..], VerificationReason::TxtRecordValid),
+            ("shop.example.org.", &["198.51.100.1"][..], VerificationReason::ARecordInvalid),
+            ("gone.example.net.", &[][..], VerificationReason::ARecordMissing),
+        ] {
+            let settings = dns_settings(vec!["203.0.113.10"], vec!["2001:db8::10"]);
+            let verifier = DnsVerifier::with_lookup(&settings, Arc::new(dns_server(cname, addresses).await));
+            let result = verifier.verify(&user_domain()).await;
+            assert_eq!(result.reason, expected, "{cname}");
+            assert_eq!(result.status == VerificationStatus::Verified, cname == "links.example.net.");
+        }
+    }
 }

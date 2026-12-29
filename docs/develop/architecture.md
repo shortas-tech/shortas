@@ -119,7 +119,7 @@ The workers report results through RabbitMQ:
 
 ### Verification
 
-A domain needs a TXT record at `_shortas-domain-challenge.<domain>` with its own value, and an A record that points at Shortas (and an AAAA record, if IPv6 is configured). Domain Verifier checks this again regularly and publishes every result.
+A domain needs a TXT record at `_shortas-domain-challenge.<domain>` with its own value, and must lead to an address of Shortas. The dashboard recommends a CNAME to the target name (`APP__DNS__TARGET_NAME`), so the address can change without customers; an A record works too. The check looks only at the addresses the domain resolves to. Domain Verifier checks this again regularly and publishes every result.
 
 The Management API computes the TXT value when the domain is added: `shortas-verify=` and 32 hex characters of HMAC-SHA256 over `<domain>:<owner's email>`, with `domain_verifier.txt_secret` as the key. So a domain that is removed and added again, or a new installation with the same secret, needs no new DNS record. The email isn't stored.
 

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 688" width="400" height="688" role="img" aria-labelledby="diagram-title diagram-desc">
   <title id="diagram-title">DNS records for your domain</title>
-  <desc id="diagram-desc">Top to bottom flow showing the DNS records for the example domain go.example.com. At the top is a panel titled Where you manage your domain's DNS with two records: a TXT record with name _shortas-domain-challenge.go.example.com and value shortas-verify=…, which proves the domain is yours; and an A record with name go.example.com and value the address shown in the dashboard, which sends visitors to Shortas. An arrow leads down to Shortas checks both records, then down to Verified, and then down to Certificate for https:// is issued.</desc>
+  <desc id="diagram-desc">Top to bottom flow showing the DNS records for the example domain go.example.com. At the top is a panel titled Where you manage your domain's DNS with two records: a TXT record with name _shortas-domain-challenge.go.example.com and value shortas-verify=…, which proves the domain is yours; and a CNAME record with name go.example.com and value the name shown in the dashboard, which sends visitors to Shortas. An arrow leads down to Shortas checks both records, then down to Verified, and then down to Certificate for https:// is issued.</desc>
 
   <defs>
     <!-- Cobalt arrowhead (main path) -->
@@ -88,17 +88,17 @@
     <!-- Ledger divider between records -->
     <line x1="32" y1="218" x2="368" y2="218" stroke="#e2e8f0" stroke-width="1"/>
 
-    <!-- Record 2: A -->
-    <g id="record-a">
-      <rect x="32" y="234" width="46" height="24" rx="3" fill="#eff6ff" stroke="#93c5fd" stroke-width="1"/>
-      <text x="55" y="251" text-anchor="middle" class="record-type">A</text>
-      <text x="88" y="251" class="box-body">Sends visitors to Shortas</text>
+    <!-- Record 2: CNAME -->
+    <g id="record-cname">
+      <rect x="32" y="234" width="66" height="24" rx="3" fill="#eff6ff" stroke="#93c5fd" stroke-width="1"/>
+      <text x="65" y="251" text-anchor="middle" class="record-type">CNAME</text>
+      <text x="108" y="251" class="box-body">Sends visitors to Shortas</text>
 
       <text x="32" y="282" class="field-label">Name</text>
       <text x="88" y="282" class="mono-val">go.example.com</text>
 
       <text x="32" y="308" class="field-label">Value</text>
-      <text x="88" y="308" class="plain-val">the address shown</text>
+      <text x="88" y="308" class="plain-val">the name shown</text>
       <text x="88" y="328" class="plain-val">in the dashboard</text>
     </g>
   </g>

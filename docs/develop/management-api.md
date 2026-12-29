@@ -186,7 +186,7 @@ Lists return `{ "items": [...], "next_cursor" }`. Pass `next_cursor` back as `cu
 - **`dns_reason`** is `not_checked`, `txt_record_missing`, `txt_record_mismatch`, `a_record_missing`, `a_record_invalid`, `aaaa_record_invalid`, `dns_timeout`, `dns_error: <message>`, or for a passed check `txt_record_valid` or `a_record_valid`.
 - **`next_check_at`** is absent until the first check after this field was introduced. A time that is long past means that checks have stopped.
 - **`certificate`** is `{ "state", "expires_at" }`, read from the router's API: `valid`, `expired`, `none`, or `unknown` when it doesn't answer within 2 seconds.
-- **`records`** are the DNS records the domain needs: `{ "txt_name", "txt_value", "ipv4", "ipv6" }`. Absent for a shared domain, and when the verification service doesn't answer within 2 seconds.
+- **`records`** are the DNS records the domain needs: `{ "txt_name", "txt_value", "target_name", "ipv4", "ipv6" }`. `target_name`, for a CNAME record, is absent if none is set. `records` is absent for a shared domain, and when the verification service doesn't answer within 2 seconds.
 
 ### Blocking routes and users
 

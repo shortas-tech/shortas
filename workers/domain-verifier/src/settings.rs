@@ -32,6 +32,9 @@ pub struct RabbitMqSettings {
 /// list. Both accept a TOML array or, so deployments can set them from a
 /// single env var, a comma-separated string:
 /// `APP__DNS__ALLOWED_IPV4="203.0.113.10,203.0.113.11"`.
+///
+/// `target_name` is the name customers are told to point a CNAME at. All its
+/// addresses must be in the lists: only addresses are checked.
 #[derive(Debug, Deserialize, Clone)]
 pub struct DnsSettings {
     pub txt_record_name: String,
@@ -39,6 +42,18 @@ pub struct DnsSettings {
     pub allowed_ipv4: Vec<String>,
     #[serde(default, deserialize_with = "string_or_list")]
     pub allowed_ipv6: Vec<String>,
+    #[serde(default, deserialize_with = "optional_name")]
+    pub target_name: Option<String>,
+}
+
+/// A DNS name without surrounding spaces and trailing dot. Empty means none.
+fn optional_name<'de, D>(deserializer: D) -> Result<Option<String>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    let name = Option::<String>::deserialize(deserializer)?.unwrap_or_default();
+    let name = name.trim().trim_end_matches('.');
+    Ok((!name.is_empty()).then(|| name.to_owned()))
 }
 
 /// Accept either a list of strings or one comma/whitespace-separated string.
@@ -199,6 +214,25 @@ mod tests {
             vec!["203.0.113.10", "203.0.113.11", "198.51.100.7"]
         );
         assert!(w.dns.allowed_ipv6.is_empty());
+    }
+
+    #[test]
+    fn target_name_is_cleaned_and_optional() {
+        let read = |value: Option<&str>| {
+            let mut dns = Config::builder()
+                .set_override("txt_record_name", "_c")
+                .unwrap()
+                .set_override("allowed_ipv4", "203.0.113.10")
+                .unwrap();
+            if let Some(value) = value {
+                dns = dns.set_override("target_name", value).unwrap();
+            }
+            dns.build().unwrap().try_deserialize::<DnsSettings>().unwrap().target_name
+        };
+        assert_eq!(read(Some(" links.example.net. ")).as_deref(), Some("links.example.net"));
+        for none in [None, Some(""), Some(" "), Some(".")] {
+            assert_eq!(read(none), None, "{none:?}");
+        }
     }
 
     #[test]

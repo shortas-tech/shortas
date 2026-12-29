@@ -37,6 +37,9 @@ if [[ "$ROLE" == "app" ]]; then
   if [[ "$ALLOWED_IPV4" == *203.0.113.* ]]; then
     echo "WARNING: DOMAIN_ALLOWED_IPV4 ($ALLOWED_IPV4) still contains the documentation placeholder range 203.0.113.0/24"
   fi
+  if ! grep -qE '^DOMAIN_TARGET_NAME="?[^"[:space:]]' .env; then
+    echo "WARNING: DOMAIN_TARGET_NAME is not set in .env. Customers will point their domains at the IP itself, and must all change their DNS if it ever changes"
+  fi
   docker compose -f "$COMPOSE_FILE" --env-file .env "${SINGLETON_FLAG[@]}" pull "${SERVICES[@]}"
   docker compose -f "$COMPOSE_FILE" --env-file .env "${SINGLETON_FLAG[@]}" up -d "${SERVICES[@]}"
 else

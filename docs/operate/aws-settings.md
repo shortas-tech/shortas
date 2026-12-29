@@ -193,7 +193,7 @@ Port 5830, health at `/public/health`, readiness at `/public/ready`.
 | `APP__RABBITMQ__URI` | `amqps://user:password@host:5671/%2f` |
 | `APP__DNS__ALLOWED_IPV4` | Click Router's public addresses, separated by commas |
 
-`APP__DNS__ALLOWED_IPV6` is optional.
+`APP__DNS__ALLOWED_IPV6` is optional, and so is `APP__DNS__TARGET_NAME`: the name customers point a CNAME at. All its addresses must be in the allowed lists. Terraform doesn't set it yet.
 
 ## Route Verifier
 

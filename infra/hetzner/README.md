@@ -27,11 +27,19 @@ ClickHouse's cold data and its backups each have a private bucket of their own.
    - **app**: 443→443 and 80→80, health check on 80. Caddy terminates TLS behind it.
 6. **Firewalls**: data and platform nodes allow only SSH from your admin IP. App nodes allow SSH from your admin IP, plus 80 and 443 from the load balancers.
 7. **DNS**:
-   - short-link domains → LB click
+   - short-link domains, and the target name for customers' domains → LB click
    - apex, `dashboard.`, `admin.`, `docs.` and `api.` → LB app
    - `auth.` and `grafana.` → the platform node's public IP
 
    Put LB click's IP (comma-separated if there are several) in `DOMAIN_ALLOWED_IPV4` in `.env` on **both** app nodes. Domain Verifier accepts custom domains that point there, and `deploy.sh app` refuses to run without it.
+
+   **Target name.** Customers point their domains at a name, not at the address, so the address can change without them. Set `DOMAIN_TARGET_NAME` to it, and the dashboard shows it for a CNAME record.
+
+   - Choose a name under a domain you will keep, such as `links.yourdomain.com`, and do it before the first customer adds a domain. It has to exist for as long as anyone uses it.
+   - Give its records a short lifetime, such as 300 seconds.
+   - Don't put a CAA record on it, or allow `letsencrypt.org` there: it also applies to every domain that points at it.
+   - All its addresses must be in `DOMAIN_ALLOWED_IPV4`. If it has an AAAA record and `DOMAIN_ALLOWED_IPV6` isn't empty, that address must be in there.
+   - **To change the address:** add the new one to the allowed list and deploy, change the record, and remove the old address once the checks have run with the new one. Domains with an A record of their own must be changed by their owners first.
 
 ## Deploy
 

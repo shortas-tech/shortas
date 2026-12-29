@@ -515,6 +515,8 @@ export interface DnsConfigDto {
   txt_record_name: string;
   allowed_ipv4: string[];
   allowed_ipv6: string[];
+  /** The name a CNAME record should point at. Absent if there is none. */
+  target_name?: string;
 }
 
 export interface CreateDomainDto {
