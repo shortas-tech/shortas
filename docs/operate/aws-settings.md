@@ -28,9 +28,9 @@ When ECS stops a task, the service finishes what it is doing. Its log says `Shut
 |---|---|---|
 | `APP__SHUTDOWN__ACCEPT_SECONDS` | `0` | How long new requests are still accepted. ECS takes a task out of the load balancer before it stops it, so leave it at 0. |
 | `APP__SHUTDOWN__REQUEST_SECONDS` | `5` | How long open requests may take after that |
-| `APP__SHUTDOWN__FINISH_SECONDS` | `4` | How long background work may take after that |
+| `APP__SHUTDOWN__FINISH_SECONDS` | `4` | How long background work may take after that. Click Router publishes the clicks it still holds, and logs `Stopped before all clicks were published` with their number if it can't. |
 
-Their sum must stay below the 30 seconds after which ECS kills the task. Services without requests, such as Notification Worker, use the last two together. For Cert Bot the variables start with `CERTBOT__`. Click Router doesn't read them yet, and Click Tracker, Click Aggregator and Conversion Attributor always take at most 8 seconds.
+Their sum must stay below the 30 seconds after which ECS kills the task. Services without requests, such as Notification Worker, use the last two together. For Cert Bot the variables start with `CERTBOT__`. Click Tracker, Click Aggregator and Conversion Attributor always take at most 8 seconds.
 
 Don't set AWS access keys. Services use the role of their ECS task, and ECS provides the region. Addresses that start with `rediss://`, `amqps://` and `https://` are encrypted, and a server whose certificate isn't trusted is refused.
 
@@ -38,7 +38,7 @@ Names of tables, streams, buckets and queues are up to the environment. Tables n
 
 ## Click Router
 
-Public redirects on ports 5800 (HTTP) and 4433 (HTTPS). Health and metrics are on `APP_METRICS_ADDR`, by default `0.0.0.0:9090`.
+Public redirects on ports 5800 (HTTP) and 4433 (HTTPS). Health (`/health`), readiness (`/ready`) and metrics (`/metrics`) are on `APP_METRICS_ADDR`, by default `0.0.0.0:9090`.
 
 | Required | Value |
 |---|---|

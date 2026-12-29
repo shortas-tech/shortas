@@ -21,7 +21,10 @@ use tokio::{
     sync::{mpsc, oneshot},
     time::{sleep, timeout, timeout_at, Instant},
 };
-use tokio_util::sync::CancellationToken;
+use tokio_util::{
+    sync::CancellationToken,
+    task::{task_tracker::TaskTrackerToken, TaskTracker},
+};
 
 use super::describe;
 
@@ -44,6 +47,8 @@ struct Entry {
     /// Told once the record is confirmed. A record whose sender stopped
     /// waiting is not sent again.
     confirm: Option<oneshot::Sender<()>>,
+    /// Counts the record as held until it is dropped.
+    _held: TaskTrackerToken,
 }
 
 impl Entry {
@@ -107,6 +112,8 @@ pub struct KinesisProducer {
     queue: mpsc::Sender<Entry>,
     /// Records registered since the last flush.
     registered: Arc<Mutex<Vec<oneshot::Receiver<()>>>>,
+    /// Counts the records that are queued or being sent.
+    held: TaskTracker,
 }
 
 impl KinesisProducer {
@@ -130,11 +137,11 @@ impl KinesisProducer {
     fn with_put(put: impl Put, stream: &str, queue: usize, linger: Duration, retries: IntCounter) -> Self {
         let (sender, records) = mpsc::channel(queue);
         tokio::spawn(publish(put, stream.to_string(), records, linger, retries));
-        Self { stream: stream.to_string(), queue: sender, registered: Arc::default() }
+        Self { stream: stream.to_string(), queue: sender, registered: Arc::default(), held: TaskTracker::new() }
     }
 
     fn entry(&self, key: String, data: Vec<u8>, confirm: Option<oneshot::Sender<()>>) -> Result<Entry> {
-        let entry = Entry { key, data, confirm };
+        let entry = Entry { key, data, confirm, _held: self.held.token() };
         if entry.size() > MAX_RECORD_BYTES {
             bail!("a record of {} bytes is too large for {}", entry.size(), self.stream);
         }
@@ -169,6 +176,15 @@ impl KinesisProducer {
         self.queue.send(entry).await.map_err(|_| anyhow!("the producer stopped"))?;
         self.registered.lock().unwrap().push(confirmed);
         Ok(())
+    }
+
+    /// Waits until nothing is queued or being sent, for at most `limit`.
+    /// Returns how many records are left. For the end of the process, when
+    /// nothing is queued any more.
+    pub async fn finish(&self, limit: Duration) -> usize {
+        self.held.close();
+        let _ = timeout(limit, self.held.wait()).await;
+        self.held.len()
     }
 
     /// Waits until every registered record is confirmed. Gives up only when
@@ -421,6 +437,28 @@ mod tests {
         let started = Instant::now();
         assert!(producer.flush(&token, Duration::from_secs(5)).await.is_err());
         assert_eq!(started.elapsed(), Duration::from_secs(5));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn finishing_empties_a_full_queue() {
+        let (producer, fake, _) = producer([Answer::Unavailable, Answer::Refuse(vec![0, 7])], 2_000);
+        for i in 0..2_000 {
+            producer.queue("k".into(), i.to_string().into_bytes()).unwrap();
+        }
+        assert_eq!(producer.finish(Duration::from_secs(4)).await, 0);
+        assert_eq!(fake.accepted.lock().unwrap().len(), 2_000);
+        assert_eq!(producer.finish(Duration::from_secs(4)).await, 0, "nothing left to wait for");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn finishing_gives_up_in_time_and_counts_what_is_left() {
+        let (producer, _, _) = producer((0..1_000).map(|_| Answer::Unavailable), 2_000);
+        for _ in 0..700 {
+            producer.queue("k".into(), b"a".to_vec()).unwrap();
+        }
+        let started = Instant::now();
+        assert_eq!(producer.finish(Duration::from_secs(4)).await, 700);
+        assert_eq!(started.elapsed(), Duration::from_secs(4));
     }
 
     #[test]

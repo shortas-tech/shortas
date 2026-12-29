@@ -60,6 +60,7 @@
 
 use std::net::IpAddr;
 use std::sync::Arc;
+use std::time::Duration;
 
 use anyhow::{Error, Result};
 use aws::dynamo::{
@@ -142,6 +143,17 @@ impl HitRegistrar for HitRegistrarType {
                 hits.lock().unwrap().push(serde_json::to_value(hit)?);
                 Ok(())
             }
+        }
+    }
+
+    async fn finish(&self, limit: Duration) -> usize {
+        match self {
+            HitRegistrarType::Kafka(registrar) => registrar.finish(limit).await,
+            HitRegistrarType::Fluvio(registrar) => registrar.finish(limit).await,
+            HitRegistrarType::Kinesis(registrar) => registrar.finish(limit).await,
+            HitRegistrarType::None() => 0,
+            #[cfg(test)]
+            HitRegistrarType::Recording(_) => 0,
         }
     }
 }

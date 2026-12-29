@@ -55,6 +55,10 @@ impl HitRegistrar for KinesisHitRegistrar {
     async fn register(&self, hit: &Hit) -> Result<()> {
         self.producer.queue(hit_key(hit), serde_json::to_vec(hit)?).inspect_err(|_| CLICKS_DROPPED.inc())
     }
+
+    async fn finish(&self, limit: Duration) -> usize {
+        self.producer.finish(limit).await
+    }
 }
 
 /// One visitor's clicks on a link stay in order, which sessions depend on.

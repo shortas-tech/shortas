@@ -6,6 +6,7 @@
 //! ## Endpoints
 //! - `/metrics` - Prometheus-compatible metrics in text format
 //! - `/health` - Health check with basic system information
+//! - `/ready` - Whether load balancers should send requests here
 //! - `/metrics/info` - Detailed metrics information in JSON format
 //!
 //! ## Integration
@@ -19,6 +20,8 @@ use axum::{
     Json, Router,
 };
 use http::{header, StatusCode};
+use tokio_util::sync::CancellationToken;
+
 use crate::core::metrics::METRICS;
 
 /// Handler for the Prometheus metrics endpoint
@@ -81,6 +84,16 @@ pub async fn health_handler() -> impl IntoResponse {
     });
 
     Json(health_info)
+}
+
+/// Fails once the service was asked to stop. It asks no other service: if it
+/// did, an outage of one would take every copy out of use.
+async fn ready_handler(stop: CancellationToken) -> impl IntoResponse {
+    if stop.is_cancelled() {
+        (StatusCode::SERVICE_UNAVAILABLE, "stopping")
+    } else {
+        (StatusCode::OK, "ready")
+    }
 }
 
 /// Handler for detailed metrics information endpoint
@@ -179,10 +192,11 @@ pub async fn metrics_info_handler() -> impl IntoResponse {
 }
 
 /// Create router for metrics endpoints
-pub fn create_metrics_router() -> Router {
+pub fn create_metrics_router(stop: CancellationToken) -> Router {
     Router::new()
         .route("/metrics", get(metrics_handler))
         .route("/health", get(health_handler))
+        .route("/ready", get(move || ready_handler(stop.clone())))
         .route("/metrics/info", get(metrics_info_handler))
 }
 
@@ -201,7 +215,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_health_endpoint() {
-        let router = create_metrics_router();
+        let router = create_metrics_router(CancellationToken::new());
 
         let response = router
             .oneshot(
@@ -222,8 +236,22 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn readiness_fails_after_the_stop_and_health_does_not() {
+        let stop = CancellationToken::new();
+        let router = create_metrics_router(stop.clone());
+        let status = async |path: &str| {
+            let request = Request::builder().uri(path).body(Body::empty()).unwrap();
+            router.clone().oneshot(request).await.unwrap().status()
+        };
+        assert_eq!(status("/ready").await, StatusCode::OK);
+        stop.cancel();
+        assert_eq!(status("/ready").await, StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(status("/health").await, StatusCode::OK);
+    }
+
+    #[tokio::test]
     async fn test_metrics_info_endpoint() {
-        let router = create_metrics_router();
+        let router = create_metrics_router(CancellationToken::new());
 
         let response = router
             .oneshot(

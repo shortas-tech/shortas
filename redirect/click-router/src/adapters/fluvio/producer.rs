@@ -5,7 +5,7 @@ use std::{
 
 use anyhow::{bail, Result};
 use fluvio::{
-    Compression, Fluvio, FluvioClusterConfig, RecordKey, TopicProducerConfigBuilder,
+    Compression, Fluvio, FluvioClusterConfig, ProduceOutput, RecordKey, TopicProducerConfigBuilder,
     TopicProducerPool,
 };
 use tokio::{sync::Mutex, time::timeout};
@@ -39,20 +39,40 @@ impl FluvioProducer {
         }
     }
 
-    /// Queues the record, and waits for the acknowledgement if asked to.
-    pub async fn send(&self, record: Vec<u8>, acknowledged: bool, limit: Duration) -> Result<()> {
-        let (connection, producer) = self.producer().await?;
-        let result = timeout(limit, async {
-            let output = producer.send(RecordKey::NULL, record).await?;
-            if acknowledged {
-                output.wait().await?;
-            }
-            anyhow::Ok(())
+    /// Sends the record and waits for the acknowledgement.
+    pub async fn send(&self, record: Vec<u8>, limit: Duration) -> Result<()> {
+        self.with_producer(limit, async |producer| {
+            producer.send(RecordKey::NULL, record).await?.wait().await?;
+            Ok(())
         })
-        .await;
+        .await
+    }
+
+    /// Adds the record to a batch, which is sent when it is full or old
+    /// enough. The result tells when it is acknowledged.
+    pub async fn queue(&self, record: Vec<u8>, limit: Duration) -> Result<ProduceOutput> {
+        self.with_producer(limit, async |producer| Ok(producer.send(RecordKey::NULL, record).await?)).await
+    }
+
+    /// Sends the batches that aren't full yet.
+    pub async fn flush(&self) -> Result<()> {
+        let producer = self.state.lock().await.producer.clone();
+        if let Some((_, producer)) = producer {
+            producer.flush().await?;
+        }
+        Ok(())
+    }
+
+    async fn with_producer<T>(
+        &self,
+        limit: Duration,
+        action: impl AsyncFnOnce(&TopicProducerPool) -> Result<T>,
+    ) -> Result<T> {
+        let (connection, producer) = self.producer().await?;
+        let result = timeout(limit, action(&producer)).await;
 
         let error = match result {
-            Ok(Ok(())) => return Ok(()),
+            Ok(Ok(done)) => return Ok(done),
             Ok(Err(e)) => e,
             Err(_) => anyhow::anyhow!("timed out"),
         };

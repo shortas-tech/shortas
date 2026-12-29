@@ -51,4 +51,9 @@ impl HitRegistrar for KafkaHitRegistrar {
 
         Ok(())
     }
+
+    /// `register` returns only once a click is published.
+    async fn finish(&self, _: Duration) -> usize {
+        0
+    }
 }
