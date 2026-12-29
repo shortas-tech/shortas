@@ -1,6 +1,6 @@
 //! Shared domains named in the settings.
 
-use tracing::{debug, info, warn};
+use tracing::{info, warn};
 
 use crate::application::services::domain_challenge::normalize_domain_name;
 use crate::domain::entities::{DomainVerificationStatus, OutboxMessage, Result, RouteDomain};
@@ -33,15 +33,8 @@ pub async fn seed_shared_domains(
             warn!("Skipping empty shared domain name");
             continue;
         }
-        let domain = match domains.get_by_name(&name).await? {
-            Some(existing) if !existing.is_shared => {
-                warn!("Domain '{}' exists but is not marked as shared. Skipping.", existing.name);
-                continue;
-            }
-            Some(existing) => {
-                debug!("Shared domain '{}' already exists", existing.name);
-                existing
-            }
+        let existing = match domains.get_by_name(&name).await? {
+            Some(existing) => existing,
             None => {
                 let created = domains
                     .create(&RouteDomain {
@@ -51,13 +44,23 @@ pub async fn seed_shared_domains(
                         txt_challenge_value: None,
                         ..RouteDomain::new(name.clone(), SYSTEM_OWNER_ID.into())
                     })
-                    .await?;
-                info!("Created shared domain: {} (ID: {})", created.name, created.id);
-                created
+                    .await;
+                match created {
+                    Ok(created) => {
+                        info!("Created shared domain: {} (ID: {})", created.name, created.id);
+                        created
+                    }
+                    // Another copy that starts at the same time may have created it.
+                    Err(e) => domains.get_by_name(&name).await?.ok_or(e)?,
+                }
             }
         };
+        if !existing.is_shared {
+            warn!("Domain '{}' exists but is not marked as shared. Skipping.", existing.name);
+            continue;
+        }
         outbox
-            .create_unless_pending(&OutboxMessage::verify_shared_domain(domain.id))
+            .create_unless_pending(&OutboxMessage::verify_shared_domain(existing.id))
             .await?;
     }
 
@@ -68,7 +71,7 @@ pub async fn seed_shared_domains(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::entities::OutboxMessageType;
+    use crate::domain::entities::{ApiError, OutboxMessageType};
     use crate::domain::traits::{MockDomainRepository, MockOutboxRepository};
     use std::sync::{Arc, Mutex};
     use uuid::Uuid;
@@ -157,5 +160,30 @@ mod tests {
     async fn does_nothing_without_names() {
         let (created, queued) = seed(vec![], &[]).await;
         assert!(created.is_empty() && queued.is_empty());
+    }
+
+    #[tokio::test]
+    async fn uses_the_domain_that_another_copy_created_meanwhile() {
+        let other = shared("shortas.space");
+        let mut domains = MockDomainRepository::new();
+        let mut answers = vec![Some(other.clone()), None];
+        domains.expect_get_by_name().times(2).returning(move |_| Ok(answers.pop().unwrap()));
+        domains.expect_create().returning(|_| Err(ApiError::internal("duplicate key")));
+        let mut outbox = MockOutboxRepository::new();
+        outbox
+            .expect_create_unless_pending()
+            .withf(move |m| m.payload["domain_id"] == other.id.to_string())
+            .times(1)
+            .returning(|_| Ok(false));
+        seed_shared_domains(&domains, &outbox, &["shortas.space".into()]).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn fails_if_a_missing_domain_cannot_be_created() {
+        let mut domains = MockDomainRepository::new();
+        domains.expect_get_by_name().returning(|_| Ok(None));
+        domains.expect_create().returning(|_| Err(ApiError::internal("no database")));
+        let result = seed_shared_domains(&domains, &MockOutboxRepository::new(), &["shortas.space".into()]).await;
+        assert!(result.is_err());
     }
 }

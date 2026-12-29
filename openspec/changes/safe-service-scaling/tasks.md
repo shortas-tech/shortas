@@ -50,5 +50,8 @@ Each group can be merged on its own. Group 1 comes first; the others depend only
 
 ## 7. Everything together
 
-- [ ] 7.1 In the local stack with two copies of each service that may have them, restart the copies one after another while links are opened, created and changed. Verify that no request fails, apart from connections to a container that Docker has already removed, that all clicks are stored, and that no notification is sent twice.
-- [ ] 7.2 Update the statement on what must run only once in `docs/operate/deployment.md` and the architecture page. Verify that it matches the specs and that `openspec validate safe-service-scaling --strict` passes.
+- [x] 7.1 In the local stack with two copies of each service that may have them, restart the copies one after another while links are opened, created and changed. Verify that no request fails, apart from connections to a container that Docker has already removed, that all clicks are stored, and that no notification is sent twice.
+  - 2026-12-29: in a separate setup made from the local stack's Compose files, with the published images, databases of its own and a load balancer that never retries. 36 restarts, during about 9,500 requests: none failed. All 8,216 clicks were stored, each of 100 invitations was sent by email once, and all 300 link changes reached Route Icon Worker once.
+  - Two problems were found and fixed: `pages` stopped without telling the load balancer, and two copies of the Management API that started for the first time together both created the shared domain, so one stopped with an error.
+  - A restart of RabbitMQ, which this change doesn't cover, still loses link changes: 70 of 303 events were lost, and 9 openings afterwards led to the old destination. Click Router API drops events while it isn't connected, and Click Router keeps its cache although it may have missed some.
+- [x] 7.2 Update the statement on what must run only once in `docs/operate/deployment.md` and the architecture page. Verify that it matches the specs and that `openspec validate safe-service-scaling --strict` passes.
