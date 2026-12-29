@@ -1,22 +1,25 @@
 //! Outbox processor for reliable message delivery.
 
 use anyhow::Context;
+use async_trait::async_trait;
 use std::sync::Arc;
-use std::time::Duration;
 use shortas_common::shutdown::CancellationToken;
-use tokio::time::interval;
-use tracing::{error, info, warn};
+use sqlx::postgres::PgConnectOptions;
+use tracing::{error, info};
 
 use crate::application::services::{PlanEnforcementService, RouteService};
-use crate::domain::entities::OutboxMessageType;
+use crate::domain::entities::{OutboxMessage, OutboxMessageType};
 use crate::domain::traits::{ConversionRepository, DomainRepository, InvitationRepository, OutboxRepository, RouteRepository};
 use crate::infrastructure::http_clients::{ClickRouterClient, DomainVerifierClient, RouteVerifierClient};
 use crate::infrastructure::search::ElasticsearchService;
 
+use super::outbox_worker::{self, OutboxWork};
 use super::NotificationPublisher;
 
 /// Outbox processor background service.
 pub struct OutboxProcessor {
+    /// Where the lock is taken, on a connection outside the pool.
+    database: PgConnectOptions,
     outbox_repo: Arc<dyn OutboxRepository>,
     search_service: Arc<ElasticsearchService>,
     route_repo: Arc<dyn RouteRepository>,
@@ -34,6 +37,7 @@ pub struct OutboxProcessor {
 impl OutboxProcessor {
     /// Create a new outbox processor.
     pub fn new(
+        database: PgConnectOptions,
         outbox_repo: Arc<dyn OutboxRepository>,
         search_service: Arc<ElasticsearchService>,
         route_repo: Arc<dyn RouteRepository>,
@@ -48,6 +52,7 @@ impl OutboxProcessor {
         route_service: Arc<RouteService>,
     ) -> Self {
         Self {
+            database,
             outbox_repo,
             search_service,
             route_repo,
@@ -63,120 +68,9 @@ impl OutboxProcessor {
         }
     }
 
-    /// Start processing outbox messages.
+    /// Process the outbox whenever no other copy of the API does.
     pub async fn start(&self, stop: &CancellationToken) {
-        let mut process_interval = interval(Duration::from_secs(5));
-        let mut cleanup_interval = interval(Duration::from_secs(3600)); // Hourly cleanup
-        let mut invitation_expiry_interval = interval(Duration::from_secs(3600)); // Hourly
-
-        info!("Started outbox processor");
-
-        match self.outbox_repo.requeue_interrupted().await {
-            Ok(0) => {}
-            Ok(count) => info!("Requeued {} interrupted messages", count),
-            Err(e) => error!("Failed to requeue interrupted messages: {}", e),
-        }
-
-        loop {
-            tokio::select! {
-                _ = stop.cancelled() => {
-                    info!("Shutting down outbox processor");
-                    break;
-                }
-                _ = process_interval.tick() => {
-                    self.process_pending(stop).await;
-                }
-                _ = cleanup_interval.tick() => {
-                    self.cleanup_old_messages().await;
-                }
-                _ = invitation_expiry_interval.tick() => {
-                    self.expire_overdue_invitations().await;
-                }
-            }
-        }
-    }
-
-    /// Process pending outbox messages.
-    async fn process_pending(&self, stop: &CancellationToken) {
-        // Fetch up to 100 pending messages
-        let messages = match self.outbox_repo.get_pending(100).await {
-            Ok(msgs) => msgs,
-            Err(e) => {
-                error!("Failed to fetch pending outbox messages: {}", e);
-                return;
-            }
-        };
-
-        if messages.is_empty() {
-            return;
-        }
-
-        info!("Processing {} outbox messages", messages.len());
-
-        for message in messages {
-            if stop.is_cancelled() {
-                return;
-            }
-
-            // Mark as processing
-            if let Err(e) = self.outbox_repo.mark_processing(message.id).await {
-                warn!("Failed to mark message {} as processing: {}", message.id, e);
-                continue;
-            }
-
-            // Process based on message type
-            let result = match message.message_type {
-                OutboxMessageType::IndexRoute => {
-                    self.process_index_route(&message.payload).await
-                }
-                OutboxMessageType::DeleteRouteIndex => {
-                    self.process_delete_route_index(&message.payload).await
-                }
-                OutboxMessageType::VerifyDomain => {
-                    self.process_verify_domain(&message.payload).await
-                }
-                OutboxMessageType::CheckRouteSafety => {
-                    self.process_check_route_safety(&message.payload).await
-                }
-                OutboxMessageType::DeleteRouteSafetyCheck => {
-                    self.process_delete_route_safety_check(&message.payload).await
-                }
-                OutboxMessageType::PublishNotificationEvent => {
-                    self.notification_publisher.publish(&message.payload).await
-                }
-                OutboxMessageType::PropagateConversion => {
-                    self.process_propagate_conversion(&message.payload).await
-                }
-                OutboxMessageType::RemoveDomainVerification => {
-                    self.process_remove_domain_verification(&message.payload).await
-                }
-                OutboxMessageType::ReconcileEntitlements => {
-                    self.process_reconcile_entitlements(&message.payload).await
-                }
-                OutboxMessageType::SyncDomainRoutes => {
-                    self.process_sync_domain_routes(&message.payload).await
-                }
-                OutboxMessageType::SyncRoute => self.process_sync_route(&message.payload).await,
-                OutboxMessageType::ReconcileOwnerBlock => {
-                    self.process_reconcile_owner_block(&message.payload).await
-                }
-            };
-
-            match result {
-                Ok(()) => {
-                    if let Err(e) = self.outbox_repo.mark_completed(message.id).await {
-                        error!("Failed to mark message {} as completed: {}", message.id, e);
-                    }
-                }
-                Err(e) => {
-                    let error_msg = format!("{e:#}");
-                    error!("Failed to process message {}: {}", message.id, error_msg);
-                    if let Err(e) = self.outbox_repo.mark_failed(message.id, &error_msg).await {
-                        error!("Failed to mark message {} as failed: {}", message.id, e);
-                    }
-                }
-            }
-        }
+        outbox_worker::run(self, self.outbox_repo.as_ref(), &self.database, stop).await;
     }
 
     /// Process index route message.
@@ -358,6 +252,53 @@ impl OutboxProcessor {
                 error!("Failed to cleanup old outbox messages: {}", e);
             }
         }
+    }
+}
+
+#[async_trait]
+impl OutboxWork for OutboxProcessor {
+    async fn handle(&self, message: &OutboxMessage) -> anyhow::Result<()> {
+        match message.message_type {
+            OutboxMessageType::IndexRoute => {
+                self.process_index_route(&message.payload).await
+            }
+            OutboxMessageType::DeleteRouteIndex => {
+                self.process_delete_route_index(&message.payload).await
+            }
+            OutboxMessageType::VerifyDomain => {
+                self.process_verify_domain(&message.payload).await
+            }
+            OutboxMessageType::CheckRouteSafety => {
+                self.process_check_route_safety(&message.payload).await
+            }
+            OutboxMessageType::DeleteRouteSafetyCheck => {
+                self.process_delete_route_safety_check(&message.payload).await
+            }
+            OutboxMessageType::PublishNotificationEvent => {
+                self.notification_publisher.publish(&message.payload).await
+            }
+            OutboxMessageType::PropagateConversion => {
+                self.process_propagate_conversion(&message.payload).await
+            }
+            OutboxMessageType::RemoveDomainVerification => {
+                self.process_remove_domain_verification(&message.payload).await
+            }
+            OutboxMessageType::ReconcileEntitlements => {
+                self.process_reconcile_entitlements(&message.payload).await
+            }
+            OutboxMessageType::SyncDomainRoutes => {
+                self.process_sync_domain_routes(&message.payload).await
+            }
+            OutboxMessageType::SyncRoute => self.process_sync_route(&message.payload).await,
+            OutboxMessageType::ReconcileOwnerBlock => {
+                self.process_reconcile_owner_block(&message.payload).await
+            }
+        }
+    }
+
+    async fn housekeeping(&self) {
+        self.cleanup_old_messages().await;
+        self.expire_overdue_invitations().await;
     }
 }
 

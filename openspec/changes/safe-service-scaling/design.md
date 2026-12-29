@@ -68,7 +68,7 @@ The processor takes a session-level advisory lock on a connection of its own. Th
 
 - **When the holder stops,** it finishes its message and releases the lock.
 - **When it crashes,** PostgreSQL releases the lock with the connection. If the server vanishes without closing it, keepalive settings on that connection make PostgreSQL notice within a minute.
-- **When it is cut off,** it notices, because it checks the connection before every message. The message being worked on at that moment can be repeated by the successor.
+- **When it is cut off,** it notices, because it marks every message as `Processing` on the lock's own connection. That can't succeed once the lock is lost, not even late, when the network returns. The message being worked on at that moment can be repeated by the successor.
 - **On taking the lock,** all messages in `Processing` go back to `Pending`, of every type: nobody else can be working on them.
 
 Alternatives:

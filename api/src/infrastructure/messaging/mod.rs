@@ -3,7 +3,9 @@
 pub mod connection;
 pub mod notification_publisher;
 pub mod notification_topology;
+pub mod outbox_lock;
 pub mod outbox_processor;
+pub mod outbox_worker;
 pub mod rabbitmq_consumer;
 
 pub use connection::*;

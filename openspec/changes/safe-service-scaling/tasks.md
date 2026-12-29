@@ -25,10 +25,13 @@ Each group can be merged on its own. Group 1 comes first; the others depend only
 
 ## 4. Outbox
 
-- [ ] 4.1 Process messages only while holding the advisory lock, on a connection of its own with keepalive settings, and take up interrupted messages of every type when getting it. Verify against a real PostgreSQL that of two processors only one works, that 100 messages are each processed once, and that a stop hands over at once.
-- [ ] 4.2 Stop working when the lock's connection is lost. Verify by ending that connection in PostgreSQL that no further message is started, and that the other processor continues within a minute. Repeat it with the network cut instead, for example with `docker network disconnect`.
-- [ ] 4.3 Run two copies of the Management API in the local stack, send 100 invitations, and kill the working copy halfway. Verify that all are delivered, and that at most the one being processed at the kill is delivered twice.
-- [ ] 4.4 Document the lock and the need for a direct connection in `api/README.md`. Verify that `check-docs.py` passes.
+- [x] 4.1 Process messages only while holding the advisory lock, on a connection of its own with keepalive settings, and take up interrupted messages of every type when getting it. Verify against a real PostgreSQL that of two processors only one works, that 100 messages are each processed once, and that a stop hands over at once.
+  - 2026-12-29: six tests in `outbox_worker.rs`, against PostgreSQL 15.
+- [x] 4.2 Stop working when the lock's connection is lost. Verify by ending that connection in PostgreSQL that no further message is started, and that the other processor continues within a minute. Repeat it with the network cut instead, for example with `docker network disconnect`.
+  - 2026-12-29: with `docker network disconnect` halfway through 100 invitations, the other copy took over after 31 to 33 seconds. The one cut off started no other message, also after its network was back.
+- [x] 4.3 Run two copies of the Management API in the local stack, send 100 invitations, and kill the working copy halfway. Verify that all are delivered, and that at most the one being processed at the kill is delivered twice.
+  - 2026-12-29: with two copies of the real API, and a PostgreSQL and RabbitMQ of their own instead of the local stack. All 100 were published to the exchange once each, in two rounds with a kill and four with the network cut. Notification Worker did not run, so no email was sent.
+- [x] 4.4 Document the lock and the need for a direct connection in `api/README.md`. Verify that `check-docs.py` passes.
 
 ## 5. Route Icon Worker
 

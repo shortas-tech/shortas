@@ -32,6 +32,19 @@ It listens on 8080 (published as 8090 in compose). Swagger UI is at `/swagger-ui
 | `terms` | `version` of the Terms that users must accept, a date such as `2027-01-15`. Empty, the default, asks nobody. Any other value stops the service at startup. See [Terms and policies](../docs/operate/deployment.md#terms-and-policies) |
 | `billing.polar` | Paid plans through Polar. Billing is off while this section is absent |
 
+## Several copies
+
+Any number of copies can run. Only one of them processes the outbox: the one that holds a PostgreSQL advisory lock. The others try to get it every 2 seconds. They take over within seconds after that copy stops or crashes, and within a minute after it is cut off from the database. The change it was working on may then be applied twice.
+
+- **Connect directly to PostgreSQL.** The lock belongs to a connection, so a pooler that shares connections between clients, such as PgBouncer in transaction mode, breaks it.
+- **Count one connection more** per copy than `database.max_connections`. The lock's connection is called `shortas-outbox` in `pg_stat_activity`.
+
+Tests of the lock and the repositories need a PostgreSQL that they may change:
+
+```bash
+TEST_DATABASE_URL=postgres://user:password@localhost:5432/test cargo test -p api -- --ignored repositories outbox_worker
+```
+
 ## Billing
 
 Users can pay for a plan through [Polar](https://polar.sh), which is the merchant of record and so handles VAT and sales tax. Billing stays off unless `billing.polar` is configured. While it is off, the billing endpoints don't exist, the dashboard shows no billing controls, and only admins set plans, as on a self-hosted install.

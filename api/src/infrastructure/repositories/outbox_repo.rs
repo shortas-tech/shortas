@@ -126,26 +126,12 @@ impl OutboxRepository for PgOutboxRepository {
     }
 
     async fn requeue_interrupted(&self) -> Result<i64> {
-        let result = sqlx::query(
-            "UPDATE outbox_messages SET status = 'Pending' \
-             WHERE status = 'Processing' AND message_type IN \
-             ('PropagateConversion', 'CheckRouteSafety', 'DeleteRouteSafetyCheck')",
-        )
-        .execute(&self.pool)
-        .await
-        .map_err(|e| ApiError::internal(e.to_string()))?;
-
-        Ok(result.rows_affected() as i64)
-    }
-
-    async fn mark_processing(&self, id: Uuid) -> Result<()> {
-        sqlx::query("UPDATE outbox_messages SET status = 'Processing' WHERE id = $1")
-            .bind(id)
+        let result = sqlx::query("UPDATE outbox_messages SET status = 'Pending' WHERE status = 'Processing'")
             .execute(&self.pool)
             .await
             .map_err(|e| ApiError::internal(e.to_string()))?;
 
-        Ok(())
+        Ok(result.rows_affected() as i64)
     }
 
     async fn mark_completed(&self, id: Uuid) -> Result<()> {
