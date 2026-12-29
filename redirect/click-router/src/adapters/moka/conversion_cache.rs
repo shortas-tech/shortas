@@ -94,6 +94,13 @@ impl MokaConversionCache {
         }
     }
 
+    /// Forgets everything, after changes may have been missed.
+    pub async fn clear(&self) {
+        self.generation.fetch_add(1, Ordering::SeqCst);
+        self.cache.invalidate_all();
+        self.misses.invalidate_all();
+    }
+
     pub async fn invalidate(&self, public_key: &str) {
         self.generation.fetch_add(1, Ordering::SeqCst);
         self.cache.invalidate(public_key).await;
@@ -174,6 +181,10 @@ mod tests {
         assert_eq!(store.calls(), 1);
         cache.invalidate("pk_a").await;
         assert_eq!(version(&cache).await, Some(2));
+
+        store.set(Ok(Some(3)));
+        cache.clear().await;
+        assert_eq!(version(&cache).await, Some(3));
     }
 
     #[tokio::test]

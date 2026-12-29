@@ -94,6 +94,12 @@ pub enum UserSettingsCacheType {
 
 #[async_trait::async_trait]
 impl UserSettingsCache for UserSettingsCacheType {
+    async fn clear(&self) {
+        match self {
+            UserSettingsCacheType::Moka(cache) => cache.clear().await,
+        }
+    }
+
     async fn get_user_settings(&self, user_id: &str) -> Result<Option<crate::core::UserSettings>> {
         match self {
             UserSettingsCacheType::Moka(cache) => cache.get_user_settings(user_id).await,

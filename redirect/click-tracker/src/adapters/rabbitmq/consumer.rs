@@ -98,6 +98,9 @@ async fn run_consumer(
         user_settings_queue.name()
     );
 
+    // Changes made before the queue existed were missed. Later ones are in it.
+    user_settings_cache.clear().await;
+
     while let Some(delivery) = user_settings_consumer.next().await {
         match delivery {
             Ok(delivery) => {

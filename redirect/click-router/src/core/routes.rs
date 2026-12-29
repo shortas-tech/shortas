@@ -17,6 +17,8 @@ pub trait RoutesCache {
     /// deep-cloning the whole `Route` (including its nested `Vec`s/JSON blobs).
     async fn get_route(&self, switch: &str, path: &str) -> Result<Option<Arc<Route>>>;
     async fn invalidate(&self, switch: &str, path: &str) -> Result<()>;
+    /// Forgets everything, after changes may have been missed.
+    async fn clear(&self);
 }
 
 #[derive(Clone)]

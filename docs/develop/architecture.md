@@ -99,6 +99,8 @@ Click Tracker, Click Aggregator, Conversion Attributor and Cert Bot [must run on
 
 ### Messages
 
+Click Router API keeps changes in memory while RabbitMQ is away, and announces them once it is back. Click Router and Click Tracker clear their caches whenever they reconnect, because they may have missed changes.
+
 The workers report results through RabbitMQ:
 
 | Exchange | From | To |

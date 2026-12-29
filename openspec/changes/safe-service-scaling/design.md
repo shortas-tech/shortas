@@ -113,6 +113,9 @@ This needs no new field, and both stores support it: a filtered update in MongoD
 
 ## Risks / Trade-offs
 
+- [Changes that wait for RabbitMQ are kept in memory, so stopping Click Router API during an outage loses them] → It logs how many. Redirects are still right, because Click Router clears its caches when it reconnects; only icons can be missing or outdated.
+- [A link changed several times during an outage through different copies of Click Router API may end up with the icon of an earlier destination, because each copy announces its own changes] → Accepted: only the icon in the dashboard is affected, until the next change. An outbox in the links' database would avoid it.
+- [After an outage, all copies of Click Router start with empty caches and ask the database for every link again] → Each link is read once per copy, as after a release.
 - [Two versions run side by side during the first release with this change: the old one doesn't know the lock or the claims] → A message or check may be repeated once. There are no customers yet.
 - [A connection pooler would break the advisory lock] → Noted in the settings. A second copy would show it at once: the test with two copies runs against the real setup in `hetzner-cluster`.
 - [A failed readiness flag hides a broken dependency from the load balancer] → That is the intention. Alerts watch the dependencies instead.

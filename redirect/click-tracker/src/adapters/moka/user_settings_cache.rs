@@ -47,6 +47,10 @@ fn get_key(user_id: &str) -> String {
 
 #[async_trait::async_trait]
 impl UserSettingsCache for MokaUserSettingsCache {
+    async fn clear(&self) {
+        self.cache.invalidate_all();
+    }
+
     async fn get_user_settings(&self, user_id: &str) -> Result<Option<UserSettings>> {
         let key = get_key(user_id);
 

@@ -321,6 +321,12 @@ pub enum UserSettingsCacheType {
 
 #[async_trait::async_trait]
 impl UserSettingsCache for UserSettingsCacheType {
+    async fn clear(&self) {
+        match self {
+            UserSettingsCacheType::Moka(cache) => cache.clear().await,
+        }
+    }
+
     async fn get_user_settings(&self, user_id: &str) -> Result<Option<Arc<UserSettings>>> {
         match self {
             UserSettingsCacheType::Moka(cache) => cache.get_user_settings(user_id).await,
@@ -360,6 +366,12 @@ pub enum CryptoCacheType {
 
 #[async_trait::async_trait]
 impl CryptoCache for CryptoCacheType {
+    async fn clear(&self) {
+        match self {
+            CryptoCacheType::Moka(cache) => cache.clear().await,
+        }
+    }
+
     async fn get_certificate(&self, server_name: &str) -> Result<Option<Arc<Keycert>>> {
         match self {
             CryptoCacheType::Moka(store) => store.get_certificate(server_name).await,
@@ -397,6 +409,12 @@ pub enum RoutesCacheType {
 
 #[async_trait::async_trait]
 impl RoutesCache for RoutesCacheType {
+    async fn clear(&self) {
+        match self {
+            RoutesCacheType::Moka(cache) => cache.clear().await,
+        }
+    }
+
     async fn get_route(&self, switch: &str, path: &str) -> Result<Option<Arc<Route>>> {
         match self {
             RoutesCacheType::Moka(cache) => cache.get_route(switch, path).await,

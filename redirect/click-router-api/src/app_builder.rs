@@ -3,7 +3,7 @@ use salvo::prelude::*;
 use shortas_common::shutdown::ShutdownSettings;
 use std::sync::Arc;
 use tokio_util::sync::CancellationToken;
-use tracing::{info, warn};
+use tracing::info;
 
 use crate::adapters;
 use crate::adapters::rabbitmq::publisher::RabbitMqPublisher;
@@ -97,6 +97,9 @@ impl Api {
         let acceptor = TcpListener::new(bind_address).bind().await;
 
         shortas_common::server::serve(acceptor, router, "public/ready", &stop, &self.shutdown).await;
+        if let Some(publisher) = &self.api_pool.rabbitmq_publisher {
+            publisher.finish(self.shutdown.finish()).await;
+        }
 
         Ok(())
     }
@@ -120,14 +123,7 @@ impl AppBuilder {
 
     pub async fn with_rabbitmq(&mut self) -> &mut Self {
         if let Some(ref rmq_settings) = self.settings.rabbitmq {
-            match RabbitMqPublisher::new(rmq_settings).await {
-                Ok(publisher) => {
-                    self.rabbitmq_publisher = Some(publisher);
-                }
-                Err(e) => {
-                    warn!("Failed to connect to RabbitMQ, continuing without publisher: {}", e);
-                }
-            }
+            self.rabbitmq_publisher = Some(RabbitMqPublisher::new(rmq_settings));
         } else {
             info!("RabbitMQ settings not configured, skipping publisher");
         }

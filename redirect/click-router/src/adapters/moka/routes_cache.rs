@@ -69,6 +69,10 @@ fn get_key(switch: &str, link: &str) -> String {
 
 #[async_trait::async_trait()]
 impl RoutesCache for MokaRoutesCache {
+    async fn clear(&self) {
+        self.cache.invalidate_all();
+    }
+
     async fn invalidate(&self, switch: &str, path: &str) -> Result<()> {
         let key = get_key(switch, path);
 
@@ -113,7 +117,7 @@ mod tests {
     use crate::adapters::aws::dynamo::{routes_store::DynamoRoutesStore, user_settings_store::DynamoUserSettingsStore};
     use crate::adapters::moka::{settings::UserSettingsCacheSettings, user_settings_cache::MokaUserSettingsCache};
     use crate::adapters::{RoutesCacheType, UserSettingsCacheType, UserSettingsStoreType};
-    use crate::core::{routes::RoutesManager, user_settings::UserSettingsManager};
+    use crate::core::{routes::RoutesManager, user_settings::{UserSettingsCache, UserSettingsManager}};
     use wiremock::matchers::method;
     use wiremock::{Mock, MockServer, ResponseTemplate};
 
@@ -129,14 +133,16 @@ mod tests {
             ))
             .endpoint_url(server.uri())
             .build();
-        let routes = RoutesManager::new(RoutesCacheType::Moka(MokaRoutesCache::new(
+        let routes_cache = RoutesCacheType::Moka(MokaRoutesCache::new(
             RoutesStoreType::Dynamo(DynamoRoutesStore::new(&config, "routes".into())),
             RoutesCacheSettings { max_capacity: 10, time_to_live_minutes: 1, time_to_idle_minutes: 1 },
-        )));
-        let users = UserSettingsManager::new(UserSettingsCacheType::Moka(MokaUserSettingsCache::new(
+        ));
+        let routes = RoutesManager::new(routes_cache.clone());
+        let users_cache = UserSettingsCacheType::Moka(MokaUserSettingsCache::new(
             UserSettingsStoreType::Dynamo(DynamoUserSettingsStore::new(&config, "users".into())),
             UserSettingsCacheSettings { max_capacity: 10, time_to_live_minutes: 1, time_to_idle_minutes: 1 },
-        )));
+        ));
+        let users = UserSettingsManager::new(users_cache.clone());
 
         Mock::given(method("POST"))
             .respond_with(ResponseTemplate::new(400).set_body_string("{}"))
@@ -153,5 +159,16 @@ mod tests {
             .await;
         assert!(routes.get_route("main", "e.com", "a").await.unwrap().is_none());
         assert!(users.get_user_settings("u").await.unwrap().is_none());
+
+        // The answers are cached now. Once cleared, the store is asked again.
+        let asked = server.received_requests().await.unwrap().len();
+        assert!(routes_cache.get_route("main", "e.com%2Fa").await.unwrap().is_none());
+        assert!(users_cache.get_user_settings("u").await.unwrap().is_none());
+        assert_eq!(server.received_requests().await.unwrap().len(), asked);
+        routes_cache.clear().await;
+        users_cache.clear().await;
+        assert!(routes.get_route("main", "e.com", "a").await.unwrap().is_none());
+        assert!(users.get_user_settings("u").await.unwrap().is_none());
+        assert_eq!(server.received_requests().await.unwrap().len(), asked + 2);
     }
 }
