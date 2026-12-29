@@ -56,6 +56,19 @@ Every route belongs to exactly one workspace, and requests for routes, clicks an
 
 `DELETE workspaces/{workspace_id}` answers 409 while the workspace has routes, blocked and suspended ones included. The message says how many. Move or delete them first.
 
+## Domains
+
+A domain that is verified and not shared carries `certificate`, which is `{ "state", "expires_at" }`. `expires_at` is absent until a certificate was reported.
+
+| `state` | Means |
+|---|---|
+| `issuing` | Nothing was reported yet. Usually takes a minute or two after the domain is verified |
+| `valid` | Browsers accept the domain |
+| `failed` | There is no certificate, and issuing one failed. Cert Bot tries again after the next check of the domain |
+| `expired` | The last certificate ran out and wasn't renewed |
+
+It is what Cert Bot last [reported](architecture.md#certificates). A renewal that fails while the certificate is still good leaves it `valid`.
+
 ## Format
 
 - Parameters and fields are named in snake_case, such as `workspace_id`. Values keep their own spelling, such as `Active`.

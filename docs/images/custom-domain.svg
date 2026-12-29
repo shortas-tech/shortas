@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 962" width="860" height="962" role="img" aria-labelledby="diagram-title diagram-desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 1126" width="860" height="1126" role="img" aria-labelledby="diagram-title diagram-desc">
   <title id="diagram-title">From a custom domain to a certificate</title>
-  <desc id="diagram-desc">Two-phase sequence showing how a customer's custom domain is verified and receives a TLS certificate in Shortas. Phase 1, Verify: (1) The user adds a domain in the dashboard, and the Management API registers it with Domain Verifier. (2) Domain Verifier checks DNS (outside Shortas) regularly for a TXT record proving ownership and an A record pointing at Shortas. (3) Domain Verifier publishes every result to domain.state.changed on RabbitMQ; two services listen: Management API, which shows the status in the dashboard, and Cert Bot. Phase 2, Certificate: (4) For a verified domain, Cert Bot orders a certificate from Let's Encrypt (outside Shortas). (5) Cert Bot stores the challenge through Click Router API in MongoDB. (6) Let's Encrypt asks for the challenge over HTTP at the customer's domain, and Click Router answers it. (7) Let's Encrypt issues the certificate to Cert Bot, which stores it through Click Router API in MongoDB. (8) Click Router API announces it on cache.invalidation.certificates, and Click Router loads the certificate when a visitor connects and keeps it in memory.</desc>
+  <desc id="diagram-desc">Three-phase sequence showing how a customer's custom domain is verified and receives a TLS certificate in Shortas. Phase 1, Verify: (1) The user adds a domain in the dashboard, and the Management API registers it with Domain Verifier. (2) Domain Verifier checks DNS (outside Shortas) regularly for a TXT record proving ownership and an A record pointing at Shortas. (3) Domain Verifier publishes every result to domain.state.changed on RabbitMQ; two services listen: Management API, which shows the status in the dashboard, and Cert Bot. Phase 2, Certificate: (4) For a verified domain, Cert Bot orders a certificate from Let's Encrypt (outside Shortas). (5) Cert Bot stores the challenge through Click Router API in MongoDB. (6) Let's Encrypt asks for the challenge over HTTP at the customer's domain, and Click Router answers it. (7) Let's Encrypt issues the certificate to Cert Bot, which stores it through Click Router API in MongoDB. (8) Click Router API announces it on cache.invalidation.certificates, and Click Router loads the certificate when a visitor connects and keeps it in memory. Phase 3, Report: (9) Cert Bot publishes to certificate.state.changed on RabbitMQ that a certificate was issued or that issuing failed. Management API listens, stores the result and shows it in the dashboard.</desc>
 
   <defs>
     <!-- Solid cobalt arrowhead (main path) -->
@@ -82,7 +82,7 @@
   </style>
 
   <!-- Opaque white background over the entire viewBox -->
-  <rect x="0" y="0" width="860" height="962" fill="#ffffff"/>
+  <rect x="0" y="0" width="860" height="1126" fill="#ffffff"/>
 
   <!-- ===================================================================== -->
   <!-- HEADER                                                                -->
@@ -114,7 +114,7 @@
 
     <circle cx="562" cy="92" r="10" fill="#1d4ed8"/>
     <text x="562" y="97" class="step-text">1</text>
-    <text x="582" y="97" class="legend-text">Step order (1–8)</text>
+    <text x="582" y="97" class="legend-text">Step order (1–9)</text>
 
     <line x1="24" y1="112" x2="836" y2="112" stroke="#e2e8f0" stroke-width="1"/>
   </g>
@@ -198,6 +198,31 @@
   </g>
 
   <!-- ===================================================================== -->
+  <!-- PHASE 3: REPORT (STEP 9)                                              -->
+  <!-- ===================================================================== -->
+  <g id="phase-report">
+    <rect x="24" y="972" width="812" height="134" rx="4" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.25"/>
+    <line x1="24" y1="972" x2="836" y2="972" stroke="#0f172a" stroke-width="2"/>
+    <circle cx="44" cy="995" r="4" fill="#f59e0b"/>
+    <text x="58" y="1001" class="phase-title">Report</text>
+    <text x="820" y="1001" class="phase-sub" text-anchor="end">Step 9</text>
+
+    <!-- Cert Bot (again) -->
+    <rect x="40" y="1020" width="130" height="66" rx="4" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.4"/>
+    <text x="105" y="1059" class="box-title" text-anchor="middle">Cert Bot</text>
+
+    <!-- certificate.state.changed (RabbitMQ) -->
+    <rect x="274" y="1020" width="260" height="66" rx="4" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.5"/>
+    <text x="404" y="1048" class="mono" text-anchor="middle">certificate.state.changed</text>
+    <text x="404" y="1071" class="box-body" text-anchor="middle">RabbitMQ</text>
+
+    <!-- Management API (again) -->
+    <rect x="626" y="1020" width="194" height="66" rx="4" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.4"/>
+    <text x="723" y="1048" class="box-title" text-anchor="middle">Management API</text>
+    <text x="723" y="1071" class="box-body" text-anchor="middle">shows it in dashboard</text>
+  </g>
+
+  <!-- ===================================================================== -->
   <!-- ARROWS                                                                -->
   <!-- ===================================================================== -->
   <g id="arrows" fill="none">
@@ -237,6 +262,10 @@
     <!-- Step 8: Click Router API -> cache.invalidation.certificates -> Click Router -->
     <path d="M 145 722 L 145 832" stroke="#2563eb" stroke-width="2.5" marker-end="url(#arrow-cobalt)"/>
     <path d="M 378 866 L 544 866" stroke="#2563eb" stroke-width="2.5" marker-end="url(#arrow-cobalt)"/>
+
+    <!-- Step 9: Cert Bot -> certificate.state.changed -> Management API -->
+    <path d="M 170 1053 L 274 1053" stroke="#2563eb" stroke-width="2.5" marker-end="url(#arrow-cobalt)"/>
+    <path d="M 534 1053 L 626 1053" stroke="#2563eb" stroke-width="2.5" marker-end="url(#arrow-cobalt)"/>
   </g>
 
   <!-- ===================================================================== -->
@@ -270,6 +299,11 @@
 
     <text x="165" y="782" class="edge-label">announces</text>
     <text x="461" y="846" class="edge-label" text-anchor="middle">drop old copies</text>
+
+    <!-- Phase 3 labels -->
+    <text x="222" y="1032" class="edge-label" text-anchor="middle">issued</text>
+    <text x="222" y="1084" class="edge-label" text-anchor="middle">or failed</text>
+    <text x="580" y="1032" class="edge-label" text-anchor="middle">listens</text>
   </g>
 
   <!-- ===================================================================== -->
@@ -331,5 +365,12 @@
 
     <circle cx="461" cy="866" r="11" fill="#1d4ed8"/>
     <text x="461" y="871" class="step-text">8</text>
+
+    <!-- Step 9 -->
+    <circle cx="216" cy="1053" r="11" fill="#1d4ed8"/>
+    <text x="216" y="1058" class="step-text">9</text>
+
+    <circle cx="574" cy="1053" r="11" fill="#1d4ed8"/>
+    <text x="574" y="1058" class="step-text">9</text>
   </g>
 </svg>

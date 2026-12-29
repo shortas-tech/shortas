@@ -17,6 +17,7 @@ orders_collection = "certificate_orders"
 [rabbitmq]
 uri = "amqp://guest:guest@shortas-rabbitmq:5672/%2f"
 domain_exchange = "domain.state.changed"
+certificate_exchange = "certificate.state.changed"
 reconnect_seconds = 5
 
 [worker]

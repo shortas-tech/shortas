@@ -6,7 +6,7 @@ use sqlx::{PgPool, Row};
 use uuid::Uuid;
 
 use super::plan_limits;
-use crate::domain::entities::{ApiError, DomainVerificationStatus, EntitlementKey, Result, RouteDomain};
+use crate::domain::entities::{ApiError, CertificateReport, DomainVerificationStatus, EntitlementKey, Result, RouteDomain};
 use crate::domain::traits::{DomainRepository, PaginatedResult};
 
 /// PostgreSQL domain repository.
@@ -101,6 +101,8 @@ impl PgDomainRepository {
             verification_reason: reason,
             last_verification_check: last_check,
             next_verification_check: next_check,
+            certificate_expires_at: row.try_get("certificate_expires_at").ok().flatten(),
+            certificate_failed_at: row.try_get("certificate_failed_at").ok().flatten(),
             custom_index_url: custom_index,
             custom_not_found_url: custom_404,
             dns_config: None,
@@ -387,6 +389,21 @@ impl DomainRepository for PgDomainRepository {
 
         Ok(())
     }
+
+    async fn apply_certificate_report(&self, name: &str, report: CertificateReport) -> Result<()> {
+        let query = match report {
+            CertificateReport::Issued { expires_at } => sqlx::query(
+                "UPDATE route_domains SET certificate_expires_at = $2, certificate_failed_at = NULL WHERE LOWER(name) = LOWER($1)",
+            )
+            .bind(name)
+            .bind(expires_at),
+            CertificateReport::Failed => {
+                sqlx::query("UPDATE route_domains SET certificate_failed_at = NOW() WHERE LOWER(name) = LOWER($1)").bind(name)
+            }
+        };
+        query.execute(&self.pool).await.map_err(|e| ApiError::internal(e.to_string()))?;
+        Ok(())
+    }
 }
 
 #[cfg(test)]
@@ -444,6 +461,42 @@ mod tests {
         let stored = repo.get_by_id(id).await.unwrap().unwrap();
         assert!(stored.is_verified() && stored.next_verification_check.is_none(), "an earlier time does not stay");
         repo.delete(id).await.unwrap();
+    }
+
+    #[tokio::test]
+    #[ignore = "needs PostgreSQL"]
+    async fn certificate_reports_are_stored_by_name() {
+        let repo = PgDomainRepository::new(test_pool().await);
+        let reported = repo.create(&domain("owner", false)).await.unwrap();
+        let other = repo.create(&domain("owner", false)).await.unwrap();
+        let read = |id| {
+            let repo = &repo;
+            async move {
+                let d = repo.get_by_id(id).await.unwrap().unwrap();
+                (d.certificate_expires_at, d.certificate_failed_at.is_some())
+            }
+        };
+        assert_eq!(read(reported.id).await, (None, false));
+
+        repo.apply_certificate_report(&reported.name, CertificateReport::Failed).await.unwrap();
+        assert_eq!(read(reported.id).await, (None, true));
+
+        let expires_at = DateTime::from_timestamp_millis(1_900_000_000_000).unwrap();
+        let issued = CertificateReport::Issued { expires_at };
+        repo.apply_certificate_report(&reported.name.to_uppercase(), issued).await.unwrap();
+        assert_eq!(read(reported.id).await, (Some(expires_at), false), "a certificate clears the failure");
+
+        repo.apply_certificate_report(&reported.name, CertificateReport::Failed).await.unwrap();
+        assert_eq!(read(reported.id).await, (Some(expires_at), true), "a failure keeps the certificate");
+
+        repo.update(&reported).await.unwrap();
+        repo.update_verification_status(reported.id, "Verified", "a_record_valid", None).await.unwrap();
+        assert_eq!(read(reported.id).await, (Some(expires_at), true), "other changes keep both");
+
+        repo.apply_certificate_report("unknown.test", issued).await.unwrap();
+        assert_eq!(read(other.id).await, (None, false));
+        repo.delete(reported.id).await.unwrap();
+        repo.delete(other.id).await.unwrap();
     }
 
     #[tokio::test]

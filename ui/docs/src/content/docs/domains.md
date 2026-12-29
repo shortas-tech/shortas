@@ -22,7 +22,7 @@ This is how the dashboard shows them:
 
 ![The DNS records for links.example.com in the dashboard: a TXT record for ownership and a CNAME record that points the domain to the servers, each with a copy button. Below them is what to do for a root domain.](../../assets/screens/domain-records.png)
 
-Once the domain is **Verified**, you can choose it for new links. The certificate for `https` is issued and renewed for you. Leave the records in place: Shortas keeps checking them.
+Once the domain is **Verified**, you can choose it for new links. The certificate for `https` is issued and renewed for you. That usually takes a minute or two after the check. While the domain shows **Issuing certificate**, browsers still warn visitors. Leave the records in place: Shortas keeps checking them.
 
 ## Which record points the domain to us
 
@@ -58,6 +58,18 @@ The status under the domain names the first problem found. Fix it and choose **V
 | Domain points to another address | Remove other A and AAAA records of this name, and use the value shown in the dashboard. If your provider has a proxy in front of the domain, turn it off for this name. |
 | AAAA record points to wrong IP | Remove the AAAA record, or use an address from the dashboard if it lists one. |
 | DNS lookup timed out | Your DNS provider didn't answer. Try again later. |
+
+## If there is no certificate
+
+A verified domain can still lack a valid certificate. Browsers then warn your visitors. The dashboard shows it next to **Verified**:
+
+| Label | What to do |
+|---|---|
+| Issuing certificate | Wait a minute or two. The page updates by itself. |
+| No certificate | We couldn't get one and keep trying. If your domain has a CAA record, it must allow `letsencrypt.org`. Without a CAA record there is nothing to change. |
+| Certificate expired | We couldn't renew it and keep trying. Check the CAA record as above. |
+
+A CAA record of the domain above counts too: one at `example.com` also applies to `go.example.com`.
 
 ## Your own start and error pages
 

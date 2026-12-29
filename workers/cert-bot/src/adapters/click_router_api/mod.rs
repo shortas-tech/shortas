@@ -1,3 +1,3 @@
 pub mod client;
 
-pub use client::ClickRouterApiClient;
+pub use client::{certificate_expiry, ClickRouterApiClient};

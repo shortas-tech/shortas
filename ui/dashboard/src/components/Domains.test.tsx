@@ -1,5 +1,5 @@
 import type { Mock, Mocked } from 'vitest';
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import Domains from './Domains';
 import { apiService } from '../services/api';
@@ -232,5 +232,66 @@ describe('plan', () => {
     fireEvent.change(screen.getByLabelText('Make new.example.com active in place of'), { target: { value: 'd1' } });
     await waitFor(() => expect(apiService.plans.swapDomain).toHaveBeenCalledWith('d2', 'd1'));
     await waitFor(() => expect(mockRefreshEntitlements).toHaveBeenCalled());
+  });
+});
+
+describe('the certificate of a domain', () => {
+  const listed = (certificate?: object) =>
+    api.list.mockResolvedValue({
+      data: [{ id: 'd1', name: 'go.example.com', owner_id: 'u', verification_status: 'Verified', verification_reason: '', certificate }],
+      pagination: { page: 1, page_size: 100, total_count: 1, total_pages: 1 },
+    } as any);
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    mockPlan = null;
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it.each([
+    ['issuing', 'Issuing certificate', /without a browser warning once the certificate is ready/],
+    ['failed', 'No certificate', /couldn't get .* must allow letsencrypt\.org/],
+    ['expired', 'Certificate expired', /couldn't renew .* must allow letsencrypt\.org/],
+  ])('is explained when it is %s', async (state, label, note) => {
+    listed({ state });
+    render(<Domains />);
+    expect(await screen.findByText(label)).toBeInTheDocument();
+    expect(screen.getByText(note)).toBeInTheDocument();
+    expect(screen.getByText('Verified')).toBeInTheDocument();
+  });
+
+  it.each([[{ state: 'valid', expires_at: '2099-01-01T00:00:00Z' }], [undefined]])('is not mentioned for %j', async (certificate) => {
+    listed(certificate);
+    render(<Domains />);
+    await screen.findByText('Verified');
+    expect(screen.queryByText(/certificate/i)).toBeNull();
+  });
+
+  it('refreshes while being issued and leaves the rest of the page alone', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    api.getDnsConfig.mockResolvedValue({ txt_record_name: '_c', allowed_ipv4: ['203.0.113.10'], allowed_ipv6: [] });
+    listed({ state: 'issuing' });
+    render(<Domains />);
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    fireEvent.click(screen.getByRole('button', { name: 'DNS Configuration Instructions' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search domains' }), { target: { value: 'go.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add Domain' }));
+    fireEvent.change(screen.getByLabelText('Domain name'), { target: { value: 'new.example.com' } });
+
+    api.list.mockRejectedValueOnce(new Error('offline'));
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(screen.getByText('Issuing certificate')).toBeInTheDocument();
+
+    listed({ state: 'valid' });
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(screen.queryByText('Issuing certificate')).toBeNull();
+    expect(screen.getByLabelText('Domain name')).toHaveValue('new.example.com');
+    expect(screen.getByLabelText('Search domains')).toHaveValue('go.');
+    expect(screen.getByTestId('dns-txt')).toBeInTheDocument();
+
+    expect(api.list).toHaveBeenCalledTimes(3);
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(api.list).toHaveBeenCalledTimes(3);
   });
 });

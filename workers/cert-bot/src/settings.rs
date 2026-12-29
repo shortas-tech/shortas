@@ -43,8 +43,15 @@ fn default_orders_collection() -> String {
 pub struct RabbitMqSettings {
     pub uri: String,
     pub domain_exchange: String,
+    /// Fanout exchange for reports about certificates.
+    #[serde(default = "default_certificate_exchange")]
+    pub certificate_exchange: String,
     #[serde(default = "default_reconnect_seconds")]
     pub reconnect_seconds: u64,
+}
+
+fn default_certificate_exchange() -> String {
+    "certificate.state.changed".to_string()
 }
 
 fn default_reconnect_seconds() -> u64 {

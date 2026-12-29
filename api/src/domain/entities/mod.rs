@@ -26,7 +26,7 @@ pub use condition::{Condition, DateCondition, DefaultOperator, NumericCondition,
 pub use conversion::*;
 
 // Re-export domain types
-pub use domain::{
+pub use domain::{CertificateReport, CertificateState,
     Certificate, DnsConfig, DomainVerificationStatus, RouteDomain, UserWorkspace, Workspace,
 };
 

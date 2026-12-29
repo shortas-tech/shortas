@@ -16,7 +16,7 @@ use std::sync::Arc;
 use shortas_common::shutdown::CancellationToken;
 use tracing::{error, info, warn};
 
-use crate::domain::entities::{Finding, Findings, SafetyCheck, SafetyVerdict};
+use crate::domain::entities::{CertificateReport, Finding, Findings, SafetyCheck, SafetyVerdict};
 use crate::domain::traits::{DomainRepository, RouteSafetyRepository};
 use crate::settings::RabbitMqSettings;
 
@@ -147,6 +147,38 @@ async fn handle_domain_status(domains: &dyn DomainRepository, data: &[u8]) -> Ha
     }
 }
 
+/// What Cert Bot reports about a domain's certificate, matching its
+/// `CertificateReport` wire format.
+#[derive(Debug, Deserialize)]
+#[serde(tag = "result", rename_all = "lowercase")]
+enum CertificateMessage {
+    Issued {
+        domain_name: String,
+        /// Milliseconds since the epoch.
+        #[serde(with = "chrono::serde::ts_milliseconds")]
+        expires_at: DateTime<Utc>,
+    },
+    Failed { domain_name: String },
+}
+
+async fn handle_certificate(domains: &dyn DomainRepository, data: &[u8]) -> Handled {
+    let (name, report) = match serde_json::from_slice(data) {
+        Ok(CertificateMessage::Issued { domain_name, expires_at }) => (domain_name, CertificateReport::Issued { expires_at }),
+        Ok(CertificateMessage::Failed { domain_name }) => (domain_name, CertificateReport::Failed),
+        Err(e) => {
+            warn!("Failed to parse a certificate report: {}", e);
+            return Handled::Unreadable;
+        }
+    };
+    match domains.apply_certificate_report(&name, report).await {
+        Ok(()) => Handled::Done,
+        Err(e) => {
+            error!("Failed to store the certificate report for {}: {}", name, e);
+            Handled::Retry
+        }
+    }
+}
+
 /// RabbitMQ consumer service.
 pub struct RabbitMqConsumer {
     settings: RabbitMqSettings,
@@ -219,6 +251,16 @@ impl RabbitMqConsumer {
             async move { handle_domain_status(domains.as_ref(), &data).await }
         };
         self.run(&self.settings.domain_verification_queue, &self.settings.domain_state_exchange, stop, handle)
+            .await
+    }
+
+    /// Consume Cert Bot's reports until shutdown.
+    pub async fn run_certificate_consumer(&self, domain_repo: Arc<dyn DomainRepository>, stop: &CancellationToken) {
+        let handle = |data: Vec<u8>| {
+            let domains = domain_repo.clone();
+            async move { handle_certificate(domains.as_ref(), &data).await }
+        };
+        self.run(&self.settings.certificate_state_queue, &self.settings.certificate_state_exchange, stop, handle)
             .await
     }
 
@@ -391,6 +433,42 @@ mod tests {
                 .times(1)
                 .returning(|_, _, _, _| Ok(()));
             apply_domain_status(&domains, &serde_json::from_value(message).unwrap()).await.unwrap();
+        }
+    }
+
+    /// Messages as Cert Bot sends them. The repository ignores unknown names.
+    #[tokio::test]
+    async fn certificate_reports_are_stored() {
+        let expires_at = DateTime::from_timestamp_millis(1700000300000).unwrap();
+        for (message, expected) in [
+            (
+                json!({ "domain_name": "go.example.com", "result": "issued", "expires_at": 1700000300000_i64 }),
+                CertificateReport::Issued { expires_at },
+            ),
+            (json!({ "domain_name": "go.example.com", "result": "failed" }), CertificateReport::Failed),
+        ] {
+            let data = serde_json::to_vec(&message).unwrap();
+            for (stored, handled) in [(true, Handled::Done), (false, Handled::Retry)] {
+                let mut domains = MockDomainRepository::new();
+                domains
+                    .expect_apply_certificate_report()
+                    .withf(move |name, report| (name, *report) == ("go.example.com", expected))
+                    .times(1)
+                    .returning(move |_, _| if stored { Ok(()) } else { Err(ApiError::internal("db down")) });
+                assert_eq!(handle_certificate(&domains, &data).await, handled);
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn an_unreadable_certificate_report_is_dropped() {
+        for message in [
+            json!({ "domain_name": "go.example.com", "result": "issued" }),
+            json!({ "domain_name": "go.example.com", "result": "renewed" }),
+            json!({ "result": "failed" }),
+        ] {
+            let data = serde_json::to_vec(&message).unwrap();
+            assert_eq!(handle_certificate(&MockDomainRepository::new(), &data).await, Handled::Unreadable, "{message}");
         }
     }
 

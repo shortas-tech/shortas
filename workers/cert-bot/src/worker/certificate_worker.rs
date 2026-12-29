@@ -7,9 +7,10 @@ use std::sync::Arc;
 use tokio::time::{interval, Duration};
 use tracing::{error, info, warn};
 
-use crate::adapters::click_router_api::ClickRouterApiClient;
+use crate::adapters::click_router_api::{certificate_expiry, ClickRouterApiClient};
+use crate::adapters::rabbitmq::CertificateReport;
 use crate::adapters::OrderStoreType;
-use crate::core::OrderStore;
+use crate::core::{CertificateReporter, OrderStore};
 use crate::model::{CertificateOrder, OrderStatus};
 use crate::settings::Settings;
 
@@ -19,25 +20,20 @@ struct StoredAccount {
     credentials: instant_acme::AccountCredentials,
 }
 
-/// Alarms count these lines: see infra/aws/terraform/modules/platform/monitoring.tf.
-fn log_failed(order: &CertificateOrder) {
-    error!(
-        domain = %order.domain,
-        retries = order.retry_count,
-        reason = order.error_message.as_deref().unwrap_or("unknown"),
-        "Certificate order failed"
-    );
-}
-
 pub struct CertificateWorker {
     settings: Settings,
     order_store: OrderStoreType,
     api_client: Arc<ClickRouterApiClient>,
     account: Option<Account>,
+    reporter: Arc<dyn CertificateReporter>,
 }
 
 impl CertificateWorker {
-    pub async fn new(settings: Settings, order_store: OrderStoreType) -> Result<Self> {
+    pub async fn new(
+        settings: Settings,
+        order_store: OrderStoreType,
+        reporter: Arc<dyn CertificateReporter>,
+    ) -> Result<Self> {
         let api_client = Arc::new(ClickRouterApiClient::new(&settings.click_router_api)?);
 
         Ok(Self {
@@ -45,7 +41,20 @@ impl CertificateWorker {
             order_store,
             api_client,
             account: None,
+            reporter,
         })
+    }
+
+    /// Logs and reports an order that is over without a certificate.
+    async fn gave_up(&self, order: &CertificateOrder) {
+        // Alarms count these lines: see infra/aws/terraform/modules/platform/monitoring.tf.
+        error!(
+            domain = %order.domain,
+            retries = order.retry_count,
+            reason = order.error_message.as_deref().unwrap_or("unknown"),
+            "Certificate order failed"
+        );
+        self.reporter.report(CertificateReport::Failed { domain_name: order.domain.clone() }).await;
     }
 
     /// Initialize ACME account.
@@ -200,12 +209,14 @@ impl CertificateWorker {
 
                     if order.retry_count >= order.max_retries {
                         order.status = OrderStatus::Failed;
-                        log_failed(&order);
                     } else {
                         order.next_retry_at = Some(Utc::now() + chrono::Duration::minutes(5));
                     }
 
                     let _ = self.order_store.update_order(&order).await;
+                    if order.status == OrderStatus::Failed {
+                        self.gave_up(&order).await;
+                    }
                 }
             }
         }
@@ -284,12 +295,14 @@ impl CertificateWorker {
 
                     if order.retry_count >= order.max_retries {
                         order.status = OrderStatus::Failed;
-                        log_failed(&order);
                     } else {
                         order.next_retry_at = Some(Utc::now() + chrono::Duration::minutes(5));
                     }
 
                     let _ = self.order_store.update_order(&order).await;
+                    if order.status == OrderStatus::Failed {
+                        self.gave_up(&order).await;
+                    }
                 }
             }
         }
@@ -373,6 +386,13 @@ impl CertificateWorker {
                 self.order_store.update_order(order).await?;
 
                 info!("Certificate issued successfully for domain: {}", order.domain);
+                match certificate_expiry(&cert_chain_pem) {
+                    Some(expires_at) => {
+                        let domain_name = order.domain.clone();
+                        self.reporter.report(CertificateReport::Issued { domain_name, expires_at }).await;
+                    }
+                    None => warn!("Cannot read when the certificate of {} expires", order.domain),
+                }
             }
             AcmeOrderStatus::Invalid => {
                 self.delete_challenges(&mut acme_order, &order.domain).await;
@@ -382,7 +402,7 @@ impl CertificateWorker {
                 order.updated_at = Utc::now();
                 self.order_store.update_order(order).await?;
 
-                log_failed(order);
+                self.gave_up(order).await;
             }
             AcmeOrderStatus::Pending => {
                 // Check authorization status
@@ -396,7 +416,7 @@ impl CertificateWorker {
                             order.updated_at = Utc::now();
                             self.order_store.update_order(order).await?;
 
-                            log_failed(order);
+                            self.gave_up(order).await;
                         }
                         _ => {
                             // Still pending, will check again next iteration
@@ -419,5 +439,158 @@ impl CertificateWorker {
         }
 
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::adapters::memory::MemoryOrderStore;
+    use crate::worker::test_reporter::Reports;
+    use instant_acme::{BodyWrapper, BytesResponse, HttpClient};
+    use serde_json::{json, Value};
+    use std::{future::Future, pin::Pin};
+    use wiremock::matchers::{method, path};
+    use wiremock::{Mock, MockServer, ResponseTemplate};
+
+    const DOMAIN: &str = "go.example.com";
+
+    /// Sends requests without their signed body, which the server ignores.
+    struct Http(reqwest::Client);
+
+    impl HttpClient for Http {
+        fn request(
+            &self,
+            request: http::Request<BodyWrapper<bytes::Bytes>>,
+        ) -> Pin<Box<dyn Future<Output = Result<BytesResponse, instant_acme::Error>> + Send>> {
+            let sent = self.0.request(request.method().clone(), request.uri().to_string()).send();
+            Box::pin(async move {
+                let response = sent.await.map_err(|e| instant_acme::Error::Other(Box::new(e)))?;
+                Ok(BytesResponse::from(http::Response::from(response)))
+            })
+        }
+    }
+
+    /// A certificate authority and a Click Router API in one, with an order
+    /// and its authorization in these states.
+    async fn server(order: &str, authorization: &str) -> MockServer {
+        let server = MockServer::start().await;
+        let uri = server.uri();
+        let state = |status: &str| {
+            json!({
+                "status": status, "authorizations": [format!("{uri}/authorization")],
+                "finalize": format!("{uri}/finalize"), "certificate": format!("{uri}/certificate"),
+            })
+        };
+        let mut params = CertificateParams::new(vec![DOMAIN.to_string()]).unwrap();
+        params.not_after = rcgen::date_time_ymd(2099, 2, 13);
+        let certificate = params.self_signed(&KeyPair::generate().unwrap()).unwrap().pem();
+
+        let answer = |body: Value| ResponseTemplate::new(200).set_body_json(body).insert_header("replay-nonce", "n");
+        for (verb, at, response) in [
+            (
+                "GET",
+                "/directory",
+                answer(json!({
+                    "newNonce": format!("{uri}/nonce"), "newAccount": format!("{uri}/account"), "newOrder": format!("{uri}/new-order"),
+                })),
+            ),
+            ("HEAD", "/nonce", ResponseTemplate::new(200).insert_header("replay-nonce", "n")),
+            ("POST", "/account", answer(json!({ "status": "valid" })).insert_header("location", format!("{uri}/account/1"))),
+            ("POST", "/order", answer(state(order))),
+            (
+                "POST",
+                "/authorization",
+                answer(json!({ "status": authorization, "identifier": { "type": "dns", "value": DOMAIN }, "challenges": [] })),
+            ),
+            ("POST", "/finalize", answer(state("valid"))),
+            ("POST", "/certificate", ResponseTemplate::new(200).set_body_string(certificate).insert_header("replay-nonce", "n")),
+            ("POST", "/v1/certificates/go.example.com", ResponseTemplate::new(200)),
+        ] {
+            Mock::given(method(verb)).and(path(at)).respond_with(response).mount(&server).await;
+        }
+        server
+    }
+
+    /// Runs one round of the worker with an order in `status`, and returns the
+    /// order and the reports.
+    async fn round(server: &MockServer, status: OrderStatus, retries: u32) -> (CertificateOrder, Vec<CertificateReport>) {
+        let config = concat!(env!("CARGO_MANIFEST_DIR"), "/config");
+        let mut settings = Settings::new(Some("test"), Some(config)).unwrap();
+        settings.click_router_api.base_url = server.uri();
+        let store = Arc::new(MemoryOrderStore::default());
+        let mut order = CertificateOrder::new(DOMAIN.into(), "u1".into(), 3);
+        order.status = status;
+        order.retry_count = retries;
+        order.acme_order_url = Some(format!("{}/order", server.uri()));
+        store.store_order(&order).await.unwrap();
+
+        let reports = Arc::new(Reports::default());
+        let mut worker =
+            CertificateWorker::new(settings, OrderStoreType::Test(store.clone()), reports.clone()).await.unwrap();
+        let new = NewAccount { contact: &[], terms_of_service_agreed: true, only_return_existing: false };
+        let (account, _) = Account::builder_with_http(Box::new(Http(reqwest::Client::new())))
+            .create(&new, format!("{}/directory", server.uri()), None)
+            .await
+            .unwrap();
+        worker.account = Some(account);
+
+        let stop = CancellationToken::new();
+        worker.process_pending_orders(&stop).await.unwrap();
+        worker.check_challenge_validation(&stop).await.unwrap();
+        let order = store.get_order(&order.order_id).await.unwrap().unwrap();
+        (order, reports.taken())
+    }
+
+    fn failed() -> Vec<CertificateReport> {
+        vec![CertificateReport::Failed { domain_name: DOMAIN.into() }]
+    }
+
+    #[tokio::test]
+    async fn a_stored_certificate_is_reported_with_its_expiry() {
+        shortas_common::install_crypto_provider();
+        let (order, reports) = round(&server("ready", "valid").await, OrderStatus::ChallengeCreated, 0).await;
+        assert_eq!(order.status, OrderStatus::Valid, "{:?}", order.error_message);
+        let expires_at = "2099-02-13T00:00:00Z".parse().unwrap();
+        assert_eq!(reports, [CertificateReport::Issued { domain_name: DOMAIN.into(), expires_at }]);
+    }
+
+    #[tokio::test]
+    async fn a_refused_order_or_authorization_is_reported_as_failed() {
+        shortas_common::install_crypto_provider();
+        for (acme_order, authorization) in [("invalid", "invalid"), ("pending", "invalid")] {
+            let server = server(acme_order, authorization).await;
+            let (order, reports) = round(&server, OrderStatus::ChallengeCreated, 0).await;
+            assert_eq!((order.status, reports), (OrderStatus::Failed, failed()), "{acme_order}");
+        }
+    }
+
+    /// The server knows no new orders and refuses to store certificates, so
+    /// both steps end with an error.
+    #[tokio::test]
+    async fn only_the_last_failed_attempt_is_reported() {
+        shortas_common::install_crypto_provider();
+        let server = server("ready", "valid").await;
+        for at in ["POST", "PUT"] {
+            Mock::given(method(at))
+                .and(path("/v1/certificates/go.example.com"))
+                .respond_with(ResponseTemplate::new(500))
+                .with_priority(1)
+                .mount(&server)
+                .await;
+        }
+        for status in [OrderStatus::Pending, OrderStatus::ChallengeCreated] {
+            let (order, reports) = round(&server, status.clone(), 0).await;
+            assert_eq!((order.status, order.retry_count, reports), (status.clone(), 1, vec![]));
+            let (order, reports) = round(&server, status, 2).await;
+            assert_eq!((order.status, reports), (OrderStatus::Failed, failed()));
+        }
+    }
+
+    #[tokio::test]
+    async fn an_order_that_waits_is_not_reported() {
+        shortas_common::install_crypto_provider();
+        let (order, reports) = round(&server("pending", "pending").await, OrderStatus::ChallengeCreated, 0).await;
+        assert_eq!((order.status, reports), (OrderStatus::ChallengeCreated, vec![]));
     }
 }
