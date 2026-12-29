@@ -23,7 +23,8 @@ pub struct Server {
 #[derive(Debug, Deserialize, Clone)]
 #[allow(unused)]
 pub struct Pipeline {
-    /// Hits tracked at the same time.
+    /// Parts of a batch enriched at the same time. The number of processors
+    /// unless set.
     pub parallelism: Option<usize>,
 }
 

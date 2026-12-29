@@ -11,24 +11,21 @@ pub mod uaparser;
 
 use anyhow::Result;
 use aws::user_settings_store::DynamoUserSettingsStore;
-use chrono::{DateTime, Utc};
 use event_stream::StreamClickAggsRegistrar;
 use fluvio::FluvioClickAggsRegistrar;
 use geo_ip::geo_ip_location_detector::GeoIPLocationDetector;
 use kafka::KafkaClickAggsRegistrar;
 use moka::user_settings_cache::MokaUserSettingsCache;
-use redis::session_detector::RedisSessionDetector;
 use std::net::IpAddr;
 use uaparser::user_agent_detector::UAParserUserAgentDetector;
 
 use crate::{
     adapters::mongodb::user_settings_store::MongodbUserSettingsStore,
     core::{
-        ClickStreamItem, UserAgent, UserAgentDetector,
+        UserAgent, UserAgentDetector,
         UserSettingsCache, UserSettingsStore,
         aggs::ClickAggsRegistrar,
         location::{Location, LocationDetector},
-        session::{Session, SessionDetector},
     },
 };
 
@@ -54,11 +51,11 @@ pub enum ClickAggsRegistrarType {
 
 #[async_trait::async_trait]
 impl ClickAggsRegistrar for ClickAggsRegistrarType {
-    async fn register(&self, click: ClickStreamItem) -> Result<()> {
+    async fn register(&self, id: String, message: Vec<u8>) -> Result<bool> {
         match self {
-            ClickAggsRegistrarType::Kafka(registrar) => registrar.register(click).await,
-            ClickAggsRegistrarType::Fluvio(registrar) => registrar.register(click).await,
-            ClickAggsRegistrarType::Stream(registrar) => registrar.register(click).await,
+            ClickAggsRegistrarType::Kafka(registrar) => registrar.register(id, message).await,
+            ClickAggsRegistrarType::Fluvio(registrar) => registrar.register(id, message).await,
+            ClickAggsRegistrarType::Stream(registrar) => registrar.register(id, message).await,
         }
     }
 
@@ -109,27 +106,6 @@ impl UserSettingsCache for UserSettingsCacheType {
     async fn invalidate(&self, user_id: &str) -> Result<()> {
         match self {
             UserSettingsCacheType::Moka(cache) => cache.invalidate(user_id).await,
-        }
-    }
-}
-
-#[derive(Clone)]
-pub enum SessionDetectorType {
-    Redis(RedisSessionDetector),
-}
-
-#[async_trait::async_trait]
-impl SessionDetector for SessionDetectorType {
-    async fn detect(
-        &self,
-        route_id: &str,
-        ip_addr: &IpAddr,
-        click_time: &DateTime<Utc>,
-    ) -> Result<Session> {
-        match self {
-            SessionDetectorType::Redis(detector) => {
-                detector.detect(route_id, ip_addr, click_time).await
-            }
         }
     }
 }

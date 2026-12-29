@@ -1,5 +1,5 @@
 [pipeline]
-# parallelism = 64  # Visitors tracked at the same time
+# parallelism = 4  # Parts of a batch enriched at the same time; the number of processors unless set
 
 [aws]
 

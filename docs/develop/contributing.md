@@ -133,6 +133,14 @@ TEST_NATS_URL=nats://localhost:14222 cargo test --manifest-path redirect/Cargo.t
 docker stop nats-test
 ```
 
+The tests of Click Tracker's sessions need a Redis without data to keep:
+
+```bash
+docker run -d --rm --name redis-test -p 127.0.0.1:16379:6379 redis:7.4-alpine
+TEST_REDIS_URL=redis://localhost:16379 cargo test --manifest-path redirect/Cargo.toml -p click-tracker -- --ignored redis --skip tls
+docker stop redis-test
+```
+
 Some tests of the verifiers need MongoDB. They create a database of their own and remove it afterwards:
 
 ```bash

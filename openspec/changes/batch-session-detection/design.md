@@ -46,17 +46,18 @@ And Redis alone, with 300,000 visitors:
 trait TrackingModule {
     /// An error means that the whole batch must be repeated, because something
     /// outside the clicks is unavailable.
-    async fn execute(&self, clicks: &mut [TrackingPipeContext]) -> Result<()>;
+    async fn execute(&self, clicks: &mut Vec<TrackingPipeContext>) -> Result<()>;
 }
 ```
 
-Session and Aggregate implement it. Location and UserAgent, which only compute, have a simpler one without an error (below). A click that can't be enriched goes on without that information. So an error has one meaning, and `Tracker` no longer checks whether the failed module is called `aggregate`.
+Session and Aggregate implement it. Location, UserAgent and Message, which only compute, have a simpler one without an error (below). A click that can't be enriched goes on without that information. So an error has one meaning, and `Tracker` no longer checks whether the failed module is called `aggregate`.
 
 **Only causes outside the clicks repeat a batch:** the stream doesn't take them, or the lease is lost. Those end, and giving up would lose clicks that wait safely in the stream. A click that fails by itself fails every time, so:
 
 - **Modules that compute have no error to return.** Their trait is `fn enrich(&self, clicks: &mut [TrackingPipeContext])`.
 - **A crash (panic) in one is caught** in the worker. The module then goes through the same part again, click by click, and leaves out the one that crashes: what the module may have half filled in is cleared, and the click goes on. The other modules still run for it. The slow way is used only for a part that crashed.
-- **Aggregate skips a click whose message can't be built,** as it does with one that is too large.
+- **Aggregate skips a click without a message,** because Message crashed on it, as it does with one that is too large.
+- **The panic's own message isn't logged,** only its place in the code: it may quote the browser text.
 - **The log has the click's ID and the module,** not the address or the browser text, which are personal data.
 - **Counted** in `tracker_module_errors_total{module}` and, for skipped clicks, `tracker_clicks_total{outcome="skipped"}`.
 
@@ -64,20 +65,20 @@ A crash that ends the whole process can't be caught, such as running out of memo
 
 *Alternative:* skipping a batch after a number of tries ends every loop, but an outage of a few minutes would then throw away up to 1,000 good clicks at a time.
 
-**The tracker decides how much of a batch a module gets.** Location and UserAgent only compute. If they got the whole batch, they would run on one core. Session and Aggregate wait for the network once per batch.
+**The tracker decides how much of a batch a module gets.** Location, UserAgent and Message only compute. If they got the whole batch, they would run on one core. Session and Aggregate wait for the network once per batch.
 
 ```
 batch of up to 1,000 clicks
-  Session                whole batch: one request to Redis
-  Location → UserAgent   split evenly, one part per worker
-  Aggregate              whole batch: queue all, wait for the confirmation
+  Session                          whole batch: one request to Redis
+  Location → UserAgent → Message   split evenly, one part per worker
+  Aggregate                        whole batch: queue all, wait for the confirmation
 ```
 
-Location and UserAgent run one after the other on the same part, so a batch is split and joined only once, and keeps its order. Clicks no longer need to be split by visitor, so a very busy visitor doesn't hold up one worker. Which modules get parts is set where the pipeline is built, not in the modules.
+They run one after the other on the same part, so a batch is split and joined only once, and keeps its order. Clicks no longer need to be split by visitor, so a very busy visitor doesn't hold up one worker. `InParts` does this. It is itself a module that gets the whole batch, so `Tracker` only goes through a list.
 
 Session comes first because it needs only link, address and time, which come from the stream. It takes those of the clicks that have both, and calls `SessionDetector::detect(&[Visit]) -> Vec<Option<Session>>` once.
 
-`Aggregate` also waits for the confirmation now, which `Tracker` did. If building the clicks on one core makes the tracker slower (task 4.1), that part moves to the workers, as the last module there.
+`Aggregate` also waits for the confirmation now, which `Tracker` did. Writing the messages was part of it at first, but took 2.5 of the 16 ms of a batch on one core. So it became the module Message, the last one in the workers.
 
 `Init` is removed: it only wrote a log line for debug links.
 
@@ -107,9 +108,25 @@ The second rule makes a repeated first click start its session again. Without it
 
 **Metrics:** `tracker_sessions_total` with the outcome `found` or `unavailable`, and `tracker_session_store_paused` (1 during a break). `tracker_module_errors_total{module="session"}` is gone.
 
-**The number of workers** (`pipeline.parallelism`) was chosen for waiting. Afterwards they only compute, so the default becomes the number of processors if measuring confirms it.
+**The number of workers** (`pipeline.parallelism`) was chosen for waiting. Now they only compute, so the default is the number of processors. More or fewer made no difference.
+
+## Results
+
+Measured on 2026-12-29 with 500,000 clicks per run, old and new in turn, on the same computer as above:
+
+| | Clicks per second | Processor time per click |
+|---|---|---|
+| 4 cores, before | 56,000 to 58,000 | 26 µs |
+| 4 cores, after | 59,000 to 66,000 | 11 µs |
+| 20 cores, before | 52,000 | 47 µs |
+| 20 cores, after | 60,000 to 61,000 | 12 µs |
+
+- Redis silent for a minute at 2,000 clicks per second: all 189,984 clicks stored, lag at most 0.8 seconds, sessions back after 5.4 seconds, and 4.2 seconds after Redis was replaced.
+- 100,000 clicks spread over more than three hours, with the tracker killed twice while catching up: 60,000 sessions, as expected.
 
 ## Risks / Trade-offs
+
+- [A repeated batch in which one visitor starts two sessions loses the first of them, because Redis only knows the latest] → Needs a crash and a batch with clicks of the same visitor more than 30 minutes apart, so a backlog with few visitors. Accepted.
 
 - [A batch repeats for as long as the stream is unavailable, which looks like a loop] → That is intended. The alert on the reader's lag, a task of `replicated-click-stream`, makes it visible.
 - [Catching a crash hides a bug] → It is logged as an error and counted.

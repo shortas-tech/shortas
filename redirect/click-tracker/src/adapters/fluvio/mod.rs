@@ -12,7 +12,7 @@ use tokio::time::timeout;
 use tokio_util::sync::CancellationToken;
 
 use crate::{
-    core::{ClickStreamItem, aggs::ClickAggsRegistrar},
+    core::aggs::ClickAggsRegistrar,
     metrics::PUBLISH_RETRIES,
 };
 
@@ -94,8 +94,9 @@ impl FluvioClickAggsRegistrar {
 
 #[async_trait::async_trait()]
 impl ClickAggsRegistrar for FluvioClickAggsRegistrar {
-    async fn register(&self, click: ClickStreamItem) -> Result<()> {
-        self.send(serde_json::to_vec(&click)?).await
+    async fn register(&self, _id: String, message: Vec<u8>) -> Result<bool> {
+        self.send(message).await?;
+        Ok(true)
     }
 
     async fn flush(&self) -> Result<()> {

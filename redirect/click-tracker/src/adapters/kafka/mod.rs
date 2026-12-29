@@ -8,7 +8,7 @@ use std::{sync::Arc, time::Duration};
 use tokio::sync::Mutex;
 
 
-use crate::core::{ClickStreamItem, aggs::ClickAggsRegistrar};
+use crate::core::aggs::ClickAggsRegistrar;
 
 pub mod settings;
 
@@ -35,14 +35,14 @@ impl KafkaClickAggsRegistrar {
 
 #[async_trait::async_trait()]
 impl ClickAggsRegistrar for KafkaClickAggsRegistrar {
-    async fn register(&self, click: ClickStreamItem) -> Result<()> {
+    async fn register(&self, _id: String, message: Vec<u8>) -> Result<bool> {
         let record = Record::from_value(
             self.settings.topic.as_str(),
-            serde_json::to_vec(&click).unwrap(),
+            message,
         );
 
         self.producer.lock().await.send(&record)?;
 
-        Ok(())
+        Ok(true)
     }
 }
