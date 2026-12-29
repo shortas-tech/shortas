@@ -2,7 +2,8 @@ use std::collections::HashMap;
 
 use anyhow::{anyhow, Result};
 use aws_config::SdkConfig;
-use aws_sdk_dynamodb::types::AttributeValue;
+use aws_sdk_dynamodb::error::DisplayErrorContext;
+use aws_sdk_dynamodb::types::{AttributeValue, ReturnValue};
 use aws_sdk_dynamodb::Client;
 use chrono::{DateTime, Utc};
 
@@ -343,6 +344,43 @@ impl DomainStore for DynamoDomainStore {
         domains.truncate(limit);
         Ok(domains)
     }
+
+    async fn take_for_check(&self, id: &str, now: DateTime<Utc>, until: DateTime<Utc>) -> Result<Option<Domain>> {
+        let taken = self
+            .client
+            .update_item()
+            .table_name(&self.domains_table)
+            .key("id", AttributeValue::S(id.to_string()))
+            .update_expression("SET next_check_at = :until")
+            .condition_expression(
+                "attribute_exists(id) AND (next_check_at <= :now OR attribute_not_exists(next_check_at))",
+            )
+            .expression_attribute_values(":until", AttributeValue::N(until.timestamp_millis().to_string()))
+            .expression_attribute_values(":now", AttributeValue::N(now.timestamp_millis().to_string()))
+            .return_values(ReturnValue::AllNew)
+            .send()
+            .await;
+        match taken {
+            Ok(output) => output.attributes.as_ref().map(Self::item_to_domain).transpose(),
+            Err(e) if e.as_service_error().is_some_and(|e| e.is_conditional_check_failed_exception()) => Ok(None),
+            Err(e) => Err(anyhow!("Failed to take domain: {}", DisplayErrorContext(&e))),
+        }
+    }
+
+    async fn finish_check(&self, checked: &Domain, taken_until: Option<DateTime<Utc>>) -> Result<bool> {
+        let put = self.client.put_item().table_name(&self.domains_table).set_item(Some(Self::domain_to_item(checked)));
+        let put = match taken_until {
+            Some(until) => put
+                .condition_expression("next_check_at = :until")
+                .expression_attribute_values(":until", AttributeValue::N(until.timestamp_millis().to_string())),
+            None => put.condition_expression("attribute_exists(id) AND attribute_not_exists(next_check_at)"),
+        };
+        match put.send().await {
+            Ok(_) => Ok(true),
+            Err(e) if e.as_service_error().is_some_and(|e| e.is_conditional_check_failed_exception()) => Ok(false),
+            Err(e) => Err(anyhow!("Failed to store a check's result: {}", DisplayErrorContext(&e))),
+        }
+    }
 }
 
 #[cfg(test)]
@@ -465,5 +503,11 @@ mod dynamo_tests {
         let ids = |found: Vec<Domain>| found.into_iter().map(|d| d.id).collect::<Vec<_>>();
         assert_eq!(ids(store.get_domains_for_verification(now, 10).await.unwrap()), ["never", "due"]);
         assert_eq!(store.get_domains_for_verification(now, 1).await.unwrap().len(), 1);
+    }
+
+    #[tokio::test]
+    #[ignore = "needs DynamoDB"]
+    async fn one_of_several_copies_takes_a_due_domain() {
+        crate::core::domain_store::tests::check_taking(&store().await).await;
     }
 }

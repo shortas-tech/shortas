@@ -3,7 +3,8 @@ use std::collections::HashMap;
 use anyhow::{anyhow, Context, Result};
 use aws_config::SdkConfig;
 use aws_sdk_dynamodb::{
-    error::DisplayErrorContext, operation::update_item::builders::UpdateItemFluentBuilder, types::AttributeValue, Client,
+    error::DisplayErrorContext, operation::update_item::builders::UpdateItemFluentBuilder, types::{AttributeValue, ReturnValue},
+    Client,
 };
 use chrono::{DateTime, Utc};
 
@@ -337,6 +338,33 @@ impl RouteStore for DynamoRouteStore {
         Ok(routes)
     }
 
+    async fn take_for_check(
+        &self,
+        route_id: &str,
+        now: DateTime<Utc>,
+        until: DateTime<Utc>,
+    ) -> Result<Option<RouteToVerify>> {
+        let taken = self
+            .client
+            .update_item()
+            .table_name(&self.routes_table)
+            .key("id", AttributeValue::S(route_id.to_string()))
+            .update_expression("SET next_safety_check = :until")
+            .condition_expression(
+                "attribute_exists(id) AND (next_safety_check <= :now OR attribute_not_exists(next_safety_check))",
+            )
+            .expression_attribute_values(":until", AttributeValue::N(until.timestamp_millis().to_string()))
+            .expression_attribute_values(":now", AttributeValue::N(now.timestamp_millis().to_string()))
+            .return_values(ReturnValue::AllNew)
+            .send()
+            .await;
+        match taken {
+            Ok(output) => output.attributes.as_ref().map(Self::item_to_route).transpose(),
+            Err(e) if e.as_service_error().is_some_and(|e| e.is_conditional_check_failed_exception()) => Ok(None),
+            Err(e) => Err(anyhow!("Failed to take route: {}", DisplayErrorContext(&e))),
+        }
+    }
+
     async fn update_safety_check_timestamps(
         &self,
         route_id: &str,
@@ -508,5 +536,11 @@ mod dynamo_tests {
         store.postpone_safety_check("1", now).await.unwrap();
         let items = store.client.scan().table_name(&store.routes_table).send().await.unwrap();
         assert_eq!(items.count(), 0);
+    }
+
+    #[tokio::test]
+    #[ignore = "needs DynamoDB"]
+    async fn one_of_several_copies_takes_a_due_route() {
+        crate::test_support::check_taking(&store().await).await;
     }
 }

@@ -22,9 +22,23 @@ pub trait DomainStore: DynClone {
         before: DateTime<Utc>,
         limit: usize,
     ) -> Result<Vec<Domain>>;
+
+    /// Takes a domain that is due at `now`, by moving its next check to
+    /// `until`. Returns it as it is then, or `None` if it isn't due (anymore):
+    /// of several copies that try, one gets it.
+    async fn take_for_check(&self, id: &str, now: DateTime<Utc>, until: DateTime<Utc>) -> Result<Option<Domain>>;
+
+    /// Stores a check's result if the domain's next check is still `taken_until`.
+    /// Otherwise it was changed, checked or removed in the meantime: the
+    /// result is outdated, and this returns `false`.
+    async fn finish_check(&self, checked: &Domain, taken_until: Option<DateTime<Utc>>) -> Result<bool>;
 }
 
 clone_trait_object!(DomainStore);
+
+/// How long a copy of the service has for one check. After that, the domain is
+/// due again, in case the copy was killed.
+pub const CHECK_LIMIT: chrono::Duration = chrono::Duration::minutes(10);
 
 /// What [`register_domain`] did.
 #[derive(Debug, Clone)]
@@ -70,7 +84,7 @@ where
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::model::{VerificationReason, VerificationStatus};
     use std::collections::HashMap;
@@ -78,8 +92,8 @@ mod tests {
 
     /// In-memory mock implementation of DomainStore for testing.
     #[derive(Clone, Default)]
-    struct InMemoryDomainStore {
-        domains: std::sync::Arc<Mutex<HashMap<String, Domain>>>,
+    pub(crate) struct InMemoryDomainStore {
+        pub(crate) domains: std::sync::Arc<Mutex<HashMap<String, Domain>>>,
     }
 
     #[async_trait::async_trait()]
@@ -155,6 +169,21 @@ mod tests {
                 .collect();
             domains.truncate(limit);
             Ok(domains)
+        }
+
+        async fn take_for_check(&self, id: &str, now: DateTime<Utc>, until: DateTime<Utc>) -> Result<Option<Domain>> {
+            let mut map = self.domains.lock().unwrap();
+            let due = map.get_mut(id).filter(|d| d.next_check_at.is_none_or(|t| t <= now));
+            Ok(due.map(|d| {
+                d.next_check_at = Some(until);
+                d.clone()
+            }))
+        }
+
+        async fn finish_check(&self, checked: &Domain, taken_until: Option<DateTime<Utc>>) -> Result<bool> {
+            let mut map = self.domains.lock().unwrap();
+            let taken = map.get_mut(&checked.id).filter(|d| d.next_check_at == taken_until);
+            Ok(taken.map(|d| *d = checked.clone()).is_some())
         }
     }
 
@@ -418,5 +447,49 @@ mod tests {
         assert!(matches!(result, Registration::Created(_)));
         assert!(store.get_domain("d1").await.unwrap().is_some());
         assert!(store.get_domain("d2").await.unwrap().is_some());
+    }
+
+    /// What every store must do when copies of the service take domains.
+    pub(crate) async fn check_taking(store: &(dyn DomainStore + Send + Sync)) {
+        let now = DateTime::from_timestamp_millis(Utc::now().timestamp_millis()).unwrap();
+        let until = now + CHECK_LIMIT;
+        let id = || uuid::Uuid::new_v4().to_string();
+        let (due, never, later) = (id(), id(), id());
+        for (id, next) in [(&due, Some(now)), (&never, None), (&later, Some(now + chrono::Duration::minutes(1)))] {
+            let domain = Domain { next_check_at: next, ..Domain::new(id.clone(), id.clone(), "o".into()) };
+            store.store_domain(&domain).await.unwrap();
+        }
+
+        for id in [&due, &never] {
+            let attempts = futures::future::join_all((0..20).map(|_| store.take_for_check(id, now, until))).await;
+            let taken: Vec<_> = attempts.into_iter().filter_map(|a| a.unwrap()).collect();
+            assert_eq!(taken.len(), 1, "one of 20 attempts at the same time");
+            assert_eq!((taken[0].id.as_str(), taken[0].next_check_at), (id.as_str(), Some(until)));
+        }
+        assert!(store.take_for_check(&later, now, until).await.unwrap().is_none(), "isn't due");
+        assert!(store.take_for_check("missing", now, until).await.unwrap().is_none());
+        assert!(store.get_domain("missing").await.unwrap().is_none(), "was created");
+
+        // Its copy was killed: due again when its time is over.
+        let just_before = until - chrono::Duration::milliseconds(1);
+        assert!(store.take_for_check(&due, just_before, until).await.unwrap().is_none());
+        let again = until + CHECK_LIMIT;
+        let mut checked = store.take_for_check(&due, until, again).await.unwrap().unwrap();
+
+        checked.status = VerificationStatus::Verified;
+        checked.next_check_at = Some(again + CHECK_LIMIT);
+        assert!(!store.finish_check(&checked, Some(until)).await.unwrap(), "the first copy is late");
+        assert_eq!(store.get_domain(&due).await.unwrap().unwrap().status, VerificationStatus::Pending);
+        assert!(store.finish_check(&checked, Some(again)).await.unwrap());
+        assert_eq!(store.get_domain(&due).await.unwrap().unwrap().status, VerificationStatus::Verified);
+
+        store.delete_domain(&due).await.unwrap();
+        assert!(!store.finish_check(&checked, checked.next_check_at).await.unwrap());
+        assert!(store.get_domain(&due).await.unwrap().is_none(), "a deleted domain came back");
+    }
+
+    #[tokio::test]
+    async fn the_store_for_tests_takes_domains_as_the_others_do() {
+        check_taking(&InMemoryDomainStore::default()).await;
     }
 }

@@ -1,7 +1,11 @@
 use anyhow::Result;
 use chrono::{DateTime, Utc};
 use mongodb::bson::oid::ObjectId;
-use mongodb::{bson::doc, options::FindOptions, Collection, Database};
+use mongodb::{
+    bson::doc,
+    options::{FindOptions, ReturnDocument},
+    Collection, Database,
+};
 use serde::{Deserialize, Serialize};
 use futures::TryStreamExt;
 
@@ -172,6 +176,26 @@ impl DomainStore for MongodbDomainStore {
 
         Ok(domains)
     }
+
+    async fn take_for_check(&self, id: &str, now: DateTime<Utc>, until: DateTime<Utc>) -> Result<Option<Domain>> {
+        // Null also matches a missing field.
+        let due = doc! { "$or": [{ "next_check_at": { "$lte": now.timestamp_millis() } }, { "next_check_at": null }] };
+        let taken = self
+            .collection
+            .find_one_and_update(
+                doc! { "id": id, "$and": [due] },
+                doc! { "$set": { "next_check_at": until.timestamp_millis() } },
+            )
+            .return_document(ReturnDocument::After)
+            .await?;
+        Ok(taken.map(Domain::from))
+    }
+
+    async fn finish_check(&self, checked: &Domain, taken_until: Option<DateTime<Utc>>) -> Result<bool> {
+        let filter = doc! { "id": &checked.id, "next_check_at": taken_until.map(|t| t.timestamp_millis()) };
+        let replaced = self.collection.replace_one(filter, DomainDocument::from(checked)).await?;
+        Ok(replaced.matched_count == 1)
+    }
 }
 
 #[cfg(test)]
@@ -203,5 +227,20 @@ mod tests {
         let read: Domain = bson::from_document::<DomainDocument>(doc).unwrap().into();
         assert_eq!(read.txt_challenge_value, None);
         assert!(!read.skip_dns_checks);
+    }
+}
+
+/// Against MongoDB, with `TEST_MONGODB_URL` set.
+#[cfg(test)]
+mod mongo_tests {
+    use super::*;
+
+    #[tokio::test]
+    #[ignore = "needs MongoDB"]
+    async fn one_of_several_copies_takes_a_due_domain() {
+        let client = mongodb::Client::with_uri_str(std::env::var("TEST_MONGODB_URL").unwrap()).await.unwrap();
+        let database = client.database(&format!("test-{}", uuid::Uuid::new_v4().simple()));
+        crate::core::domain_store::tests::check_taking(&MongodbDomainStore::new(&database, "domains")).await;
+        database.drop().await.unwrap();
     }
 }

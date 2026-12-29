@@ -9,7 +9,7 @@ use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
 use crate::adapters::rabbitmq::{ResultPublisher, RouteStatusChangedMessage};
-use crate::core::RouteStore;
+use crate::core::{RouteStore, CHECK_LIMIT};
 use crate::model::RouteToVerify;
 
 /// Keeps routes in memory, ordered by id.
@@ -68,6 +68,15 @@ impl RouteStore for MemoryRouteStore {
     async fn get_routes_for_verification(&self, before: DateTime<Utc>, limit: usize) -> Result<Vec<RouteToVerify>> {
         let due = |r: &&RouteToVerify| r.next_safety_check.is_none_or(|t| t <= before.timestamp_millis());
         Ok(self.0.lock().unwrap().values().filter(due).take(limit).cloned().collect())
+    }
+
+    async fn take_for_check(&self, id: &str, now: DateTime<Utc>, until: DateTime<Utc>) -> Result<Option<RouteToVerify>> {
+        let mut routes = self.0.lock().unwrap();
+        let due = routes.get_mut(id).filter(|r| r.next_safety_check.is_none_or(|t| t <= now.timestamp_millis()));
+        Ok(due.map(|r| {
+            r.next_safety_check = Some(until.timestamp_millis());
+            r.clone()
+        }))
     }
 
     async fn update_safety_check_timestamps(&self, id: &str, last: DateTime<Utc>, next: DateTime<Utc>) -> Result<()> {
@@ -153,4 +162,41 @@ impl SafeBrowsingMock {
             .mount(&self.0)
             .await;
     }
+}
+
+/// What every store must do when copies of the service take routes.
+pub async fn check_taking(store: &dyn RouteStore) {
+    let now = DateTime::from_timestamp_millis(Utc::now().timestamp_millis()).unwrap();
+    let until = now + CHECK_LIMIT;
+    for id in ["due", "never", "later"] {
+        let destinations = vec!["https://example.com/".to_string()];
+        store.store_route(&RouteToVerify::new(id.into(), id.into(), destinations, None, None)).await.unwrap();
+    }
+    store.postpone_safety_check("due", now).await.unwrap();
+    store.postpone_safety_check("later", now + chrono::Duration::minutes(1)).await.unwrap();
+
+    for id in ["due", "never"] {
+        let attempts = futures::future::join_all((0..20).map(|_| store.take_for_check(id, now, until))).await;
+        let taken: Vec<_> = attempts.into_iter().filter_map(|a| a.unwrap()).collect();
+        assert_eq!(taken.len(), 1, "one of 20 attempts at the same time");
+        assert_eq!((taken[0].id.as_str(), taken[0].next_safety_check), (id, Some(until.timestamp_millis())));
+    }
+    assert!(store.take_for_check("later", now, until).await.unwrap().is_none(), "isn't due");
+    assert!(store.take_for_check("missing", now, until).await.unwrap().is_none());
+    assert!(store.get_route("missing").await.unwrap().is_none(), "was created");
+
+    // Its copy was killed: due again when its time is over.
+    let just_before = until - chrono::Duration::milliseconds(1);
+    assert!(store.take_for_check("due", just_before, until).await.unwrap().is_none());
+    assert!(store.take_for_check("due", until, until + CHECK_LIMIT).await.unwrap().is_some());
+
+    // Registered again while taken: due at once.
+    let route = store.get_route("due").await.unwrap().unwrap();
+    store.store_route(&RouteToVerify { next_safety_check: None, ..route }).await.unwrap();
+    assert!(store.take_for_check("due", now, until).await.unwrap().is_some());
+}
+
+#[tokio::test]
+async fn the_store_for_tests_takes_routes_as_the_others_do() {
+    check_taking(&MemoryRouteStore::default()).await;
 }

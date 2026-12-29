@@ -125,6 +125,12 @@ cargo test -p cert-bot -p domain-verifier -p route-verifier -- --ignored dynamo
 cargo test -p api -- --ignored elasticsearch_service
 ```
 
+Some tests of the verifiers need MongoDB. They create a database of their own and remove it afterwards:
+
+```bash
+TEST_MONGODB_URL=mongodb://localhost:27017 cargo test -p domain-verifier -p route-verifier -- --ignored mongo
+```
+
 ## MCP server
 
 The local stack serves the MCP server at `http://localhost:8090/mcp`, with sign-in through the local Keycloak. Claude.ai can't reach `localhost`, so connect with a client on your machine: Claude Code, Cursor, VS Code or the MCP Inspector.

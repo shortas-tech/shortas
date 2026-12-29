@@ -43,8 +43,10 @@ Each group can be merged on its own. Group 1 comes first; the others depend only
 
 ## 6. Verifiers
 
-- [ ] 6.1 Add taking a due item to Domain Verifier's stores, and use it. Verify against MongoDB and DynamoDB Local that of two simultaneous attempts one succeeds, that an item that isn't due can't be taken, and that it is due again after 10 minutes. Verify that a check asked for by the owner is still made at once.
-- [ ] 6.2 The same for Route Verifier. Verify also that nothing is taken while Safe Browsing isn't ready, and that destinations changed during a check are checked at once.
+- [x] 6.1 Add taking a due item to Domain Verifier's stores, and use it. Verify against MongoDB and DynamoDB Local that of two simultaneous attempts one succeeds, that an item that isn't due can't be taken, and that it is due again after 10 minutes. Verify that a check asked for by the owner is still made at once.
+  - 2026-12-29: also with two copies of the real service, MongoDB and RabbitMQ: 100 due domains, each checked and published once.
+- [x] 6.2 The same for Route Verifier. Verify also that nothing is taken while Safe Browsing isn't ready, and that destinations changed during a check are checked at once.
+  - 2026-12-29: the same with 100 links and a stand-in for Safe Browsing. Killed during a check, a link was due again after 10 minutes and checked by the next copy; the 10 minutes were skipped by changing the time in the database.
 
 ## 7. Everything together
 
