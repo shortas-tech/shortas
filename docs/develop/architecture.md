@@ -78,7 +78,7 @@ Click Router API, Click Aggregator API and the APIs of the verifiers don't ask w
 | Worker | What it does |
 |---|---|
 | Route Verifier | Checks every destination of a link with Google Safe Browsing and blocks the link if one is unsafe. While the threat lists aren't ready, it checks nothing. |
-| Route Icon Worker | Stores the icons of destinations, which the dashboard shows |
+| Route Icon Worker | Stores the icons of destinations, which the dashboard shows. Several copies share one queue, and one of them works at a time. Up to 100,000 link changes wait while none runs. |
 | Domain Verifier | Checks the DNS records of custom domains |
 | Cert Bot | Gets and renews certificates for verified domains |
 | Notification Worker | Delivers notifications in the dashboard and by email |

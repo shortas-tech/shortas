@@ -1,5 +1,4 @@
 use std::sync::Arc;
-use tokio::sync::mpsc;
 use tracing::{error, info, warn};
 
 use crate::adapters::{ChangeAction, ImageStore, RouteChangedMessage};
@@ -7,15 +6,13 @@ use crate::core::FaviconScraper;
 use crate::settings::WorkerSettings;
 
 pub struct IconWorker {
-    message_rx: mpsc::Receiver<RouteChangedMessage>,
     image_store: Arc<ImageStore>,
     scraper: FaviconScraper,
 }
 
 impl IconWorker {
     pub fn new(
-        message_rx: mpsc::Receiver<RouteChangedMessage>,
-        image_store: Arc<ImageStore>,
+            image_store: Arc<ImageStore>,
         settings: &WorkerSettings,
     ) -> anyhow::Result<Self> {
         let scraper = FaviconScraper::new(
@@ -24,23 +21,14 @@ impl IconWorker {
         )?;
 
         Ok(Self {
-            message_rx,
             image_store,
             scraper,
         })
     }
 
-    pub async fn run(mut self) {
-        info!("Icon worker started");
-
-        while let Some(msg) = self.message_rx.recv().await {
-            self.handle_message(msg).await;
-        }
-
-        info!("Icon worker stopped");
-    }
-
-    async fn handle_message(&self, msg: RouteChangedMessage) {
+    /// Brings the icon of a link up to date. A site without an icon isn't
+    /// tried again.
+    pub async fn handle(&self, msg: RouteChangedMessage) {
         let route_id = &msg.route_id;
         let owner_id = match msg.owner_id() {
             Some(id) => id,

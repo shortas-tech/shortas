@@ -1,6 +1,7 @@
 [rabbitmq]
 uri = "amqp://guest:guest@rabbitmq:5672/%2f"
 route_exchange = "cache.invalidation.routes"
+route_queue = "route-icon-worker"
 reconnect_seconds = 5
 
 [s3]

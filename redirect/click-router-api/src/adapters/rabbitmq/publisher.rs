@@ -145,7 +145,8 @@ impl RabbitMqPublisher {
             }
         };
 
-        let properties = BasicProperties::default().with_delivery_mode(1); // non-persistent
+        // Persistent: Route Icon Worker's queue outlives a restart of RabbitMQ.
+        let properties = BasicProperties::default().with_delivery_mode(2);
 
         let channel = self.channel.read().await;
         if let Some(ref ch) = *channel {

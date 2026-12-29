@@ -35,9 +35,11 @@ Each group can be merged on its own. Group 1 comes first; the others depend only
 
 ## 5. Route Icon Worker
 
-- [ ] 5.1 Read from the shared durable queue with a single active consumer, and confirm after handling. Verify against a real RabbitMQ that with two copies an event is handled once, that an event published while none runs is handled later, and that one interrupted by a kill is handled again.
-- [ ] 5.2 Handle up to 8 links at once, in order per link. Verify with a test that a slow first change of a link doesn't overwrite a fast second one, and that other links don't wait for it.
-- [ ] 5.3 Check the queue's settings on RabbitMQ 3 and 4, also with quorum queues as the default type. Verify that the worker starts and reads on each, and that the queue stays within its limit.
+- [x] 5.1 Read from the shared durable queue with a single active consumer, and confirm after handling. Verify against a real RabbitMQ that with two copies an event is handled once, that an event published while none runs is handled later, and that one interrupted by a kill is handled again.
+  - 2026-12-29: also with two copies of the real worker, one of them ended with `kill -9` while it fetched an icon.
+- [x] 5.2 Handle up to 8 links at once, in order per link. Verify with a test that a slow first change of a link doesn't overwrite a fast second one, and that other links don't wait for it.
+- [x] 5.3 Check the queue's settings on RabbitMQ 3 and 4, also with quorum queues as the default type. Verify that the worker starts and reads on each, and that the queue stays within its limit.
+  - 2026-12-29: all six queue tests pass on RabbitMQ 3.13 and 4.4, each with classic and quorum queues as the default. Click Router API now sends link events as persistent: in a classic queue, waiting events were lost when RabbitMQ restarted.
 
 ## 6. Verifiers
 

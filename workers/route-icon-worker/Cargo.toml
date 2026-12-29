@@ -37,4 +37,5 @@ scraper.workspace = true
 
 [dev-dependencies]
 shortas-common = { workspace = true, features = ["testing"] }
+uuid.workspace = true
 wiremock.workspace = true

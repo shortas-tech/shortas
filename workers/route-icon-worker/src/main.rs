@@ -2,7 +2,6 @@ use anyhow::Result;
 use clap::Parser;
 use shortas_common::shutdown;
 use std::sync::Arc;
-use tokio::sync::mpsc;
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt, EnvFilter};
 
 use route_icon_worker::adapters::{ImageStore, RouteEventConsumer};
@@ -74,19 +73,13 @@ async fn main() -> Result<()> {
     let settings = Settings::new(Some(args.run_mode.as_str()), Some(args.config_path.as_str()))
         .expect("Failed to load settings");
 
-    // Create message channel
-    let (message_tx, message_rx) = mpsc::channel(100);
-
     // Initialize S3 image store
     let image_store = Arc::new(ImageStore::new(&settings.s3).await?);
 
-    // Start RabbitMQ consumer
-    let consumer = RouteEventConsumer::new(settings.rabbitmq.clone(), message_tx);
-    consumer.start(stop.clone());
-
-    // Start icon worker
-    let worker = IconWorker::new(message_rx, image_store, &settings.worker)?;
-    let _ = shutdown::finish_within(settings.shutdown.work(), &stop, worker.run()).await;
+    let worker = IconWorker::new(image_store, &settings.worker)?;
+    let consumer = RouteEventConsumer::new(settings.rabbitmq.clone());
+    let work = consumer.run(&stop, |event| worker.handle(event));
+    let _ = shutdown::finish_within(settings.shutdown.work(), &stop, work).await;
 
     Ok(())
 }
