@@ -2,7 +2,7 @@
 
 ## Why
 
-Outside AWS, clicks and conversions travel through one Fluvio server without copies: losing its disk loses every click not yet processed. Fluvio supports copies, but its last stable release is from July 2025, and in 2026 its repository shows mostly dependency updates. We also carry workarounds for it in `shortas-stream`. Hetzner is to be the first production environment, so the stream there must survive losing a server.
+Outside AWS, clicks and conversions travel through one Fluvio server without copies: losing its disk loses every click not yet processed. Fluvio supports copies, but its last stable release is from July 2025, and in 2026 its repository shows mostly dependency updates. We also carry workarounds for it in `shortas-stream`. Hetzner is to be the first production environment, so the stream there must survive losing a server once there are three (stage 2 of `hetzner-cluster`).
 
 ## What Changes
 
@@ -16,12 +16,15 @@ Not included: several readers sharing one stream, and any change to Kinesis.
 
 ## The trial
 
-On three CX53 servers in one Hetzner location, with three copies and 600-byte messages, sending many at once.
+With three NATS servers, three copies and 600-byte messages, sending many at once. It runs twice:
+
+1. **On the first AX42**, with all three NATS servers on it. This decides whether Fluvio is replaced. Three copies on one disk are slower than on three, so a rate that is just missed here isn't a failure yet.
+2. **On three AX42**, one NATS server on each, before the first paying customer. The rate must be reached here, and the kill test turns off a whole server.
 
 | Test | Passes if |
 |---|---|
 | 10,000 clicks per second for 10 minutes; one stream server is killed, then a reader | Every click is stored. Only clicks read just before a kill may be stored twice |
-| Readers stopped for an hour at 10,000 clicks per second (about 22 GB per stream and server) | The backlog is kept, and other services on the servers keep working |
+| Readers stopped for an hour at 10,000 clicks per second (about 22 GB per stream and copy) | The backlog is kept, and other services on the servers keep working |
 | With that backlog, each NATS server restarted, then all three together | Memory stays under 2 GB, nothing is killed for using too much, no click is lost |
 | Readers catch up at full speed | Same, and no click is skipped |
 
@@ -63,6 +66,7 @@ None.
 - **Local stack, `infra/hetzner-budget`**: NATS instead of Fluvio. `infra/hetzner` is replaced by `hetzner-cluster`.
 - **`.github/images.json`**: `fluvio-cli` removed.
 - **Docs**: architecture, setup and deployment.
+- **Needs** the first server of `hetzner-cluster` for the trial.
 
 ## Sources
 

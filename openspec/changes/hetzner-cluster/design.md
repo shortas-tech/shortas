@@ -5,9 +5,12 @@
 See `proposal.md` for the reasons. What shapes the design:
 
 - One person runs this, so few moving parts matter more than the best possible uptime.
-- Decided with the maintainer on 2026-12-29: Hetzner is the entry level, any single server may fail, a few hours offline are acceptable if the whole location fails, and the €123 layout is the basis. **Everything else here is proposed.**
-- Terraform never deploys automatically. A person starts every release.
+- Decided with the maintainer on 2026-12-29: Hetzner is the entry level; a few hours offline are acceptable if the whole location fails; start with one AX42 and grow to three. **Everything else here is proposed.**
+- The first plan used cheap cloud servers (CX53 and CX33, about €123 a month). They can't be ordered, and reports say the whole CX and CAX lines have been unavailable for months.
+- Nothing deploys automatically. A person starts every release and every change of the infrastructure.
 - There are no customers and no data to move.
+
+An AX42 has 8 cores of its own, 64 GB of memory and two 512 GB disks.
 
 The current `infra/hetzner` can't be the base. Read from its files, not tried:
 
@@ -18,89 +21,102 @@ The current `infra/hetzner` can't be the base. Read from its files, not tried:
 ```
  short links -> LB click          dashboard, API, sites -> LB app
                    |                                          |
- +-----------------+------------------------------------------+---+
- | app servers: 2 x CX33, up to 6                                 |
- |   Click Router (2+)   API (2+)   ingress   sites   workers     |
- +----------------------------+-----------------------------------+
-                              |
- +----------------------------+-----------------------------------+
- | data servers: 3 x CX53, fixed, also run the k3s control plane  |
- |   3 copies: PostgreSQL, MongoDB, RabbitMQ, NATS                |
- |   1 copy:   ClickHouse, Redis, Elasticsearch, monitoring       |
- +----------------------------+-----------------------------------+
-                              |
-        Object Storage: cold clicks, images; backups elsewhere
+        +----------+-----------+----------------------+-------+
+        |                      |                      |
+ +------+--------+      +------+--------+      +------+--------+
+ | server 1      |      | server 2      |      | server 3      |
+ | stage 1 and 2 | <--> | stage 2       | <--> | stage 2       |
+ | k3s control   |      | k3s control   |      | k3s control   |
+ | services      |      | services      |      | services      |
+ | databases     |      | databases     |      | databases     |
+ +------+--------+      +------+--------+      +------+--------+
+        |                      |                      |
+        +----------------------+----------------------+
+                               |
+         Object Storage: cold clicks, images; backups elsewhere
 ```
 
 ## Goals / Non-Goals
 
 **Goals:**
 
-- Survive the loss of any one server without a person acting.
+- Stage 2 survives the loss of any one server without a person acting.
+- Going from stage 1 to 2 changes no public address and rebuilds nothing.
 - Redirects come first: when something is short, statistics fall behind before redirects slow down.
 - Create the whole environment from the repository, also as a temporary copy for rehearsals.
 
 **Non-Goals:**
 
-- Surviving a lost location without downtime.
-- Scaling databases automatically.
+- Surviving a lost server in stage 1, or a lost location without downtime.
+- Adding servers or scaling databases automatically.
 
 ## Decisions
 
-### 1. k3s, created with Terraform
+### 1. Three AX42
 
-Growing, shrinking and moving services after a failure is what Kubernetes does. k3s is a small distribution of it, and the `kube-hetzner` Terraform module covers Hetzner's network, load balancers, volumes and autoscaler. Its version is pinned.
-
-- **Improved Docker Compose:** simpler, but nothing restarts services on another server or adds servers.
-- **Talos (`hcloud-k8s` module):** servers can't be changed by hand, which is safer, but it is harder to learn and to debug.
-
-### 2. Two groups of servers
-
-Databases and services are kept apart, so a spike doesn't take processor time and memory from the databases. The control plane shares the data servers.
-
-| Layout | Cost | Why not |
+| Layout | Per month | Why not |
 |---|---|---|
-| Everything on 3 CX53 | about €105 | Services compete with databases in a spike |
-| **Data and app servers** | **about €123** | Chosen |
-| Also 3 CX33 for control | about €150 | Little gain at this size. Can be added later |
+| **3 AX42 and 2 LB11** | about €312 | Chosen |
+| 3 CPX42, 2 CPX32 and 2 LB11 | about €254 | 16 GB per data server is tight, and CPX can sell out too |
+| 3 CCX33, 2 CPX32 and 2 LB11 | about €430 | Price |
+| 3 netcup VPS 4000 | about €115 to €130 | No load balancer or hourly billing found, so the entry would be our own work |
 
-If an app server is lost and no new one can be ordered, Click Router and the API may run on data servers, with strict limits. This is an emergency path, not normal placement.
+Services and databases share the servers. Databases get reserved memory and processor time and a higher priority; services get limits. Any two servers must have room for everything, so no more than about 60% of the memory is reserved in total.
+
+### 2. k3s, prepared for three servers
+
+Moving services after a failure and replacing copies one at a time is what Kubernetes does. k3s is a small distribution of it. Docker Compose would be simpler for one server, but growing would then mean migrating.
+
+The first server is set up as a cluster of one:
+
+- **etcd** as k3s's database, not its single-server default.
+- **WireGuard** for traffic between services on different servers, over their normal connection. Hetzner's link between dedicated servers and cloud networks (vSwitch) isn't used: it had an open fault on 2026-12-29.
+- A firewall that allows only the load balancers, the other servers, and administration.
+
+Terraform creates the load balancers, buckets and DNS records. A person orders the dedicated servers, and a script that can be repeated prepares them and joins them to the cluster. The `kube-hetzner` Terraform module from the first plan is made for cloud servers and isn't used.
+
+**Always one or three servers, never two.** With two, losing either one stops the cluster's control and the replicated databases.
 
 ### 3. Where data lives
 
-| Store | Copies | Disk | When its server is lost |
+Dedicated servers can't use Hetzner's volumes, so data is on their own disks, mirrored within each server. A store with one copy therefore starts empty when its server is lost.
+
+| Store | Stage 1 | Stage 2 | When its server is lost in stage 2 |
 |---|---|---|---|
-| PostgreSQL (API and Keycloak) | 3, CloudNativePG operator | server | Another copy takes over |
-| MongoDB | 3, with an operator that supports continuous backup | server | Another copy takes over |
-| RabbitMQ 4 | 3 | server | Durable queues must be quorum queues to survive |
-| NATS | 3, see `replicated-click-stream` | server | The other two continue |
-| ClickHouse | 1 | Hetzner volume | Starts on another data server. No statistics meanwhile, clicks wait in the stream |
-| Redis | 1 | Hetzner volume | Starts elsewhere. Click Tracker waits meanwhile |
-| Elasticsearch | 1 | Hetzner volume | Starts elsewhere. No link search meanwhile |
+| PostgreSQL (API and Keycloak), CloudNativePG operator | 1 copy | 3 | Another copy takes over |
+| MongoDB, with an operator that supports continuous backup | Replica set of 1 | 3 | Another copy takes over |
+| RabbitMQ 4 | 3 on one server | 1 on each | The other two continue |
+| NATS, see `replicated-click-stream` | 3 on one server | 1 on each | The other two continue |
+| ClickHouse | 1 copy, replicated tables | 2, and 3 Keepers | The other copy continues |
+| Redis | 1 copy | 1 | Starts empty elsewhere: running visits count as new sessions |
+| Elasticsearch | 1 copy | 1 | Starts empty elsewhere and is rebuilt. No link search meanwhile |
 
-Stores with three copies use the servers' own faster disks. Those with one copy use volumes, which can move to another server in the same location. Any two data servers must have room for everything on the third.
-
-RabbitMQ's queues are declared as ordinary durable queues in the code. Making quorum queues the default for the virtual host avoids code changes; temporary queues of single consumers stay as they are.
+- **RabbitMQ and NATS run three members from the start**, though that protects nothing in stage 1. Their clusters then only have to be spread out, one member at a time, instead of being created from a single server later. It costs some memory and writes everything three times to the same disk.
+- **ClickHouse tables are replicated from the start**, because converting them is simplest without data. The migrations are shared with the local stack and AWS, which must keep working unchanged.
+- **RabbitMQ's queues** are declared as ordinary durable queues in the code. Making quorum queues the default for the virtual host avoids code changes. Temporary queues of single consumers stay as they are.
+- **Cert Bot's Let's Encrypt account key** is kept as a secret of the cluster, not on a disk.
 
 ### 4. Two load balancers
 
-- **LB click** passes TCP through to Click Router, which handles TLS for customers' domains. It uses the PROXY protocol, so the visitor's address is kept.
-- **LB app** leads to the ingress, which handles TLS for our own names.
+- **LB click** passes TCP through to Click Router, which handles TLS for customers' domains.
+- **LB app** passes TCP through to the ingress, which handles TLS for our own names.
 
-Both are protected from deletion in Terraform and at Hetzner, because customers' domains point at the first. An LB11 takes 10,000 connections at a time; larger ones take 20,000 (LB21) and 40,000 (LB31). An alert at 60% leaves time to change the type.
+Both use the PROXY protocol, so the visitor's address is kept, and reach the servers by their public addresses. They exist from stage 1, so adding servers changes no public address. Both are protected from deletion in Terraform and at Hetzner, because customers' domains point at the first.
+
+An LB11 takes 10,000 connections at a time; larger ones take 20,000 (LB21) and 40,000 (LB31). An alert at 60% leaves time to change the type.
 
 ### 5. Scaling
 
-| What | Range | On |
+| What | Copies | On |
 |---|---|---|
 | Click Router, API | 2 and up | Processor load |
-| Internal APIs, sites, Route Icon Worker | 2 | Fixed at first |
+| Internal APIs, sites, Route Icon Worker | 1 in stage 1, 2 in stage 2 | Fixed |
 | Stream readers, Cert Bot | 1 active | Restarted elsewhere on failure |
-| App servers | 2 to 6 | Copies that find no room |
+| Servers | 1, then 3 | A person |
 
-New servers take minutes, so they don't help at the start of a spike. That is covered by spare capacity on the running servers, and by the stream, which holds clicks until the readers catch up. Scaling up is quick and scaling down slow. The autoscaler may use several server types, because a type can be sold out.
+Dedicated servers take too long to order for a spike. A spike is covered by spare capacity, by services with a lower priority giving way, and by the stream, which holds clicks until the readers catch up. An alert on lasting high load says when to order more. Later servers may run only services.
 
-Copies of one service run on different servers, and maintenance may take away only one at a time.
+In stage 2, copies of one service run on different servers, and maintenance may take away only one at a time.
 
 ### 6. Releases
 
@@ -108,17 +124,17 @@ Copies of one service run on different servers, and maintenance may take away on
 
 Migrations are not undone, so each must work with the previous version of the services. This is already true for AWS.
 
-Each environment has one Helm chart with a file of values. A tool that deploys whatever is on `main` (Argo CD, Flux) is not used, because deploying is always a person's decision.
+There is one Helm chart, with a file of values per environment. A tool that deploys whatever is on `main` (Argo CD, Flux) is not used, because deploying is always a person's decision.
 
 ### 7. Secrets
 
 Encrypted with SOPS in the repository, which is public, so only encrypted values are ever committed. The key is kept in two places outside the cluster. Losing it would mean new secrets everywhere; the TXT secret for customers' domains can't be replaced without new DNS records.
 
-Terraform's state holds secrets too, and must be readable when the location is gone. It is kept in Object Storage of the second location, in a private bucket.
+Terraform's state must be readable when the location is gone. It is kept in Object Storage of the second location, in a private bucket.
 
 ### 8. Backups and rebuilding
 
-| Data | Backup | Lost at most, if the location is lost |
+| Data | Backup | Lost at most, when restoring |
 |---|---|---|
 | PostgreSQL | Continuous, with a daily full copy | A few minutes |
 | MongoDB | Continuous, with a daily full copy | A few minutes |
@@ -127,50 +143,73 @@ Terraform's state holds secrets too, and must be readable when the location is g
 | NATS, RabbitMQ, Redis | None | What was waiting in them |
 | Elasticsearch | None, if the index can be rebuilt | Nothing |
 
-Backups go to a bucket in a second Hetzner location, with credentials that only the backups have.
+Backups go to a bucket in a second Hetzner location, with credentials that only the backups have. In stage 1 they are the only protection against losing the server, so they are tested before anything else runs there.
 
-A rebuild creates the cluster in another location and restores into it. **The load balancers get new addresses.** Domains that use the CNAME from `custom-domain-cname` follow by themselves; those with an A record need their owners to change it.
+A rebuild needs new servers. Dedicated ones can take long to arrive, so the runbook also covers cloud servers of any type that can be ordered.
+
+- **Only servers lost, location still there:** the load balancers and their addresses stay.
+- **Location lost:** the load balancers get new addresses. Domains that use the CNAME from `custom-domain-cname` follow by themselves; those with an A record need their owners to change it.
 
 ### 9. Monitoring
 
 Prometheus, Grafana and Loki run in the cluster. A check outside Hetzner opens a short link and the API every minute, because monitoring inside can't report that the cluster is gone.
 
-Alerts at the start: a dropped click, a reader falling behind, a database with a missing copy, an overdue backup, a certificate that can't be renewed, memory or disk above 75%, load balancer connections above 60%, and app servers at their highest number.
+Alerts at the start: a dropped click, a reader falling behind, a database with a missing copy, an overdue backup, a certificate that can't be renewed, a failing disk, memory or disk above 75%, load balancer connections above 60%, and lasting high processor load.
 
-### 10. Tests before launch
+### 10. From one server to three
 
-On a temporary second cluster, deleted afterwards:
+1. Order two AX42 in the same location, well before the first paying customer.
+2. Prepare them with the script and join them to the cluster. Check that the three agree before going on.
+3. Add them to both load balancers.
+4. Raise the copies of services, then of PostgreSQL, MongoDB and ClickHouse, one store at a time, waiting until each new copy is complete.
+5. Move members of RabbitMQ and NATS to the new servers, one at a time. Each starts empty and catches up from the other two.
+6. Run the stage 2 tests below.
 
-1. Measure one copy of Click Router, and set the limits and the number of copies from that.
-2. A sudden spike to 10,000 clicks per second: redirects stay fast, no click is lost. The rate is a proposal, as in `replicated-click-stream`.
-3. Turn off each server in turn under load.
-4. Stop ClickHouse for an hour under load.
-5. A release under load, one with a broken migration, and one that doesn't become healthy.
-6. Rebuild in a second location from backups alone, and write down how long it took.
+Short links stay online throughout. Each step can be stopped or undone before the next.
+
+This is rehearsed on three small cloud servers paid by the hour, if any type can be ordered: start with one, add two under load, and check that no click is lost. Otherwise the first real extension is the rehearsal, which is why it happens before there are customers.
+
+### 11. Tests
+
+**Stage 1**, before anything is public:
+
+1. Restore every backup into an empty cluster, and write down how long it takes.
+2. Measure one copy of Click Router, and set limits and copies from that.
+3. A sudden spike to 10,000 clicks per second: redirects stay fast, no click is lost. The rate is a proposal, as in `replicated-click-stream`.
+4. A release under load, one with a broken migration, and one that doesn't become healthy.
+
+**Stage 2**, before the first paying customer:
+
+5. The spike again, on three servers.
+6. Turn off each server in turn under load.
+7. Stop both copies of ClickHouse for an hour under load.
+8. Rebuild in a second location from backups alone, on whatever servers can be ordered there.
 
 ## Risks / Trade-offs
 
-- [Servers can't be ordered: on 2026-12-29 Hetzner's pages showed every cloud type as unavailable] → Check in the console before starting. Allow several types, keep spare capacity, and let services run on data servers in an emergency.
-- [Shared processors vary in speed] → Measure on real servers. Move the data servers to dedicated ones (CCX) if databases suffer, which costs far more.
-- [Two CX33 may be too small for the services] → Not measured. Test 1 decides.
-- [Two app servers with one lost leave half the capacity] → The emergency path in decision 2, and automatic replacement.
-- [The control plane shares disks with databases, and is sensitive to slow disks] → Watch its write times. Separate control servers are the way out.
+- [Stage 1 has no protection against a failed server, and a new one may take long to arrive] → Accepted while there are no paying customers. Backups in a second location, and a rebuild on cloud servers.
+- [The other two servers arrive late: Hetzner reported longer delivery times on 2026-12-21] → Order early. No paying customer before stage 2 has passed its tests.
+- [Services and databases compete for the same servers] → Reservations, limits and priorities. A fourth server for services only is the way out.
+- [etcd shares disks with databases and is sensitive to slow ones] → Watch its write times, and put it on a disk of its own if they rise.
+- [Three members of NATS and RabbitMQ on one server suggest a safety that isn't there] → The runbook and the dashboard say that stage 1 has none.
+- [Growing from one to three has not been tried] → The rehearsal in decision 10.
 - [Kubernetes is much to learn for one person] → Few add-ons, a runbook for every alert, and the rehearsals above.
 - [Everything is in one Hetzner account] → Decide before launch whether one backup copy also goes to another provider.
-- [An upgrade of k3s or an operator breaks something] → Versions are pinned, and upgrades are tried on a temporary cluster.
+- [An upgrade of k3s or an operator breaks something] → Versions are pinned. In stage 1, upgrades mean a short interruption.
 
 ## Migration Plan
 
-1. Finish `safe-service-scaling` and `replicated-click-stream`.
-2. Create the cluster and release to it, without public DNS.
-3. Pass the tests of decision 10.
-4. Finish `custom-domain-cname`, go through "Before going live" in the deployment docs, and point DNS at the load balancers.
+1. Finish `safe-service-scaling`. Order the first AX42, on which `replicated-click-stream` runs its trial.
+2. Set up stage 1 and release to it, without public DNS. Pass the stage 1 tests.
+3. Finish `custom-domain-cname`, go through "Before going live" in the deployment docs, and point DNS at the load balancers. Free users may come.
+4. Extend to stage 2 and pass its tests. Paying customers may come.
 5. Remove the old files in `infra/hetzner`.
 
-Until step 4, going back means deleting the cluster. After it, going back means releasing the previous commit.
+Until step 3, going back means deleting the cluster. After it, going back means releasing the previous commit.
 
 ## Open Questions
 
-- Which location, and which second one for backups? This depends on where servers can be ordered.
+- Which location, and which second one for backups? This depends on delivery times.
 - What is the expected peak in the first year? It sets the rate for the tests, not the layout.
-- Can the search index be rebuilt completely from PostgreSQL? If not, it needs a backup.
+- Can the search index be rebuilt completely from PostgreSQL? The API has a reindex per workspace. If that isn't enough, it needs a backup.
+- From which address do the load balancers reach the servers? The firewall and the trusted proxies need it.
