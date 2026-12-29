@@ -112,6 +112,7 @@ pub mod geo_ip;
 pub mod memory;
 pub mod moka;
 pub mod mongodb;
+pub mod proxy_protocol;
 pub mod rabbitmq;
 pub mod rdkafka;
 pub mod axum;

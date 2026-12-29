@@ -67,8 +67,14 @@ click_ids_enabled = false
 # Proxies in front of the router: networks or addresses whose X-Forwarded-For
 # is believed, for clicks and conversions. Anything else is ignored and the
 # connection's address is used. List every proxy placed in front of the
-# router, or each click will be recorded from the proxy's address.
+# router, or each click will be recorded from the proxy's address. A proxy that
+# only passes on TCP connections must not be listed without proxy_protocol:
+# visitors could then forge the header.
 trusted_proxies = []
+# On when those proxies pass on TCP connections and start each one with a PROXY
+# protocol header (version 1 or 2). Then a connection from them without a valid
+# header is closed, so turn it on here and in the proxy together.
+proxy_protocol = false
 
 [conversions]
 enabled = false

@@ -112,6 +112,8 @@ Shared domains, which people without a domain of their own can use, are listed i
 
 Click Router handles TLS itself, also on AWS, where the load balancer in front passes connections through. It picks the certificate by the requested name and keeps it in memory. For a name without one, it uses the files in `tls.fallback_cert_path` and `tls.fallback_key_path`, or a certificate it creates at startup, which browsers reject. With `tls.sni_enabled = false` it always does that.
 
+A load balancer that passes connections through may hide who opened them. The one on AWS keeps the visitor's address. For others, such as Hetzner's, Click Router reads it from a PROXY protocol header at the start of the connection, on both ports. That is off unless `network.proxy_protocol` is set, and only addresses in `network.trusted_proxies` are believed. Those must then always send the header, and `click_router_proxy_headers_total` counts by result how that goes.
+
 ## Notifications
 
 The Management API publishes an event when somebody is invited to a workspace or accepts an invitation. Notification Worker turns it into a message in the dashboard, an email, or both. How it retries is in [its README](../../workers/notification-worker/README.md), and how to change the texts in [Contributing](contributing.md#notification-templates).

@@ -87,7 +87,7 @@ An acceptor in front of the TLS acceptor reads the header, for both ports. The H
 - **Parsing:** with the `ppp` crate, which is widely used and handles both versions. If it can't be used without reading past the header, a small parser of our own replaces it.
 - **Passing on:** the acceptor puts the address into the request's extensions. A layer of the router then replaces `ConnectInfo` with it, so handlers and the rules for `X-Forwarded-For` stay as they are. The acceptor can't set `ConnectInfo` itself, because the server sets it afterwards.
 - **Others:** a connection from an address that isn't trusted is served as usual, with its own address. A header it sends is not HTTP or TLS, and fails as such.
-- **Metric:** `click_router_proxy_headers_total` by result.
+- **Metric:** `click_router_proxy_headers_total` by result. A connection closed before its header is complete has a result of its own, because health checks that only connect do that all the time.
 
 The metrics port never expects a header.
 
