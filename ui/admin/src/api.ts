@@ -142,7 +142,7 @@ export interface AdminDomainDetail extends AdminDomain {
   /** `unknown` when the router's API did not answer. */
   certificate: { state: 'valid' | 'expired' | 'none' | 'unknown'; expires_at?: string | null };
   /** Absent for a shared domain, and when they cannot be read now. */
-  records?: { txt_name: string; txt_value?: string | null; ipv4: string[]; ipv6: string[] } | null;
+  records?: { txt_name: string; txt_value?: string | null; target_name?: string; ipv4: string[]; ipv6: string[] } | null;
 }
 
 export interface AdminWorkspace {

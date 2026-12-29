@@ -137,7 +137,7 @@ describe('DNS instructions', () => {
     render(<Domains />);
     expect(await screen.findAllByTestId('dns-txt')).toHaveLength(2);
     expect(api.getDnsConfig).toHaveBeenCalledTimes(1);
-    expect(screen.getByText('A record points to wrong IP')).toBeInTheDocument();
+    expect(screen.getByText('Domain points to another address')).toBeInTheDocument();
     const [verified, pending] = screen.getAllByRole('button', { name: 'DNS Configuration Instructions' });
     expect(verified).toHaveAttribute('aria-expanded', 'false');
     expect(pending).toHaveAttribute('aria-expanded', 'true');
@@ -153,6 +153,30 @@ describe('DNS instructions', () => {
     render(<Domains />);
     fireEvent.click(await screen.findByRole('button', { name: 'Copy A record value' }));
     expect(writeText).toHaveBeenLastCalledWith('203.0.113.10');
+  });
+
+  it('recommends a CNAME, and an A record only for some root domains', async () => {
+    api.getDnsConfig.mockResolvedValue({
+      txt_record_name: '_c', allowed_ipv4: ['203.0.113.10'], allowed_ipv6: [], target_name: 'links.example.net',
+    });
+    listDomains([domain()]);
+    render(<Domains />);
+    const cname = within(await screen.findByTestId('dns-cname'));
+    expect(cname.getByText('go.example.com')).toBeInTheDocument();
+    fireEvent.click(cname.getByRole('button', { name: 'Copy CNAME record value' }));
+    expect(writeText).toHaveBeenLastCalledWith('links.example.net');
+
+    expect(screen.getByText(/ALIAS/).closest('p')).toHaveTextContent(/Only if it offers none of them, create an A record with this address\./);
+    expect(within(screen.getByRole('table')).queryByText('203.0.113.10')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Copy A record value' }));
+    expect(writeText).toHaveBeenLastCalledWith('203.0.113.10');
+  });
+
+  it('mentions no CNAME without a target name', async () => {
+    listDomains([domain()]);
+    render(<Domains />);
+    expect(within(await screen.findByTestId('dns-a')).getByText('go.example.com')).toBeInTheDocument();
+    expect(screen.queryByText(/CNAME/)).toBeNull();
   });
 
   it('explains the shared_domain reason', async () => {

@@ -14,8 +14,8 @@ const REASONS: Record<string, string> = {
   txt_record_missing: 'TXT record not found',
   txt_record_mismatch: 'TXT record value incorrect',
   a_record_valid: 'A record verified',
-  a_record_invalid: 'A record points to wrong IP',
-  a_record_missing: 'A record not found',
+  a_record_invalid: 'Domain points to another address',
+  a_record_missing: "Domain doesn't point to our servers yet",
   aaaa_record_invalid: 'AAAA record points to wrong IP',
   dns_timeout: 'DNS lookup timed out',
 };

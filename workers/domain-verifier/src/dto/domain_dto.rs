@@ -72,6 +72,9 @@ pub struct DnsConfigResponse {
     pub txt_record_name: String,
     pub allowed_ipv4: Vec<String>,
     pub allowed_ipv6: Vec<String>,
+    /// The name a custom domain's CNAME record points at, if there is one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target_name: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
@@ -369,6 +372,7 @@ mod tests {
             txt_record_name: "_shortas-domain-challenge".into(),
             allowed_ipv4: vec!["1.2.3.4".into()],
             allowed_ipv6: vec![],
+            target_name: Some("links.example.net".into()),
         };
 
         let json = serde_json::to_string(&config).unwrap();
@@ -377,6 +381,10 @@ mod tests {
         assert_eq!(config.txt_record_name, deserialized.txt_record_name);
         assert_eq!(config.allowed_ipv4, deserialized.allowed_ipv4);
         assert_eq!(config.allowed_ipv6, deserialized.allowed_ipv6);
+        assert_eq!(config.target_name, deserialized.target_name);
+
+        let without = serde_json::to_value(DnsConfigResponse { target_name: None, ..config }).unwrap();
+        assert!(without.get("target_name").is_none());
     }
 
     #[test]

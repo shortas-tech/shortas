@@ -115,6 +115,7 @@ describe('Domain', () => {
     expect(within(fact('Owner')).getByRole('link')).toHaveAttribute('href', '/users/u1');
     expect(fact('TXT name')).toHaveTextContent('_shortas-domain-challenge.go.acme.com');
     expect(fact('TXT value')).toHaveTextContent('shortas-verify=0123');
+    expect(fact('CNAME, recommended')).toHaveTextContent('links.example.net');
     expect(fact('A, one of')).toHaveTextContent('203.0.113.7, 203.0.113.8');
     expect(screen.queryByText('AAAA, if any, one of')).not.toBeInTheDocument();
     expect(screen.getByText('12 routes')).toHaveAttribute('href', '/routes?domain=go.acme.com');
@@ -125,8 +126,8 @@ describe('Domain', () => {
   it.each([
     ['txt_record_missing', 'TXT record not found'],
     ['txt_record_mismatch', 'TXT record value incorrect'],
-    ['a_record_missing', 'A record not found'],
-    ['a_record_invalid', 'A record points to wrong IP'],
+    ['a_record_missing', "Domain doesn't point to our servers yet"],
+    ['a_record_invalid', 'Domain points to another address'],
     ['aaaa_record_invalid', 'AAAA record points to wrong IP'],
     ['dns_timeout', 'DNS lookup timed out'],
     ['dns_error: SERVFAIL', 'DNS error: SERVFAIL'],

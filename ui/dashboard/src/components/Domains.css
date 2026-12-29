@@ -44,6 +44,14 @@
 
 .dom-dns .field-hint { margin-top: 0.5rem; max-width: 90ch; }
 
+.dom-dns-root {
+  margin-top: var(--space-ms);
+  padding-top: var(--space-ms);
+  border-top: 1px solid var(--border-primary);
+}
+
+.dom-dns-root .address { font-size: 0.75rem; }
+
 .dom-steps {
   margin: var(--space-md) 0 0;
   padding: var(--space-md) 0 0;

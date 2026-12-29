@@ -23,6 +23,8 @@ reconnect_seconds = 5
 txt_record_name = "_shortas-domain-challenge"
 allowed_ipv4 = ["203.0.113.10"]
 allowed_ipv6 = []
+# The name customers point a CNAME at. Without one the dashboard shows A records.
+target_name = ""
 
 [worker]
 check_interval_seconds = 60

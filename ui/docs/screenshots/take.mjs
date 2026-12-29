@@ -208,7 +208,7 @@ const PICTURES = {
   },
   async 'domain-records'() {
     await go('/domains');
-    await shot('domain-records', '[...document.querySelectorAll("main table")][0]', undefined, 4);
+    await shot('domain-records', 'document.querySelector("main .dom-dns")', undefined, 4);
   },
   async statistics({ links }) {
     await go(`/routes/${links.spring}`);

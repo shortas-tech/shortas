@@ -175,6 +175,7 @@ export const domain = (over: Partial<AdminDomainDetail> = {}): AdminDomainDetail
   records: {
     txt_name: '_shortas-domain-challenge.go.acme.com',
     txt_value: 'shortas-verify=0123',
+    target_name: 'links.example.net',
     ipv4: ['203.0.113.7', '203.0.113.8'],
     ipv6: [],
   },

@@ -271,8 +271,8 @@ const Domains: React.FC = () => {
       'txt_record_missing': 'TXT record not found',
       'txt_record_mismatch': 'TXT record value incorrect',
       'a_record_valid': 'A record verified',
-      'a_record_invalid': 'A record points to wrong IP',
-      'a_record_missing': 'A record not found',
+      'a_record_invalid': 'Domain points to another address',
+      'a_record_missing': 'Domain doesn\'t point to our servers yet',
       'aaaa_record_invalid': 'AAAA record points to wrong IP',
       'dns_timeout': 'DNS lookup timed out',
       'shared_domain': 'Shared domain',
@@ -326,6 +326,14 @@ const Domains: React.FC = () => {
       <React.Fragment key={ip}>{copyable(ip, `${type}-${domain.id}-${idx}`, `${type} record value`)}</React.Fragment>
     );
     const name = <span className="address">{domain.name}</span>;
+    const target = config.target_name;
+    const addressRecords = (
+      <>
+        {dnsRecord('A', 'Points the domain to our servers', name, config.allowed_ipv4.map((ip, i) => address(ip, 'A', i)), 'dns-a')}
+        {config.allowed_ipv6.length > 0 &&
+          dnsRecord('AAAA', 'IPv6 support, optional', name, config.allowed_ipv6.map((ip, i) => address(ip, 'AAAA', i)), 'dns-aaaa')}
+      </>
+    );
     return (
       <>
         <table className="ledger-table stacks" role="table" aria-label={`DNS records for ${domain.name}`}>
@@ -346,20 +354,41 @@ const Domains: React.FC = () => {
                 : 'Remove and re-add this domain to get its verification record',
               'dns-txt'
             )}
-            {dnsRecord('A', 'Points the domain to our servers', name, config.allowed_ipv4.map((ip, i) => address(ip, 'A', i)), 'dns-a')}
-            {config.allowed_ipv6.length > 0 &&
-              dnsRecord('AAAA', 'IPv6 support, optional', name, config.allowed_ipv6.map((ip, i) => address(ip, 'AAAA', i)), 'dns-aaaa')}
+            {target
+              ? dnsRecord('CNAME', 'Points the domain to our servers', name, copyable(target, `cname-${domain.id}`, 'CNAME record value'), 'dns-cname')
+              : addressRecords}
           </tbody>
         </table>
         <p className="field-hint">
           This TXT record proves you own the domain. It stays the same if you remove and re-add the domain with the same
           account email.
         </p>
-        <p className="field-hint">
-          {config.allowed_ipv4.length > 1
-            ? 'Add an A record for each IP above (recommended, for redundancy), or at least one of them. Verification passes when at least one A record points to one of these IPs.'
-            : 'This A record routes traffic to our servers.'}
-        </p>
+        {target ? (
+          <div className="dom-dns-root">
+            <h4 className="field-label">For a root domain, such as example.com</h4>
+            <p className="field-hint">
+              A root domain can't have a CNAME record. If your DNS provider offers <strong>ALIAS</strong>,{' '}
+              <strong>ANAME</strong> or <strong>CNAME flattening</strong>, use that with the same value. Only if it
+              offers none of them, create {config.allowed_ipv4.length > 1 ? 'an A record for each of these addresses' : 'an A record with this address'}
+              . You would have to change it yourself if our address ever changes.
+            </p>
+            <div data-testid="dns-a">
+              {config.allowed_ipv4.map((ip, i) => address(ip, 'A', i))}
+            </div>
+            {config.allowed_ipv6.length > 0 && (
+              <div data-testid="dns-aaaa">
+                <p className="field-hint">For IPv6, optional, an AAAA record with:</p>
+                {config.allowed_ipv6.map((ip, i) => address(ip, 'AAAA', i))}
+              </div>
+            )}
+          </div>
+        ) : (
+          <p className="field-hint">
+            {config.allowed_ipv4.length > 1
+              ? 'Add an A record for each IP above (recommended, for redundancy), or at least one of them. Verification passes when at least one A record points to one of these IPs.'
+              : 'This A record routes traffic to our servers.'}
+          </p>
+        )}
       </>
     );
   };
@@ -583,7 +612,7 @@ const Domains: React.FC = () => {
             <h4 className="field-label">After adding your domain</h4>
             <ol>
               <li>Add the <code>TXT</code> record shown under the domain to verify ownership.</li>
-              <li>Add <code>A</code> record(s) pointing to our server IPs — at least one is required.</li>
+              <li>Add the record shown below it, which points the domain to our servers.</li>
               <li>Click Verify to check your DNS configuration.</li>
             </ol>
           </div>
