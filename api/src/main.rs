@@ -90,6 +90,7 @@ async fn main() -> Result<()> {
     let notification_publisher = Arc::new(NotificationPublisher::new(&settings.rabbitmq).await?);
 
     let outbox_processor = OutboxProcessor::new(
+        pool.connect_options().as_ref().clone(),
         app_state.outbox_repo.clone(),
         app_state.search_service.clone(),
         app_state.route_repo.clone(),

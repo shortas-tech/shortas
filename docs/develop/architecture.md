@@ -69,7 +69,7 @@ The three readers also have these, with the prefix `tracker`, `aggregator` or `c
 
 People sign in with Keycloak, or with Cognito on AWS. The Management API checks their OIDC tokens.
 
-**Changes that must reach another system go through an outbox.** The Management API writes them to PostgreSQL in the same transaction as the change itself. A background task then updates the search index, registers links and domains for checks, and publishes notifications, and tries again if that fails.
+**Changes that must reach another system go through an outbox.** The Management API writes them to PostgreSQL in the same transaction as the change itself. A background task then updates the search index, registers links and domains for checks, and publishes notifications, and tries again if that fails. If several copies of the API run, [one of them does this](../../api/README.md#several-copies).
 
 Click Router API, Click Aggregator API and the APIs of the verifiers don't ask who is calling. They must never be reachable from the internet.
 
