@@ -36,11 +36,11 @@
 - [ ] 6.1 Run the full trial on the first AX42, once more with the databases under load, and record the results
 - [ ] 6.2 Decide: NATS, or the same trial with RabbitMQ Streams
 
-## 7. Remove Fluvio, after 6.2
+## 7. Remove Fluvio, after 6.2 (7.3 was done before it)
 
 - [ ] 7.1 Remove its code, settings, setup jobs, the `fluvio-cli` image, and make NATS the default
 - [ ] 7.2 An alert on the lag and size of streams, or leave it to `hetzner-cluster`
-- [ ] 7.3 `infra/hetzner-budget` on NATS, with its documentation
+- [x] 7.3 `infra/hetzner-budget` on NATS, with its documentation
 
 ## 8. Before the first paying customer
 
