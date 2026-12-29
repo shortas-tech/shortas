@@ -280,6 +280,8 @@ pub struct TrackingPipeContext {
     pub client_location: Option<Location>,
     pub spider: bool,
     pub session: Option<Session>,
+    /// What is published for the click.
+    pub message: Option<Vec<u8>>,
     pub state: TrackingState,
 }
 
@@ -294,6 +296,7 @@ impl TrackingPipeContext {
             client_device: None,
             client_location: None,
             session: None,
+            message: None,
             state: TrackingState::Ok,
             spider: false,
         }

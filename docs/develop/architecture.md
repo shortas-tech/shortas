@@ -22,7 +22,9 @@ The picture has an [interactive version](click-journey.html), which highlights h
 3. answers with a redirect or a QR code. For a link that is paused, blocked or missing it shows a page from `pages`, a small nginx service.
 4. puts the click on the event stream `hit-stream-main`
 
-**Click Tracker** adds the visitor's country and city ([OpenGeoIP](https://github.com/opengeoip/databases)), the device and browser, and the session, which it keeps in Redis. It writes the result to `click-aggs-main`.
+**Click Tracker** adds the visitor's country and city ([OpenGeoIP](https://github.com/opengeoip/databases)), the device and browser, and the session. It writes the result to `click-aggs-main`. Each step takes a batch of up to 1,000 clicks: Redis is asked once per batch, and what only needs computing is split among the processors.
+
+A **session** is one visitor's clicks on a link, each within 30 minutes of the one before. A visitor is an IP address. Redis remembers each for an hour, and the times of the clicks decide, not when they are tracked. So catching up gives the same sessions, unless tracking was stopped for more than 30 minutes. While Redis is unavailable, clicks are stored without a session and never get one.
 
 **Click Aggregator** stores the clicks in ClickHouse, one insert per batch.
 
@@ -32,8 +34,9 @@ When a link changes, Click Router API announces it through RabbitMQ, and every C
 
 ### No click is lost
 
-- **A redirect never waits for the stream.** Click Router keeps up to 20,000 clicks in memory while the stream is unavailable. Only when that is full does it drop clicks, and counts them.
+- **A redirect never waits for the stream.** Click Router keeps up to 100,000 clicks in memory while the stream is unavailable. Only when that is full does it drop clicks, and counts them.
 - **A position is saved only after the work is done.** Click Tracker, Click Aggregator and Conversion Attributor read through the shared crate `shortas-stream`. It commits a batch once it is published or stored, and repeats what failed. Records that can't be read are counted and skipped.
+- **One click never holds up the others.** One that crashes a step of Click Tracker is stored without what that step adds, and counted.
 - **A deploy loses and repeats nothing.** On SIGTERM a reader finishes its batch first. A crash can store one batch twice, because ClickHouse adds clicks up as they are inserted.
 - **A late click counts for the time it happened,** not the time it was stored.
 - **A process exits when one of its tasks stops,** and is started again.
@@ -51,7 +54,7 @@ On NATS, the services create the streams and the bucket for positions if they ar
 | Service | Local port | Look at |
 |---|---|---|
 | Click Router | 9092 | `clicks_dropped_total`; except on Fluvio also `clicks_publish_retries_total` and `conversions_publish_retries_total` |
-| Click Tracker | 9093, inside Docker only | `tracker_clicks_total` by `outcome`, `tracker_publish_retries_total`, `tracker_module_errors_total` |
+| Click Tracker | 9093, inside Docker only | `tracker_clicks_total` by `outcome`, `tracker_publish_retries_total`, `tracker_module_errors_total`, `tracker_sessions_total` by `outcome`, `tracker_session_store_paused` |
 | Click Aggregator | 9090 | `aggregator_clicks_processed_total`, `aggregator_insert_retries_total` |
 | Conversion Attributor | 9095 | `conversion_records_total`, `conversion_events_waiting` |
 

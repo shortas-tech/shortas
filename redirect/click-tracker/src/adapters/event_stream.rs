@@ -10,7 +10,7 @@ use shortas_stream::{
 use tokio_util::sync::CancellationToken;
 
 use crate::{
-    core::{ClickStreamItem, aggs::ClickAggsRegistrar},
+    core::aggs::ClickAggsRegistrar,
     metrics::{CLICKS, PUBLISH_RETRIES},
 };
 
@@ -38,17 +38,16 @@ impl StreamClickAggsRegistrar {
 
 #[async_trait::async_trait()]
 impl ClickAggsRegistrar for StreamClickAggsRegistrar {
-    async fn register(&self, click: ClickStreamItem) -> Result<()> {
-        let record = serde_json::to_vec(&click)?;
-        if click.id.len() + record.len() > MAX_RECORD_BYTES {
+    async fn register(&self, id: String, message: Vec<u8>) -> Result<bool> {
+        if id.len() + message.len() > MAX_RECORD_BYTES {
             // The stream would refuse it every time, and with it every later click.
             CLICKS.with_label_values(&["too_large"]).inc();
-            tracing::error!(click_id = click.id, bytes = record.len(), "Skipping a click that is too large to publish");
-            return Ok(());
+            tracing::error!(click_id = id, bytes = message.len(), "Skipping a click that is too large to publish");
+            return Ok(false);
         }
         // Waits while the queue is full, such as during an outage.
         tokio::select! {
-            registered = self.producer.register(click.id, record) => registered,
+            registered = self.producer.register(id, message) => registered.map(|()| true),
             _ = async { self.token.cancelled().await; tokio::time::sleep(STOP_GRACE).await } => {
                 bail!("stopped before the click was published")
             }

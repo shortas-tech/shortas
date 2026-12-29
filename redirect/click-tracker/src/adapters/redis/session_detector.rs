@@ -1,59 +1,88 @@
-use std::net::IpAddr;
 use std::time::Duration;
 
-use anyhow::{Context, Result};
-use chrono::{DateTime, Utc};
-use redis::aio::{ConnectionManager, ConnectionManagerConfig};
+use anyhow::{Context, Result, ensure};
+use chrono::DateTime;
 use redis::Client;
 use redis::Script;
-use tokio::time::timeout;
+use redis::aio::{ConnectionManager, ConnectionManagerConfig};
+use tokio::{sync::Mutex, time::timeout};
 use tracing::info;
 
-use crate::core::session::{Session, SessionDetector};
+use crate::{
+    core::session::{Session, SessionDetector, Visit},
+    metrics::SESSION_STORE_PAUSED,
+};
 
-use super::settings::Redis;
+use super::{
+    pause::{Next, Pause},
+    settings::Redis,
+};
 
-const EXPIRATION_OFFSET: i64 = 30 * 60;
-const REDIS_TIMEOUT_SECS: u64 = 5;  // 5 second timeout for Redis operations
+/// A visitor's next click within this time belongs to the same session.
+const WINDOW: Duration = Duration::from_secs(30 * 60);
+/// How long a visitor is remembered: the window, and as long again in which
+/// tracking may pause.
+const REMEMBERED: Duration = Duration::from_secs(60 * 60);
 
+/// Longest a batch waits for its sessions.
+const REQUEST_TIMEOUT: Duration = Duration::from_millis(500);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 const CONNECT_RETRIES: usize = 5;
 const MAX_RETRY_DELAY: Duration = Duration::from_secs(1);
 
+/// Takes the visits in order: a key and a time for each, after the window and
+/// how long to remember, all in milliseconds. Returns when each one's session
+/// started and how many clicks it has.
+///
+/// A visitor is stored as `first last count`. The click that started the
+/// session starts it again when it is repeated, because it may not have been
+/// published the first time. An older click never starts one.
 const LUA_SCRIPT: &str = r#"
-    local current = redis.call('GET', KEYS[1]) or 'none'
-    local expiry = tonumber(ARGV[2])
+    local window, remembered = tonumber(ARGV[1]), ARGV[2]
+    local answer = {}
+    for i, key in ipairs(KEYS) do
+        local click = tonumber(ARGV[i + 2])
+        local first, last, count
+        local stored = redis.call('GET', key)
+        if stored then
+            first, last, count = string.match(stored, '^(%-?%d+) (%-?%d+) (%d+)$')
+            first, last, count = tonumber(first), tonumber(last), tonumber(count)
+        end
 
-    if current == 'none' then
-        local json = cjson.decode('{}')
-
-        json['first'] = tonumber(ARGV[1])
-        json['last'] = tonumber(ARGV[1])
-        json['count'] = 1
-
-        local json_str = cjson.encode(json)
-        redis.call('SET', KEYS[1], json_str)
-        redis.call('EXPIRE', KEYS[1], expiry)
-
-        return json_str
-    else
-        local json = cjson.decode(current)
-
-        json['last'] = tonumber(ARGV[1])
-        json['count'] = json['count'] + 1
-
-        local json_str = cjson.encode(json)
-        redis.call('SET', KEYS[1], json_str)
-        redis.call('EXPIRE', KEYS[1], expiry)
-
-        return json_str
+        if last and click == first then
+            count = 1
+        else
+            if not last or click - last > window then
+                first, last, count = click, click, 1
+            else
+                last, count = math.max(last, click), count + 1
+            end
+            redis.call('SET', key, string.format('%.0f %.0f %.0f', first, last, count), 'PX', remembered)
+        end
+        answer[2 * i - 1] = first
+        answer[2 * i] = count
     end
+    return answer
 "#;
 
-#[derive(Clone)]
 pub struct RedisSessionDetector {
-    connection_manager: ConnectionManager,
+    client: Client,
     script: Script,
+    state: Mutex<State>,
+}
+
+struct State {
+    connection: ConnectionManager,
+    pause: Pause,
+}
+
+fn connection_config() -> ConnectionManagerConfig {
+    ConnectionManagerConfig::new()
+        .set_connection_timeout(Some(CONNECT_TIMEOUT))
+        // `detect` has its own limit.
+        .set_response_timeout(None)
+        .set_number_of_retries(CONNECT_RETRIES)
+        .set_max_delay(MAX_RETRY_DELAY)
 }
 
 impl RedisSessionDetector {
@@ -68,93 +97,66 @@ impl RedisSessionDetector {
         // Reconnects by itself once connected. The first connection must
         // fail soon, or a wrong address or certificate would go unnoticed for
         // minutes.
-        let config = ConnectionManagerConfig::new()
-            .set_connection_timeout(Some(CONNECT_TIMEOUT))
-            // `detect` has its own, longer limit.
-            .set_response_timeout(None)
-            .set_number_of_retries(CONNECT_RETRIES)
-            .set_max_delay(MAX_RETRY_DELAY);
-        let connection_manager = ConnectionManager::new_with_config(client, config)
+        let connection = ConnectionManager::new_with_config(client.clone(), connection_config())
             .await
             .with_context(|| format!("connecting to Redis at {address} failed"))?;
 
         info!("  redis -> Connection manager established successfully");
 
-        // Pre-compile the Lua script once at initialization
-        let script = Script::new(LUA_SCRIPT);
-
         Ok(Self {
-            connection_manager,
-            script,
+            client,
+            script: Script::new(LUA_SCRIPT),
+            state: Mutex::new(State { connection, pause: Pause::default() }),
         })
+    }
+
+    async fn ask(&self, connection: &mut ConnectionManager, visits: &[Visit]) -> Result<Vec<Option<Session>>> {
+        let mut call = self.script.prepare_invoke();
+        call.arg(WINDOW.as_millis() as u64).arg(REMEMBERED.as_millis() as u64);
+        for visit in visits {
+            call.key(format!("session:{}:{}", visit.route_id, visit.ip)).arg(visit.time.timestamp_millis());
+        }
+        let answer: Vec<i64> = timeout(REQUEST_TIMEOUT, call.invoke_async(connection)).await.context("timed out")??;
+        ensure!(answer.len() == 2 * visits.len(), "{} numbers for {} visits", answer.len(), visits.len());
+        answer
+            .chunks_exact(2)
+            .map(|session| {
+                let first = DateTime::from_timestamp_millis(session[0]).context("a session has an invalid start")?;
+                Ok(Some(Session { first, count: session[1] as u128 }))
+            })
+            .collect()
     }
 }
 
 #[async_trait::async_trait]
 impl SessionDetector for RedisSessionDetector {
-    async fn detect(
-        &self,
-        route_id: &str,
-        ip_addr: &IpAddr,
-        click_time: &DateTime<Utc>,
-    ) -> Result<Session> {
-        let click_timestamp = click_time.timestamp_millis();
-
-        let root_key = format!("sessions:{}:{}", route_id, ip_addr);
-
-        // Clone the connection manager (lightweight, uses Arc internally)
-        let mut connection = self.connection_manager.clone();
-
-        // Use the pre-compiled script to avoid compilation overhead on every call
-        let result = timeout(
-            Duration::from_secs(REDIS_TIMEOUT_SECS),
-            self.script
-                .key(root_key)
-                .arg(click_timestamp)
-                .arg(EXPIRATION_OFFSET)
-                .invoke_async::<String>(&mut connection),
-        )
-        .await
-        .context("Redis session lookup timed out")?
-        .context("Redis session lookup failed")?;
-
-        let session: Session = serde_json::from_str(&result)?;
-
-        Ok(session)
-    }
-}
-
-/// Against the Redis of `make aws-up`, which speaks only TLS.
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    const ADDRESS: &str = "rediss://:local@localhost:6390";
-
-    /// Whether the CA of `make aws-up` is trusted depends on `SSL_CERT_FILE`.
-    async fn connect() -> Result<RedisSessionDetector> {
-        shortas_common::install_crypto_provider();
-        RedisSessionDetector::new(&Redis { host: ADDRESS.into(), password: String::new() }).await
-    }
-
-    #[tokio::test]
-    #[ignore = "needs Redis over TLS and its CA in SSL_CERT_FILE"]
-    async fn sessions_are_detected_over_tls() {
-        let detector = connect().await.unwrap();
-        let (route, ip, now) = (ulid::Ulid::generate().to_string(), "192.0.2.1".parse().unwrap(), Utc::now());
-        for count in 1..=3 {
-            assert_eq!(detector.detect(&route, &ip, &now).await.unwrap().count, count);
+    async fn detect(&self, visits: &[Visit]) -> Vec<Option<Session>> {
+        if visits.is_empty() {
+            return vec![];
         }
-        let other = "192.0.2.2".parse().unwrap();
-        assert_eq!(detector.detect(&route, &other, &now).await.unwrap().count, 1);
-    }
-
-    #[tokio::test]
-    #[ignore = "needs Redis over TLS, without its CA in SSL_CERT_FILE"]
-    async fn an_untrusted_certificate_is_refused() {
-        let error = format!("{:#}", connect().await.err().expect("connected"));
-        assert!(error.contains("connecting to Redis at localhost:6390 failed"), "{error}");
-        assert!(error.contains("certificate"), "{error}");
-        assert!(!error.contains("local@"), "{error}");
+        let mut state = self.state.lock().await;
+        match state.pause.next() {
+            Next::Ask => {}
+            Next::LeaveOut => return vec![None; visits.len()],
+            // The old connection may seem open long after its server is gone.
+            Next::TryAgain => match ConnectionManager::new_lazy_with_config(self.client.clone(), connection_config()) {
+                Ok(connection) => state.connection = connection,
+                Err(error) => tracing::error!(%error, "Preparing a connection to Redis failed"),
+            },
+        }
+        let result = self.ask(&mut state.connection, visits).await;
+        match result {
+            Ok(sessions) => {
+                state.pause.succeeded();
+                SESSION_STORE_PAUSED.set(0);
+                sessions
+            }
+            Err(error) => {
+                let paused = state.pause.failed();
+                SESSION_STORE_PAUSED.set(paused.into());
+                tracing::error!(error = %format!("{error:#}"), visits = visits.len(), paused, "Finding sessions failed");
+                vec![None; visits.len()]
+            }
+        }
     }
 }

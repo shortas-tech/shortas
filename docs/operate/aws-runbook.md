@@ -37,7 +37,7 @@ If all of them fail at once, check that the domain still resolves.
 
 ## Clicks dropped
 
-Click Router keeps 20,000 clicks per task while Kinesis refuses them, then drops new ones. Dropped clicks are lost. Visitors were still redirected.
+Click Router keeps 100,000 clicks per task while Kinesis refuses them, then drops new ones. Dropped clicks are lost. Visitors were still redirected.
 
 1. On the dashboard, look at "Clicks lost or late to Kinesis". If Kinesis refuses clicks, there are more than the stream takes. On-demand streams, as in `prod`, double by themselves within minutes. With fixed shards, as in `dev`, raise `kinesis_shards` and apply the platform.
 2. If Kinesis refuses nothing, Click Router can't reach it: look for errors in its logs.
@@ -107,7 +107,9 @@ The disk isn't watched, because Aurora's grows by itself.
 
 ## Redis near its limits
 
-It holds visitors' sessions for Click Tracker. When it is full, it drops the oldest, and returning visitors are counted as new.
+It holds visitors' sessions for Click Tracker, each for an hour. When it is full, it drops the oldest, and returning visitors are counted as new.
+
+Without Redis, clicks are still stored, but without a session, so Sessions is too low for that time. `tracker_sessions_total{outcome="unavailable"}` counts them, and `tracker_session_store_paused` is 1. Sessions return by themselves within 10 seconds. Only a Click Tracker that starts needs Redis: until it is there, it stops with an error, and clicks wait in the stream.
 
 Redis doesn't grow by itself. Choose a larger `cache_node` in `environments/<env>/platform/main.tf` and apply. In `prod` the change waits for the next maintenance window, unless you apply it at once in the ElastiCache console.
 

@@ -9,7 +9,7 @@ use click_tracker::{
         aws::user_settings_store::DynamoUserSettingsStore,
         mongodb::user_settings_store::MongodbUserSettingsStore,
         rabbitmq::consumer,
-        ClickAggsRegistrarType, LocationDetectorType, SessionDetectorType,
+        ClickAggsRegistrarType, LocationDetectorType,
         UserAgentDetectorType, UserSettingsCacheType,
         fluvio::FluvioClickAggsRegistrar,
         event_stream::StreamClickAggsRegistrar,
@@ -18,10 +18,15 @@ use click_tracker::{
         redis::session_detector::RedisSessionDetector,
         uaparser::user_agent_detector::UAParserUserAgentDetector,
     },
-    core::pipe::modules::clicks::{
-        ClickModules, aggregate::AggregateModule, init::InitModule,
-        location::EnrichLocationModule, session::EnrichSessionModule,
-        user_agent::EnrichUserAgentModule,
+    core::{
+        pipe::{
+            in_parts::InParts,
+            modules::clicks::{
+                aggregate::AggregateModule, location::EnrichLocationModule,
+                message::MessageModule, session::EnrichSessionModule, user_agent::EnrichUserAgentModule,
+            },
+        },
+        tracking_pipe::TrackingModule,
     },
     metrics,
     tracker::Tracker,
@@ -30,9 +35,6 @@ use shortas_stream::{Provider, Counters, ReaderConfig, Tasks, metrics_server};
 
 /// Most hits in a batch, and so the most a crash can publish twice.
 const MAX_BATCH: usize = 1_000;
-/// Hits tracked at the same time unless set. They mostly wait for Redis, so
-/// this is far more than there are processors.
-const PARALLELISM: usize = 64;
 /// Longest a hit waits for others before its batch is tracked.
 const BATCH_TIME: Duration = Duration::from_millis(500);
 
@@ -45,22 +47,23 @@ pub struct Args {
     pub config_path: String,
 }
 
-async fn init_modules(settings: &Settings, registrar: ClickAggsRegistrarType) -> Result<Vec<ClickModules>> {
+async fn init_modules(settings: &Settings, registrar: ClickAggsRegistrarType) -> Result<Vec<Box<dyn TrackingModule>>> {
+    // The workers only compute, so more than there are processors gain nothing.
+    let workers = settings
+        .pipeline
+        .parallelism
+        .unwrap_or_else(|| std::thread::available_parallelism().map_or(1, Into::into));
     let location = EnrichLocationModule::new(LocationDetectorType::GeoIP(
         GeoIPLocationDetector::new(&settings.geo_ip)?,
     ));
-    let session = EnrichSessionModule::new(SessionDetectorType::Redis(
-        RedisSessionDetector::new(&settings.redis).await?,
-    ));
+    let session = EnrichSessionModule::new(RedisSessionDetector::new(&settings.redis).await?);
     let user_agent = EnrichUserAgentModule::new(UserAgentDetectorType::UAParser(
         UAParserUserAgentDetector::new(settings.uaparser.yaml.as_str()),
     ));
     Ok(vec![
-        ClickModules::Init(InitModule),
-        ClickModules::Location(location),
-        ClickModules::Session(session),
-        ClickModules::UserAgent(user_agent),
-        ClickModules::Aggregate(AggregateModule::new(registrar)),
+        Box::new(session),
+        Box::new(InParts::new(vec![Box::new(location), Box::new(user_agent), Box::new(MessageModule)], workers)),
+        Box::new(AggregateModule::new(registrar)),
     ])
 }
 
@@ -159,14 +162,10 @@ async fn main() -> Result<()> {
         let stream = &settings.event_stream;
         ClickAggsRegistrarType::Stream(StreamClickAggsRegistrar::new(stream, token.clone()).await?)
     };
-    let modules = init_modules(&settings, registrar.clone()).await?;
-    let parallelism = settings
-        .pipeline
-        .parallelism
-        .unwrap_or(PARALLELISM);
+    let modules = init_modules(&settings, registrar).await?;
     let stream = settings.hit_stream()?;
     let counters = Counters::register("tracker", &stream).context("registering reader counters")?;
-    let mut tracker = Tracker::new(modules, parallelism, registrar, counters.clone());
+    let mut tracker = Tracker::new(modules, counters.clone());
     let config = ReaderConfig {
         stream,
         max_batch: MAX_BATCH,

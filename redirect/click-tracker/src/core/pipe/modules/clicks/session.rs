@@ -1,51 +1,62 @@
 use anyhow::Result;
 
 use crate::{
-    adapters::SessionDetectorType,
-    core::{TrackingPipeContext, session::SessionDetector, tracking_pipe::TrackingModule},
+    core::{
+        HitData, TrackingPipeContext,
+        session::{SessionDetector, Visit},
+        tracking_pipe::TrackingModule,
+    },
+    metrics::SESSIONS,
 };
 
-#[derive(Clone)]
+/// Finds the sessions of a whole batch at once. Clicks go on without one while
+/// sessions are unavailable.
 pub struct EnrichSessionModule {
-    session_detector: SessionDetectorType,
+    session_detector: Box<dyn SessionDetector>,
 }
 
-#[async_trait::async_trait()]
+/// `None` for a click without an address or link, and for other hits.
+fn visit(click: &TrackingPipeContext) -> Option<Visit> {
+    let HitData::Click(_) = click.hit.data else { return None };
+    Some(Visit {
+        route_id: click.hit.route.as_ref()?.id.clone()?,
+        ip: click.hit.ip?,
+        time: click.hit.utc,
+    })
+}
+
+#[async_trait::async_trait]
 impl TrackingModule for EnrichSessionModule {
-    async fn execute(&mut self, context: &mut TrackingPipeContext) -> Result<()> {
-        if context.hit.ip.is_none() || context.hit.route.is_none() {
-            return Ok(());
+    async fn execute(&self, clicks: &mut Vec<TrackingPipeContext>) -> Result<()> {
+        let (clicks, visits): (Vec<_>, Vec<_>) =
+            clicks.iter_mut().filter_map(|click| visit(click).map(|visit| (click, visit))).unzip();
+        let sessions = self.session_detector.detect(&visits).await;
+
+        let found = sessions.iter().flatten().count();
+        SESSIONS.with_label_values(&["found"]).inc_by(found as u64);
+        SESSIONS.with_label_values(&["unavailable"]).inc_by((visits.len() - found) as u64);
+
+        for ((click, visit), session) in clicks.into_iter().zip(visits).zip(sessions) {
+            // Log module execution for debug routes
+            if let (Some(trace), Some(session)) = (&click.hit.trace, &session) {
+                tracing::warn!(
+                    trace_id = %trace.trace_id,
+                    route_id = %visit.route_id,
+                    service = "click-tracker",
+                    step = "SessionModule",
+                    session_clicks = %session.count,
+                    is_unique = %(session.count == 1),
+                    "Debug trace: session module executed"
+                );
+            }
+            click.session = session;
         }
-
-        let ip = context.hit.ip.unwrap();
-        let route = context.hit.route.clone().unwrap();
-        let route_id = route.id.clone().unwrap_or_default();
-
-        let session = self
-            .session_detector
-            .detect(route_id.as_str(), &ip, &context.hit.utc)
-            .await?;
-
-        // Log module execution for debug routes
-        if let Some(ref trace) = context.hit.trace {
-            tracing::warn!(
-                trace_id = %trace.trace_id,
-                route_id = %route_id,
-                service = "click-tracker",
-                step = "SessionModule",
-                session_clicks = %session.count,
-                is_unique = %(session.count == 1),
-                "Debug trace: session module executed"
-            );
-        }
-
-        context.session = Some(session);
-
         Ok(())
     }
 }
+
 impl EnrichSessionModule {
-    pub fn new(session_detector: SessionDetectorType) -> Self {
-        Self { session_detector }
+    pub fn new(session_detector: impl SessionDetector + 'static) -> Self {
+        Self { session_detector: Box::new(session_detector) }
     }
 }
