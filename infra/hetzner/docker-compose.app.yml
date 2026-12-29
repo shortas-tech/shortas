@@ -256,7 +256,8 @@ services:
       APP__DNS__ALLOWED_IPV4: ${DOMAIN_ALLOWED_IPV4:?set DOMAIN_ALLOWED_IPV4 in .env}
       APP__DNS__ALLOWED_IPV6: ${DOMAIN_ALLOWED_IPV6:-}
     ports:
-      - "5830:5830"
+      # Only for this host: the Management API uses the Docker network.
+      - "127.0.0.1:5830:5830"
     networks:
       - shortas-net
 
@@ -295,7 +296,8 @@ services:
       APP__RABBITMQ__URI: amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@shortas-rabbitmq:5672/%2f
       APP__SAFE_BROWSING__BASE_URL: http://shortas-safe-browsing:5000
     ports:
-      - "5831:5831"
+      # Only for this host: the Management API uses the Docker network.
+      - "127.0.0.1:5831:5831"
     networks:
       - shortas-net
 
