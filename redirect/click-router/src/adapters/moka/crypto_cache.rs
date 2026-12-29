@@ -83,6 +83,12 @@ fn get_key(domain: &str) -> String {
 
 #[async_trait::async_trait()]
 impl CryptoCache for MokaCryptoCache {
+    async fn clear(&self) {
+        self.generation.fetch_add(1, Ordering::SeqCst);
+        self.cache.invalidate_all();
+        self.misses.invalidate_all();
+    }
+
     async fn get_certificate(&self, server_name: &str) -> Result<Option<Arc<Keycert>>> {
         let key = get_key(server_name);
 
@@ -231,6 +237,20 @@ mod tests {
 
         cache.invalidate("GO.example.com").await.unwrap();
         assert_eq!(cert(&cache, "go.example.com").await, b"new");
+    }
+
+    #[tokio::test]
+    async fn clearing_forgets_certificates_and_misses() {
+        let store = FakeStore::new(Ok(Some(keycert("old"))));
+        let cache = cache(&store);
+        assert_eq!(cert(&cache, "go.example.com").await, b"old");
+        store.set(Ok(None));
+        assert!(cache.get_certificate("new.example.com").await.unwrap().is_none());
+
+        store.set(Ok(Some(keycert("new"))));
+        cache.clear().await;
+        assert_eq!(cert(&cache, "go.example.com").await, b"new");
+        assert_eq!(cert(&cache, "new.example.com").await, b"new");
     }
 
     #[tokio::test]

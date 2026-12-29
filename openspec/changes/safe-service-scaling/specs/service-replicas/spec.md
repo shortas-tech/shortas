@@ -110,3 +110,18 @@ When several copies of a verifier run, each due check of a domain or link SHALL 
 #### Scenario: Owner asks for a check
 - **WHEN** a domain's owner asks for a check
 - **THEN** it is made at once, whether or not a copy has already taken the domain
+
+### Requirement: Changes survive an outage of the message broker
+Changes of links, user settings, certificates and conversions that are made while the message broker is unavailable SHALL be accepted, and announced to other services once it is back. After a service that caches these was cut off from the broker, it SHALL NOT use what it cached before.
+
+#### Scenario: Link changed during a restart of the broker
+- **WHEN** a link's destination is changed while the broker restarts
+- **THEN** the change is accepted, visitors reach the new destination within seconds after the broker is back, and the link's icon is fetched
+
+#### Scenario: Redirect service cut off
+- **WHEN** a link is changed while only Click Router has no connection to the broker
+- **THEN** visitors reach the new destination within seconds after Click Router is connected again
+
+#### Scenario: Service stopped during the outage
+- **WHEN** Click Router API is stopped while the broker is unavailable
+- **THEN** it exits within its time limit and logs how many announcements it lost

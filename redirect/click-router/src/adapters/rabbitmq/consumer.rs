@@ -252,7 +252,18 @@ async fn run_consumer(
         user_settings_queue.name()
     );
 
-    // Process messages from both consumers concurrently
+    // Changes made before the queues existed were missed, so nothing cached can
+    // be trusted. Later ones are in the queues.
+    routes_cache.clear().await;
+    user_settings_cache.clear().await;
+    if let Some(cache) = crypto_cache {
+        cache.clear().await;
+    }
+    if let Some(cache) = conversion_cache {
+        cache.clear().await;
+    }
+
+    // Process messages from all consumers concurrently
     loop {
         tokio::select! {
             Some(delivery) = routes_consumer.next() => {

@@ -13,6 +13,8 @@ pub trait UserSettingsStore {
 pub trait UserSettingsCache {
     async fn get_user_settings(&self, user_id: &str) -> Result<Option<UserSettings>>;
     async fn invalidate(&self, user_id: &str) -> Result<()>;
+    /// Forgets everything, after changes may have been missed.
+    async fn clear(&self);
 }
 
 #[derive(Clone)]
