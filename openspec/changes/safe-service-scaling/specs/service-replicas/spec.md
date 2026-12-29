@@ -125,3 +125,15 @@ Changes of links, user settings, certificates and conversions that are made whil
 #### Scenario: Service stopped during the outage
 - **WHEN** Click Router API is stopped while the broker is unavailable
 - **THEN** it exits within its time limit and logs how many announcements it lost
+
+### Requirement: Check results are not lost
+A check of a domain or link SHALL count as done only once the message broker has confirmed its result. Until then the domain or link SHALL be due again, within 15 minutes at the latest. While the broker is known to be unavailable, no repeated checks SHALL be started.
+
+#### Scenario: Unsafe link found while the broker is away
+- **GIVEN** a link that leads to an unsafe site
+- **WHEN** the broker becomes unavailable during its check
+- **THEN** the link is checked again once the broker is back, and is blocked then
+
+#### Scenario: Owner asks for a check of a domain while the broker is away
+- **WHEN** a domain is checked at its owner's request and the result can't be published
+- **THEN** the domain is checked again once the broker is back, and that result is published

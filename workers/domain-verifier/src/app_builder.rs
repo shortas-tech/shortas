@@ -10,7 +10,7 @@ use crate::adapters;
 use crate::adapters::api::app_state::AppState;
 use crate::adapters::aws::dynamo::domain_store::DynamoDomainStore;
 use crate::adapters::mongodb::MongodbDomainStore;
-use crate::adapters::rabbitmq::RabbitMqPublisher;
+use crate::adapters::rabbitmq::{RabbitMqPublisher, ResultPublisher};
 use crate::core::DomainStore;
 use crate::dns::DnsVerifier;
 use crate::settings::Settings;
@@ -53,7 +53,7 @@ impl Api {
         Api {
             app_state: AppState::new(
                 domain_store,
-                rabbitmq_publisher,
+                rabbitmq_publisher.map(|p| Arc::new(p) as Arc<dyn ResultPublisher>),
                 dns_verifier,
                 settings.dns.clone(),
             ),

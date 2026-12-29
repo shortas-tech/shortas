@@ -77,6 +77,10 @@ impl VerificationWorker {
             if stop.is_cancelled() {
                 return;
             }
+            if !self.app_state.can_publish().await {
+                warn!("Not connected to RabbitMQ, the remaining routes stay due");
+                return;
+            }
             let now = Utc::now();
             let route = match self.app_state.route_store.take_for_check(&due.id, now, now + CHECK_LIMIT).await {
                 Ok(Some(route)) => route,
@@ -148,7 +152,13 @@ impl VerificationWorker {
 
             // The management API blocks the route, or learns that a blocked
             // one is safe again; unblocking is up to an administrator there.
-            self.app_state.publish(&message).await;
+            if let Err(e) = self.app_state.publish(&message).await {
+                warn!("Result for route {} was not published, checking it again: {:#}", route_id, e);
+                if let Err(e) = self.app_state.route_store.postpone_safety_check(route_id, now).await {
+                    error!("Failed to schedule another check of route {}: {}", route_id, e);
+                }
+                continue;
+            }
             self.update_route_timestamps(route_id, now, next_check).await;
 
             info!(
@@ -188,7 +198,7 @@ mod tests {
     use crate::adapters::safe_browsing::SafeBrowsingClient;
     use crate::core::RouteStore;
     use crate::settings::SafeBrowsingSettings;
-    use crate::test_support::{MemoryRouteStore, RecordingPublisher, SafeBrowsingMock};
+    use crate::test_support::{MemoryRouteStore, Outage, RecordingPublisher, SafeBrowsingMock};
 
     fn worker(store: &MemoryRouteStore, safe_browsing: &SafeBrowsingMock) -> VerificationWorker {
         publishing_worker(store, safe_browsing, &RecordingPublisher::default())
@@ -365,5 +375,30 @@ mod tests {
 
         assert!(publisher.sent().is_empty());
         assert_eq!(store.get("r").next_safety_check, Some(next.timestamp_millis()));
+    }
+
+    #[tokio::test]
+    async fn results_wait_for_rabbitmq() {
+        let safe_browsing = SafeBrowsingMock::ready().await;
+        safe_browsing.flag("https://bad.example.com").await;
+        let store = MemoryRouteStore::with(&[("r", &["https://bad.example.com"])]);
+        let publisher = RecordingPublisher::default();
+        let worker = publishing_worker(&store, &safe_browsing, &publisher);
+        let stop = CancellationToken::new();
+
+        publisher.set(Outage::Known);
+        worker.process_batch(&stop).await;
+        assert_eq!(store.get("r").next_safety_check, None, "was taken");
+
+        publisher.set(Outage::Unnoticed);
+        worker.process_batch(&stop).await;
+        let route = store.get("r");
+        assert_eq!((route.last_safety_check, minutes_until(route.next_safety_check)), (None, 0), "isn't due");
+        assert!(publisher.sent().is_empty());
+
+        publisher.set(Outage::None);
+        worker.process_batch(&stop).await;
+        assert_eq!(publisher.sent(), [("r".into(), "Blocked".into(), 1)]);
+        assert_eq!(minutes_until(store.get("r").next_safety_check), 60);
     }
 }

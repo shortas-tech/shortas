@@ -99,7 +99,7 @@ Click Tracker, Click Aggregator, Conversion Attributor and Cert Bot [must run on
 
 ### Messages
 
-Click Router API keeps changes in memory while RabbitMQ is away, and announces them once it is back. Click Router and Click Tracker clear their caches whenever they reconnect, because they may have missed changes.
+Click Router API keeps changes in memory while RabbitMQ is away, and announces them once it is back. Click Router and Click Tracker clear their caches whenever they reconnect, because they may have missed changes. The verifiers start no checks while RabbitMQ is away. A check whose result couldn't be published is made again.
 
 The workers report results through RabbitMQ:
 

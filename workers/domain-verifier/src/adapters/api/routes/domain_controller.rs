@@ -5,8 +5,7 @@ use std::sync::Arc;
 use tracing::info;
 
 use crate::adapters::api::app_state::AppState;
-use crate::core::{register_domain, Registration};
-use crate::adapters::rabbitmq::messages::DomainStateChangedMessage;
+use crate::core::{register_domain, Registration, CHECK_LIMIT};
 use crate::dto::{
     CreateDomainRequest, DnsConfigResponse, DomainDto, DomainListResponse, ErrorResponse,
     PaginationInfo,
@@ -253,23 +252,15 @@ pub async fn trigger_verification(req: &mut Request, depot: &mut Depot, res: &mu
     domain.last_check_at = Some(Utc::now());
     domain.next_check_at = Some(Utc::now() + chrono::Duration::minutes(30));
 
-    match app_state.domain_store.update_domain(&domain).await {
+    // Taken like in the background, until the result is published.
+    let held_until = Utc::now() + CHECK_LIMIT;
+    let held = Domain { next_check_at: Some(held_until), ..domain.clone() };
+    let stored = match app_state.domain_store.update_domain(&held).await {
+        Ok(_) => app_state.publish_result(&domain, held_until).await,
+        Err(e) => Err(e),
+    };
+    match stored {
         Ok(_) => {
-            // Publish state change
-            if let Some(ref publisher) = app_state.rabbitmq_publisher {
-                publisher
-                    .publish_domain_state_changed(&DomainStateChangedMessage {
-                        domain_id: domain.id.clone(),
-                        domain_name: domain.name.clone(),
-                        owner_id: domain.owner_id.clone(),
-                        status: domain.status.clone(),
-                        verification_reason: domain.verification_reason.to_string(),
-                        last_check_at: domain.last_check_at.map(|dt| dt.timestamp_millis()),
-                        next_check_at: domain.next_check_at.map(|dt| dt.timestamp_millis()),
-                    })
-                    .await;
-            }
-
             info!(
                 "Domain verification triggered: {} -> {:?}",
                 domain.name, domain.status

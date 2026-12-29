@@ -1,15 +1,28 @@
-use anyhow::Result;
+use anyhow::{ensure, Context, Result};
 use lapin::{
     options::{BasicPublishOptions, ConfirmSelectOptions, ExchangeDeclareOptions},
     types::FieldTable,
-    BasicProperties, Channel, Connection, ConnectionProperties, ExchangeKind,
+    BasicProperties, Channel, Confirmation, Connection, ConnectionProperties, ExchangeKind,
 };
-use std::sync::Arc;
-use tokio::sync::RwLock;
-use tracing::{debug, info, warn};
+use std::{sync::Arc, time::Duration};
+use tokio::{sync::RwLock, time::timeout};
+use tracing::{info, warn};
 
 use super::messages::DomainStateChangedMessage;
 use crate::settings::RabbitMqSettings;
+
+/// Longest wait for RabbitMQ to accept a connection or a message.
+const ANSWER_LIMIT: Duration = Duration::from_secs(10);
+
+/// Where the results of checks go.
+#[async_trait::async_trait]
+pub trait ResultPublisher: Send + Sync {
+    /// Whether a result could be published now, as far as known.
+    async fn is_ready(&self) -> bool;
+
+    /// Returns an error unless the message was certainly accepted.
+    async fn publish_domain_state_changed(&self, message: &DomainStateChangedMessage) -> Result<()>;
+}
 
 #[derive(Clone)]
 pub struct RabbitMqPublisher {
@@ -60,7 +73,8 @@ impl RabbitMqPublisher {
     }
 
     async fn reconnect(&self) {
-        match self.try_connect().await {
+        let connected = timeout(ANSWER_LIMIT, self.try_connect()).await.context("no answer").and_then(|r| r);
+        match connected {
             Ok((conn, channel)) => {
                 let mut ch = self.channel.write().await;
                 *ch = Some(channel);
@@ -101,60 +115,40 @@ impl RabbitMqPublisher {
 
         Ok((conn, channel))
     }
+}
 
-    pub async fn publish_domain_state_changed(&self, message: &DomainStateChangedMessage) {
-        let payload = match serde_json::to_vec(message) {
-            Ok(p) => p,
-            Err(e) => {
-                warn!("Failed to serialize domain state changed message: {}", e);
-                return;
-            }
-        };
+#[async_trait::async_trait]
+impl ResultPublisher for RabbitMqPublisher {
+    async fn is_ready(&self) -> bool {
+        self.channel.read().await.as_ref().is_some_and(|channel| channel.status().connected())
+    }
 
-        debug!(
-            "Publishing domain state changed message: {} -> {}",
-            message.domain_id, message.status
-        );
-
-        let properties = BasicProperties::default()
-            .with_delivery_mode(2) // persistent
-            .with_content_type("application/json".into());
-
-        let channel = self.channel.read().await;
-        if let Some(ref ch) = *channel {
-            match ch
+    async fn publish_domain_state_changed(&self, message: &DomainStateChangedMessage) -> Result<()> {
+        let payload = serde_json::to_vec(message)?;
+        let published = async {
+            let channel = self.channel.read().await;
+            let confirmation = channel
+                .as_ref()
+                .context("not connected to RabbitMQ")?
                 .basic_publish(
                     self.settings.domain_state_exchange.as_str().into(),
                     "".into(),
                     BasicPublishOptions::default(),
                     &payload,
-                    properties,
+                    BasicProperties::default()
+                        .with_delivery_mode(2) // persistent
+                        .with_content_type("application/json".into()),
                 )
-                .await
-            {
-                Ok(confirm) => {
-                    // Wait for publisher confirm
-                    match confirm.await {
-                        Ok(confirmation) => {
-                            info!(
-                                "Published domain state changed: {} -> {} (confirmed: {:?})",
-                                message.domain_id, message.status, confirmation
-                            );
-                        }
-                        Err(e) => {
-                            warn!(
-                                "Publisher confirm failed for domain {}: {}",
-                                message.domain_id, e
-                            );
-                        }
-                    }
-                }
-                Err(e) => {
-                    warn!("Failed to publish domain state changed message: {}", e);
-                }
-            }
-        } else {
-            warn!("RabbitMQ publisher not connected, skipping domain state changed message");
+                .await?
+                .await?;
+            ensure!(matches!(confirmation, Confirmation::Ack(_)), "RabbitMQ refused the message");
+            Ok(())
+        };
+        if let Ok(result) = timeout(ANSWER_LIMIT, published).await {
+            return result;
         }
+        // The connection may be dead without anyone having noticed.
+        *self.channel.write().await = None;
+        anyhow::bail!("RabbitMQ did not confirm the message in time")
     }
 }
