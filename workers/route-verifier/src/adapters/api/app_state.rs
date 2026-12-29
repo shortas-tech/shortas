@@ -24,9 +24,18 @@ impl AppState {
         }
     }
 
-    pub async fn publish(&self, message: &RouteStatusChangedMessage) {
-        if let Some(publisher) = &self.publisher {
-            publisher.publish_route_status_changed(message).await;
+    /// Whether results can be published now, or needn't be.
+    pub async fn can_publish(&self) -> bool {
+        match &self.publisher {
+            Some(publisher) => publisher.is_ready().await,
+            None => true,
+        }
+    }
+
+    pub async fn publish(&self, message: &RouteStatusChangedMessage) -> anyhow::Result<()> {
+        match &self.publisher {
+            Some(publisher) => publisher.publish_route_status_changed(message).await,
+            None => Ok(()),
         }
     }
 }

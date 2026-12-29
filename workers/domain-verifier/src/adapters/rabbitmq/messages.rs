@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::model::VerificationStatus;
+use crate::model::{Domain, VerificationStatus};
 
 /// Message published to RabbitMQ when domain verification state changes.
 /// Note: verification_reason is serialized as a string (not enum) for C# compatibility.
@@ -13,6 +13,20 @@ pub struct DomainStateChangedMessage {
     pub verification_reason: String,
     pub last_check_at: Option<i64>,
     pub next_check_at: Option<i64>,
+}
+
+impl From<&Domain> for DomainStateChangedMessage {
+    fn from(domain: &Domain) -> Self {
+        Self {
+            domain_id: domain.id.clone(),
+            domain_name: domain.name.clone(),
+            owner_id: domain.owner_id.clone(),
+            status: domain.status.clone(),
+            verification_reason: domain.verification_reason.to_string(),
+            last_check_at: domain.last_check_at.map(|dt| dt.timestamp_millis()),
+            next_check_at: domain.next_check_at.map(|dt| dt.timestamp_millis()),
+        }
+    }
 }
 
 #[cfg(test)]

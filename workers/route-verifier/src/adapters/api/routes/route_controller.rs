@@ -2,7 +2,7 @@ use chrono::{Duration, Utc};
 use salvo::oapi::endpoint;
 use salvo::prelude::*;
 use std::sync::Arc;
-use tracing::info;
+use tracing::{error, info};
 
 use crate::adapters::api::app_state::AppState;
 use crate::adapters::rabbitmq::messages::RouteStatusChangedMessage;
@@ -271,12 +271,20 @@ pub async fn trigger_verification(req: &mut Request, depot: &mut Depot, res: &mu
             return;
         }
     }
+    if let Err(e) = app_state.publish(&message).await {
+        // The Management API doesn't know the result, so the worker makes the check again.
+        if let Err(e) = app_state.route_store.postpone_safety_check(&id, now).await {
+            error!("Failed to schedule another check of route {}: {}", id, e);
+        }
+        res.status_code(StatusCode::SERVICE_UNAVAILABLE);
+        res.render(Json(ErrorResponse::unavailable(&format!("The result couldn't be published: {:#}", e))));
+        return;
+    }
     if let Err(e) = app_state.route_store.update_safety_check_timestamps(&id, now, next_check).await {
         res.status_code(StatusCode::INTERNAL_SERVER_ERROR);
         res.render(Json(ErrorResponse::internal(&e.to_string())));
         return;
     }
-    app_state.publish(&message).await;
     info!("Route {} verification complete (safe: {})", id, result.is_safe());
 
     // Get updated route
@@ -291,7 +299,7 @@ mod tests {
     use super::*;
     use crate::adapters::safe_browsing::SafeBrowsingClient;
     use crate::settings::SafeBrowsingSettings;
-    use crate::test_support::{MemoryRouteStore, RecordingPublisher, SafeBrowsingMock};
+    use crate::test_support::{MemoryRouteStore, Outage, RecordingPublisher, SafeBrowsingMock};
     use salvo::test::{ResponseExt, TestClient};
 
     struct InjectState(Arc<AppState>);
@@ -350,5 +358,19 @@ mod tests {
             assert_eq!(store.get("r").last_safety_check, None);
             assert!(publisher.sent().is_empty());
         }
+    }
+
+    #[tokio::test]
+    async fn a_result_that_cannot_be_published_leaves_the_route_due() {
+        let safe_browsing = SafeBrowsingMock::ready().await;
+        let store = MemoryRouteStore::with(&[("r", &["https://good.example.com"])]);
+        let publisher = RecordingPublisher::default();
+        publisher.set(Outage::Unnoticed);
+
+        let (status, _) = verify(&store, &safe_browsing, &publisher).await;
+        assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+        let route = store.get("r");
+        assert_eq!(route.last_safety_check, None);
+        assert!(route.next_safety_check.unwrap() <= Utc::now().timestamp_millis());
     }
 }

@@ -100,9 +100,23 @@ impl RouteStore for MemoryRouteStore {
 
 /// Keeps what was published.
 #[derive(Clone, Default)]
-pub struct RecordingPublisher(Arc<Mutex<Vec<RouteStatusChangedMessage>>>);
+pub struct RecordingPublisher(Arc<Mutex<Vec<RouteStatusChangedMessage>>>, Arc<Mutex<Outage>>);
+
+#[derive(Clone, Copy, Default, PartialEq)]
+pub enum Outage {
+    #[default]
+    None,
+    /// Known before a check starts.
+    Known,
+    /// Noticed only when a result is published.
+    Unnoticed,
+}
 
 impl RecordingPublisher {
+    pub fn set(&self, outage: Outage) {
+        *self.1.lock().unwrap() = outage;
+    }
+
     /// Route id, new status and number of findings of each message.
     pub fn sent(&self) -> Vec<(String, String, usize)> {
         let sent = self.0.lock().unwrap();
@@ -112,8 +126,14 @@ impl RecordingPublisher {
 
 #[async_trait::async_trait]
 impl ResultPublisher for RecordingPublisher {
-    async fn publish_route_status_changed(&self, message: &RouteStatusChangedMessage) {
+    async fn is_ready(&self) -> bool {
+        *self.1.lock().unwrap() != Outage::Known
+    }
+
+    async fn publish_route_status_changed(&self, message: &RouteStatusChangedMessage) -> anyhow::Result<()> {
+        anyhow::ensure!(*self.1.lock().unwrap() == Outage::None, "no RabbitMQ");
         self.0.lock().unwrap().push(message.clone());
+        Ok(())
     }
 }
 

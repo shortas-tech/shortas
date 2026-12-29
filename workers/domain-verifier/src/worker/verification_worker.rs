@@ -5,9 +5,8 @@ use tokio_util::sync::CancellationToken;
 use tracing::{error, info, warn};
 
 use crate::adapters::api::app_state::AppState;
-use crate::adapters::rabbitmq::messages::DomainStateChangedMessage;
 use crate::core::CHECK_LIMIT;
-use crate::model::VerificationStatus;
+use crate::model::{Domain, VerificationStatus};
 use crate::settings::WorkerSettings;
 
 pub struct VerificationWorker {
@@ -65,6 +64,10 @@ impl VerificationWorker {
             if stop.is_cancelled() {
                 return;
             }
+            if !self.app_state.can_publish().await {
+                warn!("Not connected to RabbitMQ, the remaining domains stay due");
+                return;
+            }
             let now = Utc::now();
             let mut domain = match self.app_state.domain_store.take_for_check(&due.id, now, now + CHECK_LIMIT).await {
                 Ok(Some(domain)) => domain,
@@ -75,7 +78,7 @@ impl VerificationWorker {
                     continue;
                 }
             };
-            let taken_until = domain.next_check_at;
+            let taken_until = domain.next_check_at.unwrap_or(now);
             let result = self.app_state.dns_verifier.verify(&domain).await;
 
             let previous_status = domain.status.clone();
@@ -92,8 +95,9 @@ impl VerificationWorker {
             };
             domain.next_check_at = Some(Utc::now() + Duration::minutes(recheck_minutes));
 
-            // Update domain in store
-            match self.app_state.domain_store.finish_check(&domain, taken_until).await {
+            // It stays taken until the result is published.
+            let held = Domain { next_check_at: Some(taken_until), ..domain.clone() };
+            match self.app_state.domain_store.finish_check(&held, Some(taken_until)).await {
                 Ok(true) => {}
                 Ok(false) => {
                     info!("Domain {} changed during its check, ignoring the result", domain.id);
@@ -104,22 +108,9 @@ impl VerificationWorker {
                     continue;
                 }
             }
-
-            // Always publish state after verification
-            if let Some(ref publisher) = self.app_state.rabbitmq_publisher {
-                publisher
-                    .publish_domain_state_changed(&DomainStateChangedMessage {
-                        domain_id: domain.id.clone(),
-                        domain_name: domain.name.clone(),
-                        owner_id: domain.owner_id.clone(),
-                        status: domain.status.clone(),
-                        verification_reason: domain.verification_reason.to_string(),
-                        last_check_at: domain.last_check_at.map(|dt| dt.timestamp_millis()),
-                        next_check_at: domain.next_check_at.map(|dt| dt.timestamp_millis()),
-                    })
-                    .await;
-            } else {
-                warn!("RabbitMQ publisher not available, cannot publish domain state change");
+            if let Err(e) = self.app_state.publish_result(&domain, taken_until).await {
+                error!("Failed to schedule the next check of domain {}: {}", domain.id, e);
+                continue;
             }
 
             info!(
@@ -133,16 +124,17 @@ impl VerificationWorker {
 #[cfg(test)]
 mod tests {
     use std::net::{Ipv4Addr, Ipv6Addr};
+    use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::Mutex;
 
     use salvo::prelude::*;
     use salvo::test::TestClient;
 
     use super::*;
+    use crate::adapters::rabbitmq::{DomainStateChangedMessage, ResultPublisher};
     use crate::core::domain_store::tests::InMemoryDomainStore;
     use crate::core::{register_domain, DomainStore};
     use crate::dns::{DnsLookup, DnsVerifier, LookupError};
-    use crate::model::Domain;
     use crate::settings::DnsSettings;
 
     /// Answers with `challenge` as it was when asked, after `delay`, and keeps
@@ -170,12 +162,36 @@ mod tests {
         }
     }
 
+    /// Keeps the status of each published result. Fails while `away`.
+    #[derive(Default)]
+    struct Publisher {
+        away: AtomicBool,
+        unnoticed: AtomicBool,
+        sent: Mutex<Vec<VerificationStatus>>,
+    }
+
+    #[async_trait::async_trait]
+    impl ResultPublisher for Publisher {
+        async fn is_ready(&self) -> bool {
+            !self.away.load(Ordering::SeqCst) || self.unnoticed.load(Ordering::SeqCst)
+        }
+        async fn publish_domain_state_changed(&self, message: &DomainStateChangedMessage) -> anyhow::Result<()> {
+            anyhow::ensure!(!self.away.load(Ordering::SeqCst), "no RabbitMQ");
+            self.sent.lock().unwrap().push(message.status.clone());
+            Ok(())
+        }
+    }
+
     fn worker(store: &InMemoryDomainStore, dns: &Dns) -> VerificationWorker {
+        publishing_worker(store, dns, Arc::default())
+    }
+
+    fn publishing_worker(store: &InMemoryDomainStore, dns: &Dns, publisher: Arc<Publisher>) -> VerificationWorker {
         let settings =
             DnsSettings { txt_record_name: "_c".into(), allowed_ipv4: vec!["127.0.0.1".into()], allowed_ipv6: vec![] };
         let verifier = DnsVerifier::with_lookup(&settings, Arc::new(dns.clone()));
         VerificationWorker::new(
-            Arc::new(AppState::new(Box::new(store.clone()), None, verifier, settings)),
+            Arc::new(AppState::new(Box::new(store.clone()), Some(publisher), verifier, settings)),
             WorkerSettings {
                 check_interval_seconds: 60,
                 batch_size: 100,
@@ -183,6 +199,20 @@ mod tests {
                 failed_recheck_interval_minutes: 5,
             },
         )
+    }
+
+    struct State(Arc<AppState>);
+
+    #[async_trait]
+    impl Handler for State {
+        async fn handle(&self, _: &mut Request, depot: &mut Depot, _: &mut Response, _: &mut FlowCtrl) {
+            depot.insert_typed(self.0.clone());
+        }
+    }
+
+    fn service(api: &VerificationWorker) -> Service {
+        let routes = crate::adapters::api::routes::domain_controller::api_routes();
+        Service::new(Router::new().hoop(State(api.app_state.clone())).push(routes))
     }
 
     fn domain(id: &str, challenge: &str) -> Domain {
@@ -241,15 +271,7 @@ mod tests {
         store.store_domain(&domain("d", "x")).await.unwrap();
         let (background, api) = (worker(&store, &slow), worker(&store, &fast));
 
-        struct State(Arc<AppState>);
-        #[async_trait]
-        impl Handler for State {
-            async fn handle(&self, _: &mut Request, depot: &mut Depot, _: &mut Response, _: &mut FlowCtrl) {
-                depot.insert_typed(self.0.clone());
-            }
-        }
-        let routes = crate::adapters::api::routes::domain_controller::api_routes();
-        let service = Service::new(Router::new().hoop(State(api.app_state.clone())).push(routes));
+        let service = service(&api);
 
         let stop = CancellationToken::new();
         let owner = async {
@@ -264,5 +286,53 @@ mod tests {
 
         let found = store.get_domain("d").await.unwrap().unwrap();
         assert_eq!(found.status, VerificationStatus::Verified, "the older result replaced the newer one");
+    }
+
+    fn minutes_until_check(store: &InMemoryDomainStore) -> i64 {
+        let next = store.domains.lock().unwrap()["d"].next_check_at.unwrap();
+        ((next - Utc::now()).num_seconds() + 30) / 60
+    }
+
+    #[tokio::test]
+    async fn results_wait_for_rabbitmq() {
+        let (store, dns, publisher) = (InMemoryDomainStore::default(), Dns::default(), Arc::<Publisher>::default());
+        *dns.challenge.lock().unwrap() = "x".into();
+        store.store_domain(&domain("d", "x")).await.unwrap();
+        let worker = publishing_worker(&store, &dns, publisher.clone());
+        let stop = CancellationToken::new();
+
+        publisher.away.store(true, Ordering::SeqCst);
+        worker.process_batch(&stop).await;
+        assert!(dns.asked.lock().unwrap().is_empty(), "was checked");
+
+        publisher.unnoticed.store(true, Ordering::SeqCst);
+        worker.process_batch(&stop).await;
+        assert_eq!((dns.asked.lock().unwrap().len(), minutes_until_check(&store)), (1, 0), "isn't due");
+
+        publisher.away.store(false, Ordering::SeqCst);
+        worker.process_batch(&stop).await;
+        assert_eq!(*publisher.sent.lock().unwrap(), [VerificationStatus::Verified]);
+        assert_eq!(minutes_until_check(&store), 30);
+    }
+
+    #[tokio::test]
+    async fn a_result_for_the_owner_that_was_not_published_is_published_later() {
+        let (store, dns, publisher) = (InMemoryDomainStore::default(), Dns::default(), Arc::<Publisher>::default());
+        *dns.challenge.lock().unwrap() = "x".into();
+        store.store_domain(&domain("d", "x")).await.unwrap();
+        let worker = publishing_worker(&store, &dns, publisher.clone());
+        let verify = || async { TestClient::post("http://localhost/domains/d/verify").send(&service(&worker)).await };
+
+        publisher.away.store(true, Ordering::SeqCst);
+        assert_eq!(verify().await.status_code, Some(StatusCode::OK));
+        assert_eq!(store.get_domain("d").await.unwrap().unwrap().status, VerificationStatus::Verified);
+        assert_eq!(minutes_until_check(&store), 0);
+
+        publisher.away.store(false, Ordering::SeqCst);
+        worker.process_batch(&CancellationToken::new()).await;
+        assert_eq!(*publisher.sent.lock().unwrap(), [VerificationStatus::Verified]);
+
+        assert_eq!(verify().await.status_code, Some(StatusCode::OK));
+        assert_eq!((publisher.sent.lock().unwrap().len(), minutes_until_check(&store)), (2, 30));
     }
 }
