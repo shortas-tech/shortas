@@ -35,8 +35,7 @@ volumes:
   minio_data:
   safe_browsing_db:
   cert_bot_data:
-  fluvio_sc_metadata:
-  fluvio_spu_data:
+  nats_data:
   caddy_data:
   caddy_config:
   prometheus_data:
@@ -46,6 +45,12 @@ volumes:
 x-rust-logging: &rust-logging
   RUST_LOG: warn
   APP_RUN_MODE: production
+
+x-event-stream: &event-stream
+  APP__EVENT_STREAM__PROVIDER: nats
+  APP__EVENT_STREAM__NATS__URL: nats://nats:4222
+  # For each of the three streams. A full stream deletes its oldest records.
+  APP__EVENT_STREAM__NATS__MAX_GIGABYTES: 5
 
 x-polar-billing: &polar-billing
   # Paid plans through Polar. Billing stays off while POLAR_ACCESS_TOKEN is empty.
@@ -316,69 +321,26 @@ services:
     networks:
       - shortas-net
 
-  # --- Fluvio event streaming ---
+  # --- Event streaming ---
 
-  sc:
-    image: infinyon/fluvio:stable
-    container_name: sc
-    hostname: sc
+  # Streams of clicks and conversions. The services create them. One server
+  # keeps one copy of each record.
+  nats:
+    image: nats:2.15.4-alpine
+    container_name: shortas-nats
     restart: unless-stopped
-    command: "./fluvio-run sc --local /fluvio/metadata"
+    command: ["--jetstream", "--store_dir", "/data", "--http_port", "8222"]
+    environment:
+      GOMEMLIMIT: 384MiB
+    mem_limit: 512m
+    # No published ports: only services on shortas-net reach it.
     volumes:
-      - fluvio_sc_metadata:/fluvio/metadata
-    networks:
-      - shortas-net
-
-  sc-setup:
-    # infinyon/fluvio:stable only ships the SPU/SC server runner, not the
-    # fluvio client CLI this script needs — see fluvio-cli in
-    # .github/workflows/docker-publish.yml, built from redirect/Dockerfile.
-    image: ${IMAGE_REGISTRY}/fluvio-cli:${IMAGE_TAG}
-    container_name: sc-setup
-    depends_on:
-      - sc
-    command: >
-      bash -c "
-        for i in $$(seq 1 10); do
-          fluvio profile add docker sc:9003 docker 2>/dev/null && break
-          sleep 3
-        done &&
-        sleep 2 &&
-        (fluvio cluster spu register --id 5001 -p spu:9010 -l spu:9010 --private-server spu:9011 || true)
-      "
-    networks:
-      - shortas-net
-
-  spu:
-    image: infinyon/fluvio:stable
-    container_name: spu
-    hostname: spu
-    restart: unless-stopped
-    depends_on:
-      sc-setup:
-        condition: service_completed_successfully
-    command: "./fluvio-run spu -i 5001 -p spu:9010 -v spu:9011 --sc-addr sc:9004 --log-base-dir /fluvio/data"
-    volumes:
-      - fluvio_spu_data:/fluvio/data
-    networks:
-      - shortas-net
-
-  topic-setup:
-    image: ${IMAGE_REGISTRY}/fluvio-cli:${IMAGE_TAG}
-    container_name: topic-setup
-    depends_on:
-      - spu
-    command: >
-      bash -c "
-        fluvio profile add docker sc:9003 docker &&
-        for i in $$(seq 1 10); do
-          fluvio cluster spu list 2>/dev/null | grep -q 'Online' && break
-          sleep 3
-        done &&
-        (fluvio topic create hit-stream-main || true) &&
-        (fluvio topic create click-aggs-main || true) &&
-        (fluvio topic create conversion-stream-main || true)
-      "
+      - nats_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO /dev/null http://localhost:8222/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
     networks:
       - shortas-net
 
@@ -508,7 +470,7 @@ services:
     container_name: shortas-click-router
     restart: unless-stopped
     environment:
-      <<: *rust-logging
+      <<: [*rust-logging, *event-stream]
       APP_METRICS_ADDR: 0.0.0.0:9092
       APP_ENABLE_METRICS: "true"
       APP__MONGODB__URI: mongodb://${MONGO_ROOT_USER}:${MONGO_ROOT_PASSWORD}@mongo:27017/
@@ -526,6 +488,8 @@ services:
       - "${SHORTLINK_IP}:80:5800"
     depends_on:
       pages:
+        condition: service_healthy
+      nats:
         condition: service_healthy
     networks:
       - shortas-net
@@ -547,14 +511,14 @@ services:
     container_name: shortas-click-tracker
     restart: unless-stopped
     environment:
-      <<: *rust-logging
+      <<: [*rust-logging, *event-stream]
       METRICS_PORT: 9093
       APP__REDIS__HOST: redis://:${REDIS_PASSWORD}@redis:6379
       APP__REDIS__PASSWORD: ${REDIS_PASSWORD}
       APP__RABBITMQ__URI: amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@shortas-rabbitmq:5672/%2f
     depends_on:
-      topic-setup:
-        condition: service_completed_successfully
+      nats:
+        condition: service_healthy
     networks:
       - shortas-net
 
@@ -563,12 +527,12 @@ services:
     container_name: shortas-click-aggregator
     restart: unless-stopped
     environment:
-      <<: *rust-logging
+      <<: [*rust-logging, *event-stream]
       METRICS_PORT: 9090
       APP__CLICKHOUSE__CLICK_STREAM_STORE__PASSWORD: ${CLICKHOUSE_PASSWORD}
     depends_on:
-      topic-setup:
-        condition: service_completed_successfully
+      nats:
+        condition: service_healthy
     networks:
       - shortas-net
 
@@ -580,14 +544,14 @@ services:
     container_name: shortas-conversion-attributor
     restart: unless-stopped
     environment:
-      <<: *rust-logging
+      <<: [*rust-logging, *event-stream]
       METRICS_PORT: 9095
       APP__CLICKHOUSE__PASSWORD: ${CLICKHOUSE_PASSWORD}
     depends_on:
       clickhouse-migrations:
         condition: service_completed_successfully
-      topic-setup:
-        condition: service_completed_successfully
+      nats:
+        condition: service_healthy
     networks:
       - shortas-net
 

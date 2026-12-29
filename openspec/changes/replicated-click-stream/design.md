@@ -67,6 +67,6 @@ Click Tracker's memory grows with the number of cores when it catches up: 436 MB
 
 ## Migration Plan
 
-1. NATS is added; Fluvio stays the default outside the local stack.
+1. NATS is added; Fluvio stays the default outside the local stack. `infra/hetzner-budget` moves to NATS before the trial: it is a demo on one server, where neither keeps a second copy.
 2. The full trial on the AX42.
 3. If it passes, Fluvio, its settings, setup jobs and image are removed, and `nats` becomes the default. There is no production data to move.

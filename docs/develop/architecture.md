@@ -41,7 +41,7 @@ When a link changes, Click Router API announces it through RabbitMQ, and every C
 - **A late click counts for the time it happened,** not the time it was stored.
 - **A process exits when one of its tasks stops,** and is started again.
 
-`event_stream.provider` chooses the stream: `nats` locally, `kinesis` on AWS and `fluvio` on Hetzner. NATS will replace Fluvio, which keeps each click on one server only, once it has passed [its trial](../../trials/nats/README.md) there. On NATS and Kinesis:
+`event_stream.provider` chooses the stream: `nats` locally and on Hetzner with one server, `kinesis` on AWS and `fluvio` on Hetzner with four servers. NATS will replace Fluvio there too, which keeps each click on one server only, once it has passed [its trial](../../trials/nats/README.md). On NATS and Kinesis:
 
 - One instance of a reader reads the whole stream, and others wait. It holds a lease, in NATS or DynamoDB, next to its position. When it stops, the next one takes over at once; when it crashes, after about 30 seconds. A reader that lost its lease can't save a position.
 - Clicks of one visitor on one link stay in order, except those that were sent again.
@@ -154,7 +154,7 @@ The Management API publishes an event when somebody is invited to a workspace or
 | Elasticsearch | OpenSearch | Search index of links |
 | Redis | ElastiCache | Sessions of visitors |
 | Object storage | S3 | Icons and QR code logos, notification templates, old clicks of ClickHouse |
-| NATS, or Fluvio on Hetzner | Kinesis | Streams of clicks and conversions |
+| NATS, or Fluvio on Hetzner with four servers | Kinesis | Streams of clicks and conversions |
 | RabbitMQ | Amazon MQ | Announcements between services, notifications |
 
 ## Logs and metrics

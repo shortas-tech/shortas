@@ -7,7 +7,7 @@ The whole stack on one Hetzner VM for about €20 a month, suitable for a demo o
 | Server | CX43: 8 vCPU, 16 GB, 160 GB NVMe | ~€16 |
 | Automated backups | 20% of server price | ~€3 |
 
-16 GB is the practical minimum. The databases plus Keycloak and Fluvio idle at 6–10 GB. A CX33 (8 GB) can work if you leave monitoring off.
+16 GB is the practical minimum. The databases plus Keycloak idle at 6–10 GB. A CX33 (8 GB) can work if you leave monitoring off.
 
 Compared with the local stack, this tier:
 
@@ -133,7 +133,7 @@ docker compose up -d
 docker compose ps
 ```
 
-Some containers restart for a few minutes until Mongo, ClickHouse, Elasticsearch and Fluvio are ready. Monitoring is optional:
+Some containers restart for a few minutes until Mongo, ClickHouse, Elasticsearch and NATS are ready. Monitoring is optional:
 
 ```bash
 docker compose --profile observability up -d
@@ -145,6 +145,16 @@ On every start, the one-shot `keycloak-realm-setup` container points the dashboa
 
 - `https://auth.yourdomain.com`: Keycloak admin, using `KEYCLOAK_ADMIN_USER` / `KEYCLOAK_ADMIN_PASSWORD`
 - `https://dashboard.yourdomain.com`: register an account (registration is open)
+
+## Click stream
+
+Clicks and conversions wait in NATS until they are stored. The services create its three streams. Each keeps up to 7 days or 5 GB, and a full stream deletes its oldest records, read or not. There is one NATS server, so losing this VM's disk loses the clicks that weren't stored yet.
+
+NATS publishes no ports. This shows the streams and how many records they hold:
+
+```bash
+docker compose exec nats wget -qO- 'http://localhost:8222/jsz?streams=1'
+```
 
 ## ClickHouse
 
