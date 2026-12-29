@@ -2,75 +2,107 @@
 
 ## Context
 
-`Tracker::handle` splits each stream batch (up to 1,000 hits, 500 ms) round-robin across workers. Each worker runs `Init → Location → Session → UserAgent → Aggregate` for one hit at a time. `EnrichSessionModule` is the only step that does network I/O on every hit: one `EVALSHA` with a 5 s timeout against `sessions:{route}:{ip}`. That key holds a JSON string, and every call decodes it, increments it, re-encodes it, then runs `SET` and `EXPIRE`. The key's TTL (30 min) is the session window, so the window is measured in Redis processing time. A failed lookup is only logged, so the click is stored with `is_unique = false`.
+`Tracker::handle` gets up to 1,000 clicks. It assigns them to 64 workers by link and address, so that one visitor's clicks stay in order. Each worker takes one click at a time through `Init → Location → Session → UserAgent → Aggregate`. `Session` is the only step that waits for the network: one Lua script per click, with a limit of 5 seconds. The script stores JSON under `sessions:{route}:{ip}`, which expires after 30 minutes. That expiry is the session window.
 
-`hit.route` and `hit.ip` come from the stream record, not from an earlier module. Sessions can therefore be resolved for a whole batch before any worker runs.
+Link, address and time come from the stream, not from an earlier step, so sessions can be found for a whole batch first.
 
-See proposal.md for motivation.
+Measured on a development computer on 2026-12-29, with NATS, Redis on the same computer, and runs of about 3 seconds:
+
+| Click Tracker | Clicks per second |
+|---|---|
+| 4 cores | 53,000 |
+| 4 cores, clicks without an address (no session, no place) | 66,000 |
+| 20 cores | 41,000 |
+| 20 cores, clicks without an address | 78,000 |
+| Redis stops answering | 12 |
+
+And Redis alone, with 300,000 visitors:
+
+| Stored as | Memory per visitor and link | Redis time per click |
+|---|---|---|
+| JSON, one call per click (today) | 227 bytes | 7.5 µs |
+| Hash, one call per click | 219 bytes | 8.0 µs |
+| Text, one call per click | 210 bytes | 7.2 µs |
+| Text, one call per 1,000 clicks | 211 bytes | 4.5 µs |
 
 ## Goals / Non-Goals
 
 **Goals:**
-- One Redis round trip per batch for session detection.
-- A session decision that depends on click times only, not on processing lag or on how hits are spread across workers.
-- A Redis outage costs at most one short timeout per batch, then nothing, until Redis is back.
+- One request to Redis per batch.
+- One way of working for all modules, without losing the parallel work of those that compute.
+- Sessions that depend on the times of the clicks, not on when they are tracked.
+- A Redis that hangs costs a fraction of a second now and then, not the statistics.
 
 **Non-Goals:**
-- Changing which hits take part in sessions. Today that is any hit with a route and an IP; that stays.
-- Changing visitor identity (route + IP), the 30-minute window, or anything stored in ClickHouse.
-- Any session cache in the tracker's own memory.
+- Starting Click Tracker without Redis. It still stops with an error then, which shows a wrong address or certificate at once. So a tracker that restarts during a Redis outage waits for it, and clicks wait in the stream.
+- Filling in missing sessions after an outage.
 
 ## Decisions
 
-### 1. Resolve sessions in a batch pass in `Tracker::handle`, not in the per-hit module
+**Every module takes a batch.** The reader delivers batches, publishing confirms them, and positions are saved per batch. Only the modules in between took single clicks.
 
-`handle` parses the hits, collects `(route_id, ip, utc)` for those that have both route and IP, and calls a new `SessionDetector::detect_batch(&[SessionKey]) -> Result<Vec<Option<Session>>>` once. Each result goes into its hit's `TrackingPipeContext` before the hits are split across workers. `EnrichSessionModule` drops out of the per-hit module list, and the debug trace log it wrote moves into the batch pass.
-
-The Redis adapter sends one `EVALSHA` per key in a single pipeline (`redis::pipe()`), in stream order. Redis runs a pipeline's commands in order, so two hits from the same visitor in one batch are applied in the order they arrived, whichever worker later handles them. That fixes the ordering race without changing how hits are assigned to workers.
-
-*Alternatives:* pipelining inside each worker cuts round trips only by the number of workers and keeps the ordering race. Grouping hits by route+IP and sending them with MGET/MSET from Rust needs a read-modify-write across two round trips and loses atomicity when there is more than one tracker.
-
-### 2. Hash state and a click-time gap check in one Lua script
-
-The key becomes `sess:{route}:{ip}`, a hash with the fields `first`, `last` and `count`. The script receives the click time in milliseconds, the window, and the TTL:
-
-```
-if no key or click - last > window:   first = click, last = click, count = 1
-else:                                  count += 1, last = max(last, click)
-PEXPIRE key ttl
-return {first, count}
+```rust
+trait TrackingModule {
+    /// An error means that the whole batch must be repeated.
+    async fn execute(&self, clicks: &mut [TrackingPipeContext]) -> Result<()>;
+}
 ```
 
-The script returns a two-element array instead of JSON, so the Rust side parses no JSON. The new prefix means old JSON keys are never read; they expire within 30 minutes.
+A module deals with a click it can't enrich itself: it leaves the click without that information and counts it. So an error has one meaning, and `Tracker` no longer checks whether the failed module is called `aggregate`.
 
-A click earlier than `last` (out of order, or replayed after a crash) increments the count and never opens a new session. A replayed first click therefore does not count as a second session, the same as today.
+**The tracker decides how much of a batch a module gets.** Location and UserAgent only compute. If they got the whole batch, they would run on one core. Session and Aggregate wait for the network once per batch.
 
-*Alternatives:* `HINCRBY` + `HSETNX` without Lua cannot reset a session on the gap check in one atomic step. Keeping the JSON value works, but leaves cjson on every hit for no benefit.
+```
+batch of up to 1,000 clicks
+  Session                whole batch: one request to Redis
+  Location → UserAgent   split evenly, one part per worker
+  Aggregate              whole batch: queue all, wait for the confirmation
+```
 
-### 3. TTL is a retention bound, not the window
+Location and UserAgent run one after the other on the same part, so a batch is split and joined only once, and keeps its order. Clicks no longer need to be split by visitor, so a very busy visitor doesn't hold up one worker. Which modules get parts is set where the pipeline is built, not in the modules.
 
-The window is checked against `last`, so the TTL only needs to outlive the longest processing lag the tracker should tolerate. The default is 2 hours, configurable as `redis.session_ttl_secs`. If the tracker falls further behind than that, a returning visitor's click starts a new session. That is the same error as today, only much rarer. Memory grows roughly 4× for idle keys, still a few hundred bytes each.
+Session comes first because it needs only link, address and time, which come from the stream. It takes those of the clicks that have both, and calls `SessionDetector::detect(&[Visit]) -> Vec<Option<Session>>` once.
 
-### 4. Fail fast: batch timeout and breaker
+`Aggregate` also waits for the confirmation now, which `Tracker` did. If building the clicks on one core makes the tracker slower (task 4.1), that part moves to the workers, as the last module there.
 
-- One timeout for the whole pipeline, default 500 ms and configurable, replacing 5 s per hit.
-- A breaker in the adapter: after 3 consecutive failed batches it is open for 30 s, and `detect_batch` returns `Ok` with every entry `None` without calling Redis. After 30 s it lets one batch through to probe.
-- A click whose session is `None` is published as it is today (`session_clicks = 0`, `session_first` = epoch, `is_unique = false`). The batch is not failed, so the stream keeps moving.
-- New metrics: `click_tracker_sessions_total{outcome="resolved|unresolved"}` and `click_tracker_session_breaker_open` (gauge). `MODULE_ERRORS{module="session"}` stops counting session failures because session detection is no longer a per-hit module.
+`Init` is removed: it only wrote a log line for debug links.
 
-*Alternative:* failing the batch so it gets retried would keep Sessions exact, but it stalls all click recording behind Redis. With throughput as the goal, losing Sessions during an outage, and counting the loss, is the better trade.
+*Alternatives:* moving only the session out of the modules is a smaller change, but leaves one step that works differently from all others. Separate services per module, with streams between them, would add delay, storage and more places where clicks can be repeated, and one tracker is far from its limit.
+
+**One script call with all keys,** instead of a pipeline with one call per click. It takes 40% less of Redis's time. Clicks are handled in the order of the stream, and a batch is applied completely or not at all. The client also loads the script again by itself when a restarted Redis has forgotten it. It occupies Redis for about 5 ms per 1,000 clicks, which is fine because only Click Tracker uses it. It wouldn't work on a Redis Cluster that spreads keys over servers; neither Hetzner nor AWS uses one.
+
+**The state is a text, `first last count`, under `session:{route}:{ip}`.** It is slightly smaller and faster than a hash. The script, per click:
+
+```
+no state, or click - last > window   → first = last = click, count = 1
+click == first                       → unchanged, answer count 1
+otherwise                            → count + 1, last = the later of last and click
+```
+
+The second rule makes a repeated first click start its session again. Without it, finding sessions before publishing would lose up to a whole batch of sessions in a crash. Two different clicks of a visitor in the same millisecond both count as a start, which is rare enough. A repeated click that isn't the first still raises `session_clicks` by one too many, as today.
+
+**A session is kept for 1 hour.** The window no longer depends on it, but Redis has to remember a visitor for the window plus the time in which tracking may pause. Longer pauses are tolerated with more memory: at 2,000 clicks per second, all from different visitors, an hour takes at most 1.5 GB, and 30 minutes take 0.8 GB today. The earlier plan of 2 hours would have taken 3 GB.
+
+**Half a second per batch, then a break.** After 3 failed batches in a row, Click Tracker doesn't ask Redis for 5 seconds, then tries with one batch. While Redis hangs, about one tenth of the time is spent waiting, which the tracker's speed easily makes up for. A longer break would leave more clicks without a session after Redis is back.
+
+**Each try after a break uses a new connection.** If a server disappears without closing the connection, the old one can seem open for many minutes.
+
+**Failing the batch instead would keep Sessions exact,** but all statistics would wait for Redis. Recorded clicks matter more.
+
+**These numbers are constants,** not settings, until a deployment needs others.
+
+**Metrics:** `tracker_sessions_total` with the outcome `found` or `unavailable`, and `tracker_session_store_paused` (1 during a break). `tracker_module_errors_total{module="session"}` is gone.
+
+**The number of workers** (`pipeline.parallelism`) was chosen for waiting. Afterwards they only compute, so the default becomes the number of processors if measuring confirms it.
 
 ## Risks / Trade-offs
 
-- [A 1,000-key pipeline is one large request; one slow Redis call delays the whole batch] → It is bounded by the batch timeout. The per-key script is O(1), so a 1,000-key pipeline is well under the time 1,000 sequential calls take now.
-- [During the deploy, old and new trackers use different key prefixes, so a visitor active across the switch gets one extra session] → It lasts at most one window and only affects visitors active during the deploy. Accepted.
-- [Sessions undercount while the breaker is open] → The `unresolved` metric shows exactly how many clicks are affected. Alert on it.
-- [More than one tracker instance] → Unchanged: the Lua script stays atomic per key, and order holds within one instance's batch, which is the only order the stream guarantees.
+- [A module that fails for one click makes the whole batch repeat, which stops the statistics if it fails every time] → Location and UserAgent have no error to return for a click. A test sends clicks without an address, link, browser or known place through all modules.
+- [Half a second is too short after a hiccup] → The batch is recorded without sessions and counted. An alert on `unavailable` belongs to the deployment.
+- [A request that timed out was applied after all] → First clicks in it have no session, although Redis has counted one. Same loss as an outage, and counted.
+- [Redis needs up to twice the memory] → `hetzner-cluster` has to plan for it. When full, Redis on AWS drops the least recently used sessions; those visitors count as new.
+- [A visitor who is active during the deploy starts one more session, because of the new key] → Accepted.
 
 ## Migration Plan
 
-Deploy the tracker as normal. No Redis or ClickHouse migration is needed. To roll back, redeploy the previous tracker: it reads the old prefix, which is either empty or expired by then, so returning visitors get at most one extra session.
-
-## Open Questions
-
-- The default values for the batch timeout, the breaker threshold, and the TTL can be tuned from production metrics after rollout without changing the approach.
+Deploy Click Tracker as usual. To go back, deploy the previous version: it uses the old keys, so active visitors start one more session.
