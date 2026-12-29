@@ -14,6 +14,10 @@ use crate::core::{CertificateReporter, OrderStore};
 use crate::model::{CertificateOrder, OrderStatus};
 use crate::settings::Settings;
 
+/// Long enough for a short outage, such as of the certificate authority, to end
+/// before the attempts are used up.
+const RETRY_AFTER: chrono::Duration = chrono::Duration::minutes(5);
+
 #[derive(serde::Serialize, serde::Deserialize)]
 struct StoredAccount {
     directory_url: String,
@@ -43,6 +47,23 @@ impl CertificateWorker {
             account: None,
             reporter,
         })
+    }
+
+    /// Lets an order wait for its next attempt, or gives it up after the last.
+    async fn attempt_failed(&self, order: &mut CertificateOrder, error: &anyhow::Error) {
+        order.error_message = Some(format!("{:?}", error));
+        order.retry_count += 1;
+        order.updated_at = Utc::now();
+        if order.retry_count >= order.max_retries {
+            order.status = OrderStatus::Failed;
+        } else {
+            order.next_retry_at = Some(Utc::now() + RETRY_AFTER);
+        }
+
+        let _ = self.order_store.update_order(order).await;
+        if order.status == OrderStatus::Failed {
+            self.gave_up(order).await;
+        }
     }
 
     /// Logs and reports an order that is over without a certificate.
@@ -188,7 +209,7 @@ impl CertificateWorker {
     async fn process_pending_orders(&self, stop: &CancellationToken) -> Result<()> {
         let orders = self
             .order_store
-            .get_orders_by_status(OrderStatus::Pending, self.settings.worker.batch_size)
+            .get_due_orders(OrderStatus::Pending, self.settings.worker.batch_size)
             .await?;
 
         for mut order in orders {
@@ -203,20 +224,7 @@ impl CertificateWorker {
                 }
                 Err(e) => {
                     error!("Failed to process order for domain {}: {:?}", order.domain, e);
-                    order.error_message = Some(format!("{:?}", e));
-                    order.retry_count += 1;
-                    order.updated_at = Utc::now();
-
-                    if order.retry_count >= order.max_retries {
-                        order.status = OrderStatus::Failed;
-                    } else {
-                        order.next_retry_at = Some(Utc::now() + chrono::Duration::minutes(5));
-                    }
-
-                    let _ = self.order_store.update_order(&order).await;
-                    if order.status == OrderStatus::Failed {
-                        self.gave_up(&order).await;
-                    }
+                    self.attempt_failed(&mut order, &e).await;
                 }
             }
         }
@@ -278,7 +286,7 @@ impl CertificateWorker {
     async fn check_challenge_validation(&self, stop: &CancellationToken) -> Result<()> {
         let orders = self
             .order_store
-            .get_orders_by_status(OrderStatus::ChallengeCreated, self.settings.worker.batch_size)
+            .get_due_orders(OrderStatus::ChallengeCreated, self.settings.worker.batch_size)
             .await?;
 
         for mut order in orders {
@@ -289,20 +297,7 @@ impl CertificateWorker {
                 Ok(_) => {}
                 Err(e) => {
                     error!("Error checking order for domain {}: {:?}", order.domain, e);
-                    order.error_message = Some(format!("{:?}", e));
-                    order.retry_count += 1;
-                    order.updated_at = Utc::now();
-
-                    if order.retry_count >= order.max_retries {
-                        order.status = OrderStatus::Failed;
-                    } else {
-                        order.next_retry_at = Some(Utc::now() + chrono::Duration::minutes(5));
-                    }
-
-                    let _ = self.order_store.update_order(&order).await;
-                    if order.status == OrderStatus::Failed {
-                        self.gave_up(&order).await;
-                    }
+                    self.attempt_failed(&mut order, &e).await;
                 }
             }
         }
@@ -512,9 +507,9 @@ mod tests {
         server
     }
 
-    /// Runs one round of the worker with an order in `status`, and returns the
-    /// order and the reports.
-    async fn round(server: &MockServer, status: OrderStatus, retries: u32) -> (CertificateOrder, Vec<CertificateReport>) {
+    /// Runs two rounds of the worker, one right after the other, with an order
+    /// in `status` that is due, and returns the order and the reports.
+    async fn rounds(server: &MockServer, status: OrderStatus, retries: u32) -> (CertificateOrder, Vec<CertificateReport>) {
         let config = concat!(env!("CARGO_MANIFEST_DIR"), "/config");
         let mut settings = Settings::new(Some("test"), Some(config)).unwrap();
         settings.click_router_api.base_url = server.uri();
@@ -522,6 +517,7 @@ mod tests {
         let mut order = CertificateOrder::new(DOMAIN.into(), "u1".into(), 3);
         order.status = status;
         order.retry_count = retries;
+        order.next_retry_at = (retries > 0).then(Utc::now);
         order.acme_order_url = Some(format!("{}/order", server.uri()));
         store.store_order(&order).await.unwrap();
 
@@ -536,8 +532,10 @@ mod tests {
         worker.account = Some(account);
 
         let stop = CancellationToken::new();
-        worker.process_pending_orders(&stop).await.unwrap();
-        worker.check_challenge_validation(&stop).await.unwrap();
+        for _ in 0..2 {
+            worker.process_pending_orders(&stop).await.unwrap();
+            worker.check_challenge_validation(&stop).await.unwrap();
+        }
         let order = store.get_order(&order.order_id).await.unwrap().unwrap();
         (order, reports.taken())
     }
@@ -549,7 +547,7 @@ mod tests {
     #[tokio::test]
     async fn a_stored_certificate_is_reported_with_its_expiry() {
         shortas_common::install_crypto_provider();
-        let (order, reports) = round(&server("ready", "valid").await, OrderStatus::ChallengeCreated, 0).await;
+        let (order, reports) = rounds(&server("ready", "valid").await, OrderStatus::ChallengeCreated, 0).await;
         assert_eq!(order.status, OrderStatus::Valid, "{:?}", order.error_message);
         let expires_at = "2099-02-13T00:00:00Z".parse().unwrap();
         assert_eq!(reports, [CertificateReport::Issued { domain_name: DOMAIN.into(), expires_at }]);
@@ -560,7 +558,7 @@ mod tests {
         shortas_common::install_crypto_provider();
         for (acme_order, authorization) in [("invalid", "invalid"), ("pending", "invalid")] {
             let server = server(acme_order, authorization).await;
-            let (order, reports) = round(&server, OrderStatus::ChallengeCreated, 0).await;
+            let (order, reports) = rounds(&server, OrderStatus::ChallengeCreated, 0).await;
             assert_eq!((order.status, reports), (OrderStatus::Failed, failed()), "{acme_order}");
         }
     }
@@ -568,7 +566,7 @@ mod tests {
     /// The server knows no new orders and refuses to store certificates, so
     /// both steps end with an error.
     #[tokio::test]
-    async fn only_the_last_failed_attempt_is_reported() {
+    async fn a_failed_attempt_waits_for_the_next_and_only_the_last_is_reported() {
         shortas_common::install_crypto_provider();
         let server = server("ready", "valid").await;
         for at in ["POST", "PUT"] {
@@ -580,9 +578,11 @@ mod tests {
                 .await;
         }
         for status in [OrderStatus::Pending, OrderStatus::ChallengeCreated] {
-            let (order, reports) = round(&server, status.clone(), 0).await;
+            let (order, reports) = rounds(&server, status.clone(), 0).await;
             assert_eq!((order.status, order.retry_count, reports), (status.clone(), 1, vec![]));
-            let (order, reports) = round(&server, status, 2).await;
+            let wait = order.next_retry_at.unwrap() - Utc::now();
+            assert!(wait > RETRY_AFTER - chrono::Duration::minutes(1) && wait <= RETRY_AFTER, "{wait}");
+            let (order, reports) = rounds(&server, status, 2).await;
             assert_eq!((order.status, reports), (OrderStatus::Failed, failed()));
         }
     }
@@ -590,7 +590,7 @@ mod tests {
     #[tokio::test]
     async fn an_order_that_waits_is_not_reported() {
         shortas_common::install_crypto_provider();
-        let (order, reports) = round(&server("pending", "pending").await, OrderStatus::ChallengeCreated, 0).await;
+        let (order, reports) = rounds(&server("pending", "pending").await, OrderStatus::ChallengeCreated, 0).await;
         assert_eq!((order.status, reports), (OrderStatus::ChallengeCreated, vec![]));
     }
 }

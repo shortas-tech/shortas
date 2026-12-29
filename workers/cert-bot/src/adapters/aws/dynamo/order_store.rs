@@ -300,33 +300,34 @@ impl OrderStore for DynamoOrderStore {
         }
     }
 
-    async fn get_orders_by_status(
+    async fn get_due_orders(
         &self,
         status: OrderStatus,
         limit: usize,
     ) -> Result<Vec<CertificateOrder>> {
         let status_str = Self::status_to_string(&status);
 
-        let result = self
+        // DynamoDB applies a limit before the filter, so waiting orders would
+        // use it up. Read pages until there are enough instead.
+        let mut pages = self
             .client
             .query()
             .table_name(&self.orders_table)
             .index_name("status-index")
             .key_condition_expression("status_key = :status")
+            .filter_expression("attribute_not_exists(next_retry_at) OR next_retry_at <= :now")
             .expression_attribute_values(":status", AttributeValue::S(status_str))
-            .limit(limit as i32)
-            .send()
-            .await
-            .map_err(|e| anyhow!("Failed to query orders by status: {}", e))?;
+            .expression_attribute_values(":now", AttributeValue::N(Utc::now().timestamp_millis().to_string()))
+            .into_paginator()
+            .send();
 
         let mut orders = Vec::new();
-        if let Some(items) = result.items {
-            for item in items {
-                if let Ok(order) = Self::item_to_order(&item) {
-                    orders.push(order);
-                }
-            }
+        while orders.len() < limit {
+            let Some(page) = pages.next().await else { break };
+            let page = page.map_err(|e| anyhow!("Failed to query due orders: {}", e))?;
+            orders.extend(page.items().iter().filter_map(|item| Self::item_to_order(item).ok()));
         }
+        orders.truncate(limit);
 
         Ok(orders)
     }
@@ -425,17 +426,33 @@ mod dynamo_tests {
         assert!(store.store_order(&order).await.is_err(), "stored twice");
         let active = store.get_active_order_for_domain("go.example.com").await.unwrap().unwrap();
         assert_eq!(active.order_id, order.order_id);
-        assert_eq!(store.get_orders_by_status(OrderStatus::Pending, 10).await.unwrap().len(), 1);
+        assert_eq!(store.get_due_orders(OrderStatus::Pending, 10).await.unwrap().len(), 1);
 
         order.status = OrderStatus::Valid;
         order.acme_certificate_url = Some("https://ca.example/cert/1".into());
         store.update_order(&order).await.unwrap();
         assert!(store.get_active_order_for_domain("go.example.com").await.unwrap().is_none());
-        assert!(store.get_orders_by_status(OrderStatus::Pending, 10).await.unwrap().is_empty());
-        let found = store.get_orders_by_status(OrderStatus::Valid, 10).await.unwrap();
+        assert!(store.get_due_orders(OrderStatus::Pending, 10).await.unwrap().is_empty());
+        let found = store.get_due_orders(OrderStatus::Valid, 10).await.unwrap();
         assert_eq!(found[0].acme_certificate_url, order.acme_certificate_url);
 
         store.delete_order(&order.order_id).await.unwrap();
         assert!(store.get_order(&order.order_id).await.unwrap().is_none());
+    }
+
+    #[tokio::test]
+    #[ignore = "needs DynamoDB"]
+    async fn waiting_orders_are_left_out_and_take_no_place() {
+        let store = store().await;
+        for (domain, minutes) in [("a", Some(5)), ("b", Some(5)), ("due", Some(-1)), ("new", None)] {
+            let mut order = CertificateOrder::new(domain.into(), "u".into(), 3);
+            order.next_retry_at = minutes.map(|m| Utc::now() + chrono::Duration::minutes(m));
+            store.store_order(&order).await.unwrap();
+        }
+        let due = store.get_due_orders(OrderStatus::Pending, 2).await.unwrap();
+        let mut domains: Vec<_> = due.iter().map(|o| o.domain.as_str()).collect();
+        domains.sort();
+        assert_eq!(domains, ["due", "new"]);
+        assert_eq!(store.get_due_orders(OrderStatus::Pending, 1).await.unwrap().len(), 1);
     }
 }
