@@ -13,7 +13,7 @@ use wiremock::{Mock, MockServer, ResponseTemplate};
 use super::{requests, BASE};
 use crate::domain::entities::conversion::tests::definition;
 use crate::domain::entities::{BlockedReason, Conversion, RouteStatus, RoutingPolicy};
-use crate::presentation::mcp::test_world::{as_user, Api, World, DASHBOARD, ME};
+use crate::presentation::mcp::test_world::{as_user, Answered, Api, World, DASHBOARD, ME};
 use crate::presentation::middleware::{RateLimitConfig, RateLimiter};
 
 /// Stands in for the services behind the API; the click-router accepts all.
@@ -234,16 +234,86 @@ async fn keys_work_only_here_and_users_tokens_do_not() {
     api.get(&url("/routes"), &as_user(ME)).await.refused(401, "API_KEY_INVALID");
 }
 
+/// The headers that tell browsers what web pages of other sites may do.
+fn cors(answered: &Answered) -> Vec<(&str, &str)> {
+    let mut found: Vec<_> = answered
+        .headers
+        .iter()
+        .filter(|(name, _)| name.as_str().starts_with("access-control-"))
+        .map(|(name, value)| (name.as_str(), value.to_str().unwrap()))
+        .collect();
+    found.sort();
+    found
+}
+
+const EXPOSED: (&str, &str) = ("access-control-expose-headers", "Retry-After, X-RateLimit-Limit, X-RateLimit-Remaining");
+const ANY_SITE: (&str, &str) = ("access-control-allow-origin", "*");
+
 #[tokio::test]
-async fn browsers_on_other_sites_get_no_permission() {
+async fn web_pages_can_read_every_answer() {
     let world = World::default();
-    let (api, key, _server) = setup(&world).await;
-    let cors = |a: &crate::presentation::mcp::test_world::Answered| a.headers.keys().any(|h| h.as_str().starts_with("access-control-"));
-    let ok = api.get(&url("/routes"), &key).await;
-    assert!(!cors(&ok) && ok.headers.contains_key("x-content-type-options"));
-    let preflight = api.send("OPTIONS", &url("/routes"), "", None).await;
-    assert!(!cors(&preflight) && preflight.status == 401);
-    assert!(cors(&api.get(&dashboard_routes(&world), &as_user(ME)).await), "the dashboard still has it");
+    let server = server().await;
+    // The three requests with a good key, then none for a long time.
+    let small = RateLimiter::with_config(RateLimitConfig { max_requests: 1, window_seconds: 600, burst: 3 });
+    let (api, _) = world.api_with(&server, RateLimiter::new(), small).await;
+    let key = world.key(ME, &world.personal, true).1;
+    let requests = [
+        ("/routes", key.as_str(), 200),
+        ("/routes?serach=x", &key, 400),
+        ("/clicks", &key, 404),
+        ("/routes", &key, 429),
+        ("/routes", "", 401),
+    ];
+    for (path, key, status) in requests {
+        let answered = api.get(&url(path), key).await;
+        assert_eq!(answered.status, status, "{path}");
+        // Nothing else, above all no permission to send cookies.
+        assert_eq!(cors(&answered), [ANY_SITE, EXPOSED], "{path} {status}");
+        assert!(answered.headers.contains_key("x-content-type-options"), "{path} {status}");
+        assert_eq!(answered.headers.contains_key("retry-after"), status == 429);
+    }
+}
+
+#[tokio::test]
+async fn a_browsers_question_needs_no_key_and_costs_nothing() {
+    let world = World::default();
+    let server = server().await;
+    let one = RateLimiter::with_config(RateLimitConfig { max_requests: 1, window_seconds: 600, burst: 1 });
+    let (api, _) = world.api_with(&server, RateLimiter::new(), one).await;
+    let key = world.key(ME, &world.personal, true).1;
+    for request in requests() {
+        let path = url(&request.path.replace("{id}", &world.my_link.id.to_string()).replace("{breakdown}", "devices"));
+        for bearer in ["", key.as_str()] {
+            let answered = api.send("OPTIONS", &path, bearer, None).await;
+            assert_eq!(answered.status, 204, "{path}");
+            let expected = [
+                ("access-control-allow-headers", "Authorization, Content-Type"),
+                ("access-control-allow-methods", "GET, POST, PATCH, DELETE"),
+                ANY_SITE,
+                EXPOSED,
+                ("access-control-max-age", "86400"),
+            ];
+            assert_eq!(cors(&answered), expected, "{path}");
+        }
+        assert!("GET, POST, PATCH, DELETE".contains(request.method), "{} is not allowed", request.method);
+    }
+    assert!(unchanged(&world));
+    api.get(&url("/routes"), &key).await.expect(200);
+}
+
+/// The public API is open to web pages by its own rules. These are the ones
+/// of the dashboard's API and the MCP server, which it must not change.
+#[tokio::test]
+async fn other_parts_keep_their_rules_for_browsers() {
+    let world = World::default();
+    let (api, _, _server) = setup(&world).await;
+    let theirs = [
+        ("access-control-allow-headers", "Authorization, Content-Type, Accept, Origin, X-Requested-With"),
+        ("access-control-allow-methods", "GET, POST, PUT, DELETE, PATCH, OPTIONS, HEAD"),
+        ANY_SITE,
+    ];
+    assert_eq!(cors(&api.get(&dashboard_routes(&world), &as_user(ME)).await), theirs);
+    assert_eq!(cors(&api.send("POST", "/mcp", "", Some(json!({}))).await), theirs);
 }
 
 #[tokio::test]

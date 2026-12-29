@@ -17,6 +17,8 @@ mod guide_tests;
 #[cfg(test)]
 mod tests;
 
+use salvo::http::header::{self, HeaderValue};
+use salvo::http::Method;
 use salvo::prelude::*;
 
 pub use answer::{Answer, Refusal, Reply};
@@ -67,8 +69,8 @@ pub fn requests() -> Vec<PublicRequest> {
     ]
 }
 
-/// The public API's routes. They have an allowance of their own, and send no
-/// permission for browsers from other sites (CORS): keys belong on servers.
+/// The public API's routes. They have an allowance of their own, and web pages
+/// of any site may call them: only the key gives access, never a cookie.
 pub fn public_api_routes(limiter: RateLimiter) -> Router {
     let mut router = Router::with_path(BASE.trim_start_matches('/')).hoop(headers).hoop(KeyAuth).hoop(limiter);
     for request in requests() {
@@ -78,9 +80,26 @@ pub fn public_api_routes(limiter: RateLimiter) -> Router {
     router.push(Router::with_path("{**rest}").goal(no_such_request))
 }
 
+/// Goes around every other step, so that web pages can read refusals too, and
+/// a browser's question before a request (preflight) needs no key.
 #[handler]
 async fn headers(req: &mut Request, depot: &mut Depot, res: &mut Response, ctrl: &mut FlowCtrl) {
-    ctrl.call_next(req, depot, res).await;
+    if req.method() == Method::OPTIONS {
+        let headers = res.headers_mut();
+        headers.insert(header::ACCESS_CONTROL_ALLOW_METHODS, HeaderValue::from_static("GET, POST, PATCH, DELETE"));
+        headers.insert(header::ACCESS_CONTROL_ALLOW_HEADERS, HeaderValue::from_static("Authorization, Content-Type"));
+        headers.insert(header::ACCESS_CONTROL_MAX_AGE, HeaderValue::from_static("86400"));
+        res.status_code(StatusCode::NO_CONTENT);
+        ctrl.skip_rest();
+    } else {
+        ctrl.call_next(req, depot, res).await;
+    }
+    let headers = res.headers_mut();
+    headers.insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, HeaderValue::from_static("*"));
+    headers.insert(
+        header::ACCESS_CONTROL_EXPOSE_HEADERS,
+        HeaderValue::from_static("Retry-After, X-RateLimit-Limit, X-RateLimit-Remaining"),
+    );
     security_headers(res);
 }
 

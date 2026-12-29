@@ -358,7 +358,7 @@ A key looks like `shortas_<id>_<secret>` and is sent as `Authorization: Bearer`.
 - After a rotation the old secret works for 24 hours, unless the creator stops it at once.
 - Removing someone from a workspace deletes their keys there.
 - A person's keys share one allowance, of the same size as the dashboard's but separate from it.
-- There are no CORS headers, so browsers on other sites can't use keys.
+- Web pages of any site can send requests and read the answers (CORS). The guide's examples run this way. Cookies are never accepted, only a key.
 
 ### What counts as a breaking change
 

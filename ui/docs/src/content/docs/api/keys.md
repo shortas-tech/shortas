@@ -34,7 +34,8 @@ Revoking stops a key immediately and for good. You can revoke your own keys. The
 
 ## Keep keys safe
 
-- Use keys only on your servers. Everyone can read a key in a web page or an app, so browsers can't use this API from other sites.
+- Use keys only on your servers, never in a public web page or an app. It would work, because the API answers web pages too, but every visitor could read the key and use it. Let the page ask your server, and your server ask the API.
+- To [try the API in this guide](/api/#run-the-examples-here), use a read-only key with a last day.
 - Keep them in environment variables or a secret store, not in your code.
 - Create one key per program. Then you can revoke one without stopping the others.
 - Choose read-only unless the program changes links.

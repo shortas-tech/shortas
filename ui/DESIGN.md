@@ -207,6 +207,10 @@ variables in `src/styles/theme.css`.
 - Diagrams are drawn on white, 400 wide and in one column, so they can be read on
   a phone. Pictures of the dashboard are screenshots with example data.
 - Do not replace Starlight's components. New styles go in `theme.css`.
+- An example of the API has a panel attached below it: method, path, body, the
+  blue Run button and the answer. The field for the key stands between two thin
+  lines before the first section. Red is only for the button that confirms a
+  deletion.
 
 ## Rules for every surface
 
