@@ -5107,6 +5107,7 @@ dependencies = [
  "tracing-loki",
  "tracing-subscriber",
  "url",
+ "uuid",
  "wiremock",
 ]
 

@@ -95,10 +95,11 @@ The metrics port never expects a header.
 
 Route Icon Worker declares a durable queue with a fixed name, bound to the same exchange, with RabbitMQ's *single active consumer*. RabbitMQ gives events to one copy and moves to the next when it disappears.
 
-The active copy handles up to 8 links at once. Events are spread over 8 lanes by link ID, so the changes of one link stay in order. An event is confirmed after it was handled, successfully or not: a site without an icon isn't tried again, as today.
+The active copy handles up to 8 links at once. An event waits while an earlier one of the same link is being handled, so the changes of one link stay in order and other links don't wait for a slow site. An event is confirmed after it was handled, successfully or not: a site without an icon isn't tried again, as today.
 
 The queue is limited to 100,000 events and drops the oldest beyond that, so a worker that is off for long can't fill the broker.
 
+- **Spreading links over 8 fixed lanes by ID:** as simple, but links that share a lane with a slow site would wait for it.
 - **Letting all copies read the queue:** more throughput, but a slow fetch in one copy could overwrite the newer icon stored by another.
 
 ### 7. Verifiers move the next check first

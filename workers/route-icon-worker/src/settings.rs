@@ -6,8 +6,15 @@ use shortas_common::shutdown::ShutdownSettings;
 pub struct RabbitMqSettings {
     pub uri: String,
     pub route_exchange: String,
+    /// Shared by all copies of the worker.
+    #[serde(default = "default_route_queue")]
+    pub route_queue: String,
     #[serde(default = "default_reconnect_seconds")]
     pub reconnect_seconds: u64,
+}
+
+fn default_route_queue() -> String {
+    "route-icon-worker".to_string()
 }
 
 fn default_reconnect_seconds() -> u64 {
