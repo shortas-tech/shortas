@@ -12,7 +12,8 @@ Speed is a smaller reason: with Redis on the same computer, leaving out the sess
 
 ## What Changes
 
-- The sessions of a whole batch are found with one request to Redis, in the order of the stream, before the clicks are split among workers.
+- Every module of Click Tracker works on a batch of clicks instead of a single one, like the reader before it and Click Aggregator after it.
+- The sessions of a whole batch are found with one request to Redis, in the order of the stream, by a module like the others.
 - The 30 minutes are measured between the times of the clicks, however late they are tracked.
 - A first click that is tracked again is again the first click of its session.
 - Redis gets half a second per batch. After repeated failures Click Tracker stops asking for a few seconds at a time. Clicks are then recorded without a session, and a metric counts them.
@@ -30,8 +31,9 @@ None. `click-analytics-views` keeps its definition and label of Sessions. The st
 
 ## Impact
 
-- **`redirect/click-tracker`**: the session step moves from the modules into `tracker.rs`; `core/session.rs`, `adapters/redis/session_detector.rs`, metrics and benches.
+- **`redirect/click-tracker`**: the module interface, all modules and `tracker.rs`; `core/session.rs`, `adapters/redis/session_detector.rs`, metrics and benches.
 - **Redis**: up to about twice the memory, because sessions are kept for an hour instead of 30 minutes.
+- **Click Router**: unchanged. It handles one request at a time, because a visitor waits for each.
 - **ClickHouse and Click Aggregator**: unchanged. `session_first`, `session_clicks` and `is_unique` keep their meaning.
 - **Docs**: metrics in `architecture.md`, Redis in `aws-runbook.md`.
 

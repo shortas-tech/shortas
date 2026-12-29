@@ -29,6 +29,7 @@ And Redis alone, with 300,000 visitors:
 
 **Goals:**
 - One request to Redis per batch.
+- One way of working for all modules, without losing the parallel work of those that compute.
 - Sessions that depend on the times of the clicks, not on when they are tracked.
 - A Redis that hangs costs a fraction of a second now and then, not the statistics.
 
@@ -38,7 +39,35 @@ And Redis alone, with 300,000 visitors:
 
 ## Decisions
 
-**Sessions are found before the clicks are split among workers.** `handle` collects link, address and time of the clicks that have both, and calls `SessionDetector::detect(&[Visit]) -> Vec<Option<Session>>` once. Each result goes into the click's `TrackingPipeContext`. The session module is removed, and its log line for debug links moves along. Workers no longer need one visitor's clicks together, so clicks are split evenly instead of by hash, and a very busy visitor no longer holds up one worker.
+**Every module takes a batch.** The reader delivers batches, publishing confirms them, and positions are saved per batch. Only the modules in between took single clicks.
+
+```rust
+trait TrackingModule {
+    /// An error means that the whole batch must be repeated.
+    async fn execute(&self, clicks: &mut [TrackingPipeContext]) -> Result<()>;
+}
+```
+
+A module deals with a click it can't enrich itself: it leaves the click without that information and counts it. So an error has one meaning, and `Tracker` no longer checks whether the failed module is called `aggregate`.
+
+**The tracker decides how much of a batch a module gets.** Location and UserAgent only compute. If they got the whole batch, they would run on one core. Session and Aggregate wait for the network once per batch.
+
+```
+batch of up to 1,000 clicks
+  Session                whole batch: one request to Redis
+  Location → UserAgent   split evenly, one part per worker
+  Aggregate              whole batch: queue all, wait for the confirmation
+```
+
+Location and UserAgent run one after the other on the same part, so a batch is split and joined only once, and keeps its order. Clicks no longer need to be split by visitor, so a very busy visitor doesn't hold up one worker. Which modules get parts is set where the pipeline is built, not in the modules.
+
+Session comes first because it needs only link, address and time, which come from the stream. It takes those of the clicks that have both, and calls `SessionDetector::detect(&[Visit]) -> Vec<Option<Session>>` once.
+
+`Aggregate` also waits for the confirmation now, which `Tracker` did. If building the clicks on one core makes the tracker slower (task 4.1), that part moves to the workers, as the last module there.
+
+`Init` is removed: it only wrote a log line for debug links.
+
+*Alternatives:* moving only the session out of the modules is a smaller change, but leaves one step that works differently from all others. Separate services per module, with streams between them, would add delay, storage and more places where clicks can be repeated, and one tracker is far from its limit.
 
 **One script call with all keys,** instead of a pipeline with one call per click. It takes 40% less of Redis's time. Clicks are handled in the order of the stream, and a batch is applied completely or not at all. The client also loads the script again by itself when a restarted Redis has forgotten it. It occupies Redis for about 5 ms per 1,000 clicks, which is fine because only Click Tracker uses it. It wouldn't work on a Redis Cluster that spreads keys over servers; neither Hetzner nor AWS uses one.
 
@@ -68,6 +97,7 @@ The second rule makes a repeated first click start its session again. Without it
 
 ## Risks / Trade-offs
 
+- [A module that fails for one click makes the whole batch repeat, which stops the statistics if it fails every time] → Location and UserAgent have no error to return for a click. A test sends clicks without an address, link, browser or known place through all modules.
 - [Half a second is too short after a hiccup] → The batch is recorded without sessions and counted. An alert on `unavailable` belongs to the deployment.
 - [A request that timed out was applied after all] → First clicks in it have no session, although Redis has counted one. Same loss as an outage, and counted.
 - [Redis needs up to twice the memory] → `hetzner-cluster` has to plan for it. When full, Redis on AWS drops the least recently used sessions; those visitors count as new.
