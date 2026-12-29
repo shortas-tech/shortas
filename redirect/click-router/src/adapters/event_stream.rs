@@ -1,11 +1,14 @@
-//! Clicks and conversions over Kinesis.
+//! Clicks and conversions over NATS or Kinesis.
 
 use std::time::Duration;
 
 use anyhow::Result;
 use lazy_static::lazy_static;
 use prometheus::{register_int_counter, IntCounter};
-use shortas_stream::{kinesis::producer::{hashed_key, LINGER}, KinesisProducer};
+use shortas_stream::{
+    producer::{hashed_key, LINGER},
+    EventStream, Events, Producer,
+};
 
 use crate::{
     core::{
@@ -24,34 +27,35 @@ const ACKNOWLEDGE_TIMEOUT: Duration = Duration::from_secs(3);
 lazy_static! {
     static ref CLICK_RETRIES: IntCounter = register_int_counter!(
         "clicks_publish_retries_total",
-        "Batches of clicks that Kinesis refused in part or did not confirm, and that were sent again"
+        "Batches of clicks that the stream refused in part or did not confirm, and that were sent again"
     )
     .unwrap();
     static ref CONVERSION_RETRIES: IntCounter = register_int_counter!(
         "conversions_publish_retries_total",
-        "Batches of conversions that Kinesis refused in part or did not confirm, and that were sent again"
+        "Batches of conversions that the stream refused in part or did not confirm, and that were sent again"
     )
     .unwrap();
 }
 
 /// Sends clicks in the background, so redirects never wait for the stream.
 #[derive(Clone)]
-pub struct KinesisHitRegistrar {
-    producer: KinesisProducer,
+pub struct StreamHitRegistrar {
+    producer: Producer,
 }
 
-impl KinesisHitRegistrar {
-    pub async fn new(stream: &str) -> Self {
+impl StreamHitRegistrar {
+    pub async fn new(stream: &EventStream) -> Result<Self> {
         // Registered now, so the counter reads 0 before anything is dropped.
         lazy_static::initialize(&CLICKS_DROPPED);
-        Self {
-            producer: KinesisProducer::new(stream, CLICK_QUEUE_SIZE, LINGER, CLICK_RETRIES.clone()).await,
-        }
+        let retries = CLICK_RETRIES.clone();
+        Ok(Self {
+            producer: Producer::new(stream, Events::Hits, CLICK_QUEUE_SIZE, LINGER, retries).await?,
+        })
     }
 }
 
 #[async_trait::async_trait()]
-impl HitRegistrar for KinesisHitRegistrar {
+impl HitRegistrar for StreamHitRegistrar {
     async fn register(&self, hit: &Hit) -> Result<()> {
         self.producer.queue(hit_key(hit), serde_json::to_vec(hit)?).inspect_err(|_| CLICKS_DROPPED.inc())
     }
@@ -68,21 +72,22 @@ fn hit_key(hit: &Hit) -> String {
     hashed_key(&[route, &ip])
 }
 
-pub struct KinesisConversionPublisher {
-    producer: KinesisProducer,
+pub struct StreamConversionPublisher {
+    producer: Producer,
 }
 
-impl KinesisConversionPublisher {
-    pub async fn new(stream: &str) -> Self {
+impl StreamConversionPublisher {
+    pub async fn new(stream: &EventStream) -> Result<Self> {
         let retries = CONVERSION_RETRIES.clone();
-        Self {
-            producer: KinesisProducer::new(stream, CONVERSION_QUEUE_SIZE, CONVERSION_LINGER, retries).await,
-        }
+        let events = Events::Conversions;
+        Ok(Self {
+            producer: Producer::new(stream, events, CONVERSION_QUEUE_SIZE, CONVERSION_LINGER, retries).await?,
+        })
     }
 }
 
 #[async_trait::async_trait()]
-impl ConversionPublisher for KinesisConversionPublisher {
+impl ConversionPublisher for StreamConversionPublisher {
     async fn publish(&self, record: &ConversionRecord) -> Result<()> {
         // Events of one click stay in order. Refunds have no click.
         let key = hashed_key(&[record.click_id.as_deref().unwrap_or(&record.id)]);

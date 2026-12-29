@@ -30,10 +30,11 @@ use tokio_util::sync::CancellationToken;
 
 use super::{
     lease::{Lease, LeaseTimes, Position},
-    producer::{hashed_key, KinesisProducer, LINGER},
+    put::KinesisPut,
     source::KinesisSource,
 };
 use crate::{
+    producer::{hashed_key, Producer, LINGER},
     reader::{read, Handler, ReaderConfig, Record, Source},
     settings::{KinesisStream, StreamConfig},
 };
@@ -241,7 +242,9 @@ impl Setup {
     /// Publishes `<visitor>:<number>` for every visitor and number.
     async fn publish(&self, visitors: usize, numbers: std::ops::Range<usize>) {
         let retries = IntCounter::new("r", "r").unwrap();
-        let producer = KinesisProducer::with_client(kinesis(), &self.stream.stream, 1_000, LINGER, retries);
+        let stream = &self.stream.stream;
+        let put = KinesisPut { client: kinesis(), stream: stream.clone() };
+        let producer = Producer::with_put(put, stream, 1_000, LINGER, retries);
         for number in numbers {
             for visitor in 0..visitors {
                 let key = hashed_key(&["route", &visitor.to_string()]);

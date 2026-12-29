@@ -16,7 +16,8 @@ It has no HTTP port.
 
 | Section | Purpose |
 |---|---|
-| `fluvio.hit_stream`, `fluvio.click_aggs` | Input and output topics (`kafka.*` is an alternative) |
+| `event_stream` | Which streams it reads and publishes to: `nats`, `kinesis` or `fluvio` |
+| `fluvio.hit_stream`, `fluvio.click_aggs` | Input and output topics on Fluvio |
 | `pipeline` | Parallelism |
 | `geo_ip` | Geolocation database path, a MaxMind DB file. A country-only database works, without cities. See [Contributing → Geolocation databases](../../docs/develop/contributing.md#geolocation-databases) |
 | `uaparser` | Regex file from the `redirect/data/ua-parser` submodule |

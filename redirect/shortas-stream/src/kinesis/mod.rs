@@ -1,7 +1,7 @@
-//! Kinesis streams: a reader for all shards of a stream, and a producer.
+//! Kinesis streams: a reader for all shards of a stream, and publishing.
 
 pub mod lease;
-pub mod producer;
+pub(crate) mod put;
 pub mod source;
 #[cfg(test)]
 mod tests;

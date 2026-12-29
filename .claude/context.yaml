@@ -37,7 +37,7 @@ architecture:
     click-tracker:
       purpose: Event enrichment pipeline (geolocation, user-agent, sessions)
       tech: Rust/Tokio consumer (no web server)
-      input: Fluvio/Kafka/RabbitMQ
+      input: NATS/Kinesis/Fluvio
       output: RabbitMQ
 
     click-aggregator:
@@ -124,7 +124,7 @@ stack:
     images: minio (local) / s3 (aws)
 
   messaging:
-    events: fluvio / kafka
+    events: nats (local) / kinesis (aws) / fluvio (hetzner, to be replaced by nats)
     commands: rabbitmq
 
   infrastructure:

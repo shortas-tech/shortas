@@ -5,8 +5,9 @@ use anyhow::Result;
 use lazy_static::lazy_static;
 use prometheus::{register_int_counter, IntCounter};
 
-/// Clicks kept while the stream is unavailable.
-pub const CLICK_QUEUE_SIZE: usize = 20_000;
+/// Clicks kept while the stream is unavailable: 10 seconds of 10,000 a second,
+/// about 100 MB. NATS needs up to 9 seconds when it loses a server.
+pub const CLICK_QUEUE_SIZE: usize = 100_000;
 
 lazy_static! {
     pub static ref CLICKS_DROPPED: IntCounter = register_int_counter!(

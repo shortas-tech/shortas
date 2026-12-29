@@ -11,6 +11,7 @@ use tokio_util::sync::CancellationToken;
 use crate::{
     fluvio::FluvioSource,
     kinesis::source::KinesisSource,
+    nats::source::NatsSource,
     settings::StreamConfig,
 };
 
@@ -44,22 +45,28 @@ pub struct Counters {
     pub errors: IntCounter,
     /// Whether this process is the one reading the stream.
     pub active: IntGauge,
-    /// Age of the oldest record not handled yet. Only Kinesis tells.
+    /// Age of the oldest record not handled yet. Fluvio doesn't tell.
     pub lag: Gauge,
+    /// Records the stream deleted before they were read. Only NATS tells.
+    pub deleted: IntCounter,
 }
 
 impl Counters {
     /// Registers `{prefix}_stream_skipped_total`, `{prefix}_unreadable_total`,
     /// `{prefix}_stream_errors_total`, `{prefix}_stream_active` and, for a
-    /// stream that tells it, `{prefix}_stream_lag_seconds`. Once per process.
+    /// stream that tells them, `{prefix}_stream_lag_seconds` and
+    /// `{prefix}_stream_deleted_total`. Once per process.
     pub fn register(prefix: &str, stream: &StreamConfig) -> Result<Self> {
         let counters = Self::unregistered(prefix)?;
         for counter in [&counters.skipped, &counters.unreadable, &counters.errors] {
             prometheus::register(Box::new(counter.clone()))?;
         }
         prometheus::register(Box::new(counters.active.clone()))?;
-        if matches!(stream, StreamConfig::Kinesis(_)) {
+        if !matches!(stream, StreamConfig::Fluvio(_)) {
             prometheus::register(Box::new(counters.lag.clone()))?;
+        }
+        if matches!(stream, StreamConfig::Nats(_)) {
+            prometheus::register(Box::new(counters.deleted.clone()))?;
         }
         Ok(counters)
     }
@@ -70,6 +77,7 @@ impl Counters {
             skipped: counter("stream_skipped_total", "Records the stream skipped, which were read again")?,
             unreadable: counter("unreadable_total", "Records that could not be read, which were skipped")?,
             errors: counter("stream_errors_total", "Reads of the stream that failed and were started again")?,
+            deleted: counter("stream_deleted_total", "Records the stream deleted before they were read, which are lost")?,
             active: IntGauge::new(
                 format!("{prefix}_stream_active"),
                 "1 while this process is the one reading the stream",
@@ -101,8 +109,8 @@ pub trait Source: Send {
 }
 
 /// Reads and handles batches until `token` is cancelled, reconnecting after
-/// errors. The batch being handled is finished and committed first. On
-/// Kinesis, waits while another process is reading the stream.
+/// errors. The batch being handled is finished and committed first. Except on
+/// Fluvio, waits while another process is reading the stream.
 pub async fn run<H: Handler>(
     config: &ReaderConfig,
     handler: &mut H,
@@ -141,6 +149,15 @@ async fn connect_and_read<H: Handler>(
             };
             counters.active.set(1);
             read(&mut source, config, handler, token).await
+        }
+        StreamConfig::Nats(stream) => {
+            let Some(mut source) = NatsSource::connect(stream, counters, token).await? else {
+                return Ok(());
+            };
+            counters.active.set(1);
+            let result = read(&mut source, config, handler, token).await;
+            source.close().await;
+            result
         }
         StreamConfig::Kinesis(stream) => {
             let Some(mut source) = KinesisSource::connect(stream, counters.lag.clone(), token).await? else {

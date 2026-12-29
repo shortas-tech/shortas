@@ -12,7 +12,7 @@ Start the local stack first: see [Local setup](setup.md).
 | `redirect/click-aggregator` | Stores clicks in ClickHouse | redirect |
 | `redirect/click-aggregator-api` | Internal API for statistics; owns the ClickHouse tables | redirect |
 | `redirect/conversion-attributor` | Stores conversions and connects them to clicks | redirect |
-| `redirect/shortas-stream` | Library: reads and writes Fluvio and Kinesis | redirect |
+| `redirect/shortas-stream` | Library: reads and writes NATS, Kinesis and Fluvio | redirect |
 | `redirect/shortas-common` | Library: types and AWS settings shared by both workspaces | root |
 | `redirect/monitoring` | Prometheus, Loki and Grafana | |
 | `redirect/infra/pages` | Pages for missing, paused and blocked links | |
@@ -123,6 +123,14 @@ cargo test --manifest-path redirect/Cargo.toml -p shortas-stream -- --ignored ki
 cargo test --manifest-path redirect/Cargo.toml -p click-router-api -- --ignored dynamo
 cargo test -p cert-bot -p domain-verifier -p route-verifier -- --ignored dynamo
 cargo test -p api -- --ignored elasticsearch_service
+```
+
+The tests of streams on NATS create streams of their own and need a server without data to keep:
+
+```bash
+docker run -d --rm --name nats-test -p 127.0.0.1:14222:4222 nats:2.15.4-alpine --jetstream
+TEST_NATS_URL=nats://localhost:14222 cargo test --manifest-path redirect/Cargo.toml -p shortas-stream -- --ignored nats
+docker stop nats-test
 ```
 
 Some tests of the verifiers need MongoDB. They create a database of their own and remove it afterwards:

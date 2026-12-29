@@ -216,6 +216,8 @@ impl Settings {
 
 #[cfg(test)]
 mod tests {
+    use shortas_stream::Provider;
+
     use super::*;
 
     fn load(run_mode: &str, env: &[(&str, &str)]) -> Settings {
@@ -248,7 +250,7 @@ mod tests {
     fn fluvio_stays_the_stream_outside_aws() {
         for mode in ["development", "production", "test"] {
             let settings = load(mode, &[]);
-            assert!(!settings.event_stream.is_kinesis(), "{mode}");
+            assert!(settings.event_stream.provider == Provider::Fluvio, "{mode}");
             assert!(settings.fluvio.is_some(), "{mode}");
         }
     }
