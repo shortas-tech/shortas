@@ -147,6 +147,15 @@ describe('who the user is', () => {
     });
   });
 
+  it('has no username where Cognito uses the ID as one', async () => {
+    const { userInfoOf } = await freshAuth();
+    const cognito = user({
+      access_token: jwt({ sub: 'u3', username: 'u3' }),
+      profile: { sub: 'u3', email: 'ana@example.com', 'cognito:username': 'u3' },
+    });
+    expect(userInfoOf('cognito', cognito).username).toBeUndefined();
+  });
+
   it('has no roles when signed out', async () => {
     expect((await freshAuth()).userInfoOf('cognito', null)).toEqual({ roles: [] });
   });

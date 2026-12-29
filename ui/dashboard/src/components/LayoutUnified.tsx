@@ -76,8 +76,9 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
     { name: 'API keys', href: '/api-keys', icon: KeyRound, shortcut: 'Alt+9', locked: apiLocked ? 'api' : undefined },
   ];
 
-  const userDisplay = userInfo?.email || userInfo?.username || 'User';
-  const userInitial = (userInfo?.username || userInfo?.email || 'U').trim().charAt(0).toUpperCase();
+  const userName = userInfo?.name || userInfo?.username;
+  const userDisplay = userInfo?.email || userName || 'User';
+  const userInitial = (userName || userInfo?.email || 'U').trim().charAt(0).toUpperCase();
   const topLevelRouteKey = location.pathname.split('/')[1] || 'dashboard';
 
   const isActive = (path: string) =>
@@ -292,7 +293,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
                   aria-expanded={isUserMenuOpen}
                 >
                   <span className="topbar-user-avatar" aria-hidden="true">
-                    {userInfo?.email || userInfo?.username ? userInitial : <User size={13} />}
+                    {userInfo?.email || userName ? userInitial : <User size={13} />}
                   </span>
                   <span className="topbar-user-label">{userDisplay}</span>
                   <ChevronDown size={14} className={`topbar-user-chevron app-select-chevron ${isUserMenuOpen ? 'app-select-chevron-open' : ''}`} />
@@ -302,9 +303,11 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
                   <div className="app-user-menu">
                     {/* User Info Header */}
                     <div className="app-user-menu-header">
-                      <div style={{ fontWeight: 600, fontSize: '0.875rem', marginBottom: '0.15rem', color: 'var(--text-primary)' }}>
-                        {userInfo?.username || 'User'}
-                      </div>
+                      {(userName || !userInfo?.email) && (
+                        <div style={{ fontWeight: 600, fontSize: '0.875rem', marginBottom: '0.15rem', color: 'var(--text-primary)' }}>
+                          {userName || 'User'}
+                        </div>
+                      )}
                       {userInfo?.email && (
                         <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                           {userInfo.email}

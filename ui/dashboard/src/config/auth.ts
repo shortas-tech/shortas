@@ -99,9 +99,12 @@ export const userInfoOf = (
   const profile = (user.profile ?? {}) as Record<string, any>;
   const roles: string[] =
     provider === 'cognito' ? access['cognito:groups'] ?? profile['cognito:groups'] ?? [] : access.realm_access?.roles ?? [];
+  const sub = profile.sub ?? access.sub;
+  const username = profile.preferred_username ?? profile['cognito:username'] ?? access.preferred_username ?? access.username;
   return {
-    sub: profile.sub ?? access.sub,
-    username: profile.preferred_username ?? profile['cognito:username'] ?? access.preferred_username ?? access.username,
+    sub,
+    // Where people sign in with their email, Cognito's username is their ID.
+    username: username === sub ? undefined : username,
     email: profile.email ?? access.email,
     name: profile.name ?? access.name,
     roles,
