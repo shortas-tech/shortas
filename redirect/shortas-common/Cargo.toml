@@ -9,16 +9,24 @@ homepage.workspace = true
 
 [features]
 # Types shared by the Management API and the redirect services
-types = ["dep:serde", "dep:serde_json", "dep:thiserror", "dep:uuid", "dep:chrono", "dep:salvo"]
+types = ["dep:serde_json", "dep:thiserror", "dep:uuid", "dep:chrono", "dep:salvo"]
+# Serving HTTP until asked to stop
+server = ["dep:salvo", "dep:serde_json"]
 # Checks of a service's AWS settings, for its tests
 testing = []
 
 [dependencies]
 config.workspace = true
 rustls = { workspace = true, features = ["aws_lc_rs"] }
-serde = { workspace = true, optional = true }
+serde.workspace = true
 serde_json = { workspace = true, optional = true }
+tokio.workspace = true
+tokio-util.workspace = true
+tracing.workspace = true
 thiserror = { workspace = true, optional = true }
 uuid = { workspace = true, optional = true }
 chrono = { workspace = true, optional = true }
 salvo = { workspace = true, features = ["oapi"], optional = true }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }

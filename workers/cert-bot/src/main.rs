@@ -11,7 +11,9 @@
 
 use anyhow::Context;
 use clap::Parser;
+use shortas_common::shutdown;
 use std::sync::Arc;
+use tokio::task::JoinSet;
 use tracing::{error, info};
 
 mod adapters;
@@ -94,6 +96,7 @@ async fn main() -> anyhow::Result<()> {
         }
     }
 
+    let stop = shutdown::on_signal()?;
     let args = Args::parse();
 
     info!("Starting Cert-Bot");
@@ -133,18 +136,25 @@ async fn main() -> anyhow::Result<()> {
         Arc::clone(&api_client),
     );
 
-    // Run all workers concurrently
-    tokio::select! {
-        result = certificate_worker.run() => {
-            error!("Certificate worker stopped: {:?}", result);
+    // Run all workers until a signal, or until one stops by itself
+    let limit = settings.shutdown.work();
+    let mut workers = JoinSet::new();
+    let token = stop.clone();
+    workers.spawn(async move { ("Certificate worker", certificate_worker.run(token).await) });
+    let token = stop.clone();
+    workers.spawn(async move { ("Renewal worker", renewal_worker.run(token).await) });
+    let token = stop.clone();
+    workers.spawn(async move { ("Domain consumer", domain_consumer.run(token).await) });
+
+    let running = async {
+        while let Some(ended) = workers.join_next().await {
+            if !stop.is_cancelled() {
+                error!("A worker stopped: {:?}", ended);
+                break;
+            }
         }
-        result = renewal_worker.run() => {
-            error!("Renewal worker stopped: {:?}", result);
-        }
-        result = domain_consumer.run() => {
-            error!("Domain consumer stopped: {:?}", result);
-        }
-    }
+    };
+    let _ = shutdown::finish_within(limit, &stop, running).await;
 
     Ok(())
 }

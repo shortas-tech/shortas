@@ -82,7 +82,7 @@ pub(crate) fn guarded_routes(guards: Guards, issuer: String, mcp_settings: McpSe
     // Public routes (no auth required)
     let public_routes = Router::new()
         .push(with_options(Router::with_path("health").get(health::health_check)))
-        .push(with_options(Router::with_path("health/ready").get(health::readiness_check)))
+        .push(with_options(Router::with_path("health/dependencies").get(health::dependencies_check)))
         .push(with_options(Router::with_path("health/live").get(health::liveness_check)))
         // Public API routes (no auth required) - matches C# [AllowAnonymous]
         .push(with_options(Router::with_path("api/v1/domains/shared").get(domains::list_shared_domains)))

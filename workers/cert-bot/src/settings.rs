@@ -1,5 +1,6 @@
 use config::{Config, Environment, File};
 use serde_derive::Deserialize;
+use shortas_common::shutdown::ShutdownSettings;
 
 use crate::adapters::aws::settings::AwsSettings;
 
@@ -99,6 +100,8 @@ pub struct Settings {
     pub rabbitmq: RabbitMqSettings,
     pub worker: WorkerSettings,
     pub renewal: RenewalSettings,
+    #[serde(default)]
+    pub shutdown: ShutdownSettings,
 }
 
 /// Must be set on AWS.

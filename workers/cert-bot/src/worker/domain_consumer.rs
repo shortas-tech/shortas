@@ -1,5 +1,6 @@
 use anyhow::Result;
 use chrono::{Duration, Utc};
+use shortas_common::shutdown::CancellationToken;
 use std::sync::Arc;
 use tracing::{error, info, warn};
 
@@ -31,7 +32,7 @@ impl DomainConsumer {
         }
     }
 
-    pub async fn run(self) -> Result<()> {
+    pub async fn run(self, stop: CancellationToken) -> Result<()> {
         info!("Domain consumer starting...");
 
         let consumer = RabbitMqConsumer::new(
@@ -52,7 +53,7 @@ impl DomainConsumer {
         let handler = Arc::new(handler);
 
         consumer
-            .run(move |data| {
+            .run(&stop, move |data| {
                 let handler = Arc::clone(&handler);
                 async move { handler.handle_message(&data).await }
             })

@@ -3,7 +3,7 @@
 use anyhow::Context;
 use std::sync::Arc;
 use std::time::Duration;
-use tokio::sync::broadcast;
+use shortas_common::shutdown::CancellationToken;
 use tokio::time::interval;
 use tracing::{error, info, warn};
 
@@ -64,7 +64,7 @@ impl OutboxProcessor {
     }
 
     /// Start processing outbox messages.
-    pub async fn start(&self, mut shutdown: broadcast::Receiver<()>) {
+    pub async fn start(&self, stop: &CancellationToken) {
         let mut process_interval = interval(Duration::from_secs(5));
         let mut cleanup_interval = interval(Duration::from_secs(3600)); // Hourly cleanup
         let mut invitation_expiry_interval = interval(Duration::from_secs(3600)); // Hourly
@@ -79,12 +79,12 @@ impl OutboxProcessor {
 
         loop {
             tokio::select! {
-                _ = shutdown.recv() => {
+                _ = stop.cancelled() => {
                     info!("Shutting down outbox processor");
                     break;
                 }
                 _ = process_interval.tick() => {
-                    self.process_pending().await;
+                    self.process_pending(stop).await;
                 }
                 _ = cleanup_interval.tick() => {
                     self.cleanup_old_messages().await;
@@ -97,7 +97,7 @@ impl OutboxProcessor {
     }
 
     /// Process pending outbox messages.
-    async fn process_pending(&self) {
+    async fn process_pending(&self, stop: &CancellationToken) {
         // Fetch up to 100 pending messages
         let messages = match self.outbox_repo.get_pending(100).await {
             Ok(msgs) => msgs,
@@ -114,6 +114,10 @@ impl OutboxProcessor {
         info!("Processing {} outbox messages", messages.len());
 
         for message in messages {
+            if stop.is_cancelled() {
+                return;
+            }
+
             // Mark as processing
             if let Err(e) = self.outbox_repo.mark_processing(message.id).await {
                 warn!("Failed to mark message {} as processing: {}", message.id, e);

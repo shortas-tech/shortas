@@ -7,6 +7,9 @@ pub mod domain;
 pub mod error;
 #[cfg(feature = "types")]
 pub mod route;
+#[cfg(feature = "server")]
+pub mod server;
+pub mod shutdown;
 
 #[cfg(feature = "types")]
 pub use condition::*;

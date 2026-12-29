@@ -32,7 +32,13 @@ All paths are under `/api/v1`.
 | `user/plan`, `workspaces/{workspace_id}/entitlements` | Plans: what your plan allows, swapping suspended resources |
 | `admin` | System administration: plans, users, routes, blocks and the audit log ([Administration](#administration)) |
 
-Health endpoints live outside `/api/v1`: `/health`, `/health/live`, `/health/ready`.
+Health endpoints live outside `/api/v1`:
+
+| Address | Answers |
+|---|---|
+| `/health`, `/health/live` | Whether the process is alive |
+| `/health/ready` | Whether to send requests here. Fails with 503 once the API was asked to stop, and never because of another service: all copies share those. |
+| `/health/dependencies` | Whether the database, search, storage and Click Router API answer. 503 if any doesn't. For people and alerts, not for load balancers. |
 
 ## Routes and workspaces
 

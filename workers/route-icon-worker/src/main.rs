@@ -1,5 +1,6 @@
 use anyhow::Result;
 use clap::Parser;
+use shortas_common::shutdown;
 use std::sync::Arc;
 use tokio::sync::mpsc;
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt, EnvFilter};
@@ -62,6 +63,7 @@ async fn main() -> Result<()> {
 
     tracing::info!("Starting route-icon-worker");
 
+    let stop = shutdown::on_signal()?;
     let args = Args::parse();
     tracing::info!(
         "Run mode: {}, Config path: {}",
@@ -79,12 +81,12 @@ async fn main() -> Result<()> {
     let image_store = Arc::new(ImageStore::new(&settings.s3).await?);
 
     // Start RabbitMQ consumer
-    let consumer = Arc::new(RouteEventConsumer::new(settings.rabbitmq.clone(), message_tx));
-    consumer.start();
+    let consumer = RouteEventConsumer::new(settings.rabbitmq.clone(), message_tx);
+    consumer.start(stop.clone());
 
     // Start icon worker
     let worker = IconWorker::new(message_rx, image_store, &settings.worker)?;
-    worker.run().await;
+    let _ = shutdown::finish_within(settings.shutdown.work(), &stop, worker.run()).await;
 
     Ok(())
 }

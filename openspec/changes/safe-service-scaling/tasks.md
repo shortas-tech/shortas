@@ -4,11 +4,11 @@ Each group can be merged on its own. Group 1 comes first; the others depend only
 
 ## 1. Stopping and readiness
 
-- [ ] 1.1 Add the stop signal helper and the `shutdown` settings to `shortas-common`, and use it in the three stream readers instead of their own code. Verify with tests for both signals, and that the readers' tests still pass.
-- [ ] 1.2 Use it in Click Router API, Click Aggregator API, Domain Verifier and Route Verifier, with `/public/ready`. Verify with a test per service, or one shared one, that a slow request is finished after SIGTERM, that readiness fails meanwhile, and that a request that never ends doesn't prevent the exit.
-- [ ] 1.3 Use it in the Management API, which waits for its background tasks. Make `/health/ready` a flag and move the report to `/health/dependencies`. Verify the same as 1.2, and that readiness stays 200 with search stopped while the report names search.
-- [ ] 1.4 Use it in Cert Bot, Notification Worker, Billing Sync and Route Icon Worker. Verify that each container exits by itself within 10 seconds of `docker stop`, with exit code 0, and that Notification Worker loses no event that way.
-- [ ] 1.5 Document the settings and addresses in `docs/operate/aws-settings.md` and `docs/develop/management-api.md`, and correct the sentence about `/health` in the AWS runbook. Verify that `.github/scripts/check-docs.py` passes and that every documented address answers in the local stack.
+- [x] 1.1 Add the stop signal helper and the `shutdown` settings to `shortas-common`, and use it in the three stream readers instead of their own code. Verify with tests for both signals, and that the readers' tests still pass.
+- [x] 1.2 Use it in Click Router API, Click Aggregator API, Domain Verifier and Route Verifier, with `/public/ready`. Verify with a test per service, or one shared one, that a slow request is finished after SIGTERM, that readiness fails meanwhile, and that a request that never ends doesn't prevent the exit.
+- [x] 1.3 Use it in the Management API, which waits for its background tasks. Make `/health/ready` a flag and move the report to `/health/dependencies`. Verify the same as 1.2, and that readiness stays 200 with search stopped while the report names search.
+- [x] 1.4 Use it in Cert Bot, Notification Worker, Billing Sync and Route Icon Worker. Verify that each container exits by itself within 10 seconds of `docker stop`, with exit code 0, and that Notification Worker loses no event that way.
+- [x] 1.5 Document the settings and addresses in `docs/operate/aws-settings.md` and `docs/develop/management-api.md`, and correct the sentence about `/health` in the AWS runbook. Verify that `.github/scripts/check-docs.py` passes and that every documented address answers in the local stack.
 
 ## 2. Click Router
 

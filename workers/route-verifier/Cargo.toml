@@ -8,7 +8,7 @@ repository.workspace = true
 homepage.workspace = true
 
 [dependencies]
-shortas-common.workspace = true
+shortas-common = { workspace = true, features = ["server"] }
 # Workspace dependencies
 salvo.workspace = true
 

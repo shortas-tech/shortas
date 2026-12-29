@@ -13,7 +13,7 @@ use lapin::{
 use serde::{Deserialize, Serialize};
 use std::future::Future;
 use std::sync::Arc;
-use tokio::sync::broadcast;
+use shortas_common::shutdown::CancellationToken;
 use tracing::{error, info, warn};
 
 use crate::domain::entities::{Finding, Findings, SafetyCheck, SafetyVerdict};
@@ -212,13 +212,13 @@ impl RabbitMqConsumer {
     pub async fn run_domain_verification_consumer(
         &self,
         domain_repo: Arc<dyn DomainRepository>,
-        shutdown: broadcast::Receiver<()>,
+        stop: &CancellationToken,
     ) {
         let handle = |data: Vec<u8>| {
             let domains = domain_repo.clone();
             async move { handle_domain_status(domains.as_ref(), &data).await }
         };
-        self.run(&self.settings.domain_verification_queue, &self.settings.domain_state_exchange, shutdown, handle)
+        self.run(&self.settings.domain_verification_queue, &self.settings.domain_state_exchange, stop, handle)
             .await
     }
 
@@ -226,50 +226,52 @@ impl RabbitMqConsumer {
     pub async fn run_route_status_consumer(
         &self,
         routes: Arc<dyn RouteSafetyRepository>,
-        shutdown: broadcast::Receiver<()>,
+        stop: &CancellationToken,
     ) {
         let handle = |data: Vec<u8>| {
             let routes = routes.clone();
             async move { handle_route_status(routes.as_ref(), &data).await }
         };
-        self.run(&self.settings.route_status_queue, &self.settings.route_status_exchange, shutdown, handle)
+        self.run(&self.settings.route_status_queue, &self.settings.route_status_exchange, stop, handle)
             .await
     }
 
     /// Consumes `queue` until shutdown, connecting again whenever the
     /// connection is lost.
-    async fn run<F, Fut>(&self, queue: &str, exchange: &str, mut shutdown: broadcast::Receiver<()>, handle: F)
+    async fn run<F, Fut>(&self, queue: &str, exchange: &str, stop: &CancellationToken, handle: F)
     where
         F: Fn(Vec<u8>) -> Fut,
         Fut: Future<Output = Handled>,
     {
-        let consume = async {
-            loop {
-                if let Err(e) = self.consume(queue, exchange, &handle).await {
-                    warn!("Consumer of queue {} stopped, reconnecting: {:#}", queue, e);
-                }
-                tokio::time::sleep(RECONNECT_DELAY).await;
+        while !stop.is_cancelled() {
+            if let Err(e) = self.consume(queue, exchange, stop, &handle).await {
+                warn!("Consumer of queue {} stopped, reconnecting: {:#}", queue, e);
+                stop.run_until_cancelled(tokio::time::sleep(RECONNECT_DELAY)).await;
             }
-        };
-        tokio::select! {
-            _ = shutdown.recv() => info!("Shutting down consumer of queue {}", queue),
-            () = consume => {}
         }
+        info!("Stopped consuming queue: {}", queue);
     }
 
-    /// Consumes `queue` over one connection, and returns when it is lost.
-    async fn consume<F, Fut>(&self, queue: &str, exchange: &str, handle: &F) -> anyhow::Result<()>
+    /// Consumes `queue` over one connection. Returns an error when that is
+    /// lost, and `Ok` once `stop` is cancelled and the message being handled
+    /// is confirmed.
+    async fn consume<F, Fut>(&self, queue: &str, exchange: &str, stop: &CancellationToken, handle: &F) -> anyhow::Result<()>
     where
         F: Fn(Vec<u8>) -> Fut,
         Fut: Future<Output = Handled>,
     {
-        let connection = connect(&self.settings).await?;
-        let channel = connection.create_channel().await?;
-        let mut consumer = Self::setup_queue(&channel, queue, exchange).await?;
+        let open = async {
+            let connection = connect(&self.settings).await?;
+            let channel = connection.create_channel().await?;
+            let consumer = Self::setup_queue(&channel, queue, exchange).await?;
+            anyhow::Ok((connection, channel, consumer))
+        };
+        let Some(opened) = stop.run_until_cancelled(open).await else { return Ok(()) };
+        let (connection, channel, mut consumer) = opened?;
         info!("Consuming queue: {}", queue);
 
-        while let Some(delivery) = consumer.next().await {
-            let delivery = delivery?;
+        while let Some(next) = stop.run_until_cancelled(consumer.next()).await {
+            let delivery = next.ok_or_else(|| anyhow::anyhow!("the consumer was closed"))??;
             let tag = delivery.delivery_tag;
             match handle(delivery.data).await {
                 Handled::Done => channel.basic_ack(tag, BasicAckOptions::default()).await?,
@@ -281,7 +283,9 @@ impl RabbitMqConsumer {
                 }
             };
         }
-        anyhow::bail!("the consumer was closed")
+        // Sends the confirmations that are still on their way.
+        connection.close(200, "stopping".into()).await?;
+        Ok(())
     }
 }
 
@@ -441,9 +445,10 @@ mod tests {
             handled.send(()).unwrap();
             Ok(())
         });
-        let (stop, shutdown) = broadcast::channel(1);
+        let stop = CancellationToken::new();
+        let token = stop.clone();
         let consumer = RabbitMqConsumer::new(&settings);
-        let running = tokio::spawn(async move { consumer.run_route_status_consumer(Arc::new(routes), shutdown).await });
+        let running = tokio::spawn(async move { consumer.run_route_status_consumer(Arc::new(routes), &token).await });
 
         let send = || async {
             let body = serde_json::to_vec(&json!({ "route_id": ROUTE, "new_status": "Safe" })).unwrap();
@@ -472,7 +477,7 @@ mod tests {
             let get = channel.basic_get(settings.notifications_queue.as_str().into(), BasicGetOptions { no_ack: true });
             assert!(get.await.unwrap().is_some());
         }
-        stop.send(()).unwrap();
+        stop.cancel();
         running.await.unwrap();
         for queue in [&settings.route_status_queue, &settings.notifications_queue, &settings.notifications_retry_queue, &settings.notifications_dead_queue] {
             channel.queue_delete(queue.as_str().into(), Default::default()).await.unwrap();

@@ -1,5 +1,7 @@
 use anyhow::Result;
 use salvo::prelude::*;
+use shortas_common::shutdown::ShutdownSettings;
+use tokio_util::sync::CancellationToken;
 use tracing::info;
 
 use crate::adapters;
@@ -33,6 +35,7 @@ pub struct AppBuilder {
 #[derive(Clone)]
 pub struct Api {
     pub settings: ServerSettings,
+    pub shutdown: ShutdownSettings,
     pub api_pool: AppState,
 }
 
@@ -41,10 +44,11 @@ impl Api {
         Ok(Api {
             api_pool: AppState::new(&settings)?,
             settings: settings.server,
+            shutdown: settings.shutdown,
         })
     }
 
-    async fn start_server(self) -> Result<()> {
+    async fn start_server(self, stop: CancellationToken) -> Result<()> {
         let port = self.settings.port.unwrap_or(8080);
 
         let router = adapters::api::api_routes::routes();
@@ -63,14 +67,13 @@ impl Api {
 
         let acceptor = TcpListener::new(bind_address).bind().await;
 
-        Server::new(acceptor).serve(router).await;
+        shortas_common::server::serve(acceptor, router, "public/ready", &stop, &self.shutdown).await;
 
         Ok(())
     }
 
-    pub async fn run(self) -> Result<()> {
-        self.start_server().await?;
-        Ok(())
+    pub async fn run(self, stop: CancellationToken) -> Result<()> {
+        self.start_server(stop).await
     }
 }
 

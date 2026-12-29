@@ -1,5 +1,6 @@
 use config::{Config, ConfigError, Environment, File};
 use serde_derive::Deserialize;
+use shortas_common::shutdown::ShutdownSettings;
 
 #[derive(Debug, Deserialize, Clone)]
 pub struct RabbitMqSettings {
@@ -59,6 +60,8 @@ pub struct Settings {
     pub s3: S3Settings,
     #[serde(default)]
     pub worker: WorkerSettings,
+    #[serde(default)]
+    pub shutdown: ShutdownSettings,
 }
 
 impl Default for WorkerSettings {

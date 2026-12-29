@@ -9,7 +9,8 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use tokio::sync::{broadcast, Notify};
+use shortas_common::shutdown::CancellationToken;
+use tokio::sync::Notify;
 use tracing::warn;
 use uuid::Uuid;
 
@@ -50,7 +51,7 @@ impl CoverageSync {
     }
 
     /// Runs until shutdown.
-    pub async fn run(&self, mut shutdown: broadcast::Receiver<()>) {
+    pub async fn run(&self, stop: &CancellationToken) {
         let mut after = Uuid::nil();
         loop {
             let wait = match self.routes.send_pending_coverage(after).await {
@@ -79,13 +80,13 @@ impl CoverageSync {
 
             match wait {
                 None => {
-                    if !matches!(shutdown.try_recv(), Err(broadcast::error::TryRecvError::Empty)) {
+                    if stop.is_cancelled() {
                         break;
                     }
                 }
                 Some(wait) => {
                     tokio::select! {
-                        _ = shutdown.recv() => break,
+                        _ = stop.cancelled() => break,
                         _ = self.signal.0.notified() => {}
                         _ = tokio::time::sleep(wait) => {}
                     }
@@ -112,7 +113,7 @@ mod tests {
     /// were checked, as they happen.
     fn start(
         pages: Vec<Vec<Uuid>>,
-    ) -> (CoverageSignal, broadcast::Sender<()>, Arc<Mutex<Vec<Uuid>>>, Arc<AtomicUsize>) {
+    ) -> (CoverageSignal, CancellationToken, Arc<Mutex<Vec<Uuid>>>, Arc<AtomicUsize>) {
         let lookups = Arc::new(Mutex::new(Vec::new()));
         let finished = Arc::new(AtomicUsize::new(0));
 
@@ -148,9 +149,10 @@ mod tests {
 
         let signal = CoverageSignal::default();
         let sync = CoverageSync::new(routes, Arc::new(conversions), signal.clone());
-        let (shutdown, rx) = broadcast::channel(1);
-        tokio::spawn(async move { sync.run(rx).await });
-        (signal, shutdown, lookups, finished)
+        let stop = CancellationToken::new();
+        let token = stop.clone();
+        tokio::spawn(async move { sync.run(&token).await });
+        (signal, stop, lookups, finished)
     }
 
     async fn settle() {
@@ -181,7 +183,7 @@ mod tests {
         settle().await;
         assert_eq!(lookups.lock().unwrap().len(), runs, "idle again");
 
-        shutdown.send(()).unwrap();
+        shutdown.cancel();
     }
 
     /// Then it checks from the start once more, for routes changed meanwhile.
@@ -193,14 +195,14 @@ mod tests {
         let (_signal, shutdown, lookups, _) = start(vec![page]);
         settle().await;
         assert_eq!(*lookups.lock().unwrap(), vec![Uuid::nil(), last, Uuid::nil()]);
-        shutdown.send(()).unwrap();
+        shutdown.cancel();
     }
 
     #[tokio::test]
     async fn stops_on_shutdown() {
         let (signal, shutdown, lookups, _) = start(vec![]);
         settle().await;
-        shutdown.send(()).unwrap();
+        shutdown.cancel();
         settle().await;
         signal.notify();
         settle().await;

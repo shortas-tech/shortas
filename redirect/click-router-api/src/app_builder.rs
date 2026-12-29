@@ -1,6 +1,8 @@
 use anyhow::Result;
 use salvo::prelude::*;
+use shortas_common::shutdown::ShutdownSettings;
 use std::sync::Arc;
+use tokio_util::sync::CancellationToken;
 use tracing::{info, warn};
 
 use crate::adapters;
@@ -23,12 +25,14 @@ pub struct AppBuilder {
 #[derive(Clone)]
 pub struct Api {
     pub settings: ServerSettings,
+    pub shutdown: ShutdownSettings,
     pub api_pool: AppState,
 }
 
 impl Api {
     fn new(
         settings: ServerSettings,
+        shutdown: ShutdownSettings,
         routes_store: Box<dyn RoutesStore + Send + Sync>,
         crypto_store: Box<dyn CryptoStore + Send + Sync>,
         user_settings_store: Box<dyn UserSettingsStore + Send + Sync>,
@@ -38,10 +42,11 @@ impl Api {
         Api {
             api_pool: AppState::new(routes_store, crypto_store, user_settings_store, conversion_store, rabbitmq_publisher),
             settings,
+            shutdown,
         }
     }
 
-    async fn start_server(self) -> Result<()> {
+    async fn start_server(self, stop: CancellationToken) -> Result<()> {
         let port = self.settings.port.unwrap_or(8080);
         info!("Starting server on port {}", port);
 
@@ -91,14 +96,13 @@ impl Api {
         info!("Binding to {}", bind_address);
         let acceptor = TcpListener::new(bind_address).bind().await;
 
-        Server::new(acceptor).serve(router).await;
+        shortas_common::server::serve(acceptor, router, "public/ready", &stop, &self.shutdown).await;
 
         Ok(())
     }
 
-    pub async fn run(self) -> Result<()> {
-        self.start_server().await?;
-        Ok(())
+    pub async fn run(self, stop: CancellationToken) -> Result<()> {
+        self.start_server(stop).await
     }
 }
 
@@ -135,6 +139,7 @@ impl AppBuilder {
 
         let router = Api::new(
             self.settings.server.clone(),
+            self.settings.shutdown.clone(),
             self.routes_store.clone().unwrap(),
             self.crypto_store.clone().unwrap(),
             self.user_settings_store.clone().unwrap(),

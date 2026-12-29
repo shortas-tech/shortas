@@ -1,6 +1,7 @@
 use chrono::{DateTime, Duration, Utc};
 use std::sync::Arc;
 use tokio::time::interval;
+use tokio_util::sync::CancellationToken;
 use tracing::{error, info, warn};
 
 use crate::adapters::api::app_state::AppState;
@@ -17,7 +18,9 @@ impl VerificationWorker {
         Self { app_state, settings }
     }
 
-    pub async fn run(self) {
+    /// Checks what is due until `stop` is cancelled, and finishes the check it
+    /// is working on.
+    pub async fn run(self, stop: CancellationToken) {
         info!(
             "Route verification worker started (interval: {}s, batch size: {})",
             self.settings.check_interval_seconds, self.settings.batch_size
@@ -27,12 +30,14 @@ impl VerificationWorker {
             interval(std::time::Duration::from_secs(self.settings.check_interval_seconds));
 
         loop {
-            ticker.tick().await;
-            self.process_batch().await;
+            if stop.run_until_cancelled(ticker.tick()).await.is_none() {
+                return;
+            }
+            self.process_batch(&stop).await;
         }
     }
 
-    async fn process_batch(&self) {
+    async fn process_batch(&self, stop: &CancellationToken) {
         let now = Utc::now();
         info!("Running verification batch at {}", now);
 
@@ -68,6 +73,9 @@ impl VerificationWorker {
         info!("Processing {} routes for safety verification", routes.len());
 
         for route in routes {
+            if stop.is_cancelled() {
+                return;
+            }
             let route_id = &route.id;
 
             // Check all destinations against Safe Browsing
@@ -208,7 +216,7 @@ mod tests {
             ("bad", &["https://good.example.com", "https://bad.example.com"]),
         ]);
 
-        worker(&store, &safe_browsing).process_batch().await;
+        worker(&store, &safe_browsing).process_batch(&CancellationToken::new()).await;
 
         let good = store.get("good");
         assert_eq!(good.status, "Active");
@@ -227,7 +235,7 @@ mod tests {
         let store = MemoryRouteStore::with(&[("r", &["https://example.com"])]);
         let worker = worker(&store, &safe_browsing);
 
-        worker.process_batch().await;
+        worker.process_batch(&CancellationToken::new()).await;
 
         let route = store.get("r");
         assert_eq!(route.status, "Active");
@@ -235,7 +243,7 @@ mod tests {
 
         // Once the lists are there, the same route is checked without any help.
         safe_browsing.flag(SafeBrowsingMock::TEST_URL).await;
-        worker.process_batch().await;
+        worker.process_batch(&CancellationToken::new()).await;
         assert!(store.get("r").last_safety_check.is_some());
     }
 
@@ -248,7 +256,7 @@ mod tests {
             ("b-good", &["https://good.example.com"]),
         ]);
 
-        worker(&store, &safe_browsing).process_batch().await;
+        worker(&store, &safe_browsing).process_batch(&CancellationToken::new()).await;
 
         let broken = store.get("a-broken");
         assert_eq!(broken.status, "Active");
@@ -272,10 +280,11 @@ mod tests {
             tokio::time::sleep(std::time::Duration::from_millis(200)).await;
             store.store_route(&changed).await.unwrap();
         };
-        tokio::join!(worker.process_batch(), change);
+        let stop = CancellationToken::new();
+        tokio::join!(worker.process_batch(&stop), change);
         assert_eq!(store.get("r").next_safety_check, None, "still due");
 
-        worker.process_batch().await;
+        worker.process_batch(&CancellationToken::new()).await;
         assert_eq!(store.get("r").status, "Blocked");
     }
 
@@ -285,7 +294,7 @@ mod tests {
         let store = MemoryRouteStore::with(&[("r", &["https://example.com"])]);
         store.update_route_status("r", "Blocked", Some("Safe Browsing: MALWARE")).await.unwrap();
 
-        worker(&store, &safe_browsing).process_batch().await;
+        worker(&store, &safe_browsing).process_batch(&CancellationToken::new()).await;
 
         assert_eq!(store.get("r").status, "Blocked");
     }
@@ -303,7 +312,7 @@ mod tests {
         ]);
         let publisher = RecordingPublisher::default();
 
-        publishing_worker(&store, &safe_browsing, &publisher).process_batch().await;
+        publishing_worker(&store, &safe_browsing, &publisher).process_batch(&CancellationToken::new()).await;
 
         assert_eq!(publisher.sent(), [("a-bad".into(), "Blocked".into(), 2), ("c-good".into(), "Safe".into(), 0)]);
     }

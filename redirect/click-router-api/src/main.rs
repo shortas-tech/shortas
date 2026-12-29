@@ -64,6 +64,7 @@ async fn main() -> Result<()> {
     let args = Args::parse();
     tracing::info!("Run mode: {}, Config path: {}", args.run_mode, args.config_path);
 
+    let stop = shortas_common::shutdown::on_signal()?;
     let settings = Settings::new(
         Some(args.run_mode.as_str()),
         Some(args.config_path.as_str()),
@@ -83,7 +84,7 @@ async fn main() -> Result<()> {
         .with_rabbitmq()
         .await
         .build()?
-        .run()
+        .run(stop)
         .await?;
 
     Ok(())

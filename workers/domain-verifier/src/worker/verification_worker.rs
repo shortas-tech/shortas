@@ -1,6 +1,7 @@
 use chrono::{Duration, Utc};
 use std::sync::Arc;
 use tokio::time::interval;
+use tokio_util::sync::CancellationToken;
 use tracing::{error, info, warn};
 
 use crate::adapters::api::app_state::AppState;
@@ -18,7 +19,9 @@ impl VerificationWorker {
         Self { app_state, settings }
     }
 
-    pub async fn run(self) {
+    /// Checks what is due until `stop` is cancelled, and finishes the check it
+    /// is working on.
+    pub async fn run(self, stop: CancellationToken) {
         info!(
             "Verification worker started (interval: {}s, batch size: {})",
             self.settings.check_interval_seconds, self.settings.batch_size
@@ -28,12 +31,14 @@ impl VerificationWorker {
             interval(std::time::Duration::from_secs(self.settings.check_interval_seconds));
 
         loop {
-            ticker.tick().await;
-            self.process_batch().await;
+            if stop.run_until_cancelled(ticker.tick()).await.is_none() {
+                return;
+            }
+            self.process_batch(&stop).await;
         }
     }
 
-    async fn process_batch(&self) {
+    async fn process_batch(&self, stop: &CancellationToken) {
         let now = Utc::now();
 
         let domains = match self
@@ -56,6 +61,9 @@ impl VerificationWorker {
         info!("Processing {} domains for verification", domains.len());
 
         for mut domain in domains {
+            if stop.is_cancelled() {
+                return;
+            }
             let result = self.app_state.dns_verifier.verify(&domain).await;
 
             let previous_status = domain.status.clone();

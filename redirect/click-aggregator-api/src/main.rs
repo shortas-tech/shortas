@@ -54,13 +54,14 @@ async fn main() -> Result<()> {
     }
     let args = Args::parse();
 
+    let stop = shortas_common::shutdown::on_signal()?;
     let settings = Settings::new(
         Some(args.run_mode.as_str()),
         Some(args.config_path.as_str()),
     )
     .unwrap();
 
-    AppBuilder::new(settings).build()?.run().await?;
+    AppBuilder::new(settings).build()?.run(stop).await?;
 
     Ok(())
 }

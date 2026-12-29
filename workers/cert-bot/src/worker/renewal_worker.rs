@@ -1,5 +1,6 @@
 use anyhow::Result;
 use chrono::{Duration, Utc};
+use shortas_common::shutdown::CancellationToken;
 use std::sync::Arc;
 use tokio::time::{interval, Duration as TokioDuration};
 use tracing::{error, info, warn};
@@ -37,7 +38,7 @@ impl RenewalWorker {
         }
     }
 
-    pub async fn run(self) -> Result<()> {
+    pub async fn run(self, stop: CancellationToken) -> Result<()> {
         info!(
             "Renewal worker started (interval: {}h, renew {}d before expiry)",
             self.settings.renewal.check_interval_hours,
@@ -49,16 +50,18 @@ impl RenewalWorker {
         ));
 
         loop {
-            ticker.tick().await;
+            if stop.run_until_cancelled(ticker.tick()).await.is_none() {
+                return Ok(());
+            }
 
-            if let Err(e) = self.check_renewals().await {
+            if let Err(e) = self.check_renewals(&stop).await {
                 error!("Error checking renewals: {}", e);
                 ticker.reset_after(RETRY_AFTER);
             }
         }
     }
 
-    async fn check_renewals(&self) -> Result<()> {
+    async fn check_renewals(&self, stop: &CancellationToken) -> Result<()> {
         info!("Checking for certificates that need renewal...");
 
         // Get all certificates expiring within the renewal window
@@ -79,6 +82,9 @@ impl RenewalWorker {
 
         let overdue = Utc::now() + Duration::days(OVERDUE_DAYS);
         for domain_info in expiring_domains {
+            if stop.is_cancelled() {
+                break;
+            }
             if domain_info.expires_at.is_some_and(|expires_at| expires_at < overdue) {
                 // Alarms count these lines: see
                 // infra/aws/terraform/modules/platform/monitoring.tf.
