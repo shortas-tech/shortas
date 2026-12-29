@@ -77,8 +77,33 @@ services:
     networks:
       - shortas-net
 
-  # Fluvio streaming
+  # Streams of clicks and conversions. The services create them. Production
+  # needs three servers.
+  nats:
+    image: nats:2.15.4-alpine
+    container_name: shortas-nats
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:4222:4222"
+      - "127.0.0.1:8222:8222"
+    command: ["--jetstream", "--store_dir", "/data", "--http_port", "8222"]
+    environment:
+      GOMEMLIMIT: 384MiB
+    mem_limit: 512m
+    volumes:
+      - nats_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO /dev/null http://localhost:8222/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - shortas-net
+
+  # Fluvio, which NATS replaces. Only for its own tests:
+  #   docker compose -f redirect/docker-compose.yml --profile fluvio up -d topic-setup
   sc:
+    profiles: [fluvio]
     image: infinyon/fluvio:stable
     container_name: sc
     hostname: sc
@@ -93,6 +118,7 @@ services:
       - shortas-net
 
   sc-setup:
+    profiles: [fluvio]
     build: .
     container_name: sc-setup
     environment:
@@ -118,6 +144,7 @@ services:
       - shortas-net
 
   spu:
+    profiles: [fluvio]
     image: infinyon/fluvio:stable
     container_name: spu
     hostname: spu
@@ -136,6 +163,7 @@ services:
       - shortas-net
 
   topic-setup:
+    profiles: [fluvio]
     build: .
     container_name: topic-setup
     environment:
@@ -179,6 +207,9 @@ services:
       - RUST_LOG=warn
       - LOKI_URL=http://shortas-loki:3100
       - APP_RUN_MODE=production
+      - APP__EVENT_STREAM__PROVIDER=nats
+      - APP__EVENT_STREAM__NATS__URL=nats://nats:4222
+      - APP__EVENT_STREAM__NATS__MAX_GIGABYTES=1
       - APP_METRICS_ADDR=0.0.0.0:9092
       - APP_ENABLE_METRICS=true
       # Conversion tracking, which is off by default
@@ -191,8 +222,8 @@ services:
         condition: service_started
       clickhouse:
         condition: service_started
-      topic-setup:
-        condition: service_completed_successfully
+      nats:
+        condition: service_healthy
       pages:
         condition: service_healthy
     networks:
@@ -229,11 +260,14 @@ services:
       - LOKI_URL=http://shortas-loki:3100
       - METRICS_PORT=9093
       - APP_RUN_MODE=production
+      - APP__EVENT_STREAM__PROVIDER=nats
+      - APP__EVENT_STREAM__NATS__URL=nats://nats:4222
+      - APP__EVENT_STREAM__NATS__MAX_GIGABYTES=1
     depends_on:
       redis:
         condition: service_started
-      topic-setup:
-        condition: service_started
+      nats:
+        condition: service_healthy
     networks:
       - shortas-net
 
@@ -249,12 +283,15 @@ services:
       - RUST_LOG=warn
       - LOKI_URL=http://shortas-loki:3100
       - APP_RUN_MODE=production
+      - APP__EVENT_STREAM__PROVIDER=nats
+      - APP__EVENT_STREAM__NATS__URL=nats://nats:4222
+      - APP__EVENT_STREAM__NATS__MAX_GIGABYTES=1
       - METRICS_PORT=9090
     depends_on:
       clickhouse:
         condition: service_started
-      topic-setup:
-        condition: service_completed_successfully
+      nats:
+        condition: service_healthy
     networks:
       - shortas-net
 
@@ -272,12 +309,15 @@ services:
       - RUST_LOG=warn
       - LOKI_URL=http://shortas-loki:3100
       - APP_RUN_MODE=production
+      - APP__EVENT_STREAM__PROVIDER=nats
+      - APP__EVENT_STREAM__NATS__URL=nats://nats:4222
+      - APP__EVENT_STREAM__NATS__MAX_GIGABYTES=1
       - METRICS_PORT=9095
     depends_on:
       clickhouse-migrations:
         condition: service_completed_successfully
-      topic-setup:
-        condition: service_completed_successfully
+      nats:
+        condition: service_healthy
     networks:
       - shortas-net
 
@@ -470,8 +510,7 @@ volumes:
     driver: local
   cert_bot_data:
     driver: local
+  nats_data:
+    driver: local
   sc-metadata:
   spu-data:
-
-
-

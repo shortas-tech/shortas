@@ -1,8 +1,8 @@
 pub mod aws;
+pub mod event_stream;
 pub mod fluvio;
 pub mod geo_ip;
 pub mod kafka;
-pub mod kinesis;
 pub mod moka;
 pub mod mongodb;
 pub mod rabbitmq;
@@ -12,10 +12,10 @@ pub mod uaparser;
 use anyhow::Result;
 use aws::user_settings_store::DynamoUserSettingsStore;
 use chrono::{DateTime, Utc};
+use event_stream::StreamClickAggsRegistrar;
 use fluvio::FluvioClickAggsRegistrar;
 use geo_ip::geo_ip_location_detector::GeoIPLocationDetector;
 use kafka::KafkaClickAggsRegistrar;
-use kinesis::KinesisClickAggsRegistrar;
 use moka::user_settings_cache::MokaUserSettingsCache;
 use redis::session_detector::RedisSessionDetector;
 use std::net::IpAddr;
@@ -49,7 +49,7 @@ impl LocationDetector for LocationDetectorType {
 pub enum ClickAggsRegistrarType {
     Kafka(KafkaClickAggsRegistrar),
     Fluvio(FluvioClickAggsRegistrar),
-    Kinesis(KinesisClickAggsRegistrar),
+    Stream(StreamClickAggsRegistrar),
 }
 
 #[async_trait::async_trait]
@@ -58,7 +58,7 @@ impl ClickAggsRegistrar for ClickAggsRegistrarType {
         match self {
             ClickAggsRegistrarType::Kafka(registrar) => registrar.register(click).await,
             ClickAggsRegistrarType::Fluvio(registrar) => registrar.register(click).await,
-            ClickAggsRegistrarType::Kinesis(registrar) => registrar.register(click).await,
+            ClickAggsRegistrarType::Stream(registrar) => registrar.register(click).await,
         }
     }
 
@@ -66,7 +66,7 @@ impl ClickAggsRegistrar for ClickAggsRegistrarType {
         match self {
             ClickAggsRegistrarType::Kafka(registrar) => registrar.flush().await,
             ClickAggsRegistrarType::Fluvio(registrar) => registrar.flush().await,
-            ClickAggsRegistrarType::Kinesis(registrar) => registrar.flush().await,
+            ClickAggsRegistrarType::Stream(registrar) => registrar.flush().await,
         }
     }
 }

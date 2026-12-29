@@ -12,7 +12,7 @@ use click_tracker::{
         ClickAggsRegistrarType, LocationDetectorType, SessionDetectorType,
         UserAgentDetectorType, UserSettingsCacheType,
         fluvio::FluvioClickAggsRegistrar,
-        kinesis::KinesisClickAggsRegistrar,
+        event_stream::StreamClickAggsRegistrar,
         geo_ip::geo_ip_location_detector::GeoIPLocationDetector,
         moka::user_settings_cache::MokaUserSettingsCache,
         redis::session_detector::RedisSessionDetector,
@@ -26,7 +26,7 @@ use click_tracker::{
     metrics,
     tracker::Tracker,
 };
-use shortas_stream::{Counters, ReaderConfig, Tasks, metrics_server};
+use shortas_stream::{Provider, Counters, ReaderConfig, Tasks, metrics_server};
 
 /// Most hits in a batch, and so the most a crash can publish twice.
 const MAX_BATCH: usize = 1_000;
@@ -152,12 +152,12 @@ async fn main() -> Result<()> {
         tracing::warn!("RabbitMQ configured but user settings cache init skipped");
     }
 
-    let registrar = if settings.event_stream.is_kinesis() {
-        let stream = &settings.event_stream.kinesis.click_stream;
-        ClickAggsRegistrarType::Kinesis(KinesisClickAggsRegistrar::new(stream, token.clone()).await)
-    } else {
+    let registrar = if settings.event_stream.provider == Provider::Fluvio {
         let click_aggs = &settings.fluvio()?.click_aggs;
         ClickAggsRegistrarType::Fluvio(FluvioClickAggsRegistrar::new(click_aggs, token.clone()).await?)
+    } else {
+        let stream = &settings.event_stream;
+        ClickAggsRegistrarType::Stream(StreamClickAggsRegistrar::new(stream, token.clone()).await?)
     };
     let modules = init_modules(&settings, registrar.clone()).await?;
     let parallelism = settings

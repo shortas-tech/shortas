@@ -5,6 +5,8 @@ use tracing::info;
 
 use std::sync::Arc;
 
+use shortas_stream::Provider;
+
 use crate::{
     adapters::{
         api::conversion_endpoints::{not_found_prefix, ConversionEndpoints},
@@ -15,9 +17,9 @@ use crate::{
             },
             settings::AWS,
         },
+        event_stream::{StreamConversionPublisher, StreamHitRegistrar},
         fluvio::{conversion_publisher::FluvioConversionPublisher, hit_registrar::FluvioHitRegistrar},
         geo_ip::geo_ip_location_detector::GeoIPLocationDetector,
-        kinesis::{KinesisConversionPublisher, KinesisHitRegistrar},
         moka::{
             conversion_cache::MokaConversionCache,
             crypto_cache::MokaCryptoCache,
@@ -269,11 +271,12 @@ impl AppBuilder {
     /// Sends clicks to the event stream of the environment.
     pub async fn with_event_stream(mut self) -> Self {
         let stream = &self.settings.event_stream;
-        let hit_registrar = if stream.is_kinesis() {
-            HitRegistrarType::Kinesis(KinesisHitRegistrar::new(&stream.kinesis.hit_stream).await)
-        } else {
+        let hit_registrar = if stream.provider == Provider::Fluvio {
             let fluvio = self.settings.fluvio.as_ref().expect("Missing [fluvio] settings");
             HitRegistrarType::Fluvio(FluvioHitRegistrar::new(&fluvio.hit_stream))
+        } else {
+            let registrar = StreamHitRegistrar::new(stream).await;
+            HitRegistrarType::Stream(registrar.unwrap_or_else(|error| panic!("{error:#}")))
         };
 
         self.hit_registrar = Some(hit_registrar);
@@ -411,10 +414,10 @@ impl AppBuilder {
             Some(definitions) if settings.enabled => definitions.clone(),
             _ => return Ok(not_found_prefix()),
         };
-        let publisher: Arc<dyn ConversionPublisher> = if stream.is_kinesis() {
-            Arc::new(KinesisConversionPublisher::new(&stream.kinesis.conversion_stream).await)
-        } else {
+        let publisher: Arc<dyn ConversionPublisher> = if stream.provider == Provider::Fluvio {
             Arc::new(FluvioConversionPublisher::new(&settings.stream))
+        } else {
+            Arc::new(StreamConversionPublisher::new(stream).await?)
         };
         Ok(ConversionEndpoints::new(settings, self.trusted_proxies.clone(), definitions, publisher)?.router())
     }

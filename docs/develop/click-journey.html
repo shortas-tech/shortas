@@ -1446,7 +1446,7 @@
               <p class="node-desc">Click Router answers the visitor with the destination redirect immediately, without waiting for the event stream.</p>
             </aside>
 
-            <!-- 3. Stream topic: hit-stream-main -->
+            <!-- 3. Stream topic: hits -->
             <article class="node node--stream" id="node-stream-raw" data-path="write">
               <div class="node-head">
                 <div class="node-title-wrap">
@@ -1458,9 +1458,9 @@
                 </div>
                 <span class="shape-badge">raw event</span>
               </div>
-              <p class="node-desc">Topic <span class="code-token">hit-stream-main</span> receives each raw click event published by Click Router.</p>
+              <p class="node-desc">Stream <span class="code-token">hits</span> receives each raw click event published by Click Router.</p>
               <div class="meta-line">
-                <span class="sub-pill">Fluvio, or Kinesis on AWS</span>
+                <span class="sub-pill">NATS, or Kinesis on AWS</span>
               </div>
             </article>
 
@@ -1485,7 +1485,7 @@
               </ol>
             </article>
 
-            <!-- Enriched Stream topic: click-aggs-main -->
+            <!-- Enriched Stream topic: clicks -->
             <article class="node node--stream" id="node-stream-enriched" data-path="write">
               <div class="node-head">
                 <div class="node-title-wrap">
@@ -1496,9 +1496,9 @@
                 </div>
                 <span class="shape-badge">enriched event</span>
               </div>
-              <p class="node-desc">Click Tracker publishes each enriched event to topic <span class="code-token">click-aggs-main</span>.</p>
+              <p class="node-desc">Click Tracker publishes each enriched event to stream <span class="code-token">clicks</span>.</p>
               <div class="meta-line">
-                <span class="sub-pill">Fluvio, or Kinesis on AWS</span>
+                <span class="sub-pill">NATS, or Kinesis on AWS</span>
               </div>
             </article>
 
@@ -1515,7 +1515,7 @@
                 </div>
                 <span class="shape-badge">write service</span>
               </div>
-              <p class="node-desc">Reads enriched events from <span class="code-token">click-aggs-main</span> and inserts them into <strong>ClickHouse</strong> in batches.</p>
+              <p class="node-desc">Reads enriched events from <span class="code-token">clicks</span> and inserts them into <strong>ClickHouse</strong> in batches.</p>
               <div class="distinct-note">Write-only service; separate from Click Aggregator API (reads).</div>
             </article>
 
@@ -2242,7 +2242,7 @@
           });
         }
 
-        // W2: Click Router -> hit-stream-main
+        // W2: Click Router -> hits
         let dW2 = '';
         if (!isPhone) {
           dW2 = connectAdaptive(rRouter, rStreamRaw);
@@ -2255,17 +2255,17 @@
         addPath(wireGroup, dW2, { stroke: '#2563eb', width: 2.5, markerEnd: 'arrow-write', pathType: 'write', opacity: opWrite });
         motionSegments.push(dW2);
 
-        // W3: hit-stream-main -> Click Tracker
+        // W3: hits -> Click Tracker
         const dW3 = connectAdaptive(rStreamRaw, rTracker);
         addPath(wireGroup, dW3, { stroke: '#2563eb', width: 2.5, markerEnd: 'arrow-write', pathType: 'write', opacity: opWrite });
         motionSegments.push(dW3);
 
-        // W4: Click Tracker -> click-aggs-main
+        // W4: Click Tracker -> clicks
         const dW4 = connectAdaptive(rTracker, rStreamEnr);
         addPath(wireGroup, dW4, { stroke: '#2563eb', width: 2.5, markerEnd: 'arrow-write', pathType: 'write', opacity: opWrite });
         motionSegments.push(dW4);
 
-        // W5: click-aggs-main -> Click Aggregator (writes)
+        // W5: clicks -> Click Aggregator (writes)
         const dW5 = connectAdaptive(rStreamEnr, rAgg);
         addPath(wireGroup, dW5, { stroke: '#2563eb', width: 2.5, markerEnd: 'arrow-write', pathType: 'write', opacity: opWrite });
         motionSegments.push(dW5);

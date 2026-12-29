@@ -68,7 +68,7 @@ use aws::dynamo::{
     user_settings_store::DynamoUserSettingsStore,
 };
 use fluvio::hit_registrar::FluvioHitRegistrar;
-use kinesis::KinesisHitRegistrar;
+use event_stream::StreamHitRegistrar;
 use geo_ip::geo_ip_location_detector::GeoIPLocationDetector;
 use http::{header::IntoHeaderName, uri::Scheme, HeaderValue};
 use moka::{
@@ -106,8 +106,8 @@ use crate::{
 pub mod adapter_enum;
 pub mod api;
 pub mod aws;
+pub mod event_stream;
 pub mod fluvio;
-pub mod kinesis;
 pub mod geo_ip;
 pub mod memory;
 pub mod moka;
@@ -124,7 +124,7 @@ pub mod uaparser;
 pub enum HitRegistrarType {
     Kafka(KafkaHitRegistrar),
     Fluvio(FluvioHitRegistrar),
-    Kinesis(KinesisHitRegistrar),
+    Stream(StreamHitRegistrar),
     None(),
     /// Keeps the serialized hits
     #[cfg(test)]
@@ -137,7 +137,7 @@ impl HitRegistrar for HitRegistrarType {
         match self {
             HitRegistrarType::Kafka(registrar) => registrar.register(hit).await,
             HitRegistrarType::Fluvio(registrar) => registrar.register(hit).await,
-            HitRegistrarType::Kinesis(registrar) => registrar.register(hit).await,
+            HitRegistrarType::Stream(registrar) => registrar.register(hit).await,
             HitRegistrarType::None() => Ok(()),
             #[cfg(test)]
             HitRegistrarType::Recording(hits) => {
@@ -151,7 +151,7 @@ impl HitRegistrar for HitRegistrarType {
         match self {
             HitRegistrarType::Kafka(registrar) => registrar.finish(limit).await,
             HitRegistrarType::Fluvio(registrar) => registrar.finish(limit).await,
-            HitRegistrarType::Kinesis(registrar) => registrar.finish(limit).await,
+            HitRegistrarType::Stream(registrar) => registrar.finish(limit).await,
             HitRegistrarType::None() => 0,
             #[cfg(test)]
             HitRegistrarType::Recording(_) => 0,

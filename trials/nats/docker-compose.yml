@@ -1,0 +1,36 @@
+name: nats-trial
+
+x-server: &server
+  image: nats:2.15.4-alpine
+  command: ["-c", "/etc/nats/trial.conf"]
+  network_mode: host
+  # Docker must not start a server that ran out of memory again: the trial would miss it.
+  restart: "no"
+  mem_limit: 2g
+  memswap_limit: 2g
+
+x-env: &env
+  GOMEMLIMIT: 1536MiB
+  MAX_FILE_STORE: ${MAX_FILE_STORE:-10GB}
+
+services:
+  n1:
+    <<: *server
+    container_name: nats-trial-n1
+    environment: { <<: *env, NAME: n1, CLIENT_PORT: 14221, MONITOR_PORT: 18221, CLUSTER_PORT: 16221 }
+    volumes: ["./nats.conf:/etc/nats/trial.conf:ro", "n1:/data"]
+  n2:
+    <<: *server
+    container_name: nats-trial-n2
+    environment: { <<: *env, NAME: n2, CLIENT_PORT: 14222, MONITOR_PORT: 18222, CLUSTER_PORT: 16222 }
+    volumes: ["./nats.conf:/etc/nats/trial.conf:ro", "n2:/data"]
+  n3:
+    <<: *server
+    container_name: nats-trial-n3
+    environment: { <<: *env, NAME: n3, CLIENT_PORT: 14223, MONITOR_PORT: 18223, CLUSTER_PORT: 16223 }
+    volumes: ["./nats.conf:/etc/nats/trial.conf:ro", "n3:/data"]
+
+volumes:
+  n1:
+  n2:
+  n3:

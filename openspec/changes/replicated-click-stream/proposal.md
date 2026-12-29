@@ -6,7 +6,7 @@ Outside AWS, clicks and conversions travel through one Fluvio server without cop
 
 ## What Changes
 
-- **A trial comes first** and decides whether the rest goes ahead (see below).
+- **A trial decides whether Fluvio is replaced** (see below). The code for NATS is written before it, after a short version passed, and Fluvio stays until the trial passes.
 - **NATS JetStream becomes an event stream provider**, next to Kinesis, with three copies of each stream in production and one locally.
 - **BREAKING** (Hetzner and local): Fluvio is removed, with its topics, its setup jobs, the `fluvio-cli` image and the workarounds. There is no production data to move.
 - **One active reader per stream** also applies here: a second copy waits and takes over within a minute, as on Kinesis.

@@ -1,7 +1,7 @@
 use anyhow::Context;
 use config::{Config, ConfigError, Environment, File};
 use serde_derive::Deserialize;
-use shortas_stream::{EventStream, FluvioStream, KinesisStream, StreamConfig};
+use shortas_stream::{EventStream, Events, FluvioStream, StreamConfig};
 
 /// The conversion stream, as a Fluvio topic.
 #[derive(Debug, Deserialize, Clone)]
@@ -47,8 +47,8 @@ pub struct Settings {
     pub intervals: Intervals,
 }
 
-/// The name positions are committed under on Kinesis.
-const KINESIS_CONSUMER: &str = "conversions";
+/// The name positions are committed under, except on Fluvio.
+const CONSUMER: &str = "conversions";
 
 /// Must be set on AWS.
 const REQUIRED_ON_AWS: &[&str] = &[
@@ -61,13 +61,8 @@ const REQUIRED_ON_AWS: &[&str] = &[
 
 impl Settings {
     pub fn conversion_stream(&self) -> anyhow::Result<StreamConfig> {
-        let kinesis = &self.event_stream.kinesis;
-        if self.event_stream.is_kinesis() {
-            return Ok(StreamConfig::Kinesis(KinesisStream {
-                stream: kinesis.conversion_stream.clone(),
-                consumer: KINESIS_CONSUMER.into(),
-                positions_table: kinesis.positions_table.clone(),
-            }));
+        if let Some(stream) = self.event_stream.reading(Events::Conversions, CONSUMER) {
+            return Ok(stream);
         }
         let stream = self.stream.as_ref().context("missing [stream] settings")?;
         Ok(StreamConfig::Fluvio(FluvioStream {

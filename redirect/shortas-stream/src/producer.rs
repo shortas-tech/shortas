@@ -1,6 +1,6 @@
-//! Publishes records to a Kinesis stream in batches, from one background
-//! task. A record is sent again until Kinesis confirms it, so one whose
-//! confirmation was lost may be stored twice.
+//! Publishes records to a stream in batches, from one background task. A record
+//! is sent again until the stream confirms it, so one whose confirmation was
+//! lost may be stored twice.
 
 use std::{
     collections::VecDeque,
@@ -9,12 +9,6 @@ use std::{
 };
 
 use anyhow::{anyhow, bail, Context, Result};
-use aws_sdk_kinesis::{
-    config::{retry::RetryConfig, timeout::TimeoutConfig},
-    primitives::Blob,
-    types::PutRecordsRequestEntry,
-    Client,
-};
 use prometheus::IntCounter;
 use sha2::{Digest, Sha256};
 use tokio::{
@@ -26,17 +20,23 @@ use tokio_util::{
     task::{task_tracker::TaskTrackerToken, TaskTracker},
 };
 
-use super::describe;
+use crate::{
+    kinesis::put::KinesisPut,
+    nats::put::NatsPut,
+    settings::{EventStream, Events, Provider},
+};
 
-/// Limits of one `PutRecords` call. AWS allows 5 MB, keys included.
+/// Limits of one batch. Kinesis allows 5 MB in a call, keys included.
 const MAX_RECORDS: usize = 500;
 const MAX_BYTES: usize = 4_000_000;
-/// AWS refuses the whole call if one record is larger.
+/// Kinesis refuses the whole call if one record is larger, and NATS refuses
+/// messages above 1 MiB.
 pub const MAX_RECORD_BYTES: usize = 1_000_000;
 const RETRY_DELAY: Duration = Duration::from_millis(100);
 /// Short, so that waiting senders are served soon after an outage.
 const MAX_RETRY_DELAY: Duration = Duration::from_secs(1);
-const ATTEMPT_TIMEOUT: Duration = Duration::from_secs(5);
+/// How long one attempt to send a batch may take.
+pub(crate) const ATTEMPT_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// How long a record waits for others by default.
 pub const LINGER: Duration = Duration::from_millis(100);
@@ -64,50 +64,13 @@ impl Entry {
 /// Sends records once. Separate so that refusals and lost answers can be
 /// tested.
 #[async_trait::async_trait]
-trait Put: Send + 'static {
-    /// Whether each record was accepted, in order.
+pub(crate) trait Put: Send + 'static {
+    /// Whether each record was accepted, in order. Records have a key and data.
     async fn put(&self, records: Vec<(String, Vec<u8>)>) -> Result<Vec<bool>>;
 }
 
-struct KinesisPut {
-    client: Client,
-    stream: String,
-}
-
-#[async_trait::async_trait]
-impl Put for KinesisPut {
-    async fn put(&self, records: Vec<(String, Vec<u8>)>) -> Result<Vec<bool>> {
-        let entries = records
-            .into_iter()
-            .map(|(key, data)| Ok(PutRecordsRequestEntry::builder().partition_key(key).data(Blob::new(data)).build()?))
-            .collect::<Result<Vec<_>>>()?;
-        let count = entries.len();
-        let output = self
-            .client
-            .put_records()
-            .stream_name(&self.stream)
-            .set_records(Some(entries))
-            .send()
-            .await
-            .map_err(describe)?;
-        let results = output.records();
-        if results.len() != count {
-            bail!("{} answers for {count} records", results.len());
-        }
-        if let Some(refused) = results.iter().find(|r| r.error_code().is_some()) {
-            tracing::warn!(
-                stream = self.stream,
-                refused = output.failed_record_count(),
-                code = refused.error_code(),
-                "Kinesis refused records"
-            );
-        }
-        Ok(results.iter().map(|r| r.error_code().is_none()).collect())
-    }
-}
-
 #[derive(Clone)]
-pub struct KinesisProducer {
+pub struct Producer {
     stream: String,
     queue: mpsc::Sender<Entry>,
     /// Records registered since the last flush.
@@ -116,25 +79,26 @@ pub struct KinesisProducer {
     held: TaskTracker,
 }
 
-impl KinesisProducer {
+impl Producer {
     /// `queue` is the number of records kept while the stream is unavailable
     /// and `linger` how long one waits for others. `retries` counts sends
     /// that were refused or not answered, and so repeated.
-    pub async fn new(stream: &str, queue: usize, linger: Duration, retries: IntCounter) -> Self {
-        // Failed sends are repeated here, where they are counted.
-        let config = aws_sdk_kinesis::config::Builder::from(&super::aws_config().await)
-            .retry_config(RetryConfig::disabled())
-            .timeout_config(TimeoutConfig::builder().operation_timeout(ATTEMPT_TIMEOUT).build())
-            .build();
-        Self::with_client(Client::from_conf(config), stream, queue, linger, retries)
+    pub async fn new(
+        stream: &EventStream,
+        events: Events,
+        queue: usize,
+        linger: Duration,
+        retries: IntCounter,
+    ) -> Result<Self> {
+        let name = stream.name(events);
+        Ok(match stream.provider {
+            Provider::Fluvio => bail!("Fluvio has producers of its own"),
+            Provider::Kinesis => Self::with_put(KinesisPut::new(name).await, name, queue, linger, retries),
+            Provider::Nats => Self::with_put(NatsPut::new(&stream.nats, name).await?, name, queue, linger, retries),
+        })
     }
 
-    pub(crate) fn with_client(client: Client, stream: &str, queue: usize, linger: Duration, retries: IntCounter) -> Self {
-        let put = KinesisPut { client, stream: stream.to_string() };
-        Self::with_put(put, stream, queue, linger, retries)
-    }
-
-    fn with_put(put: impl Put, stream: &str, queue: usize, linger: Duration, retries: IntCounter) -> Self {
+    pub(crate) fn with_put(put: impl Put, stream: &str, queue: usize, linger: Duration, retries: IntCounter) -> Self {
         let (sender, records) = mpsc::channel(queue);
         tokio::spawn(publish(put, stream.to_string(), records, linger, retries));
         Self { stream: stream.to_string(), queue: sender, registered: Arc::default(), held: TaskTracker::new() }
@@ -337,20 +301,20 @@ mod tests {
         }
     }
 
-    fn producer(script: impl IntoIterator<Item = Answer>, queue: usize) -> (KinesisProducer, Fake, IntCounter) {
+    fn producer(script: impl IntoIterator<Item = Answer>, queue: usize) -> (Producer, Fake, IntCounter) {
         let fake = Fake { script: Arc::new(Mutex::new(script.into_iter().collect())), ..Default::default() };
         let retries = IntCounter::new("retries", "r").unwrap();
-        let producer = KinesisProducer::with_put(fake.clone(), "s", queue, LINGER, retries.clone());
+        let producer = Producer::with_put(fake.clone(), "s", queue, LINGER, retries.clone());
         (producer, fake, retries)
     }
 
-    async fn register(producer: &KinesisProducer, count: usize) {
+    async fn register(producer: &Producer, count: usize) {
         for i in 0..count {
             producer.register("k".into(), i.to_string().into_bytes()).await.unwrap();
         }
     }
 
-    async fn flush(producer: &KinesisProducer) -> Result<()> {
+    async fn flush(producer: &Producer) -> Result<()> {
         producer.flush(&CancellationToken::new(), Duration::ZERO).await
     }
 

@@ -20,7 +20,8 @@ make test-click-router
 | Section | Purpose |
 |---|---|
 | `mongodb` / `aws.dynamo` | Route, settings and certificate store |
-| `fluvio.hit_stream` | Topic for raw clicks (`kafka.*` is an alternative) |
+| `event_stream` | Which stream clicks and conversions go to: `nats`, `kinesis` or `fluvio` |
+| `fluvio.hit_stream` | Topic for raw clicks on Fluvio |
 | `moka.*` | In-memory caches for routes, settings, certificates and challenges |
 | `geo_ip`, `uaparser` | Lookups used by conditional routing |
 | `redirect` | URLs of the `pages` service and the QR image base URL |

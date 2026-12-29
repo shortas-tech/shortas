@@ -38,17 +38,19 @@ When a link changes, Click Router API announces it through RabbitMQ, and every C
 - **A late click counts for the time it happened,** not the time it was stored.
 - **A process exits when one of its tasks stops,** and is started again.
 
-The stream is Fluvio locally and on Hetzner, and Kinesis on AWS; `event_stream.provider` chooses it. On Kinesis:
+`event_stream.provider` chooses the stream: `nats` locally, `kinesis` on AWS and `fluvio` on Hetzner. NATS will replace Fluvio, which keeps each click on one server only, once it has passed [its trial](../../trials/nats/README.md) there. On NATS and Kinesis:
 
-- One instance of a reader reads the whole stream, and others wait. It holds a lease in DynamoDB, next to its positions. When it stops, the next one takes over at once; when it crashes, after 30 seconds. A reader that lost its lease can't save a position.
-- Clicks of one visitor on one link stay in order, also when a stream is split or merged.
+- One instance of a reader reads the whole stream, and others wait. It holds a lease, in NATS or DynamoDB, next to its position. When it stops, the next one takes over at once; when it crashes, after about 30 seconds. A reader that lost its lease can't save a position.
+- Clicks of one visitor on one link stay in order, except those that were sent again.
 - A record without a confirmation is sent again, so a click can be stored twice when its confirmation was lost.
+
+On NATS, the services create the streams and the bucket for positions if they are missing. `event_stream.nats` has the servers, the copies of each record (three in production) and the limits: a full stream deletes its oldest records, read or not. When NATS loses a server, it confirms nothing for up to 9 seconds, and Click Router holds up to 100,000 clicks meanwhile.
 
 ### Metrics of the click path
 
 | Service | Local port | Look at |
 |---|---|---|
-| Click Router | 9092 | `clicks_dropped_total`; on Kinesis also `clicks_publish_retries_total` and `conversions_publish_retries_total` |
+| Click Router | 9092 | `clicks_dropped_total`; except on Fluvio also `clicks_publish_retries_total` and `conversions_publish_retries_total` |
 | Click Tracker | 9093, inside Docker only | `tracker_clicks_total` by `outcome`, `tracker_publish_retries_total`, `tracker_module_errors_total` |
 | Click Aggregator | 9090 | `aggregator_clicks_processed_total`, `aggregator_insert_retries_total` |
 | Conversion Attributor | 9095 | `conversion_records_total`, `conversion_events_waiting` |
@@ -58,7 +60,8 @@ The three readers also have these, with the prefix `tracker`, `aggregator` or `c
 | Metric | Meaning |
 |---|---|
 | `<prefix>_stream_active` | 1 while this instance reads the stream |
-| `<prefix>_stream_lag_seconds` | Kinesis only: age of the oldest record that isn't handled yet |
+| `<prefix>_stream_lag_seconds` | except on Fluvio: age of the oldest record that isn't handled yet |
+| `<prefix>_stream_deleted_total` | NATS only: records the stream deleted before they were read, which are lost |
 | `<prefix>_stream_errors_total` | reads that failed and were started again |
 | `<prefix>_stream_skipped_total` | records the stream skipped, which were read again |
 | `<prefix>_unreadable_total` | records that couldn't be read |
@@ -145,7 +148,7 @@ The Management API publishes an event when somebody is invited to a workspace or
 | Elasticsearch | OpenSearch | Search index of links |
 | Redis | ElastiCache | Sessions of visitors |
 | Object storage | S3 | Icons and QR code logos, notification templates, old clicks of ClickHouse |
-| Fluvio | Kinesis | Streams of clicks and conversions |
+| NATS, or Fluvio on Hetzner | Kinesis | Streams of clicks and conversions |
 | RabbitMQ | Amazon MQ | Announcements between services, notifications |
 
 ## Logs and metrics
