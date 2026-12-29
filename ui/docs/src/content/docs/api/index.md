@@ -38,6 +38,14 @@ The answer describes the workspace of your key:
 }
 ```
 
+## Run the examples here
+
+You don't need a terminal to try the API. Enter your key at the top of a page of this section, and choose **Run** below an example. You can change the path, the parameters and the body first. The answer appears below.
+
+- Create a key for this that is read-only and has a last day. You need one that can write only to create, change or delete links.
+- There is no test mode: the examples work with the real links of your workspace, and each run counts towards the [number of requests](/api/errors/#number-of-requests) you can send.
+- The key stays in the browser tab until you close it or choose **Forget key**. This guide sends it only to the API.
+
 ## How requests work
 
 - Send the key as `Authorization: Bearer` with every request.

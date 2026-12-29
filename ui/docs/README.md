@@ -19,6 +19,23 @@ Needs Node 22.23.4 or later. In the local stack it runs at `http://localhost:300
 - Pages hold no address of an environment: all of them get the same build. The links to the dashboard, the API reference and the policies are filled in from `env.js` (`REACT_APP_DASHBOARD_URL`, `REACT_APP_PROXY_API_URL`, `REACT_APP_LANDING_URL`), and hidden without it.
 - A page with `draft: true` is left out of the build.
 
+## Examples of the API
+
+Readers can run every `curl` command for the public API on its page. `public/run-examples.js` reads method, path and body from the command, so write it like the others:
+
+```sh
+curl -X PATCH "$SHORTAS_API/public/v1/routes/$ROUTE_ID" \
+  -H "Authorization: Bearer $SHORTAS_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "tags": ["newsletter"] }'
+```
+
+- Only `-X`, `-H` and `-d` are known, with these two headers and a body of JSON. `npm test` names a command that can't be run, or whose request no heading describes.
+- Write an ID the reader has to fill in as `$ROUTE_ID` or `$CONVERSION_ID`, and a domain as `go.example.com`. The example can't be run until they are replaced. For another placeholder, add its hint to `PLACEHOLDERS`.
+- To try it, build the guide and serve it with an `env.js` that has the API's address, as the local stack does. `npm start` has none, so it shows no panels.
+
+Because readers enter keys, only the guide's own scripts may run. `script-policy.mjs` writes that rule into every page of a build.
+
 ## Pictures
 
 Diagrams are drawn as SVG on white, 400 wide, so they can be read on a phone. The text alternative says the same as the picture.

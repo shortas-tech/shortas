@@ -1,6 +1,7 @@
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import linksValidator from 'starlight-links-validator';
+import scriptPolicy from './script-policy.mjs';
 
 const page = (slug, badge) => ({ slug, ...(badge && { badge }) });
 
@@ -25,6 +26,7 @@ export default defineConfig({
         // Written when the site is served; see public/env.js.
         { tag: 'script', attrs: { src: '/env.js', defer: true } },
         { tag: 'script', attrs: { src: '/env-links.js', defer: true } },
+        { tag: 'script', attrs: { src: '/run-examples.js', type: 'module' } },
       ],
       sidebar: [
         { slug: 'index' },
@@ -42,5 +44,6 @@ export default defineConfig({
       ],
       plugins: [linksValidator()],
     }),
+    scriptPolicy(),
   ],
 });
