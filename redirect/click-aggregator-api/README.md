@@ -18,3 +18,5 @@ The ClickHouse schema lives in `migrations/`. Compose applies it automatically. 
 ```bash
 bash scripts/apply_migrations.sh      # CLICKHOUSE_HOST etc. override the defaults
 ```
+
+**With several copies of ClickHouse,** set `CLICKHOUSE_REPLICATED=1` and run it once for each copy. The servers need ClickHouse Keeper and the macros `{shard}` and `{replica}`. Every copy then holds all the data, and an insert that is repeated within an hour is stored once, on whichever copy. Set it from the start: an existing database can't be converted. In a migration, write `) ENGINE = ...MergeTree` at the start of a line; the script refuses to finish otherwise.
