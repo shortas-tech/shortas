@@ -140,20 +140,25 @@ impl OutboxMessage {
         }
     }
 
-    /// Create a message to index a route.
+    /// Create a message to index a route. Retried until done, so an outage of
+    /// the search service leaves no change out.
     pub fn index_route(route_id: Uuid) -> Self {
-        Self::new(
+        let mut message = Self::new(
             OutboxMessageType::IndexRoute,
             serde_json::json!({ "route_id": route_id }),
-        )
+        );
+        message.max_retries = i32::MAX;
+        message
     }
 
-    /// Create a message to delete a route index.
+    /// Create a message to delete a route index. Retried until done.
     pub fn delete_route_index(route_id: Uuid) -> Self {
-        Self::new(
+        let mut message = Self::new(
             OutboxMessageType::DeleteRouteIndex,
             serde_json::json!({ "route_id": route_id }),
-        )
+        );
+        message.max_retries = i32::MAX;
+        message
     }
 
     /// Create a message to verify a domain.
@@ -342,9 +347,14 @@ mod tests {
     }
 
     #[test]
-    fn safety_messages_are_retried_until_delivered() {
+    fn route_messages_are_retried_until_delivered() {
         let id = Uuid::new_v4();
-        for message in [OutboxMessage::check_route_safety(id), OutboxMessage::delete_route_safety_check(id)] {
+        for message in [
+            OutboxMessage::index_route(id),
+            OutboxMessage::delete_route_index(id),
+            OutboxMessage::check_route_safety(id),
+            OutboxMessage::delete_route_safety_check(id),
+        ] {
             assert_eq!(message.payload["route_id"], id.to_string());
             assert_eq!(message.max_retries, i32::MAX);
         }
@@ -360,7 +370,7 @@ mod tests {
 
     #[test]
     fn test_outbox_message_retry() {
-        let mut msg = OutboxMessage::index_route(Uuid::new_v4());
+        let mut msg = OutboxMessage::verify_domain(Uuid::new_v4());
 
         msg.mark_failed("Error 1".to_string());
         assert!(msg.can_retry());

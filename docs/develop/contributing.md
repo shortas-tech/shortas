@@ -122,7 +122,7 @@ export TEST_DYNAMODB_URL=http://localhost:8400 TEST_SEARCH_URL=http://localhost:
 cargo test --manifest-path redirect/Cargo.toml -p shortas-stream -- --ignored kinesis
 cargo test --manifest-path redirect/Cargo.toml -p click-router-api -- --ignored dynamo
 cargo test -p cert-bot -p domain-verifier -p route-verifier -- --ignored dynamo
-cargo test -p api -- --ignored elasticsearch_service
+cargo test -p api -- --ignored infrastructure::search
 ```
 
 The tests of streams on NATS create streams of their own and need a server without data to keep:

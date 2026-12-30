@@ -182,6 +182,9 @@ pub trait RouteRepository: Send + Sync {
     /// Ordered by id, the `limit` after `after`.
     async fn owned_route_ids(&self, owner_id: &str, after: Option<Uuid>, limit: i64) -> Result<Vec<Uuid>>;
 
+    /// The `limit` routes after the id `after`, ordered by id.
+    async fn list_after(&self, after: Uuid, limit: i64) -> Result<Vec<Route>>;
+
     /// Count routes for workspace.
     async fn count_by_workspace(&self, workspace_id: Uuid) -> Result<i64>;
 

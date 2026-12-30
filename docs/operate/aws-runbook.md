@@ -132,7 +132,7 @@ An email failed several times and was put into `notifications.dead`. Nothing rea
 It is only used to search routes in the dashboard. Links don't depend on it.
 
 - **Disk:** raise `search_volume_gb` in `environments/<env>/platform/main.tf` and apply. It works during the change.
-- **Red:** part of the data is missing. In `dev`, with one node, this happens after a failure of the node; it usually recovers within minutes. If it doesn't, restore the newest automatic snapshot, which AWS makes every hour.
+- **Red:** part of the data is missing. In `dev`, with one node, this happens after a failure of the node; it usually recovers within minutes. If it doesn't, delete the index `routes`. The Management API fills a new one by itself, within minutes.
 
 ## ClickHouse down
 

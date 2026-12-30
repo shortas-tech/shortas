@@ -829,6 +829,35 @@ impl RouteRepository for PgRouteRepository {
         Ok(rows.iter().filter_map(|r| Self::map_row(r).ok()).collect())
     }
 
+    async fn list_after(&self, after: Uuid, limit: i64) -> Result<Vec<Route>> {
+        let rows = sqlx::query(
+            r#"
+            SELECT r.*,
+                   p.id as properties_id, p.route_id as prop_route_id, p.domain_id as prop_domain_id,
+                   p.owner_id, p.creator_id, p.workspace_id,
+                   p.scripts_json, p.tags_json, p.custom_json, p.native_json,
+                   p.bundling_json, p.qr_settings_json, p.opengraph, p.allow_debug, p.conversion_opt_out, p.track_conversions,
+                   p.og_title, p.og_description, p.og_image_url,
+                   EXISTS (SELECT 1 FROM users bu WHERE bu.blocked_at IS NOT NULL AND bu.id = COALESCE(
+                       (SELECT uw.user_id FROM user_workspaces uw
+                        WHERE uw.workspace_id = p.workspace_id AND uw.role = 'Owner' LIMIT 1),
+                       p.owner_id)) AS owner_blocked
+            FROM routes r
+            LEFT JOIN route_properties p ON r.id = p.route_id
+            WHERE r.id > $1
+            ORDER BY r.id
+            LIMIT $2
+            "#,
+        )
+        .bind(after)
+        .bind(limit)
+        .fetch_all(&self.pool)
+        .await
+        .map_err(|e| ApiError::internal(e.to_string()))?;
+
+        Ok(rows.iter().filter_map(|r| Self::map_row(r).ok()).collect())
+    }
+
     async fn count_by_workspace(&self, workspace_id: Uuid) -> Result<i64> {
         let row = sqlx::query(
             "SELECT COUNT(*) as count FROM routes r JOIN route_properties p ON r.id = p.route_id WHERE p.workspace_id = $1 AND r.switch = 'main'",
