@@ -1,0 +1,36 @@
+# Little memory, for a cluster on a development computer: see development/.
+domain: shortas.test
+sharedDomains: [go.shortas.test]
+shortLinks: { ipv4: [192.0.2.1] }
+certificates: { selfSigned: true, email: admin@shortas.test }
+objectStorage:
+  endpoint: http://object-storage:9000
+  publicEndpoint: https://storage.shortas.test
+  region: us-east-1
+  bucket: shortas-images
+email: { host: mail, port: 1025, from: no-reply@shortas.test, login: false }
+streamGigabytes: 1
+
+keycloak: { cpu: 100m, memory: 768Mi }
+
+services:
+  click-router: { cpu: 100m, memory: 128Mi, memoryLimit: 512Mi }
+  pages: { memory: 32Mi }
+  api: { cpu: 50m, memory: 128Mi, memoryLimit: 512Mi }
+  click-router-api: { cpu: 10m, memory: 64Mi }
+  click-aggregator-api: { cpu: 10m, memory: 64Mi }
+  domain-verifier: { cpu: 10m, memory: 64Mi }
+  route-verifier: { cpu: 10m, memory: 64Mi }
+  click-tracker: { cpu: 50m, memory: 256Mi, memoryLimit: 768Mi }
+  click-aggregator: { cpu: 50m, memory: 128Mi }
+  conversion-attributor: { cpu: 10m, memory: 64Mi }
+  notification-worker: { cpu: 10m, memory: 64Mi }
+  route-icon-worker: { cpu: 10m, memory: 64Mi }
+  dashboard: { memory: 32Mi }
+  admin: { memory: 32Mi }
+  landing: { memory: 32Mi }
+  docs: { memory: 32Mi }
+  # Let's Encrypt gives no certificates for made-up names.
+  cert-bot: { copies: 0 }
+  # It needs a key of Google, and downloads several GB.
+  safe-browsing: { copies: 0 }

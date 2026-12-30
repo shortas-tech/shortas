@@ -1,0 +1,73 @@
+{{/* A job that runs once for each release. Call with a dict: root, name,
+     when (pre or post), command, secrets, env. */}}
+{{- define "shortas.setup" -}}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: setup-{{ .name }}
+  annotations:
+    helm.sh/hook: {{ .when }}-install,{{ .when }}-upgrade
+    # Its log stays until the next release.
+    helm.sh/hook-delete-policy: before-hook-creation
+spec:
+  backoffLimit: 3
+  activeDeadlineSeconds: 600
+  template:
+    metadata:
+      labels:
+        app: setup-{{ .name }}
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        seccompProfile: { type: RuntimeDefault }
+        runAsNonRoot: true
+      containers:
+        - name: setup
+          image: {{ include "shortas.image" (dict "root" .root "name" "cluster-setup") }}
+          command: {{ toJson .command }}
+          env:
+            {{- include "shortas.env" . | nindent 12 }}
+          resources:
+            {{- include "shortas.resources" (dict "cpu" "50m" "memory" "128Mi" "memoryLimit" "256Mi") | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+{{- end }}
+{{- $v := .Values }}
+# Before the services change: the tables of ClickHouse on each copy, and the
+# templates of emails. If one fails, the release stops here. The Management API
+# creates the tables of PostgreSQL itself when it starts.
+{{ include "shortas.setup" (dict "root" . "name" "clickhouse" "when" "pre"
+  "command" (list "/app/clickhouse.sh")
+  "secrets" (dict "CLICKHOUSE_PASSWORD" "clickhouse/password")
+  "env" (dict "COPIES" $v.clickhouseCopies)) }}
+---
+{{ include "shortas.setup" (dict "root" . "name" "templates" "when" "pre"
+  "command" (list "/app/templates.sh")
+  "secrets" (dict
+    "AWS_ACCESS_KEY_ID" "object-storage/access-key"
+    "AWS_SECRET_ACCESS_KEY" "object-storage/secret-key")
+  "env" (dict
+    "AWS_ENDPOINT_URL" $v.objectStorage.endpoint
+    "AWS_DEFAULT_REGION" $v.objectStorage.region
+    "BUCKET" $v.objectStorage.bucket)) }}
+---
+# After Keycloak runs: email, addresses, AI assistants and administrators.
+{{ include "shortas.setup" (dict "root" . "name" "keycloak" "when" "post"
+  "command" (list "/app/keycloak.sh")
+  "secrets" (merge (dict
+    "KEYCLOAK_ADMIN_USER" "keycloak-admin/username"
+    "KEYCLOAK_ADMIN_PASSWORD" "keycloak-admin/password"
+    "ADMIN_EMAILS" "keycloak-admin/administrators")
+    (ternary (dict "SMTP_USERNAME" "email/username" "SMTP_PASSWORD" "email/password") dict $v.email.login))
+  "env" (dict
+    "KEYCLOAK_URL" "http://keycloak:8080"
+    "KEYCLOAK_REALM" "shortas"
+    "DASHBOARD_HOSTNAME" (printf "app.%s" $v.domain)
+    "ADMIN_HOSTNAME" (printf "admin.%s" $v.domain)
+    "SMTP_HOST" $v.email.host
+    "SMTP_PORT" $v.email.port
+    "SMTP_FROM" $v.email.from)) }}

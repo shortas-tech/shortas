@@ -19,12 +19,12 @@ Groups 1 to 5 need no server. Each task is done once its check has passed.
 
 ## 3. Chart of the services
 
-- [ ] 3.1 All services with their settings, health checks, limits, priorities and number of copies per stage. `APP__SHUTDOWN__ACCEPT_SECONDS` and the time to stop fit together
-- [ ] 3.2 Keycloak with its realm, email, and sign-in for AI assistants, as in the budget setup
-- [ ] 3.3 Entry for short links and for our own names, with the PROXY protocol, certificates for our names, and the visitor's address trusted only from the servers
-- [ ] 3.4 More copies of Click Router and the Management API on load, copies on different servers, and maintenance taking one at a time
-- [ ] 3.5 Rules for which service may talk to which, so that only the Management API and the workers reach the internal APIs
-- [ ] 3.6 Create everything in a cluster on a development computer: a link redirects, its click appears in the statistics, search and sign-in work
+- [x] 3.1 All services with their settings, health checks, limits, priorities and number of copies per stage. `APP__SHUTDOWN__ACCEPT_SECONDS` and the time to stop fit together
+- [x] 3.2 Keycloak with its realm, email, and sign-in for AI assistants, as in the budget setup
+- [x] 3.3 Entry for short links and for our own names, with the PROXY protocol, certificates for our names, and the visitor's address trusted only from the servers
+- [x] 3.4 More copies of Click Router and the Management API on load, copies on different servers, and maintenance taking one at a time
+- [x] 3.5 Rules for which service may talk to which, so that only the Management API and the workers reach the internal APIs
+- [x] 3.6 Create everything in a cluster on a development computer: a link redirects, its click appears in the statistics, search and sign-in work
 
 ## 4. Release, secrets and checks
 
@@ -37,8 +37,8 @@ Groups 1 to 5 need no server. Each task is done once its check has passed.
 
 ## 5. Servers, network and monitoring
 
-- [ ] 5.1 Terraform for load balancers, buckets, the separate project for backups, and DNS, with protection against deletion. It is applied by hand
-- [ ] 5.2 A script that prepares a server and joins it to the cluster: updates, mirrored disks checked, firewall, encryption between servers, k3s, etcd snapshots. A lost server is given up after 1 minute, and the cluster's DNS runs on every server. A second run changes nothing
+- [ ] 5.1 Terraform for load balancers (their checks ask port 10256 of the servers), buckets with their rules for browsers, the separate project for backups, and DNS, with protection against deletion. It is applied by hand
+- [ ] 5.2 A script that prepares a server and joins it to the cluster: updates, mirrored disks checked, firewall, encryption between servers, k3s without its own load balancer and with port 10256 open for ours, etcd snapshots. A lost server is given up after 1 minute, and the cluster's DNS runs on every server. A second run changes nothing
 - [ ] 5.3 Backups of PostgreSQL, MongoDB, ClickHouse, images and etcd, and the commands to restore each. ClickHouse's restore script fails with replicated tables: it has to create the replicated database first, restore with `allow_different_database_def`, and count `ReplicatedMergeTree` without `FINAL`. Check that nothing in the bucket, deleted files included, gets older than 14 days
 - [ ] 5.4 Prometheus, Alertmanager, Grafana and Loki with the alerts of the design. Trigger each alert once
 - [ ] 5.5 Runbook: every alert, growing, replacing a server, restoring, rebuilding, upgrading, and the sessions, streams and queues that are not backed up

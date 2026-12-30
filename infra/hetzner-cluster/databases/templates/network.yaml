@@ -1,0 +1,64 @@
+{{/* Who may connect to each database. Members of a cluster also reach each
+     other, operators their databases, and the monitoring everything. */}}
+{{- $databases := dict
+  "postgres" (dict
+    "labels" (dict "cnpg.io/cluster" "postgres")
+    "operator" (dict "namespace" "cnpg-system" "name" "cloudnative-pg")
+    "port" 5432
+    "from" (list "api" "billing-sync" "notification-worker" "keycloak"))
+  "mongodb" (dict
+    "labels" (dict "app.kubernetes.io/name" "percona-server-mongodb")
+    "operator" (dict "namespace" .Release.Namespace "name" "psmdb-operator")
+    "port" 27017
+    "from" (list "click-router" "click-router-api" "click-tracker" "cert-bot" "domain-verifier" "route-verifier"))
+  "rabbitmq" (dict
+    "port" 5672
+    "from" (list "api" "click-router" "click-router-api" "click-tracker" "cert-bot" "domain-verifier" "route-verifier" "notification-worker" "route-icon-worker"))
+  "nats" (dict
+    "port" 4222
+    "from" (list "click-router" "click-tracker" "click-aggregator" "conversion-attributor"))
+  "clickhouse-proxy" (dict
+    "port" 8123
+    "from" (list "click-aggregator" "click-aggregator-api" "conversion-attributor"))
+  "clickhouse" (dict
+    "port" 8123
+    "from" (list "clickhouse-proxy" "setup-clickhouse"))
+  "keeper" (dict
+    "port" 9181
+    "from" (list "clickhouse"))
+  "redis" (dict
+    "port" 6379
+    "from" (list "click-tracker"))
+  "elasticsearch" (dict
+    "port" 9200
+    "from" (list "api")) }}
+{{- range $name, $database := $databases }}
+{{- $labels := $database.labels | default (dict "app" $name) }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}
+spec:
+  podSelector:
+    matchLabels: {{ toJson $labels }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {{ toJson $labels }}
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: monitoring }
+        {{- with $database.operator }}
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: {{ .namespace }} }
+          podSelector:
+            matchLabels: { app.kubernetes.io/name: {{ .name }} }
+        {{- end }}
+    - from:
+        - podSelector:
+            matchExpressions:
+              - { key: app, operator: In, values: {{ toJson $database.from }} }
+      ports:
+        - port: {{ $database.port }}
+{{- end }}

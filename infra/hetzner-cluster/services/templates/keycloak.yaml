@@ -1,0 +1,96 @@
+{{- $domain := .Values.domain }}
+{{- with .Values.keycloak }}
+# Sign-in for customers and AI assistants. The image contains the realm and our
+# design, and is made in infra/hetzner-cluster/keycloak. Copies find each other
+# through the database. setup.yaml sets what differs between environments.
+apiVersion: v1
+kind: Service
+metadata:
+  name: keycloak
+spec:
+  selector:
+    app: keycloak
+  ports:
+    - { name: http, port: 8080 }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: keycloak
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: keycloak
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: keycloak
+spec:
+  replicas: {{ .copies }}
+  revisionHistoryLimit: 3
+  strategy:
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  selector:
+    matchLabels:
+      app: keycloak
+  template:
+    metadata:
+      labels:
+        app: keycloak
+      annotations:
+        prometheus.io/port: "9000"
+    spec:
+      priorityClassName: shortas-service
+      terminationGracePeriodSeconds: 60
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        seccompProfile: { type: RuntimeDefault }
+      topologySpreadConstraints:
+        {{- include "shortas.spread" (dict "app" "keycloak" "spread" $.Values.spread) | nindent 8 }}
+      containers:
+        - name: keycloak
+          image: {{ include "shortas.image" (dict "root" $ "name" "keycloak") }}
+          args: [start, --optimized, --import-realm]
+          env:
+            {{- include "shortas.env" (dict
+              "secrets" (dict
+                "KC_DB_USERNAME" "postgres-keycloak/username"
+                "KC_DB_PASSWORD" "postgres-keycloak/password"
+                "KC_BOOTSTRAP_ADMIN_USERNAME" "keycloak-admin/username"
+                "KC_BOOTSTRAP_ADMIN_PASSWORD" "keycloak-admin/password")
+              "env" (dict
+                "KC_DB_URL" "jdbc:postgresql://postgres-rw:5432/keycloak"
+                "KC_DB_POOL_MAX_SIZE" 20
+                "KC_HOSTNAME" (printf "https://auth.%s" $domain)
+                "KC_HTTP_ENABLED" true
+                "KC_PROXY_HEADERS" "xforwarded")) | nindent 12 }}
+          ports:
+            - { name: http, containerPort: 8080 }
+            - { name: management, containerPort: 9000 }
+          resources:
+            {{- include "shortas.resources" . | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          startupProbe:
+            httpGet: { path: /health/started, port: management }
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: { path: /health/ready, port: management }
+            periodSeconds: 5
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet: { path: /health/live, port: management }
+            periodSeconds: 30
+            timeoutSeconds: 5
+          lifecycle:
+            preStop:
+              sleep: { seconds: {{ $.Values.acceptSeconds }} }
+---
+{{ include "shortas.access" (dict "name" "keycloak" "from" (list "traefik" "api" "setup-keycloak") "port" 8080 "copies" true) }}
+{{- end }}

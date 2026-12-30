@@ -1,0 +1,23 @@
+# Three servers. Use it once the second copies of the databases are complete.
+clickhouseCopies: 2
+spread: true
+
+keycloak: { copies: 2 }
+
+# Cert Bot, Billing Sync and Safe Browsing stay at one copy, which starts on
+# another server when its own is lost.
+services:
+  click-router-api: { copies: 2 }
+  click-aggregator-api: { copies: 2 }
+  domain-verifier: { copies: 2 }
+  route-verifier: { copies: 2 }
+  # One copy reads and the other takes over.
+  click-tracker: { copies: 2 }
+  click-aggregator: { copies: 2 }
+  conversion-attributor: { copies: 2 }
+  notification-worker: { copies: 2 }
+  route-icon-worker: { copies: 2 }
+  dashboard: { copies: 2 }
+  admin: { copies: 2 }
+  landing: { copies: 2 }
+  docs: { copies: 2 }

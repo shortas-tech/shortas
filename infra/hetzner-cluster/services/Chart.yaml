@@ -1,0 +1,5 @@
+apiVersion: v2
+name: shortas-services
+description: The services of Shortas on Hetzner. A release changes only this chart
+type: application
+version: 0.1.0

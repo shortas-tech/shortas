@@ -75,6 +75,16 @@
     "context": "."
   },
   {
+    "service": "keycloak",
+    "dockerfile": "infra/hetzner-cluster/keycloak/Dockerfile",
+    "context": "."
+  },
+  {
+    "service": "cluster-setup",
+    "dockerfile": "infra/hetzner-cluster/setup/Dockerfile",
+    "context": "."
+  },
+  {
     "service": "dashboard",
     "dockerfile": "ui/dashboard/Dockerfile",
     "context": "ui/dashboard"

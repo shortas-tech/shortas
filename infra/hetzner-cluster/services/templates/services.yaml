@@ -1,0 +1,139 @@
+{{- $services := include "shortas.services" . | fromYaml }}
+{{- if $services.Error }}{{ fail $services.Error }}{{ end }}
+{{- range $name, $service := $services }}
+{{- $size := required (printf "No size for %s in values.yaml" $name) (index $.Values.services $name) }}
+{{- if gt (int $size.copies) 0 }}
+{{- $scaled := gt (int ($size.maxCopies | default 0)) (int $size.copies) }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+spec:
+  {{- if not $scaled }}
+  replicas: {{ $size.copies }}
+  {{- end }}
+  revisionHistoryLimit: 3
+  strategy:
+    {{- if $service.single }}
+    type: Recreate
+    {{- else }}
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+    {{- end }}
+  selector:
+    matchLabels:
+      app: {{ $name }}
+  template:
+    metadata:
+      labels:
+        app: {{ $name }}
+      {{- with $service.ports }}
+      annotations:
+        prometheus.io/port: {{ .metrics | default .http | quote }}
+      {{- end }}
+    spec:
+      priorityClassName: {{ $service.priority | default "shortas-service" }}
+      # After accepting requests a little longer, a service finishes its work
+      # within 9 seconds.
+      terminationGracePeriodSeconds: {{ add $.Values.acceptSeconds 20 }}
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        seccompProfile: { type: RuntimeDefault }
+      topologySpreadConstraints:
+        {{- include "shortas.spread" (dict "app" $name "spread" $.Values.spread) | nindent 8 }}
+      containers:
+        - name: {{ $name }}
+          image: {{ $service.image | default (include "shortas.image" (dict "root" $ "name" $name)) }}
+          env:
+            {{- include "shortas.env" $service | nindent 12 }}
+          {{- with $service.ports }}
+          ports:
+            {{- range $port, $number := . }}
+            - { name: {{ $port }}, containerPort: {{ $number }} }
+            {{- end }}
+          {{- end }}
+          resources:
+            {{- include "shortas.resources" $size | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+              {{- if $service.nginx }}
+              add: [CHOWN, SETGID, SETUID, NET_BIND_SERVICE]
+              {{- end }}
+          {{- with $service.live }}
+          {{- $check := splitn "/" 2 . }}
+          startupProbe:
+            httpGet: { path: /{{ $check._1 }}, port: {{ $check._0 }} }
+            periodSeconds: 2
+            failureThreshold: 60
+          livenessProbe:
+            httpGet: { path: /{{ $check._1 }}, port: {{ $check._0 }} }
+            periodSeconds: 20
+            timeoutSeconds: 5
+          {{- end }}
+          {{- with $service.ready }}
+          {{- $check := splitn "/" 2 . }}
+          readinessProbe:
+            httpGet: { path: /{{ $check._1 }}, port: {{ $check._0 }} }
+            periodSeconds: 3
+            timeoutSeconds: 3
+          {{- end }}
+          {{- if and $service.nginx (ne $name "pages") }}
+          lifecycle:
+            preStop:
+              sleep: { seconds: {{ $.Values.acceptSeconds }} }
+          {{- end }}
+          {{- with $service.volume }}
+          volumeMounts:
+            - { name: data, mountPath: {{ .path }} }
+          {{- end }}
+      {{- with $service.volume }}
+      volumes:
+        - {{ merge (dict "name" "data") .source | toJson }}
+      {{- end }}
+{{- if $service.ports }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+spec:
+  selector:
+    app: {{ $name }}
+  ports:
+    {{- range $port, $number := $service.ports }}
+    - { name: {{ $port }}, port: {{ $number }} }
+    {{- end }}
+{{- end }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $name }}
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: {{ $name }}
+{{- if $scaled }}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ $name }}
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: {{ $name }} }
+  minReplicas: {{ $size.copies }}
+  maxReplicas: {{ $size.maxCopies }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: { type: Utilization, averageUtilization: 70 }
+{{- end }}
+---
+{{ include "shortas.access" (dict "name" $name "from" $service.from "public" $service.public "port" (get ($service.ports | default dict) "http")) }}
+{{- end }}
+{{- end }}

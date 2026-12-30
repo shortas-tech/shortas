@@ -69,6 +69,8 @@ Dedicated servers are ordered and managed in Hetzner's Robot, load balancers and
 
 Services and databases share the servers. Databases get reserved memory and processor time and a higher priority; services get limits. Any two servers must have room for everything, so no more than about 60% of the memory is reserved in total in stage 2.
 
+**Every service reaches only what it needs.** Each has a rule that names who may connect. k3s applies these rules a moment after a container starts, so its very first connections are refused. All services try again by themselves.
+
 First values, to be corrected by the measurements of stage 1:
 
 | Memory per copy | GB | | GB |
@@ -76,10 +78,10 @@ First values, to be corrected by the measurements of stage 1:
 | ClickHouse | 10 | Click Tracker | 1.5, up to 3 while catching up |
 | PostgreSQL, MongoDB | 4 each | Click Router, Click Aggregator | 1 each |
 | Redis (1.5 for sessions at 2,000 clicks per second) | 2 | Management API, Keycloak | 1 and 1.5 |
-| Elasticsearch | 2 | Other services | 0.25 each, Safe Browsing 1 |
+| Elasticsearch | 2 | Other services | 0.25 each, Safe Browsing 3, up to 8 while updating |
 | RabbitMQ, NATS | 1 each, Keeper 0.5 | Monitoring and the cluster itself | 5 |
 
-That is about 45 of 64 GB in stage 1, and about 85 of 192 GB in stage 2.
+That is about 50 of 64 GB in stage 1, and about 90 of 192 GB in stage 2.
 
 Streams may take 15 GB each, which is more than 5 hours at 2,000 clicks per second. With three members on the one disk of stage 1, all of them together take at most 135 of about 475 GB.
 
@@ -129,7 +131,7 @@ Dedicated servers can't use Hetzner's volumes, so data is on their own disks, mi
 - **RabbitMQ 4 drops a message after 20 failed deliveries.** In version 4.4, messages that a service returns don't count, but lost connections do. The Management API gets waiting messages in advance, so 21 restarts during a backlog would delete the results of checks, such as unsafe links. A policy turns the limit off. The API discards messages it can't read, and waits a second before it returns one it can't store.
 - **RabbitMQ's settings** are those of the local stack, in `infra/custom/rabbitmq`. A file of definitions replaces the default user and virtual host, so it has to contain both. The minor version is pinned.
 - **The search index is filled by the API.** Rebuilding it was possible per workspace once, but that was removed. The copy of the API that processes queued changes also looks every minute whether the index is there and complete. If not, it creates it and adds the links straight from PostgreSQL, 1,000 at a time, in turns with the queued changes. So a change made meanwhile is always applied after the older state. Queueing every link would take over 80 minutes for 100,000.
-- **Images** are in Hetzner's Object Storage, not in the cluster.
+- **Images** are in Hetzner's Object Storage, not in the cluster. Traefik passes `images.<domain>` on to it and puts the bucket's name into the path.
 - **Cert Bot's Let's Encrypt account key** is kept as a secret of the cluster, not on a disk.
 
 ### 4. Two load balancers
@@ -139,7 +141,9 @@ Dedicated servers can't use Hetzner's volumes, so data is on their own disks, mi
 
 Both use the PROXY protocol, so the visitor's address is kept, and reach the servers by their public addresses. That needs a location in the zone `eu-central`: Falkenstein, Nuremberg or Helsinki. They exist from stage 1, so adding servers changes no public address. Both are protected from deletion in Terraform and at Hetzner, because customers' domains point at the first.
 
-**Every server passes connections on to any ready copy** (`externalTrafficPolicy: Cluster`). A copy that is stopping then gets no new ones at once, also when it is the only one on its server. Otherwise the load balancer would send visitors there until its next check. Click Router then sees the address of a server instead of the load balancer's, so it believes PROXY headers from the servers only. The firewall makes sure that only the load balancers can reach those ports.
+**Every server passes connections on to any ready copy** (`externalTrafficPolicy: Cluster`). A copy that is stopping then gets no new ones at once, also when it is the only one on its server. Otherwise the load balancer would send visitors there until its next check. Click Router then sees the address of a server instead of the load balancer's, so it believes PROXY headers from the servers only. These are the first two addresses of each server's part of the cluster's network, `10.42.<n>.0/31`. Copies of services have others, and can't pass as a visitor. The firewall makes sure that only the load balancers can reach those ports.
+
+**The load balancers check the server, not a copy:** port 10256 of each, where Kubernetes says whether the server passes connections on. A check through the ports for visitors reaches any copy. In a test with three servers, one was switched off, the checks reached its dead copies, and the load balancer also took out both healthy servers: nothing was reachable for half a minute. With the check on the servers, only single requests failed, for about 45 seconds, until the cluster gave up the lost server. k3s has to open that port (`healthz-bind-address`), and the firewall allows only the load balancers. The checks use TCP, because it isn't documented whether they send a PROXY header.
 
 **The address from which a load balancer connects isn't documented.** It is probably its public one. The first task on the server measures it, because the firewall needs it.
 
@@ -178,6 +182,8 @@ Migrations are not undone, so each must work with the previous version of the se
 **A release goes on if the connection breaks,** and the workflow connects again to follow it. It tries the next server if one is down. The cluster allows one release at a time.
 
 **If GitHub is down,** the maintainer runs the same script on a server. The images must be on the servers already or be available from the registry, which is GitHub's too, so then only going back to the previous version is certain to work.
+
+**Two images are added for the cluster.** `keycloak` contains the realm and our design, which are too big for a chart. It leaves out what must not reach production: the test user, who is an administrator, and all ways to sign in to the client `shortas-api`, whose password is in the repository. `cluster-setup` contains the migrations of ClickHouse, the templates of emails and Keycloak's settings, so they always fit the commit. The first two run before the services change, the last after.
 
 There are two Helm charts, each with a file of values per environment: one with the databases, which a person changes on its own, and one with the services, which is all a release touches. A tool that deploys whatever is on `main` (Argo CD, Flux) is not used, because deploying is always a person's decision.
 
