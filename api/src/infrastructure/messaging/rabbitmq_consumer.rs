@@ -95,6 +95,10 @@ impl RouteStatusMessage {
     }
 }
 
+/// Pause before a message that couldn't be stored is returned to its queue,
+/// which delivers it again at once.
+const RETRY_DELAY: std::time::Duration = std::time::Duration::from_secs(1);
+
 /// What to do with a message once it was handled.
 #[derive(Debug, PartialEq)]
 enum Handled {
@@ -321,6 +325,7 @@ impl RabbitMqConsumer {
                     channel.basic_nack(tag, BasicNackOptions { requeue: false, ..Default::default() }).await?
                 }
                 Handled::Retry => {
+                    stop.run_until_cancelled(tokio::time::sleep(RETRY_DELAY)).await;
                     channel.basic_nack(tag, BasicNackOptions { requeue: true, ..Default::default() }).await?
                 }
             };
@@ -563,6 +568,56 @@ mod tests {
         for exchange in [settings.route_status_exchange.clone(), settings.notifications_exchange.clone(), format!("{}.retry", settings.notifications_exchange)] {
             channel.exchange_delete(exchange.into(), Default::default()).await.unwrap();
         }
+    }
+
+    /// RabbitMQ 4 drops a message after 20 failed deliveries. Version 4.4
+    /// doesn't count returned ones, only lost connections, for which
+    /// `infra/custom/rabbitmq` has a policy.
+    #[tokio::test]
+    #[ignore = "needs RabbitMQ"]
+    async fn a_result_that_cannot_be_stored_is_kept_after_many_attempts() {
+        use lapin::options::BasicPublishOptions;
+        const FAILURES: usize = 25;
+
+        let id = uuid::Uuid::new_v4().simple().to_string();
+        let settings = RabbitMqSettings {
+            url: format!("amqp://guest:guest@{}/%2f", std::env::var("TEST_RABBITMQ_ADDRESS").unwrap()),
+            route_status_queue: format!("q-{id}"),
+            route_status_exchange: format!("x-{id}"),
+            ..Default::default()
+        };
+        let connection = connect(&settings).await.unwrap();
+        let channel = connection.create_channel().await.unwrap();
+
+        let (stored, mut results) = tokio::sync::mpsc::unbounded_channel();
+        let failures = std::sync::atomic::AtomicUsize::new(0);
+        let mut routes = MockRouteSafetyRepository::new();
+        routes.expect_apply().returning(move |_, _| {
+            if failures.fetch_add(1, std::sync::atomic::Ordering::SeqCst) < FAILURES {
+                return Err(ApiError::internal("down"));
+            }
+            stored.send(()).unwrap();
+            Ok(())
+        });
+        let stop = CancellationToken::new();
+        let token = stop.clone();
+        let consumer = RabbitMqConsumer::new(&settings);
+        let running = tokio::spawn(async move { consumer.run_route_status_consumer(Arc::new(routes), &token).await });
+        while channel_consumers(&connection, &settings.route_status_queue).await == 0 {
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
+
+        let body = serde_json::to_vec(&json!({ "route_id": ROUTE, "new_status": "Blocked" })).unwrap();
+        let (exchange, options) = (settings.route_status_exchange.as_str(), BasicPublishOptions::default());
+        channel.basic_publish(exchange.into(), "".into(), options, &body, Default::default()).await.unwrap();
+        let limit = RETRY_DELAY * FAILURES as u32 + std::time::Duration::from_secs(10);
+        let result = tokio::time::timeout(limit, results.recv()).await;
+
+        stop.cancel();
+        running.await.unwrap();
+        channel.queue_delete(settings.route_status_queue.as_str().into(), Default::default()).await.unwrap();
+        channel.exchange_delete(settings.route_status_exchange.as_str().into(), Default::default()).await.unwrap();
+        assert!(result.is_ok(), "the result was lost");
     }
 
     /// How many consumers `queue` has; 0 while it does not exist.

@@ -6,7 +6,7 @@ Groups 1 to 5 need no server. Each task is done once its check has passed.
 
 - [x] 1.1 Let the Management API fill a missing or empty search index from its database, in one copy only and in turns with the outbox. Test with 100,000 links, links changed meanwhile, and two copies
 - [x] 1.2 Let the ClickHouse migration script create replicated tables when told to. Test that both ways give the same tables and figures, that a repeated insert is stored once, that a second copy gets everything, and that the local stack and AWS are unchanged
-- [ ] 1.3 Run the services against RabbitMQ 4 with quorum queues as the default and no delivery limit. Test temporary queues, delayed retries of notifications, the icon queue, and a check result while PostgreSQL is away for 5 minutes. Then move the local stack to version 4
+- [x] 1.3 Run the services against RabbitMQ 4 with quorum queues as the default and no delivery limit. Test temporary queues, delayed retries of notifications, the icon queue, and a check result while PostgreSQL is away for 5 minutes. Then move the local stack to version 4
 
 ## 2. Chart of the databases
 

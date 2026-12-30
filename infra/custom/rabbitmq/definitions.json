@@ -1,0 +1,15 @@
+{
+  "vhosts": [{ "name": "/", "default_queue_type": "quorum" }],
+  "users": [{ "name": "guest", "password": "guest", "tags": ["administrator"] }],
+  "permissions": [{ "user": "guest", "vhost": "/", "configure": ".*", "write": ".*", "read": ".*" }],
+  "policies": [
+    {
+      "vhost": "/",
+      "name": "no-delivery-limit",
+      "pattern": ".*",
+      "apply-to": "quorum_queues",
+      "definition": { "delivery-limit": -1 },
+      "priority": 0
+    }
+  ]
+}

@@ -31,7 +31,7 @@ volumes:
   clickhouse_data:
   redis_data:
   elasticsearch_data:
-  rabbitmq_data:
+  rabbitmq4_data:
   minio_data:
   safe_browsing_db:
   cert_bot_data:
@@ -219,7 +219,8 @@ services:
       - shortas-net
 
   rabbitmq:
-    image: rabbitmq:3-management
+    # Classic queues, the default: quorum queues are of use on several servers.
+    image: rabbitmq:4.4-management
     container_name: shortas-rabbitmq
     hostname: shortas-rabbitmq
     restart: unless-stopped
@@ -227,7 +228,8 @@ services:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
     volumes:
-      - rabbitmq_data:/var/lib/rabbitmq
+      # Not the volume of version 3, which version 4.4 may not be able to read.
+      - rabbitmq4_data:/var/lib/rabbitmq
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 10s

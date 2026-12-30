@@ -156,6 +156,16 @@ NATS publishes no ports. This shows the streams and how many records they hold:
 docker compose exec nats wget -qO- 'http://localhost:8222/jsz?streams=1'
 ```
 
+## RabbitMQ
+
+RabbitMQ 4 starts with a new, empty volume. When you update a server that still runs version 3, messages waiting in its queues aren't carried over. Check that they are empty first:
+
+```bash
+docker compose exec rabbitmq rabbitmqctl list_queues name messages
+```
+
+The old volume, whose name ends in `rabbitmq_data`, stays until you delete it.
+
 ## ClickHouse
 
 - **Version:** pinned to an LTS patch tag in `docker-compose.yml`.

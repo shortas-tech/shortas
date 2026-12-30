@@ -580,4 +580,47 @@ mod tests {
 
         deliver_email(&user_repo, &sender, &event, &templates).await.unwrap();
     }
+
+    /// Needs `TEST_RABBITMQ_ADDRESS`, such as `localhost:5672`, with the
+    /// default guest account.
+    #[tokio::test]
+    #[ignore = "needs RabbitMQ"]
+    async fn a_rejected_notification_comes_back_later_and_its_retries_are_counted() {
+        let id = uuid::Uuid::new_v4().simple().to_string();
+        let settings = RabbitMqSettings {
+            url: format!("amqp://guest:guest@{}/%2f", std::env::var("TEST_RABBITMQ_ADDRESS").unwrap()),
+            notifications_exchange: format!("n-{id}"),
+            notifications_queue: format!("n-{id}"),
+            notifications_retry_queue: format!("r-{id}"),
+            notifications_dead_queue: format!("d-{id}"),
+            notifications_retry_delay_ms: 500,
+            ..Default::default()
+        };
+        let connection = connect(&settings).await.unwrap();
+        let channel = connection.create_channel().await.unwrap();
+        // Twice, as the API and this worker do.
+        declare_notification_topology(&channel, &settings).await.unwrap();
+        declare_notification_topology(&channel, &settings).await.unwrap();
+        let queue = settings.notifications_queue.as_str();
+        let (options, arguments) = (BasicConsumeOptions::default(), FieldTable::default());
+        let mut consumer = channel.basic_consume(queue.into(), "test".into(), options, arguments).await.unwrap();
+        let (exchange, options) = (settings.notifications_exchange.as_str(), BasicPublishOptions::default());
+        channel.basic_publish(exchange.into(), "a.b".into(), options, b"{}", Default::default()).await.unwrap();
+
+        for retries in 0..=3 {
+            let sent = std::time::Instant::now();
+            let next = tokio::time::timeout(std::time::Duration::from_secs(5), consumer.next()).await;
+            let delivery = next.expect("the notification was lost").unwrap().unwrap();
+            assert_eq!(retry_count(&delivery, queue), retries);
+            assert!(retries == 0 || sent.elapsed().as_millis() >= 400, "came back after {:?}", sent.elapsed());
+            let reject = BasicNackOptions { requeue: false, ..Default::default() };
+            channel.basic_nack(delivery.delivery_tag, reject).await.unwrap();
+        }
+        for queue in [&settings.notifications_queue, &settings.notifications_retry_queue, &settings.notifications_dead_queue] {
+            channel.queue_delete(queue.as_str().into(), Default::default()).await.unwrap();
+        }
+        for exchange in [settings.notifications_exchange.clone(), format!("{}.retry", settings.notifications_exchange)] {
+            channel.exchange_delete(exchange.into(), Default::default()).await.unwrap();
+        }
+    }
 }
