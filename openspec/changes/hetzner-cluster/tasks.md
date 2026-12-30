@@ -5,7 +5,7 @@ Groups 1 to 5 need no server. Each task is done once its check has passed.
 ## 1. Changes to the code
 
 - [x] 1.1 Let the Management API fill a missing or empty search index from its database, in one copy only and in turns with the outbox. Test with 100,000 links, links changed meanwhile, and two copies
-- [ ] 1.2 Let the ClickHouse migration script create replicated tables when told to. Test that both ways give the same tables and figures, that a repeated insert is stored once, that a second copy gets everything, and that the local stack and AWS are unchanged
+- [x] 1.2 Let the ClickHouse migration script create replicated tables when told to. Test that both ways give the same tables and figures, that a repeated insert is stored once, that a second copy gets everything, and that the local stack and AWS are unchanged
 - [ ] 1.3 Run the services against RabbitMQ 4 with quorum queues as the default and no delivery limit. Test temporary queues, delayed retries of notifications, the icon queue, and a check result while PostgreSQL is away for 5 minutes. Then move the local stack to version 4
 
 ## 2. Chart of the databases
@@ -13,7 +13,7 @@ Groups 1 to 5 need no server. Each task is done once its check has passed.
 - [ ] 2.1 PostgreSQL with CloudNativePG, for the API and Keycloak, confirming changes on a second copy once there is one
 - [ ] 2.2 MongoDB with Percona's operator. Check that one copy grows to three with data in it, or start with three
 - [ ] 2.3 RabbitMQ and NATS with three members, which can be on one server and be moved to others one at a time
-- [ ] 2.4 ClickHouse with one or two copies, one or three Keepers, and old clicks in Object Storage
+- [ ] 2.4 ClickHouse with one or two copies, one or three Keepers, and old clicks in Object Storage. Services use one copy, and the other only when that is down, so that Conversion Attributor always reads what it has just stored
 - [ ] 2.5 Redis and Elasticsearch without lasting disks
 - [ ] 2.6 Reserved memory and processor time, limits and priorities, as in the design
 
@@ -39,7 +39,7 @@ Groups 1 to 5 need no server. Each task is done once its check has passed.
 
 - [ ] 5.1 Terraform for load balancers, buckets, the separate project for backups, and DNS, with protection against deletion. It is applied by hand
 - [ ] 5.2 A script that prepares a server and joins it to the cluster: updates, mirrored disks checked, firewall, encryption between servers, k3s, etcd snapshots. A second run changes nothing
-- [ ] 5.3 Backups of PostgreSQL, MongoDB, ClickHouse, images and etcd, and the commands to restore each. Check that nothing in the bucket, deleted files included, gets older than 14 days
+- [ ] 5.3 Backups of PostgreSQL, MongoDB, ClickHouse, images and etcd, and the commands to restore each. ClickHouse's restore script fails with replicated tables: it has to create the replicated database first, restore with `allow_different_database_def`, and count `ReplicatedMergeTree` without `FINAL`. Check that nothing in the bucket, deleted files included, gets older than 14 days
 - [ ] 5.4 Prometheus, Alertmanager, Grafana and Loki with the alerts of the design. Trigger each alert once
 - [ ] 5.5 Runbook: every alert, growing, replacing a server, restoring, rebuilding, upgrading, and the sessions, streams and queues that are not backed up
 - [ ] 5.6 Rehearse on cloud servers paid by the hour, if any can be ordered: one server, two more under load, then switch one off. This costs a little, so ask the maintainer first
