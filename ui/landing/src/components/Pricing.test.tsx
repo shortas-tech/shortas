@@ -67,10 +67,10 @@ describe('Pricing', () => {
     expect(screen.getByTestId('pricing-dedicated-price')).toHaveTextContent('Custom pricing');
   });
 
-  it('sends Free to the dashboard and Pro to the dashboard with an upgrade intent', () => {
+  it('sends Free to the register form and Pro to the dashboard with an upgrade intent', () => {
     window.__APP_ENV__ = { REACT_APP_DASHBOARD_URL: 'https://app.example.com' };
     render(<Pricing />);
-    expect(within(card('Free')).getByRole('link', { name: 'Get started' })).toHaveAttribute('href', 'https://app.example.com');
+    expect(within(card('Free')).getByRole('link', { name: 'Get started' })).toHaveAttribute('href', 'https://app.example.com/signup');
     expect(within(card('Pro')).getByRole('link', { name: 'Get Pro' })).toHaveAttribute('href', 'https://app.example.com/?upgrade=pro');
     expect(within(card('Pro')).queryByRole('link', { name: 'Start free' })).toBeNull();
   });

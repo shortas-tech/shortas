@@ -9,8 +9,10 @@ const mockManager = {
   removeUser: vi.fn(() => Promise.resolve()),
 };
 // A plain constructor: mockReset resets vi.fn implementations between tests.
+const managerSettings: Record<string, any>[] = [];
 vi.mock('oidc-client-ts', () => ({
-  UserManager: function UserManager() {
+  UserManager: function UserManager(settings: Record<string, any>) {
+    managerSettings.push(settings);
     return mockManager;
   },
 }));
@@ -39,6 +41,9 @@ async function freshAuth(): Promise<typeof import('./auth')> {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  managerSettings.length = 0;
+  mockManager.getUser.mockResolvedValue(null);
+  mockManager.signinRedirect.mockResolvedValue(undefined);
   sessionStorage.clear();
   window.history.replaceState({}, '', '/dashboard');
   env({});
@@ -162,15 +167,36 @@ describe('who the user is', () => {
 });
 
 describe('starting the session', () => {
+  const { origin } = window.location;
+  const open = (path: string) => window.history.replaceState({}, '', path);
+  const COGNITO = {
+    REACT_APP_AUTH_PROVIDER: 'cognito',
+    REACT_APP_AUTH_AUTHORITY: 'https://pool',
+    REACT_APP_AUTH_CLIENT_ID: 'c',
+    REACT_APP_AUTH_COGNITO_DOMAIN: 'https://login.example/',
+  };
+  /** What the client throws when the provider answers with an error. */
+  const refusal = (error: string, state?: object) => Object.assign(new Error(error), { error, state });
+
   it('finishes a sign-in that came back and goes on to where the user was going', async () => {
-    window.history.replaceState({}, '', '/callback?code=c&state=s');
-    mockManager.signinRedirectCallback.mockResolvedValue(user({ state: `${window.location.origin}/routes` }));
+    open('/callback?code=c&state=s');
+    mockManager.signinRedirectCallback.mockResolvedValue(user({ state: { returnTo: `${origin}/routes?q=a` } }));
     const auth = await freshAuth();
     await expect(auth.initAuth()).resolves.toBe(true);
-    expect(window.location.pathname).toBe('/routes');
+    expect(window.location.pathname + window.location.search).toBe('/routes?q=a');
     expect(auth.getToken()).toBe(user().access_token);
     expect(auth.hasRole('admin')).toBe(true);
   });
+
+  it.each([undefined, 'https://evil.example/x', `${origin}.evil.example/x`, `${origin}/signup`, `${origin}/logged-out`])(
+    'goes to the dashboard instead of returning to %s',
+    async (returnTo) => {
+      open('/callback?code=c&state=s');
+      mockManager.signinRedirectCallback.mockResolvedValue(user({ state: { returnTo } }));
+      await (await freshAuth()).initAuth();
+      expect(window.location.pathname).toBe('/dashboard');
+    }
+  );
 
   it('restores the session of this tab', async () => {
     mockManager.getUser.mockResolvedValue(user());
@@ -179,47 +205,124 @@ describe('starting the session', () => {
     expect(mockManager.signinRedirect).not.toHaveBeenCalled();
   });
 
-  it('checks Keycloak single sign-on once per tab, like check-sso', async () => {
-    mockManager.getUser.mockResolvedValue(null);
-    await (await freshAuth()).initAuth();
-    expect(mockManager.signinRedirect).toHaveBeenCalledWith(expect.objectContaining({ prompt: 'none' }));
+  it.each([
+    ['/ai', '/ai'],
+    ['/routes?q=a', '/routes?q=a'],
+    ['/?upgrade=pro', '/dashboard'],
+  ])('leads from %s straight to sign-in and back to %s, on either provider', async (path, back) => {
+    for (const vars of [{}, COGNITO]) {
+      mockManager.signinRedirect.mockClear();
+      env(vars);
+      open(path);
+      await expect((await freshAuth()).initAuth()).resolves.toBeNull();
+      expect(mockManager.signinRedirect.mock.calls).toEqual([
+        [{ state: { returnTo: `${origin}${back}` }, redirectMethod: 'replace' }],
+      ]);
+    }
+  });
 
-    mockManager.signinRedirect.mockClear();
+  it('asks the provider again each time, so a session from another tab is found', async () => {
+    await (await freshAuth()).initAuth();
+    await (await freshAuth()).initAuth();
+    expect(mockManager.signinRedirect).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows the signed-out page without asking the provider or using what is left of a session', async () => {
+    open('/logged-out');
+    mockManager.getUser.mockResolvedValue(user());
     await expect((await freshAuth()).initAuth()).resolves.toBe(false);
     expect(mockManager.signinRedirect).not.toHaveBeenCalled();
   });
 
-  it('repeats the single sign-on check after one that could not reach Keycloak', async () => {
-    mockManager.getUser.mockResolvedValue(null);
+  it('checks quietly for a session on an invitation, and shows it either way', async () => {
+    open('/invite/t1');
+    await expect((await freshAuth()).initAuth()).resolves.toBeNull();
+    const state = { returnTo: `${origin}/invite/t1`, noSession: 'show-page' };
+    expect(mockManager.signinRedirect).toHaveBeenCalledWith({ prompt: 'none', state, redirectMethod: 'replace' });
+
+    for (const code of ['login_required', 'interaction_required']) {
+      mockManager.signinRedirect.mockClear();
+      open(`/callback?error=${code}&state=s`);
+      mockManager.signinRedirectCallback.mockRejectedValue(refusal(code, state));
+      await expect((await freshAuth()).initAuth()).resolves.toBe(false);
+      expect(window.location.pathname).toBe('/invite/t1');
+      expect(mockManager.signinRedirect).not.toHaveBeenCalled();
+    }
+  });
+
+  describe('/signup', () => {
+    const state = { returnTo: `${origin}/dashboard`, noSession: 'sign-up' };
+
+    it('checks quietly for a session first, and opens the dashboard with one', async () => {
+      open('/signup');
+      await expect((await freshAuth()).initAuth()).resolves.toBeNull();
+      expect(mockManager.signinRedirect.mock.calls).toEqual([[{ prompt: 'none', state, redirectMethod: 'replace' }]]);
+
+      open('/callback?code=c&state=s');
+      mockManager.signinRedirectCallback.mockResolvedValue(user({ state }));
+      await expect((await freshAuth()).initAuth()).resolves.toBe(true);
+      expect(window.location.pathname).toBe('/dashboard');
+    });
+
+    it('opens the register form of Keycloak without a session', async () => {
+      open('/callback?error=login_required&state=s');
+      mockManager.signinRedirectCallback.mockRejectedValue(refusal('login_required', state));
+      await expect((await freshAuth()).initAuth()).resolves.toBeNull();
+      expect(mockManager.signinRedirect.mock.calls).toEqual([
+        [{ prompt: 'create', state: { returnTo: `${origin}/dashboard` }, redirectMethod: 'replace' }],
+      ]);
+    });
+
+    it('opens the register form of Cognito without a session', async () => {
+      env(COGNITO);
+      open('/callback?error=login_required&state=s');
+      mockManager.signinRedirectCallback.mockRejectedValue(refusal('login_required', state));
+      await expect((await freshAuth()).initAuth()).resolves.toBeNull();
+      expect(managerSettings.at(-1)).toMatchObject({
+        client_id: 'c',
+        redirect_uri: `${origin}/callback`,
+        metadataSeed: { authorization_endpoint: 'https://login.example/signup' },
+      });
+      expect(mockManager.signinRedirect.mock.calls).toEqual([
+        [{ state: { returnTo: `${origin}/dashboard` }, redirectMethod: 'replace' }],
+      ]);
+    });
+
+    it('opens sign-in when the provider needs something from a known user', async () => {
+      open('/callback?error=interaction_required&state=s');
+      mockManager.signinRedirectCallback.mockRejectedValue(refusal('interaction_required', state));
+      await expect((await freshAuth()).initAuth()).resolves.toBeNull();
+      expect(mockManager.signinRedirect.mock.calls).toEqual([
+        [{ state: { returnTo: `${origin}/dashboard` }, redirectMethod: 'replace' }],
+      ]);
+    });
+  });
+
+  it.each([
+    ['an attempt the browser no longer knows', new Error('No matching state found in storage'), '/callback?code=c&state=old', '/dashboard'],
+    ['a refused sign-in', refusal('access_denied', { returnTo: `${origin}/ai` }), '/callback?error=access_denied&state=s', '/ai'],
+    ['a sign-in answered like a quiet check', refusal('login_required', { returnTo: `${origin}/ai` }), '/callback?error=login_required&state=s', '/ai'],
+    ['an error without a state', new Error('No state in response'), '/callback?error=server_error', '/dashboard'],
+  ])('stops after %s, and tries again only when the page is loaded again', async (_, error, address, after) => {
+    open(address);
+    mockManager.signinRedirectCallback.mockRejectedValue(error);
+    await expect((await freshAuth()).initAuth()).rejects.toThrow(/Sign-in is not available/);
+    expect(mockManager.signinRedirect).not.toHaveBeenCalled();
+    expect(window.location.pathname).toBe(after);
+
+    await expect((await freshAuth()).initAuth()).resolves.toBeNull();
+    expect(mockManager.signinRedirect).toHaveBeenCalledTimes(1);
+  });
+
+  it('says so when the provider cannot be reached', async () => {
     mockManager.signinRedirect.mockRejectedValueOnce(new Error('Failed to fetch'));
     await expect((await freshAuth()).initAuth()).rejects.toThrow(/Sign-in is not available/);
-
-    mockManager.signinRedirect.mockClear();
-    await (await freshAuth()).initAuth();
-    expect(mockManager.signinRedirect).toHaveBeenCalledWith(expect.objectContaining({ prompt: 'none' }));
   });
 
-  it('treats a silent check that found no session as signed out', async () => {
-    window.history.replaceState({}, '', '/callback?error=login_required&state=s');
-    mockManager.signinRedirectCallback.mockRejectedValue(new Error('login_required'));
-    sessionStorage.setItem('auth.ssoChecked', '1');
-    const auth = await freshAuth();
-    await expect(auth.initAuth()).resolves.toBe(false);
-    expect(window.location.pathname).toBe('/dashboard');
-    expect(mockManager.signinRedirect).not.toHaveBeenCalled();
-  });
-
-  it('shows the signed-out state on Cognito without a silent check', async () => {
-    env({ REACT_APP_AUTH_PROVIDER: 'cognito', REACT_APP_AUTH_AUTHORITY: 'https://pool', REACT_APP_AUTH_CLIENT_ID: 'c' });
-    mockManager.getUser.mockResolvedValue(null);
-    await expect((await freshAuth()).initAuth()).resolves.toBe(false);
-    expect(mockManager.signinRedirect).not.toHaveBeenCalled();
-  });
-
-  it('sends the visitor to sign in when sign-in is required', async () => {
-    mockManager.getUser.mockResolvedValue(null);
-    await expect((await freshAuth()).initAuth(true)).resolves.toBe(false);
-    expect(mockManager.signinRedirect).toHaveBeenCalledWith({ state: `${window.location.origin}/dashboard` });
+  it('keeps the page in the history when the user chose to sign in', async () => {
+    open('/invite/t1');
+    await (await freshAuth()).login(window.location.href);
+    expect(mockManager.signinRedirect).toHaveBeenCalledWith({ state: { returnTo: `${origin}/invite/t1` } });
   });
 
   it('renews an expired session with the refresh token', async () => {

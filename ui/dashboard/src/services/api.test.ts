@@ -118,6 +118,31 @@ describe('api instance interceptors', () => {
     window.location = original as unknown as string & Location;
   });
 
+  it('shows the signed-out page when the provider says that the session has ended', async () => {
+    const original = window.location;
+    // @ts-expect-error - jsdom location isn't directly reassignable
+    delete window.location;
+    window.location = { ...original, href: '' } as unknown as string & Location;
+    (auth.updateToken as Mock).mockRejectedValue(Object.assign(new Error('Session not active'), { error: 'invalid_grant' }));
+    (auth.isAuthenticated as Mock).mockReturnValue(false);
+
+    await expect(routerApi.get('/ping')).rejects.toThrow('Session not active');
+    expect(window.location.href).toBe('/logged-out');
+
+    window.location = original as unknown as string & Location;
+  });
+
+  it('renews an expired token before deciding that nobody is signed in', async () => {
+    let expired = true;
+    (auth.isAuthenticated as Mock).mockImplementation(() => !expired);
+    (auth.updateToken as Mock).mockImplementation(async () => {
+      expired = false;
+      return true;
+    });
+    mock.onGet('/ping').reply(200, {});
+    await expect(routerApi.get('/ping')).resolves.toBeDefined();
+  });
+
   it('publicApi attaches a token when available but never rejects without one', async () => {
     publicMock.onGet('/public-thing').reply((config) => {
       expect(config.headers?.Authorization).toBe('Bearer access-token');

@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import './Header.css';
 import { MenuIcon, CloseIcon } from './Icons';
 import BrandMark from './BrandMark';
-import { getDashboardUrl } from '../config/runtimeEnv';
+import { getDashboardUrl, getSignUpUrl } from '../config/runtimeEnv';
 import { track } from '../consent/analytics';
 import { EXTERNAL, getGuideLink } from '../config/links';
 
@@ -55,10 +55,16 @@ const Header: React.FC = () => {
                 Docs
               </a>
             )}
+            <a href={getDashboardUrl()} className="nav-link nav-login">
+              Log in
+            </a>
           </nav>
 
           <div className="header-actions">
-            <a href={getDashboardUrl()} className="btn btn-primary header-cta" onClick={() => track('start_free', { place: 'header' })}>
+            <a href={getDashboardUrl()} className="nav-link header-login">
+              Log in
+            </a>
+            <a href={getSignUpUrl()} className="btn btn-primary header-cta" onClick={() => track('start_free', { place: 'header' })}>
               Start free
             </a>
             <button

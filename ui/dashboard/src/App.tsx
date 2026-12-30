@@ -10,7 +10,6 @@ import { apiService, ACCOUNT_SUSPENDED_EVENT, isAccountSuspended, TERMS_NOT_ACCE
 import { ThemeProvider } from './contexts/ThemeContext';
 import { AlertProvider } from './contexts/AlertContext';
 import { WorkspaceProvider } from './contexts/WorkspaceContext';
-import { peekUpgradeIntent } from './utils/upgradeIntent';
 import UpgradeIntent from './components/plans/UpgradeIntent';
 import Dashboard from './components/DashboardUnified';
 import RoutesPage from './components/routes/RoutesPage';
@@ -100,13 +99,10 @@ function AppContent() {
         // Initialize Keycloak using the protected initialization function
         const authenticated = await initAuth();
 
+        // The browser is on its way to the sign-in or register form.
+        if (authenticated === null) return;
+
         if (!authenticated) {
-          // A visitor who came to buy a plan goes straight to sign-in (where
-          // they can also sign up) instead of the signed-out page.
-          if (peekUpgradeIntent()) {
-            await login();
-            return;
-          }
           setState({
             keycloakInitialized: true,
             authenticated: false,

@@ -115,7 +115,7 @@ export const userInfoOf = (
 
 let manager: UserManager | null = null;
 let currentUser: User | null = null;
-let initialization: Promise<boolean> | null = null;
+let initialization: Promise<boolean | null> | null = null;
 let initialized = false;
 
 const settings = () => authSettings();
@@ -129,61 +129,120 @@ const getManager = (): UserManager => {
   return manager;
 };
 
-/** Keycloak's single sign-on check runs once per tab, as `check-sso` did. */
-const SSO_CHECKED = 'auth.ssoChecked';
+/** What travels with a request to the provider and comes back to `/callback`. */
+interface SignInState {
+  /** The address to go to afterwards. */
+  returnTo: string;
+  /** For a quiet check: what to do if there is no session. */
+  noSession?: 'sign-up' | 'show-page';
+}
 
-const isCallback = () => window.location.pathname === '/callback' && new URLSearchParams(window.location.search).has('state');
+/** Answers to a quiet check: no session, or one that needs something from the user. */
+const NO_SESSION = 'login_required';
+const NEEDS_USER = ['interaction_required', 'consent_required', 'account_selection_required'];
+
+const isCallback = () => {
+  const params = new URLSearchParams(window.location.search);
+  return window.location.pathname === '/callback' && (params.has('state') || params.has('error'));
+};
+
+/** Addresses that only lead somewhere else, so nobody returns to them. */
+const PASSING = ['/', '/signup', '/logged-out', '/callback'];
+
+/** `target` if it is a page of the dashboard to return to, else the main page. */
+const returnAddress = (target: unknown): string => {
+  const { origin } = window.location;
+  if (typeof target === 'string' && target.startsWith(`${origin}/`) && !PASSING.includes(new URL(target).pathname)) {
+    return target;
+  }
+  return `${origin}/dashboard`;
+};
 
 /** Leave the callback URL for the page the user was going to. */
-const leaveCallback = (target: unknown) => {
-  const fallback = `${window.location.origin}/dashboard`;
-  const url = typeof target === 'string' && target.startsWith(window.location.origin) ? target : fallback;
-  window.history.replaceState({}, document.title, url.slice(window.location.origin.length) || '/');
+const leaveCallback = (state: unknown) => {
+  const url = returnAddress((state as SignInState | undefined)?.returnTo);
+  window.history.replaceState({}, document.title, url.slice(window.location.origin.length));
+};
+
+// Automatic redirects replace the history entry: going back would otherwise
+// open the dashboard, which would lead to the provider again.
+const AUTOMATIC = { redirectMethod: 'replace' } as const;
+
+/** Ask the provider for a session without showing anything. */
+const checkQuietly = (noSession: SignInState['noSession']) =>
+  getManager().signinRedirect({
+    prompt: 'none',
+    state: { returnTo: returnAddress(window.location.href), noSession },
+    ...AUTOMATIC,
+  });
+
+const signInNow = (returnTo: string) => getManager().signinRedirect({ state: { returnTo: returnAddress(returnTo) }, ...AUTOMATIC });
+
+/** Open the provider's register form. */
+const signUpNow = () => {
+  const s = settings();
+  const request = { state: { returnTo: returnAddress(undefined) }, ...AUTOMATIC };
+  if (s.provider !== 'cognito') return getManager().signinRedirect({ ...request, prompt: 'create' });
+  // Cognito's form takes the sign-in request at an address of its own.
+  const signUp = new UserManager({
+    ...userManagerSettings(s, window.location.origin),
+    metadataSeed: { authorization_endpoint: `${s.cognitoDomain}/signup` },
+  });
+  return signUp.signinRedirect(request);
 };
 
 /**
- * Start the session: finish a sign-in that just came back, restore one from
- * this tab, or (on Keycloak) quietly check for a single sign-on session.
- * With `required`, a visitor who is not signed in is sent to sign in.
+ * Finish the attempt that just came back to `/callback`. Resolves to whether
+ * the browser is leaving for the provider again, which only an unanswered
+ * quiet check does: a failed attempt throws, so it can't go round in circles.
  */
-export const initAuth = (required = false): Promise<boolean> => {
+const finishCallback = async (): Promise<boolean> => {
+  try {
+    currentUser = await getManager().signinRedirectCallback();
+    leaveCallback(currentUser.state);
+    return false;
+  } catch (error) {
+    const { error: code, state } = (error ?? {}) as { error?: string; state?: SignInState };
+    leaveCallback(state);
+    if (state?.noSession && code === NO_SESSION) {
+      if (state.noSession === 'show-page') return false;
+      await signUpNow();
+      return true;
+    }
+    if (state?.noSession && code && NEEDS_USER.includes(code)) {
+      if (state.noSession === 'show-page') return false;
+      await signInNow(state.returnTo);
+      return true;
+    }
+    throw error;
+  }
+};
+
+/**
+ * Start the session: finish an attempt that just came back, restore the
+ * session of this tab, or go to the provider, depending on the address.
+ * Resolves to whether the user is signed in, or to `null` while the browser is
+ * leaving for the provider.
+ */
+export const initAuth = (): Promise<boolean | null> => {
   if (initialized) return Promise.resolve(isAuthenticated());
   if (initialization) return initialization;
 
   initialization = (async () => {
-    const um = getManager();
+    const { pathname, href } = window.location;
     if (isCallback()) {
-      try {
-        currentUser = await um.signinRedirectCallback();
-        leaveCallback(currentUser.state);
-      } catch (error) {
-        // `login_required` after the silent Keycloak check: not signed in.
-        debugLog('Sign-in callback did not sign in', error);
-        currentUser = null;
-        leaveCallback(undefined);
-      }
-    } else {
+      if (await finishCallback()) return null;
+    } else if (pathname !== '/logged-out') {
+      const um = getManager();
       currentUser = await um.getUser();
       if (currentUser?.expired) {
         currentUser = await um.signinSilent().catch(() => null);
       }
-    }
-
-    if (!currentUser) {
-      if (required) {
-        await login();
-        return false;
-      }
-      if (settings().provider === 'keycloak' && !sessionStorage.getItem(SSO_CHECKED)) {
-        sessionStorage.setItem(SSO_CHECKED, '1');
-        try {
-          await um.signinRedirect({ prompt: 'none', state: window.location.href });
-        } catch (error) {
-          // The check never ran, so trying again has to repeat it.
-          sessionStorage.removeItem(SSO_CHECKED);
-          throw error;
-        }
-        return false;
+      if (!currentUser) {
+        if (pathname === '/signup') await checkQuietly('sign-up');
+        else if (pathname.startsWith('/invite/')) await checkQuietly('show-page');
+        else await signInNow(href);
+        return null;
       }
     }
     initialized = true;
@@ -192,22 +251,20 @@ export const initAuth = (required = false): Promise<boolean> => {
     debugError('Authentication failed to start', error);
     initialization = null;
     const s = settings();
-    throw new Error(`Sign-in is not available: ${s.provider} at ${s.authority || '(no authority configured)'} could not be reached or is misconfigured.`);
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new Error(`Sign-in is not available: ${s.provider} at ${s.authority || '(no authority configured)'} could not be reached, is misconfigured or refused the attempt (${reason}).`);
   });
   return initialization;
 };
 
 /** Send the user to sign in, coming back to `returnTo` (the dashboard by default). */
-export const login = (returnTo?: string): Promise<void> => {
-  sessionStorage.removeItem(SSO_CHECKED);
-  return getManager().signinRedirect({ state: returnTo ?? `${window.location.origin}/dashboard` });
-};
+export const login = (returnTo?: string): Promise<void> =>
+  getManager().signinRedirect({ state: { returnTo: returnAddress(returnTo) } });
 
 /** End the session here and with the provider, then show the signed-out page. */
 export const logout = async (): Promise<void> => {
   const s = settings();
   const um = getManager();
-  sessionStorage.setItem(SSO_CHECKED, '1');
   if (s.provider === 'cognito') {
     await um.removeUser();
     currentUser = null;

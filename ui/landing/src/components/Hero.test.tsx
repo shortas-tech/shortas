@@ -15,7 +15,7 @@ describe('Hero', () => {
   it('sends visitors to the dashboard or to pricing', () => {
     window.__APP_ENV__ = { REACT_APP_DASHBOARD_URL: 'https://app.example.com' };
     render(<Hero />);
-    expect(screen.getByRole('link', { name: 'Start free' })).toHaveAttribute('href', 'https://app.example.com');
+    expect(screen.getByRole('link', { name: 'Start free' })).toHaveAttribute('href', 'https://app.example.com/signup');
     expect(screen.getByRole('link', { name: 'See pricing' })).toHaveAttribute('href', '#pricing');
   });
 
