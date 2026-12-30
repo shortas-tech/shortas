@@ -16,7 +16,7 @@ AWS is too expensive for the start, so Hetzner becomes the first production envi
 
 - **Any dedicated server will do** that has at least 8 cores, 64 GB of memory and two NVMe disks of 512 GB. The plan doesn't depend on one model, because availability changes.
 - **Services scale by themselves** within the servers' capacity. Spikes are met with spare capacity; servers are added by a person.
-- **Releases** are one command, started by hand on the maintainer's computer, that brings one commit to the cluster: migrations first, then services one copy at a time, going back if they aren't healthy. Images are the ones already published. Nothing deploys on merge.
+- **Releases** are started by hand in GitHub, like those to AWS, show their changes and wait for an approval. A release brings one commit to the cluster: migrations first, then services one copy at a time, going back if they aren't healthy. Images are the ones already published. Nothing deploys on merge.
 - **Backups** go to a second location. Losing the whole location means rebuilding from them. A few hours offline are accepted for that, and the rebuild is rehearsed.
 - **The search index fills itself** when it is empty. Rebuilding it isn't possible today, and Elasticsearch gets neither a second copy nor a backup.
 - **Monitoring** with alerts, and one check from outside the cluster.
@@ -51,6 +51,6 @@ None.
 - **`infra/hetzner`**: replaced.
 - **`redirect/click-aggregator-api/migrations`**: ClickHouse tables must be able to be replicated, without changing the local stack or AWS. The migration script does that, the migrations stay.
 - **`api`**: filling the search index.
-- **`.github`**: checks of the new files. No workflow gets access to the cluster.
+- **`.github`**: a release workflow that only a person can start, and checks of the new files.
 - **Docs**: deployment, admin panel, and a runbook for Hetzner.
 - **RabbitMQ** moves from version 3 to 4.

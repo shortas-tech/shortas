@@ -28,10 +28,12 @@ Groups 1 to 5 need no server. Each task is done once its check has passed.
 
 ## 4. Release, secrets and checks
 
-- [ ] 4.1 Secrets encrypted with SOPS, and a check on GitHub that refuses unencrypted ones. Describe where the key and the cluster's token are kept
-- [ ] 4.2 `release.sh <commit>`: check the images, show the changes, ask, migrate, replace, wait, go back. Tests like those of the AWS script
+- [ ] 4.1 Secrets encrypted with SOPS, and a check on GitHub that refuses unencrypted ones. The key is on the servers and in two places outside, not on GitHub. Describe where it and the cluster's token are kept
+- [ ] 4.2 `release.sh <commit>`: check that the commit is on `main` and its images exist, show the changes, ask, migrate, replace, wait, go back. Tests like those of the AWS script
 - [ ] 4.3 Try it in the local cluster under load: a release, a missing image, a broken migration, a service that doesn't start, and going back to an earlier commit. No redirect fails and no click is lost
 - [ ] 4.4 Checks of charts, scripts and Terraform on GitHub, without access to any environment
+- [ ] 4.5 Release workflow, started only by hand: show the changes, wait for the approval, release them. It refuses to run if the approval isn't set up
+- [ ] 4.6 Two SSH keys that can only show changes, or only release. Test that they open no shell, forward no port and run nothing else, that a release survives a lost connection, and that no secret or address is in the output
 
 ## 5. Servers, network and monitoring
 
@@ -44,14 +46,14 @@ Groups 1 to 5 need no server. Each task is done once its check has passed.
 
 ## 6. Stage 1: the first server
 
-The maintainer orders the server in Hetzner's Robot, not in the Console, which only sells cloud servers, and creates the Hetzner projects and keys.
+The maintainer orders the server in Hetzner's Robot, not in the Console, which only sells cloud servers. They also create the Hetzner projects and keys, and the environments on GitHub with an approval.
 
 - [ ] 6.1 Set up the server after the trial of `replicated-click-stream`. Measure from which address the load balancers connect, and scan all ports from outside
 - [ ] 6.2 Release to it, without public DNS. Check a link, a custom domain with a certificate of Let's Encrypt's staging service, a conversion, sign-in, an email, and that the visitor's address is right
 - [ ] 6.3 Rebuild from the backups alone in an empty cluster, and record how long it takes
 - [ ] 6.4 Measure one copy of Click Router and Click Tracker's memory while it catches up, and correct the limits and copies
 - [ ] 6.5 The spike to 10,000 clicks per second, and an hour without ClickHouse: no click is lost
-- [ ] 6.6 A release under load, one with a broken migration, and one that doesn't become healthy
+- [ ] 6.6 From GitHub: a release under load, one with a broken migration, and one that doesn't become healthy
 - [ ] 6.7 Switch everything off: the service outside reports it within 5 minutes
 
 ## 7. Going public

@@ -158,7 +158,19 @@ In stage 2, copies of one service run on different servers, and maintenance may 
 
 Migrations are not undone, so each must work with the previous version of the services. This is already true for AWS.
 
-**It runs on the maintainer's computer,** through SSH. A workflow on GitHub would need the cluster's API open to the internet and a key to it on GitHub. GitHub only checks the files. If two people release one day, this can change.
+**A person starts it in GitHub** with "Run workflow", as for AWS. The first job shows the changes, the second waits for an approval and then releases exactly those. If the cluster has changed in between, it stops. No other event starts the workflow.
+
+**GitHub gets as little access as possible,** because the repository and the logs of its workflows are public:
+
+- It connects through SSH, which is open for administration anyway. The cluster's API stays closed.
+- It has two keys: one can only show the changes, the other can only release. Neither opens a shell. The second is only available after the approval.
+- The script runs on the server, with the files of the commit. It refuses commits that aren't on `main`, whatever GitHub asks for.
+- The key that decrypts the secrets is on the servers, never on GitHub. Whoever controls a server can read the secrets anyway.
+- The output never contains secrets or addresses of servers.
+
+**A release goes on if the connection breaks,** and the workflow connects again to follow it. It tries the next server if one is down. The cluster allows one release at a time.
+
+**If GitHub is down,** the maintainer runs the same script on a server. The images must be on the servers already or be available from the registry, which is GitHub's too, so then only going back to the previous version is certain to work.
 
 There are two Helm charts, each with a file of values per environment: one with the databases, which a person changes on its own, and one with the services, which is all a release touches. A tool that deploys whatever is on `main` (Argo CD, Flux) is not used, because deploying is always a person's decision.
 

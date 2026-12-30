@@ -63,15 +63,34 @@ Only short links, the public names of Shortas, and administration by key SHALL b
 - **THEN** the click is recorded with their real address, or refused
 
 ### Requirement: Releases are started by a person
-A release SHALL be one command with a commit whose images are published. It SHALL show the changes and ask before changing anything. Nothing SHALL be deployed because of a merge. Only commits on `main` SHALL be released to the real environment.
+A release SHALL be started by a person in GitHub, for a commit on `main` whose images are published. It SHALL show the changes and wait for an approval before changing anything. Nothing SHALL be deployed because of a merge. Without GitHub, a person SHALL still be able to go back to the previous version.
 
 #### Scenario: Merge
 - **WHEN** a pull request is merged
 - **THEN** the environment stays as it is
 
+#### Scenario: Not approved
+- **WHEN** the changes of a release are shown and nobody approves them
+- **THEN** the environment stays as it is
+
+#### Scenario: Commit outside main
+- **WHEN** a release is started for a commit that isn't on `main`
+- **THEN** the server refuses it
+
 #### Scenario: Image missing
 - **WHEN** an image of the commit isn't published
 - **THEN** the release names it and stops, and nothing has changed
+
+### Requirement: GitHub can only release
+What GitHub holds SHALL allow showing changes and releasing, and nothing else. Permission to release SHALL only be available after an approval. Secrets and addresses of servers SHALL NOT appear in the output of a workflow, which is public.
+
+#### Scenario: Key misused
+- **WHEN** somebody uses GitHub's key to open a shell, read a secret or reach a database
+- **THEN** the server refuses it
+
+#### Scenario: Connection breaks
+- **WHEN** GitHub loses its connection during a release
+- **THEN** the release finishes or goes back by itself, and its result can be read afterwards
 
 ### Requirement: Releases don't interrupt and go back by themselves
 A release SHALL lose no click and fail no redirect, also with one server. Migrations SHALL run first; if one fails, no service SHALL change. If a service doesn't become healthy, all services SHALL return to the previous version.
