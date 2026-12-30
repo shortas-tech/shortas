@@ -17,7 +17,7 @@ CREATE TABLE IF NOT EXISTS clicks_hourly (
     workspace_id String,
     route_id String,
     owner_id String,
-    hour DateTime,
+    hour DateTime('UTC'),
     is_bot UInt8,
     total_clicks SimpleAggregateFunction(sum, UInt64),
     unique_clicks SimpleAggregateFunction(sum, UInt64),
@@ -95,7 +95,8 @@ SELECT
 FROM click_stream
 GROUP BY workspace_id, route_id, owner_id, date, dest;
 
--- Daily totals per location, for clicks with a known country.
+-- Daily totals per country, for clicks with a known one. Cities are kept in
+-- the raw clicks only: they would split each country into one row per city.
 CREATE TABLE IF NOT EXISTS clicks_geo_daily (
     workspace_id String,
     route_id String,
@@ -103,13 +104,12 @@ CREATE TABLE IF NOT EXISTS clicks_geo_daily (
     date Date,
     country LowCardinality(String),
     continent LowCardinality(String),
-    location String,
     total_clicks SimpleAggregateFunction(sum, UInt64),
     unique_clicks SimpleAggregateFunction(sum, UInt64),
     unique_ips AggregateFunction(uniqCombined, String)
 ) ENGINE = AggregatingMergeTree
 PARTITION BY toYYYYMM(date)
-ORDER BY (workspace_id, route_id, owner_id, date, country, continent, location);
+ORDER BY (workspace_id, route_id, owner_id, date, country, continent);
 
 CREATE MATERIALIZED VIEW IF NOT EXISTS clicks_geo_daily_mv TO clicks_geo_daily AS
 SELECT
@@ -119,13 +119,12 @@ SELECT
     toDate(created) AS date,
     country,
     continent,
-    location,
     count() AS total_clicks,
     sum(is_unique) AS unique_clicks,
     uniqCombinedState(ip) AS unique_ips
 FROM click_stream
 WHERE country != '_unknown'
-GROUP BY workspace_id, route_id, owner_id, date, country, continent, location;
+GROUP BY workspace_id, route_id, owner_id, date, country, continent;
 
 -- Daily totals per device family and OS, for clicks with a known device.
 CREATE TABLE IF NOT EXISTS clicks_device_daily (
@@ -183,7 +182,73 @@ FROM click_stream
 WHERE user_agent_family != '_unknown'
 GROUP BY workspace_id, route_id, owner_id, date, user_agent_family, user_agent_version;
 
--- Daily trackable clicks per segment, for conversion rates.
+-- Daily totals per traffic source. A source is 'app:<slug>' for an in-app
+-- browser, else the referrer host, else '_direct'. Only clicks whose source
+-- was recorded land here: the not-recorded count of a period is its
+-- clicks_daily total minus the total here.
+CREATE TABLE IF NOT EXISTS clicks_sources_daily (
+    workspace_id String,
+    route_id String,
+    owner_id String,
+    date Date,
+    source LowCardinality(String),
+    total_clicks SimpleAggregateFunction(sum, UInt64),
+    unique_clicks SimpleAggregateFunction(sum, UInt64),
+    unique_ips AggregateFunction(uniqCombined, String)
+) ENGINE = AggregatingMergeTree
+PARTITION BY toYYYYMM(date)
+ORDER BY (workspace_id, route_id, owner_id, date, source);
+
+CREATE MATERIALIZED VIEW IF NOT EXISTS clicks_sources_daily_mv TO clicks_sources_daily AS
+SELECT
+    workspace_id,
+    route_id,
+    owner_id,
+    toDate(created) AS date,
+    multiIf(
+        in_app NOT IN ('', '_unrecorded'), concat('app:', in_app),
+        in_app = '_unrecorded' OR referrer_host = '_unrecorded', '_unrecorded',
+        referrer_host = '', '_direct',
+        referrer_host) AS source,
+    count() AS total_clicks,
+    sum(is_unique) AS unique_clicks,
+    uniqCombinedState(ip) AS unique_ips
+FROM click_stream
+WHERE source != '_unrecorded'
+GROUP BY workspace_id, route_id, owner_id, date, source;
+
+-- Daily totals per variant of a conditional route. Clicks whose variant was
+-- not recorded are left out. Clicks on routes without conditional routing
+-- are kept under variant '' (one row per route and day), so that a route
+-- that gains rules later does not count its earlier clicks as not recorded.
+CREATE TABLE IF NOT EXISTS clicks_variants_daily (
+    workspace_id String,
+    route_id String,
+    owner_id String,
+    date Date,
+    variant String,
+    total_clicks SimpleAggregateFunction(sum, UInt64),
+    unique_clicks SimpleAggregateFunction(sum, UInt64),
+    unique_ips AggregateFunction(uniqCombined, String)
+) ENGINE = AggregatingMergeTree
+PARTITION BY toYYYYMM(date)
+ORDER BY (workspace_id, route_id, owner_id, date, variant);
+
+CREATE MATERIALIZED VIEW IF NOT EXISTS clicks_variants_daily_mv TO clicks_variants_daily AS
+SELECT
+    workspace_id,
+    route_id,
+    owner_id,
+    toDate(created) AS date,
+    variant,
+    count() AS total_clicks,
+    sum(is_unique) AS unique_clicks,
+    uniqCombinedState(ip) AS unique_ips
+FROM click_stream
+WHERE variant != '_unrecorded'
+GROUP BY workspace_id, route_id, owner_id, date, variant;
+
+-- Daily trackable clicks per segment and variant, for conversion rates.
 CREATE TABLE IF NOT EXISTS trackable_clicks_daily (
     workspace_id String,
     route_id String,
@@ -192,10 +257,11 @@ CREATE TABLE IF NOT EXISTS trackable_clicks_daily (
     device_family LowCardinality(String),
     os_family LowCardinality(String),
     user_agent_family LowCardinality(String),
+    variant String,
     clicks SimpleAggregateFunction(sum, UInt64)
 ) ENGINE = AggregatingMergeTree
 PARTITION BY toYYYYMM(date)
-ORDER BY (workspace_id, route_id, date, country, device_family, os_family, user_agent_family);
+ORDER BY (workspace_id, route_id, date, country, device_family, os_family, user_agent_family, variant);
 
 CREATE MATERIALIZED VIEW IF NOT EXISTS trackable_clicks_daily_mv TO trackable_clicks_daily AS
 SELECT
@@ -206,7 +272,8 @@ SELECT
     device_family,
     os_family,
     user_agent_family,
+    variant,
     count() AS clicks
 FROM click_stream
 WHERE is_trackable = 1
-GROUP BY workspace_id, route_id, date, country, device_family, os_family, user_agent_family;
+GROUP BY workspace_id, route_id, date, country, device_family, os_family, user_agent_family, variant;

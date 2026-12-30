@@ -1,7 +1,7 @@
 use async_trait::async_trait;
 use anyhow::Result;
 use serde::{Deserialize, Deserializer, Serialize};
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, Duration, Utc};
 use tracing::{debug, error, warn};
 use crate::core::clickstream_store::ClickStreamStore;
 use crate::model::clickstream::{ClickStreamItem, ClickStreamQuery, ClickStreamResponse};
@@ -192,7 +192,7 @@ impl Filter {
     fn period(&mut self, column: &str, as_date: bool, from: Option<&str>, to: Option<&str>) -> &mut Self {
         for (name, op, value) in [("from", ">=", from), ("to", "<=", to)] {
             if let Some(value) = value {
-                let bound = format!("parseDateTimeBestEffort({{{name}:String}})");
+                let bound = format!("parseDateTimeBestEffort({{{name}:String}}, 'UTC')");
                 let bound = if as_date { format!("toDate({bound})") } else { bound };
                 self.conditions.push(format!("{column} {op} {bound}"));
                 self.params.push((name.to_string(), value.to_string()));
@@ -205,7 +205,7 @@ impl Filter {
     fn created(&mut self, from: Option<&DateTime<Utc>>, to: Option<&DateTime<Utc>>) -> &mut Self {
         for (name, op, value) in [("created_from", ">=", from), ("created_to", "<=", to)] {
             if let Some(value) = value {
-                self.conditions.push(format!("created {op} {{{name}:DateTime64(3)}}"));
+                self.conditions.push(format!("created {op} {{{name}:DateTime64(3, 'UTC')}}"));
                 self.params.push((name.to_string(), value.format("%Y-%m-%d %H:%M:%S%.3f").to_string()));
             }
         }
@@ -289,16 +289,16 @@ fn hourly_sql(owner_id: Option<&str>, workspace_id: Option<&str>, route_id: Opti
     )
 }
 
-/// Clicks per location, most first.
+/// Clicks per country, most first.
 fn geographic_sql(owner_id: Option<&str>, workspace_id: Option<&str>, route_id: Option<&str>, from_date: Option<&str>, to_date: Option<&str>) -> Sql {
     let mut filter = stats_filter(owner_id, workspace_id, route_id);
     filter.period("date", true, from_date, to_date);
     Sql::new(
         format!(
-            "SELECT country, continent, location, sum(total_clicks) AS total_clicks, \
+            "SELECT country, continent, sum(total_clicks) AS total_clicks, \
              sum(unique_clicks) AS unique_clicks, uniqCombinedMerge(unique_ips) AS unique_ips \
              FROM clicks_geo_daily {} \
-             GROUP BY country, continent, location ORDER BY total_clicks DESC LIMIT 100 FORMAT JSONEachRow",
+             GROUP BY country, continent ORDER BY total_clicks DESC LIMIT 100 FORMAT JSONEachRow",
             filter.where_clause()
         ),
         filter,
@@ -542,13 +542,18 @@ fn clickstream_sql(query: &ClickStreamQuery, limit: u32, offset: u32) -> Sql {
     )
 }
 
-/// How many raw clicks match the query's filters.
-fn clickstream_count_sql(query: &ClickStreamQuery) -> Sql {
-    let filter = clickstream_filter(query);
-    Sql::new(
-        format!("SELECT count() AS count FROM click_stream {} FORMAT JSONEachRow", filter.where_clause()),
-        filter,
-    )
+/// Where to start looking for the newest clicks, one try after another: a day
+/// back, a week back, then the whole period of the query. ClickHouse reads
+/// from every week of a period even when the first day has enough clicks.
+fn search_starts(query: &ClickStreamQuery, now: DateTime<Utc>) -> Vec<Option<DateTime<Utc>>> {
+    let end = query.created_to.map_or(now, |to| to.min(now));
+    [1, 7]
+        .into_iter()
+        .filter_map(|days| end.checked_sub_signed(Duration::days(days)))
+        .filter(|start| query.created_from.is_none_or(|from| *start > from))
+        .map(Some)
+        .chain([query.created_from])
+        .collect()
 }
 
 /// The rows of a JSONEachRow response that parse as `T`.
@@ -694,26 +699,19 @@ impl ClickStreamStore for ClickHouseClickStreamStore {
         let limit = query.limit.unwrap_or(100);
         let offset = query.offset.unwrap_or(0);
 
-        let rows: Vec<ClickStreamRow> = self.rows(&clickstream_sql(query, limit, offset)).await?;
+        let mut rows: Vec<ClickStreamRow> = Vec::new();
+        for created_from in search_starts(query, Utc::now()) {
+            let step = ClickStreamQuery { created_from, ..query.clone() };
+            rows = self.rows(&clickstream_sql(&step, limit, offset)).await?;
+            // Older clicks can't change a full page of newer ones
+            if rows.len() >= limit as usize {
+                break;
+            }
+        }
         let items: Vec<ClickStreamItem> = rows.into_iter().map(Self::row_to_item).collect();
         debug!("Successfully parsed {} items", items.len());
 
-        let total = self.count_clickstream(query).await?;
-        let has_more = (offset + limit as u32) < total as u32;
-
-        Ok(ClickStreamResponse {
-            items,
-            total,
-            offset,
-            limit,
-            has_more,
-        })
-    }
-
-    async fn count_clickstream(&self, query: &ClickStreamQuery) -> Result<u64> {
-        let text = self.fetch(&clickstream_count_sql(query)).await?;
-        let result: CountRow = serde_json::from_str(text.lines().next().unwrap_or("{\"count\":0}"))?;
-        Ok(result.count)
+        Ok(ClickStreamResponse { items, offset, limit })
     }
 
     async fn get_daily_stats(&self, owner_id: Option<&str>, workspace_id: Option<&str>, route_id: Option<&str>, from_date: Option<&str>, to_date: Option<&str>) -> Result<Vec<crate::dto::clickstream_dto::DailyStatsDto>> {
@@ -751,30 +749,7 @@ impl ClickStreamStore for ClickHouseClickStreamStore {
     }
 
     async fn get_geographic_stats(&self, owner_id: Option<&str>, workspace_id: Option<&str>, route_id: Option<&str>, from_date: Option<&str>, to_date: Option<&str>) -> Result<Vec<crate::dto::clickstream_dto::GeographicStatsDto>> {
-        use crate::dto::clickstream_dto::GeographicStatsDto;
-
-        #[derive(Deserialize)]
-        struct GeoRow {
-            country: String,
-            continent: Option<String>,
-            location: Option<String>,
-            total_clicks: u64,
-            unique_clicks: u64,
-            unique_ips: u64,
-        }
-
-        let rows: Vec<GeoRow> = self.rows(&geographic_sql(owner_id, workspace_id, route_id, from_date, to_date)).await?;
-        Ok(rows
-            .into_iter()
-            .map(|row| GeographicStatsDto {
-                country: row.country,
-                continent: row.continent,
-                location: row.location,
-                total_clicks: row.total_clicks,
-                unique_clicks: row.unique_clicks,
-                unique_ips: row.unique_ips,
-            })
-            .collect())
+        self.rows(&geographic_sql(owner_id, workspace_id, route_id, from_date, to_date)).await
     }
 
     async fn get_device_stats(&self, owner_id: Option<&str>, workspace_id: Option<&str>, route_id: Option<&str>, from_date: Option<&str>, to_date: Option<&str>) -> Result<Vec<crate::dto::clickstream_dto::DeviceStatsDto>> {
@@ -925,8 +900,8 @@ mod tests {
         assert!(sql.text.contains("owner_id = {owner_id:String}"), "{}", sql.text);
         assert!(sql.text.contains("workspace_id = {workspace_id:String}"), "{}", sql.text);
         assert!(sql.text.contains("route_id = {route_id:String}"), "{}", sql.text);
-        assert!(sql.text.contains("date >= toDate(parseDateTimeBestEffort({from:String}))"), "{}", sql.text);
-        assert!(sql.text.contains("date <= toDate(parseDateTimeBestEffort({to:String}))"), "{}", sql.text);
+        assert!(sql.text.contains("date >= toDate(parseDateTimeBestEffort({from:String}, 'UTC'))"), "{}", sql.text);
+        assert!(sql.text.contains("date <= toDate(parseDateTimeBestEffort({to:String}, 'UTC'))"), "{}", sql.text);
         for value in [hostile, "ws-1", "r1", "2026-12-01", "2026-12-31"] {
             assert!(!sql.text.contains(value), "{value} leaked into the SQL: {}", sql.text);
         }
@@ -994,7 +969,7 @@ mod tests {
     #[test]
     fn hours_compare_as_times() {
         let sql = hourly_sql(None, Some("ws-1"), None, Some("2026-12-14T10:00:00Z"), None);
-        assert!(sql.text.contains("hour >= parseDateTimeBestEffort({from:String})"), "{}", sql.text);
+        assert!(sql.text.contains("hour >= parseDateTimeBestEffort({from:String}, 'UTC')"), "{}", sql.text);
         assert_eq!(param(&sql, "from"), Some("2026-12-14T10:00:00Z"));
     }
 
@@ -1036,14 +1011,14 @@ mod tests {
         query.created_from = Some(DateTime::parse_from_rfc3339("2026-12-01T00:00:00Z").unwrap().with_timezone(&Utc));
         let sql = clickstream_sql(&query, 50, 100);
         assert!(sql.text.contains("ORDER BY created DESC, id DESC LIMIT 50 OFFSET 100"), "{}", sql.text);
-        assert!(sql.text.contains("created >= {created_from:DateTime64(3)}"), "{}", sql.text);
+        assert!(sql.text.contains("created >= {created_from:DateTime64(3, 'UTC')}"), "{}", sql.text);
         assert_eq!(param(&sql, "created_from"), Some("2026-12-01 00:00:00.000"));
         assert!(!sql.text.contains("ws-1"), "{}", sql.text);
     }
 
     #[test]
     fn clickstream_filters_are_empty_without_values() {
-        let sql = clickstream_count_sql(&ClickStreamQuery::default());
+        let sql = clickstream_sql(&ClickStreamQuery::default(), 100, 0);
         assert!(!sql.text.contains("WHERE"), "{}", sql.text);
         assert!(sql.params.is_empty());
     }
@@ -1084,38 +1059,45 @@ mod tests {
         assert_eq!(item.session_first, crate::model::clickstream::epoch_datetime());
     }
 
-    // --- HTTP behavior against a mock ClickHouse server ---
+    #[test]
+    fn newest_clicks_are_searched_in_steps() {
+        let at = |s: &str| DateTime::parse_from_rfc3339(s).unwrap().with_timezone(&Utc);
+        let now = at("2026-12-30T12:00:00Z");
+        let starts = |from: Option<&str>, to: Option<&str>| {
+            let query = ClickStreamQuery { created_from: from.map(at), created_to: to.map(at), ..Default::default() };
+            search_starts(&query, now)
+        };
+        let (day, week) = (Some(at("2026-12-29T12:00:00Z")), Some(at("2026-12-23T12:00:00Z")));
 
-    /// Distinguishes the row-fetching query from the COUNT query, since
-    /// both hit the exact same URL with different `query` params.
-    struct QueryContains(&'static str);
-    impl wiremock::Match for QueryContains {
-        fn matches(&self, request: &wiremock::Request) -> bool {
-            request
-                .url
-                .query_pairs()
-                .any(|(key, value)| key == "query" && value.contains(self.0))
-        }
+        assert_eq!(starts(None, None), [day, week, None]);
+        let month = "2026-11-30T12:00:00Z";
+        assert_eq!(starts(Some(month), None), [day, week, Some(at(month))]);
+        // Never before the period asked for, and a day needs no steps
+        assert_eq!(starts(Some("2026-12-25T00:00:00Z"), None), [day, Some(at("2026-12-25T00:00:00Z"))]);
+        assert_eq!(starts(Some("2026-12-29T12:00:00Z"), None), [day]);
+        // Back from the end of the period, unless that is in the future
+        assert_eq!(starts(None, Some("2026-12-31T00:00:00Z")), [day, week, None]);
+        assert_eq!(
+            starts(None, Some("2026-10-10T00:00:00Z")),
+            [Some(at("2026-10-09T00:00:00Z")), Some(at("2026-10-03T00:00:00Z")), None]
+        );
     }
+
+    // --- HTTP behavior against a mock ClickHouse server ---
 
     fn test_store(url: String) -> ClickHouseClickStreamStore {
         ClickHouseClickStreamStore::new(&url, "user", "pass", "db").unwrap()
     }
 
     #[tokio::test]
-    async fn test_query_clickstream_parses_rows_and_computes_has_more() {
+    async fn a_page_of_clicks_takes_one_query() {
         let server = wiremock::MockServer::start().await;
 
         let row = r#"{"id":"1","owner_id":"o1","creator_id":"c1","route_id":"r1","workspace_id":"w1","created":"2024-01-01 00:00:00.000","dest":"https://example.com","ip":"1.2.3.4","continent":null,"country":"US","location":null,"os_family":null,"os_version":null,"user_agent_family":null,"user_agent_version":null,"device_brand":null,"device_family":null,"device_model":null,"session_first":null,"session_clicks":null,"is_unique":1,"is_bot":0}"#;
 
         wiremock::Mock::given(wiremock::matchers::method("GET"))
-            .and(QueryContains("count()"))
-            .respond_with(wiremock::ResponseTemplate::new(200).set_body_string("{\"count\":5}\n"))
-            .mount(&server)
-            .await;
-        wiremock::Mock::given(wiremock::matchers::method("GET"))
-            .and(QueryContains("SELECT id"))
             .respond_with(wiremock::ResponseTemplate::new(200).set_body_string(format!("{row}\n")))
+            .expect(1)
             .mount(&server)
             .await;
 
@@ -1127,8 +1109,24 @@ mod tests {
         let response = store.query_clickstream(&query).await.unwrap();
         assert_eq!(response.items.len(), 1);
         assert_eq!(response.items[0].owner_id, "o1");
-        assert_eq!(response.total, 5);
-        assert!(response.has_more, "offset(0) + limit(1) < total(5)");
+    }
+
+    #[tokio::test]
+    async fn too_few_clicks_widen_the_search_to_the_whole_period() {
+        let server = wiremock::MockServer::start().await;
+        wiremock::Mock::given(wiremock::matchers::method("GET"))
+            .respond_with(wiremock::ResponseTemplate::new(200))
+            .mount(&server)
+            .await;
+
+        let from = Utc::now() - Duration::days(30);
+        let query = ClickStreamQuery { created_from: Some(from), ..Default::default() };
+        test_store(server.uri()).query_clickstream(&query).await.unwrap();
+
+        let requests = server.received_requests().await.unwrap();
+        assert_eq!(requests.len(), 3);
+        let last = requests[2].url.query_pairs().find(|(key, _)| key == "param_created_from").unwrap().1.into_owned();
+        assert_eq!(last, from.format("%Y-%m-%d %H:%M:%S%.3f").to_string());
     }
 
     #[tokio::test]
@@ -1136,12 +1134,6 @@ mod tests {
         let server = wiremock::MockServer::start().await;
 
         wiremock::Mock::given(wiremock::matchers::method("GET"))
-            .and(QueryContains("count()"))
-            .respond_with(wiremock::ResponseTemplate::new(200).set_body_string("{\"count\":0}\n"))
-            .mount(&server)
-            .await;
-        wiremock::Mock::given(wiremock::matchers::method("GET"))
-            .and(QueryContains("SELECT id"))
             .respond_with(wiremock::ResponseTemplate::new(200).set_body_string("not valid json\n"))
             .mount(&server)
             .await;
@@ -1149,20 +1141,6 @@ mod tests {
         let store = test_store(server.uri());
         let response = store.query_clickstream(&ClickStreamQuery::default()).await.unwrap();
         assert!(response.items.is_empty());
-        assert!(!response.has_more);
-    }
-
-    #[tokio::test]
-    async fn test_count_clickstream_returns_count() {
-        let server = wiremock::MockServer::start().await;
-        wiremock::Mock::given(wiremock::matchers::method("GET"))
-            .respond_with(wiremock::ResponseTemplate::new(200).set_body_string("{\"count\":42}\n"))
-            .mount(&server)
-            .await;
-
-        let store = test_store(server.uri());
-        let count = store.count_clickstream(&ClickStreamQuery::default()).await.unwrap();
-        assert_eq!(count, 42);
     }
 
     #[tokio::test]

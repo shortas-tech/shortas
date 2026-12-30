@@ -13,9 +13,6 @@ pub trait ClickStreamStore: Send + Sync {
     /// Query click stream data with filters
     async fn query_clickstream(&self, query: &ClickStreamQuery) -> Result<ClickStreamResponse>;
 
-    /// Get total count of click stream items matching the query
-    async fn count_clickstream(&self, query: &ClickStreamQuery) -> Result<u64>;
-
     /// Get daily statistics
     async fn get_daily_stats(&self, owner_id: Option<&str>, workspace_id: Option<&str>, route_id: Option<&str>, from_date: Option<&str>, to_date: Option<&str>) -> Result<Vec<DailyStatsDto>>;
 

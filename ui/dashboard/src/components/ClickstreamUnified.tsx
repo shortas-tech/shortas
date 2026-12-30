@@ -51,6 +51,9 @@ const DATE_RANGES = [
   { value: '30d', label: '30D' },
 ];
 
+/** How long the live page waits after an answer before it asks again. */
+const UPDATE_AFTER_MS = 5000;
+
 const Clickstream: React.FC = () => {
   const { currentWorkspaceId, loading: workspacesLoading, refreshWorkspaces } = useWorkspace();
   const [events, setEvents] = useState<ClickEvent[]>([]);
@@ -79,7 +82,14 @@ const Clickstream: React.FC = () => {
   });
   const [dateRange, setDateRange] = useState('24h');
 
-  const intervalRef = useRef<NodeJS.Timeout | null>(null);
+  const [hidden, setHidden] = useState(document.hidden);
+  /** How many answers have arrived: each one starts the wait for the next update. */
+  const [answers, setAnswers] = useState(0);
+  const newestRequest = useRef(0);
+  const outstanding = useRef(false);
+  const live = useRef(true);
+  /** The `load` that was last used, so that a new period or workspace is noticed. */
+  const loadedWith = useRef<unknown>(null);
 
   const mapToClickEvent = (apiEvent: ClickStreamEvent): ClickEvent => {
     return {
@@ -140,72 +150,42 @@ const Clickstream: React.FC = () => {
     };
   }, [dateRange]);
 
-  const fetchInitialData = useCallback(async () => {
+  /**
+   * Loads the clicks and totals of the selected period. Only the answer to
+   * the newest request is shown. An automatic update waits its turn while
+   * an answer is outstanding, and changes nothing when it fails.
+   */
+  const load = useCallback(async (automatic: boolean) => {
     // Clicks are always those of one workspace.
-    if (!currentWorkspaceId) return;
-    try {
+    if (!currentWorkspaceId || (automatic && outstanding.current)) return;
+    const request = ++newestRequest.current;
+    outstanding.current = true;
+    if (!automatic) {
       setLoading(true);
       setError(null);
+    }
 
-      const { startDate, endDate } = getDateRange();
-      const params = {
-        from: startDate,
-        to: endDate,
-      };
+    const { startDate, endDate } = getDateRange();
+    const [clicks, totals] = await Promise.allSettled([
+      apiService.clickstream.getAll(currentWorkspaceId, { from: startDate, to: endDate }),
       // The totals count whole days.
-      const days = { ...params, from: startDate.slice(0, 10), to: endDate.slice(0, 10) };
+      apiService.clickstream.getStats(currentWorkspaceId, { from: startDate.slice(0, 10), to: endDate.slice(0, 10) }),
+    ]);
+    if (request !== newestRequest.current) return;
 
-      const [rawEvents, rawStats] = await Promise.all([
-        apiService.clickstream.getAll(currentWorkspaceId, params).catch(() => null),
-        apiService.clickstream.getStats(currentWorkspaceId, days).catch(() => null)
-      ]);
-
-      const eventList = Array.isArray(rawEvents)
-        ? rawEvents
-        : Array.isArray((rawEvents as any)?.data)
-          ? (rawEvents as any).data
-          : [];
-
-      setEvents(eventList.map(mapToClickEvent));
-      updateStats(rawStats);
+    if (clicks.status === 'fulfilled') {
+      setEvents(clicks.value.map(mapToClickEvent));
       setLoaded(true);
-    } catch (err) {
-      setError('Failed to load clickstream data');
-      console.error('Error fetching clickstream data:', err);
-    } finally {
-      setLoading(false);
+      setError(null);
+    } else {
+      console.error('Error fetching clickstream data:', clicks.reason);
+      if (!automatic) setError('Failed to load clickstream data');
     }
+    if (totals.status === 'fulfilled') updateStats(totals.value);
+    outstanding.current = false;
+    setLoading(false);
+    setAnswers((n) => n + 1);
   }, [getDateRange, currentWorkspaceId]);
-
-  const refreshData = useCallback(async () => {
-    if (!isLive || !currentWorkspaceId) return;
-
-    try {
-      const { startDate, endDate } = getDateRange();
-      const params = {
-        from: startDate,
-        to: endDate,
-      };
-      // The totals count whole days.
-      const days = { ...params, from: startDate.slice(0, 10), to: endDate.slice(0, 10) };
-
-      const [rawEvents, rawStats] = await Promise.all([
-        apiService.clickstream.getAll(currentWorkspaceId, params).catch(() => null),
-        apiService.clickstream.getStats(currentWorkspaceId, days).catch(() => null)
-      ]);
-
-      const eventList = Array.isArray(rawEvents)
-        ? rawEvents
-        : Array.isArray((rawEvents as any)?.data)
-          ? (rawEvents as any).data
-          : [];
-
-      setEvents(eventList.map(mapToClickEvent));
-      updateStats(rawStats);
-    } catch (err) {
-      console.error('Error refreshing clickstream data:', err);
-    }
-  }, [isLive, getDateRange, currentWorkspaceId]);
 
   const applyFilters = useCallback(() => {
     let filtered = events;
@@ -238,25 +218,6 @@ const Clickstream: React.FC = () => {
     setFilteredEvents(filtered);
   }, [events, filters]);
 
-  const startLiveUpdates = useCallback(() => {
-    if (intervalRef.current) {
-      clearInterval(intervalRef.current);
-    }
-
-    intervalRef.current = setInterval(() => {
-      if (isLive) {
-        refreshData();
-      }
-    }, 5000);
-  }, [isLive, refreshData]);
-
-  const stopLiveUpdates = () => {
-    if (intervalRef.current) {
-      clearInterval(intervalRef.current);
-      intervalRef.current = null;
-    }
-  };
-
   const formatTimestamp = (timestamp: string) => {
     const date = new Date(timestamp);
     const now = new Date();
@@ -283,22 +244,35 @@ const Clickstream: React.FC = () => {
   const hasActiveFilters = filters.device !== 'all' || filters.route !== 'all' || filters.search !== '';
 
   useEffect(() => {
-    fetchInitialData();
-    return () => { stopLiveUpdates(); };
-  }, [fetchInitialData]);
+    const onChange = () => setHidden(document.hidden);
+    document.addEventListener('visibilitychange', onChange);
+    return () => document.removeEventListener('visibilitychange', onChange);
+  }, []);
+
+  // A period or workspace is loaded once the tab can be seen. Coming back to
+  // the tab brings a live page up to date at once.
+  useEffect(() => {
+    if (hidden) return;
+    if (loadedWith.current !== load) {
+      loadedWith.current = load;
+      load(false);
+    } else if (live.current) {
+      load(true);
+    }
+  }, [hidden, load]);
 
   useEffect(() => {
     applyFilters();
   }, [applyFilters]);
 
+  // The next update starts some time after the last answer, not after the last
+  // request, so slow answers never pile up.
   useEffect(() => {
-    if (isLive) {
-      startLiveUpdates();
-    } else {
-      stopLiveUpdates();
-    }
-    return () => stopLiveUpdates();
-  }, [isLive, startLiveUpdates]);
+    live.current = isLive;
+    if (!isLive || hidden || answers === 0) return;
+    const timer = setTimeout(() => load(true), UPDATE_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [isLive, hidden, answers, load]);
 
   const title = (
     <div className="page-title-section">
@@ -331,7 +305,7 @@ const Clickstream: React.FC = () => {
   if (error) {
     return (
       <div className="container">
-        <LoadError title="Error Loading Clickstream" message={error} onRetry={fetchInitialData} />
+        <LoadError title="Error Loading Clickstream" message={error} onRetry={() => load(false)} />
       </div>
     );
   }
@@ -366,7 +340,7 @@ const Clickstream: React.FC = () => {
       <div className="toolbar">
         <div className="toolbar-section">
           <RangeGroup options={DATE_RANGES} value={dateRange} onChange={setDateRange} />
-          <RefreshButton onClick={fetchInitialData} loading={loading} label="Refresh clickstream" />
+          <RefreshButton onClick={() => load(false)} loading={loading} label="Refresh clickstream" />
           <Dropdown
             label="Device"
             value={filters.device}

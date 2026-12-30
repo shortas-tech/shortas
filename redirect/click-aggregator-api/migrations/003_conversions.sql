@@ -37,6 +37,7 @@ CREATE TABLE IF NOT EXISTS conversion_events (
     device_family LowCardinality(String),
     os_family LowCardinality(String),
     user_agent_family LowCardinality(String),
+    variant String DEFAULT '_unrecorded',
     INDEX idx_occurred toDate(occurred_at) TYPE minmax GRANULARITY 1,
     INDEX idx_click toDate(click_at) TYPE minmax GRANULARITY 1
 ) ENGINE = ReplacingMergeTree(version)
@@ -100,6 +101,7 @@ SELECT
     o.original_device_family AS original_device_family,
     o.original_os_family AS original_os_family,
     o.original_user_agent_family AS original_user_agent_family,
+    o.original_variant AS original_variant,
     if(o.original_id != '' AND o.original_currency = r.currency,
         least(toDecimal128(r.value, 4),
             greatest(toDecimal128(0, 4), toDecimal128(o.original_value, 4) - r.refunded_before)),
@@ -137,7 +139,8 @@ LEFT JOIN (
         argMin(country, k) AS original_country,
         argMin(device_family, k) AS original_device_family,
         argMin(os_family, k) AS original_os_family,
-        argMin(user_agent_family, k) AS original_user_agent_family
+        argMin(user_agent_family, k) AS original_user_agent_family,
+        argMin(variant, k) AS original_variant
     FROM (
         SELECT *, (received_at, id) AS k
         FROM conversion_events FINAL

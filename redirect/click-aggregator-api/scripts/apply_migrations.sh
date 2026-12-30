@@ -81,10 +81,11 @@ echo ""
 
 execute_query "CREATE DATABASE IF NOT EXISTS ${CLICKHOUSE_DATABASE}"
 
-# A click_stream from the old migrations is sorted by id. IF NOT EXISTS would
-# keep it, and the new views and code would then fail against it.
+# IF NOT EXISTS would keep the tables of earlier migrations, and the services
+# would then fail against them. They all changed together with the order of
+# click_stream, so that tells an old database from a new one.
 sorting_key=$(execute_query "SELECT sorting_key FROM system.tables WHERE database = '${CLICKHOUSE_DATABASE}' AND name = 'click_stream' FORMAT TSVRaw")
-if [ -n "$sorting_key" ] && [ "$sorting_key" != "workspace_id, route_id, created" ]; then
+if [ -n "$sorting_key" ] && [ "$sorting_key" != "workspace_id, created" ]; then
     echo -e "${RED}✗ ${CLICKHOUSE_DATABASE}.click_stream has the old layout (sorted by: ${sorting_key}).${NC}"
     echo "  The ClickHouse schema was replaced. Drop the database and run this again:"
     echo "    CLICKHOUSE_PASSWORD=... bash ${SCRIPT_DIR}/reset_clickhouse.sh"

@@ -57,14 +57,10 @@ pub struct ClickStreamItemDto {
 pub struct ClickStreamResponseDto {
     /// List of click stream items
     pub items: Vec<ClickStreamItemDto>,
-    /// Total count of items (for pagination)
-    pub total: u64,
     /// Current page offset
     pub offset: u32,
     /// Current page limit
     pub limit: u32,
-    /// Whether there are more pages
-    pub has_more: bool,
 }
 
 impl From<ClickStreamItem> for ClickStreamItemDto {
@@ -167,6 +163,7 @@ pub struct HourlyStatsDto {
 pub struct GeographicStatsDto {
     pub continent: Option<String>,
     pub country: String,
+    /// Always empty: cities are kept with single clicks only.
     pub location: Option<String>,
     pub total_clicks: u64,
     pub unique_clicks: u64,

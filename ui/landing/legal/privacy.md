@@ -19,13 +19,13 @@ When you open a short link, this is recorded:
 
 | Data | Why | How long |
 |---|---|---|
-| Time, link and destination | to send you on, and to count clicks | 13 months |
-| Your full IP address | to tell visitors apart, find the approximate location, and detect abuse | 13 months |
-| Country and approximate location, found from the IP address | statistics, and links that lead to different pages by country | 13 months |
-| Device, operating system and browser | statistics, and links that lead to different pages by device | 13 months |
+| Time, link and destination | to send you on, and to count clicks | 6 months |
+| Your full IP address | to tell visitors apart, find the approximate location, and detect abuse | 6 months |
+| Country and approximate location, found from the IP address | statistics, and links that lead to different pages by country | 6 months |
+| Device, operating system and browser | statistics, and links that lead to different pages by device | 6 months |
 | Number of clicks on the same link from the same IP address | to recognize repeated clicks | 30 minutes after the last click |
 
-After 13 months the single clicks are deleted. Totals per link remain, such as the number of clicks per day and country. They include estimated numbers of different visitors, which are calculated from IP addresses but do not contain readable ones.
+After 6 months the single clicks are deleted, at the latest two weeks later. Totals per link remain, such as the number of clicks per day and country. They include estimated numbers of different visitors, which are calculated from IP addresses but do not contain readable ones.
 
 A short link does not set a cookie. The link's owner can see the IP address recorded with a click.
 

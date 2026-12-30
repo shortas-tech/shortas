@@ -260,12 +260,12 @@ fn clicks_sql(key: &str) -> String {
     )
 }
 
-/// Trackable clicks per variant on covered routes. The variant table keeps
-/// routes and days only, so it cannot be cut by country, device or browser.
+/// Trackable clicks per variant on covered routes. Clicks on routes without
+/// conditional routing, or without a recorded variant, are left out.
 fn variant_clicks_sql() -> &'static str {
     "SELECT variant AS key, sum(clicks) AS clicks
-     FROM trackable_clicks_variant_daily
-     WHERE workspace_id = {workspace_id:String} AND date BETWEEN {from:Date} AND {to:Date}
+     FROM trackable_clicks_daily
+     WHERE workspace_id = {workspace_id:String} AND variant NOT IN ('', '_unrecorded') AND date BETWEEN {from:Date} AND {to:Date}
          AND (empty({routes:Array(String)}) OR has({routes:Array(String)}, route_id))
          AND ({route:String} = '' OR route_id = {route:String})
      GROUP BY key"

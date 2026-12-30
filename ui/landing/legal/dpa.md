@@ -13,7 +13,7 @@ This agreement is part of the [Terms](/terms/) between you, the customer, and {{
 | Purpose | redirecting short links, statistics about clicks and conversions, protection against abuse |
 | People | those who open your short links, and visitors of websites where you measure conversions |
 | Data | IP address, time, link and destination, approximate location, device, operating system, browser, click ID, and what you report about a conversion, such as its value and order number |
-| Period | as long as you use Shortas. Single clicks are deleted after 13 months |
+| Period | as long as you use Shortas. Single clicks are deleted after 6 months, at the latest two weeks later |
 
 You must not send us special categories of data, such as health data, or names and email addresses in links or conversions.
 

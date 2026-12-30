@@ -54,7 +54,7 @@ pub struct ClickStreamItemRow {
     pub is_bot: u8,
     pub is_trackable: u8,
     // Source and variant: "_unrecorded" when an earlier service did not
-    // record them (see migration 004)
+    // record them (see 001_click_stream.sql)
     pub referrer_host: String,
     pub in_app: String,
     pub variant: String,
@@ -231,7 +231,7 @@ mod tests {
             10_000
         );
         assert_eq!(
-            count("SELECT sum(clicks) FROM trackable_clicks_variant_daily WHERE workspace_id = ?").await,
+            count("SELECT sum(clicks) FROM trackable_clicks_daily WHERE workspace_id = ? AND variant NOT IN ('', '_unrecorded')").await,
             5_000
         );
     }
