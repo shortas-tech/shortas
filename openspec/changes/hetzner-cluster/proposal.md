@@ -11,12 +11,14 @@ AWS is too expensive for the start, so Hetzner becomes the first production envi
 
   | Stage | Servers | When a server fails |
   |---|---|---|
-  | 1, before customers | 1 AX42 | Offline until the server is replaced and restored from backup |
-  | 2, before the first paying customer | 3 AX42 | Services and databases continue on the other two, without a person acting |
+  | 1, before customers | 1 | Offline until the server is replaced and restored from backup |
+  | 2, before the first paying customer | 3 | Services and databases continue on the other two, without a person acting |
 
+- **Any dedicated server will do** that has at least 8 cores, 64 GB of memory and two NVMe disks of 512 GB. The plan doesn't depend on one model, because availability changes.
 - **Services scale by themselves** within the servers' capacity. Spikes are met with spare capacity; servers are added by a person.
-- **Releases** are one command, started by hand, that brings one commit to the cluster: migrations first, then services one copy at a time, going back if they aren't healthy. Images are the ones already published. Nothing deploys on merge.
+- **Releases** are one command, started by hand on the maintainer's computer, that brings one commit to the cluster: migrations first, then services one copy at a time, going back if they aren't healthy. Images are the ones already published. Nothing deploys on merge.
 - **Backups** go to a second location. Losing the whole location means rebuilding from them. A few hours offline are accepted for that, and the rebuild is rehearsed.
+- **The search index fills itself** when it is empty. Rebuilding it isn't possible today, and Elasticsearch gets neither a second copy nor a backup.
 - **Monitoring** with alerts, and one check from outside the cluster.
 - **Load and failure tests** must pass on three servers before the first paying customer.
 
@@ -26,12 +28,12 @@ Not included: adding servers automatically, surviving the loss of a location wit
 
 ## Cost
 
-Per month before VAT, Object Storage and traffic, from Hetzner's prices on 2026-12-29:
+Per month before VAT, Object Storage and traffic, with 2 load balancers of the type LB11 (€14.98), from Hetzner's prices on 2026-12-29:
 
-| Stage | Servers | 2 LB11 | Total | Setup, once |
-|---|---|---|---|---|
-| 1 | €99 | €14.98 | about €114 | €49 |
-| 2 | €297 | €14.98 | about €312 | another €98 |
+| Server | Stage 1 | Stage 2 | Setup, once per server |
+|---|---|---|---|
+| AX42: 8 cores, 64 GB, 2 × 512 GB | about €114 | about €312 | €49 |
+| EX63, if the AX42 can't be ordered: 20 cores, 64 GB, 2 × 1 TB | about €164 | about €462 | €74 |
 
 ## Capabilities
 
@@ -45,9 +47,10 @@ None.
 
 ## Impact
 
-- **Depends on** `safe-service-scaling` and `replicated-click-stream`. `custom-domain-cname` must be done before the first customer.
+- **Depends on** `replicated-click-stream`, whose trial on the first server decides about NATS. `safe-service-scaling` and `custom-domain-cname` are done.
 - **`infra/hetzner`**: replaced.
-- **`redirect/click-aggregator-api/migrations`**: ClickHouse tables must be able to be replicated, without changing the local stack or AWS.
-- **`.github`**: a release workflow that is only started by hand, and checks of the new files.
+- **`redirect/click-aggregator-api/migrations`**: ClickHouse tables must be able to be replicated, without changing the local stack or AWS. The migration script does that, the migrations stay.
+- **`api`**: filling the search index.
+- **`.github`**: checks of the new files. No workflow gets access to the cluster.
 - **Docs**: deployment, admin panel, and a runbook for Hetzner.
 - **RabbitMQ** moves from version 3 to 4.
