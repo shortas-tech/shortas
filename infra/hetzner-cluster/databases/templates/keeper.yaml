@@ -1,0 +1,139 @@
+{{- with .Values.keeper }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: keeper
+data:
+  keeper.xml: |
+    <clickhouse>
+        <listen_host>0.0.0.0</listen_host>
+        <logger>
+            <level>information</level>
+            <console>1</console>
+        </logger>
+        <keeper_server>
+            <tcp_port>9181</tcp_port>
+            <server_id from_env="KEEPER_ID"/>
+            <log_storage_path>/var/lib/clickhouse/coordination/log</log_storage_path>
+            <snapshot_storage_path>/var/lib/clickhouse/coordination/snapshots</snapshot_storage_path>
+            <four_letter_word_white_list>ruok,mntr</four_letter_word_white_list>
+            <http_control>
+                <port>9182</port>
+                <readiness>
+                    <endpoint>/ready</endpoint>
+                </readiness>
+            </http_control>
+            <raft_configuration>
+                {{- range $n := until 3 }}
+                <server>
+                    <id>{{ add $n 1 }}</id>
+                    <hostname>keeper-{{ $n }}.keeper-members.{{ $.Release.Namespace }}.svc.cluster.local</hostname>
+                    <port>9234</port>
+                </server>
+                {{- end }}
+            </raft_configuration>
+        </keeper_server>
+        <prometheus>
+            <endpoint>/metrics</endpoint>
+            <port>9363</port>
+            <metrics>true</metrics>
+        </prometheus>
+    </clickhouse>
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: keeper-members
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector:
+    app: keeper
+  ports:
+    - name: keeper
+      port: 9181
+    - name: members
+      port: 9234
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: keeper
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: keeper
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: keeper
+spec:
+  serviceName: keeper-members
+  replicas: 3
+  podManagementPolicy: Parallel
+  selector:
+    matchLabels:
+      app: keeper
+  template:
+    metadata:
+      labels:
+        app: keeper
+      annotations:
+        prometheus.io/port: "9363"
+        checksum/config: {{ toJson . | sha256sum }}
+    spec:
+      priorityClassName: shortas-database
+      automountServiceAccountToken: false
+      topologySpreadConstraints:
+        {{- include "shortas.spread" (dict "app" "keeper" "spread" .spread) | nindent 8 }}
+      securityContext:
+        runAsUser: 101
+        runAsGroup: 101
+        fsGroup: 101
+      containers:
+        - name: keeper
+          image: {{ .image }}
+          command:
+            - bash
+            - -c
+            - export KEEPER_ID=$((${POD_NAME##*-} + 1)); exec clickhouse-keeper --config-file=/etc/keeper/keeper.xml
+          env:
+            - name: POD_NAME
+              valueFrom: { fieldRef: { fieldPath: metadata.name } }
+          ports:
+            - { name: keeper, containerPort: 9181 }
+            - { name: members, containerPort: 9234 }
+            - { name: control, containerPort: 9182 }
+            - { name: metrics, containerPort: 9363 }
+          resources:
+            {{- include "shortas.resources" . | nindent 12 }}
+          startupProbe:
+            httpGet: { path: /ready, port: control }
+            periodSeconds: 3
+            failureThreshold: 100
+          readinessProbe:
+            httpGet: { path: /ready, port: control }
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket: { port: keeper }
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 5
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/clickhouse }
+            - { name: config, mountPath: /etc/keeper }
+      volumes:
+        - name: config
+          configMap: { name: keeper }
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        storageClassName: {{ $.Values.storageClass }}
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: {{ .storage }}
+{{- end }}

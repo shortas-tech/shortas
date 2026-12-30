@@ -77,7 +77,7 @@ First values, to be corrected by the measurements of stage 1:
 | PostgreSQL, MongoDB | 4 each | Click Router, Click Aggregator | 1 each |
 | Redis (1.5 for sessions at 2,000 clicks per second) | 2 | Management API, Keycloak | 1 and 1.5 |
 | Elasticsearch | 2 | Other services | 0.25 each, Safe Browsing 1 |
-| RabbitMQ, NATS | 1 each | Monitoring and the cluster itself | 5 |
+| RabbitMQ, NATS | 1 each, Keeper 0.5 | Monitoring and the cluster itself | 5 |
 
 That is about 45 of 64 GB in stage 1, and about 85 of 192 GB in stage 2.
 
@@ -109,12 +109,17 @@ Dedicated servers can't use Hetzner's volumes, so data is on their own disks, mi
 | MongoDB 8, Percona's operator | Replica set of 1 | 3 | Another copy takes over |
 | RabbitMQ 4 | 3 on one server | 1 on each | The other two continue |
 | NATS, see `replicated-click-stream` | 3 on one server | 1 on each | The other two continue |
-| ClickHouse | 1 copy, replicated tables | 2, and 3 Keepers | The other copy continues |
+| ClickHouse | 1 copy, replicated tables | 2 | The other copy continues |
+| ClickHouse's Keepers | 3 on one server | 1 on each | The other two continue |
 | Redis | 1 copy | 1 | Starts empty elsewhere: running visits count as new sessions. Clicks are stored without one meanwhile |
 | Elasticsearch | 1 copy | 1 | Starts empty elsewhere and is filled by the API. No link search meanwhile |
 
-- **RabbitMQ and NATS run three members from the start**, though that protects nothing in stage 1. Their clusters then only have to be spread out, one member at a time, instead of being created from a single server later. It costs some memory and writes everything three times to the same disk.
-- **PostgreSQL confirms a change once a second copy has it,** and MongoDB once a majority has. Losing a server loses nothing that was confirmed.
+- **RabbitMQ, NATS and the Keepers run three members from the start**, though that protects nothing in stage 1. Their clusters then only have to be spread out, one member at a time, instead of being created from a single server later. It costs some memory and writes everything three times to the same disk.
+- **PostgreSQL confirms a change once a second copy has it,** and MongoDB once a majority has. Losing a server loses nothing that was confirmed. For PostgreSQL this is turned on in a separate step, after all copies are complete: together with adding copies, it stopped writes until the first copy was there (40 seconds in a test, longer with more data).
+- **PostgreSQL sorts and searches with ICU.** The operator's default sorts by bytes, and finds nothing in other alphabets.
+- **MongoDB starts with one copy.** Growing to three with data and writes caused no interruption in a test.
+- **Services use the first copy of ClickHouse, through a small proxy,** and the second only while the first is down or more than 5 seconds behind. For a moment after a switch, a read can miss the last insert. Conversion Attributor bears that: an attributed conversion always wins over an unattributed one, and late ones are checked again.
+- **Operators need two copies in stage 2.** When the only copy of PostgreSQL's was lost together with the main database, nothing took over. The same goes for the cluster's DNS, of which k3s starts one copy: without it no service finds another.
 - **ClickHouse runs without an operator:** two fixed copies and three Keepers don't need one, and the settings exist. The database engine `Replicated` repeats table changes on every copy, and a new copy creates the tables itself.
 - **ClickHouse tables are replicated from the start**, because converting them is simplest without data. The migrations are shared with the local stack and AWS and stay as they are. The migration script puts `Replicated` in front of each engine when told to (`CLICKHOUSE_REPLICATED=1`), and runs once for each copy.
 - **An insert that is repeated within an hour is stored once,** in the clicks and in every summary, also on the other copy or when the first attempt failed halfway. Without replication it would be stored twice. After a crash the clicks can come in other batches, which are not recognised.
@@ -214,8 +219,8 @@ Alerts at the start: a dropped click, clicks deleted from a stream before they w
 1. Order two more servers of the same kind in the same location, well before the first paying customer.
 2. Prepare them with the script and join them to the cluster. Check that the three agree before going on.
 3. Add them to both load balancers.
-4. Raise the copies of services, then of PostgreSQL, MongoDB and ClickHouse, one store at a time, waiting until each new copy is complete.
-5. Move members of RabbitMQ and NATS to the new servers, one at a time. Each starts empty and catches up from the other two.
+4. Run the cluster's DNS on every server and two copies of each operator. Raise the copies of services, then of PostgreSQL, MongoDB and ClickHouse, one store at a time, waiting until each new copy is complete.
+5. Move members of RabbitMQ, NATS and the Keepers to the new servers, one at a time, with `move-member.sh`. Each starts empty and catches up from the other two.
 6. Run the stage 2 tests below.
 
 Short links stay online throughout. Each step can be stopped or undone before the next.
@@ -248,7 +253,6 @@ This is rehearsed on three small cloud servers paid by the hour, if any type can
 - [Growing from one to three has not been tried] → The rehearsal in decision 10.
 - [Kubernetes is much to learn for one person] → Few add-ons, a runbook for every alert, and the rehearsals above.
 - [Everything is in one Hetzner account] → Decide before launch whether one backup copy also goes to another provider.
-- [MongoDB's operator calls a single copy unsafe, and its documentation doesn't say how it grows to three] → Tried in the rehearsal before the first server has data. Otherwise MongoDB starts with three copies on one server, like NATS.
 - [Redis starting elsewhere takes a minute or more] → Clicks are stored without a session meanwhile, and counted.
 - [An upgrade of k3s or an operator breaks something] → Versions are pinned. In stage 1, upgrades mean a short interruption.
 

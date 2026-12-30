@@ -1,0 +1,199 @@
+{{- with .Values.clickhouse }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: clickhouse
+data:
+  tuning.xml: |
+    {{- $.Files.Get "files/clickhouse-tuning.xml" | nindent 4 }}
+  copies.xml: |
+    <clickhouse>
+        <listen_host>0.0.0.0</listen_host>
+        <!-- The name under which the other copy gets data from this one. -->
+        <interserver_http_host from_env="COPY_HOST"/>
+        <macros>
+            <shard>1</shard>
+            <replica from_env="POD_NAME"/>
+        </macros>
+        <zookeeper>
+            {{- range $n := until 3 }}
+            <node>
+                <host>keeper-{{ $n }}.keeper-members.{{ $.Release.Namespace }}.svc.cluster.local</host>
+                <port>9181</port>
+            </node>
+            {{- end }}
+        </zookeeper>
+        <merge_tree>
+            <!-- From how many seconds behind /replicas_status says so. -->
+            <min_absolute_delay_to_close>5</min_absolute_delay_to_close>
+        </merge_tree>
+        <prometheus>
+            <endpoint>/metrics</endpoint>
+            <port>9363</port>
+            <metrics>true</metrics>
+            <events>true</events>
+            <asynchronous_metrics>true</asynchronous_metrics>
+        </prometheus>
+    </clickhouse>
+  # Migrations name the policy 'tiered' and its volume 'cold'.
+  storage.xml: |
+    <clickhouse>
+        <storage_configuration>
+            <disks>
+                {{- if .coldStorageUrl }}
+                <s3_cold>
+                    <type>s3</type>
+                    <!-- Each copy has its own files. They are useless without the
+                         list of them on the copy's own disk. -->
+                    <endpoint from_env="COLD_STORAGE_URL"/>
+                    <access_key_id from_env="COLD_STORAGE_ACCESS_KEY"/>
+                    <secret_access_key from_env="COLD_STORAGE_SECRET_KEY"/>
+                    <metadata_path>/var/lib/clickhouse/disks/s3_cold/</metadata_path>
+                </s3_cold>
+                <cold>
+                    <type>cache</type>
+                    <disk>s3_cold</disk>
+                    <path>/var/lib/clickhouse/disks/s3_cache/</path>
+                    <max_size>10Gi</max_size>
+                </cold>
+                {{- else }}
+                <cold>
+                    <type>local</type>
+                    <path>/var/lib/clickhouse/cold/</path>
+                </cold>
+                {{- end }}
+            </disks>
+            <policies>
+                <tiered>
+                    <volumes>
+                        <hot>
+                            <disk>default</disk>
+                        </hot>
+                        <cold>
+                            <disk>cold</disk>
+                            <perform_ttl_move_on_insert>0</perform_ttl_move_on_insert>
+                        </cold>
+                    </volumes>
+                </tiered>
+            </policies>
+        </storage_configuration>
+    </clickhouse>
+---
+# Names for the copies, for each other, migrations and backups. Services use
+# the service "clickhouse", which is the proxy.
+apiVersion: v1
+kind: Service
+metadata:
+  name: clickhouse-copies
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector:
+    app: clickhouse
+  ports:
+    - name: http
+      port: 8123
+    - name: copies
+      port: 9009
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: clickhouse
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: clickhouse
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: clickhouse
+spec:
+  serviceName: clickhouse-copies
+  replicas: {{ .copies }}
+  podManagementPolicy: Parallel
+  selector:
+    matchLabels:
+      app: clickhouse
+  template:
+    metadata:
+      labels:
+        app: clickhouse
+      annotations:
+        prometheus.io/port: "9363"
+        checksum/config: {{ list (omit . "copies") ($.Files.Get "files/clickhouse-tuning.xml") | toJson | sha256sum }}
+    spec:
+      priorityClassName: shortas-database
+      # It finishes running inserts before it stops.
+      terminationGracePeriodSeconds: 120
+      automountServiceAccountToken: false
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  app: clickhouse
+      securityContext:
+        runAsUser: 101
+        runAsGroup: 101
+        fsGroup: 101
+      containers:
+        - name: clickhouse
+          image: {{ .image }}
+          env:
+            - name: POD_NAME
+              valueFrom: { fieldRef: { fieldPath: metadata.name } }
+            - name: COPY_HOST
+              value: $(POD_NAME).clickhouse-copies.{{ $.Release.Namespace }}.svc.cluster.local
+            - name: CLICKHOUSE_PASSWORD
+              valueFrom: { secretKeyRef: { name: clickhouse, key: password } }
+            - name: CLICKHOUSE_MAX_MEMORY_BYTES
+              value: {{ int64 .maxMemoryBytes | quote }}
+            {{- if .coldStorageUrl }}
+            - name: COLD_STORAGE_URL
+              value: {{ .coldStorageUrl }}/$(POD_NAME)/
+            - name: COLD_STORAGE_ACCESS_KEY
+              valueFrom: { secretKeyRef: { name: clickhouse, key: cold-storage-access-key } }
+            - name: COLD_STORAGE_SECRET_KEY
+              valueFrom: { secretKeyRef: { name: clickhouse, key: cold-storage-secret-key } }
+            {{- end }}
+          ports:
+            - { name: http, containerPort: 8123 }
+            - { name: copies, containerPort: 9009 }
+            - { name: metrics, containerPort: 9363 }
+          resources:
+            {{- include "shortas.resources" . | nindent 12 }}
+          startupProbe:
+            httpGet: { path: /ping, port: http }
+            periodSeconds: 5
+            # Loading many parts can take long.
+            failureThreshold: 240
+          readinessProbe:
+            httpGet: { path: /ping, port: http }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /ping, port: http }
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 5
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/clickhouse }
+            - { name: config, mountPath: /etc/clickhouse-server/config.d/tuning.xml, subPath: tuning.xml }
+            - { name: config, mountPath: /etc/clickhouse-server/config.d/copies.xml, subPath: copies.xml }
+            - { name: config, mountPath: /etc/clickhouse-server/config.d/storage.xml, subPath: storage.xml }
+      volumes:
+        - name: config
+          configMap: { name: clickhouse }
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        storageClassName: {{ $.Values.storageClass }}
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: {{ .storage }}
+{{- end }}

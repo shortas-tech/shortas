@@ -1,0 +1,87 @@
+# One server. three-servers.yaml changes what differs with three.
+
+# Data is on the servers' own disks. The class keeps it when a claim is deleted.
+storageClass: shortas-data
+
+postgres:
+  copies: 1
+  # Every change is confirmed once a second copy has it. Turn this on only when
+  # all three copies are complete: writes wait while there is no second copy.
+  confirmOnSecondCopy: false
+  image: ghcr.io/cloudnative-pg/postgresql:17.12-202612280809-minimal-trixie
+  storage: 50Gi
+  memory: 4Gi
+  cpu: "1"
+  sharedBuffers: 1GB
+  maxConnections: 200
+
+mongodb:
+  copies: 1
+  image: percona/percona-server-mongodb:8.0.38-16
+  storage: 30Gi
+  memory: 4Gi
+  cpu: "1"
+
+# RabbitMQ and NATS always have three members. With one server all are on it,
+# which protects nothing, but later they only have to be moved.
+# spread: at most one member per server. It needs three servers.
+rabbitmq:
+  spread: false
+  image: rabbitmq:4.4.2-management-alpine
+  storage: 10Gi
+  memory: 1Gi
+  cpu: 250m
+  # RabbitMQ stops accepting messages when less than this is free.
+  diskFreeLimit: 5GB
+
+nats:
+  spread: false
+  image: nats:2.15.4-alpine
+  storage: 50Gi
+  # Three streams of 15 GB, and some room for the readers' positions.
+  maxFileStore: 48GB
+  memory: 1Gi
+  goMemoryLimit: 800MiB
+  cpu: 250m
+
+clickhouse:
+  copies: 1
+  image: clickhouse/clickhouse-server:26.8.65.19
+  storage: 200Gi
+  memory: 10Gi
+  # What ClickHouse itself may use. The rest is for its process and merges.
+  maxMemoryBytes: 8589934592
+  cpu: "2"
+  # Clicks older than 30 days move to this bucket of Object Storage, such as
+  # https://fsn1.your-objectstorage.com/bucket. Empty: they stay on the disk.
+  coldStorageUrl: ""
+
+# ClickHouse's Keepers coordinate its copies. Three members, like RabbitMQ.
+keeper:
+  spread: false
+  image: clickhouse/clickhouse-keeper:26.8.65.19-alpine
+  storage: 5Gi
+  memory: 512Mi
+  cpu: 100m
+
+# Sends services to the copy of ClickHouse to use.
+clickhouseProxy:
+  copies: 1
+  image: haproxy:3.2.31-alpine
+  memory: 128Mi
+  cpu: 50m
+
+# Redis and Elasticsearch have no lasting disk, so that they can start on any
+# server. Redis then starts empty, and the Management API fills the search index.
+redis:
+  image: redis:7.4.12-alpine
+  memory: 2Gi
+  # Sessions and other keys with an expiry are removed beyond this.
+  maxMemory: 1536mb
+  cpu: 250m
+
+elasticsearch:
+  image: docker.elastic.co/elasticsearch/elasticsearch:7.17.29
+  memory: 2Gi
+  heap: 1g
+  cpu: 500m

@@ -1,0 +1,65 @@
+{{- with .Values.elasticsearch }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: elasticsearch
+spec:
+  selector:
+    app: elasticsearch
+  ports:
+    - name: http
+      port: 9200
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: elasticsearch
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: elasticsearch
+  template:
+    metadata:
+      labels:
+        app: elasticsearch
+    spec:
+      priorityClassName: shortas-database
+      automountServiceAccountToken: false
+      securityContext:
+        runAsUser: 1000
+        fsGroup: 1000
+      containers:
+        - name: elasticsearch
+          image: {{ .image }}
+          env:
+            - { name: discovery.type, value: single-node }
+            - { name: xpack.security.enabled, value: "false" }
+            - { name: ingest.geoip.downloader.enabled, value: "false" }
+            # Otherwise the server needs a kernel setting.
+            - { name: node.store.allow_mmap, value: "false" }
+            - { name: ES_JAVA_OPTS, value: "-Xms{{ .heap }} -Xmx{{ .heap }}" }
+          ports:
+            - { name: http, containerPort: 9200 }
+          resources:
+            {{- include "shortas.resources" . | nindent 12 }}
+          startupProbe:
+            httpGet: { path: "/_cluster/health?local=true", port: http }
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: { path: "/_cluster/health?local=true", port: http }
+            periodSeconds: 5
+            timeoutSeconds: 5
+          livenessProbe:
+            tcpSocket: { port: http }
+            periodSeconds: 30
+            timeoutSeconds: 5
+          volumeMounts:
+            - { name: data, mountPath: /usr/share/elasticsearch/data }
+      volumes:
+        - name: data
+          emptyDir: { sizeLimit: 10Gi }
+{{- end }}
