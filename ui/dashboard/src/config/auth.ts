@@ -176,7 +176,13 @@ export const initAuth = (required = false): Promise<boolean> => {
       }
       if (settings().provider === 'keycloak' && !sessionStorage.getItem(SSO_CHECKED)) {
         sessionStorage.setItem(SSO_CHECKED, '1');
-        await um.signinRedirect({ prompt: 'none', state: window.location.href });
+        try {
+          await um.signinRedirect({ prompt: 'none', state: window.location.href });
+        } catch (error) {
+          // The check never ran, so trying again has to repeat it.
+          sessionStorage.removeItem(SSO_CHECKED);
+          throw error;
+        }
         return false;
       }
     }
