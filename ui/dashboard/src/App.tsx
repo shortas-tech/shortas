@@ -8,7 +8,7 @@ import { initAuth, login, updateToken } from './config/auth';
 import { useMockData } from './config/development';
 import { apiService, ACCOUNT_SUSPENDED_EVENT, isAccountSuspended, TERMS_NOT_ACCEPTED_EVENT, TermsStatus } from './services/api';
 import { ThemeProvider } from './contexts/ThemeContext';
-import { AlertProvider, useAlert } from './contexts/AlertContext';
+import { AlertProvider } from './contexts/AlertContext';
 import { WorkspaceProvider } from './contexts/WorkspaceContext';
 import { peekUpgradeIntent } from './utils/upgradeIntent';
 import UpgradeIntent from './components/plans/UpgradeIntent';
@@ -24,7 +24,7 @@ import ApiKeys from './components/ApiKeys';
 import Layout from './components/LayoutUnified';
 import LoadingSpinner from './components/LoadingSpinner';
 import LoggedOut from './components/LoggedOut';
-import KeycloakError from './components/KeycloakError';
+import SignInUnavailable from './components/SignInUnavailable';
 import AccountSuspended from './components/AccountSuspended';
 import TermsAcceptance from './components/TermsAcceptance';
 import InitializationWizard from './components/InitializationWizard';
@@ -40,7 +40,6 @@ interface AppState {
 }
 
 function AppContent() {
-  const { showToast } = useAlert();
   const [state, setState] = useState<AppState>({
     keycloakInitialized: false,
     authenticated: false,
@@ -198,7 +197,7 @@ function AppContent() {
           keycloakInitialized: false,
           authenticated: false,
           loading: false,
-          error: 'Failed to initialize authentication. Please try again.',
+          error: error instanceof Error ? error.message : 'Sign-in could not start.',
           needsInitialization: false,
           checkingInitialization: false,
         });
@@ -222,15 +221,7 @@ function AppContent() {
   }
 
   if (state.error) {
-    return (
-      <KeycloakError 
-        error={state.error}
-        onRetry={() => window.location.reload()}
-        onEnableMockData={() => {
-          showToast('Please add REACT_APP_USE_MOCK_DATA=true to your .env.local file and restart the app.', 'info');
-        }}
-      />
-    );
+    return <SignInUnavailable error={state.error} onRetry={() => window.location.reload()} />;
   }
 
   return (

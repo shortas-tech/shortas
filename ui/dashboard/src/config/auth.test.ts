@@ -189,6 +189,16 @@ describe('starting the session', () => {
     expect(mockManager.signinRedirect).not.toHaveBeenCalled();
   });
 
+  it('repeats the single sign-on check after one that could not reach Keycloak', async () => {
+    mockManager.getUser.mockResolvedValue(null);
+    mockManager.signinRedirect.mockRejectedValueOnce(new Error('Failed to fetch'));
+    await expect((await freshAuth()).initAuth()).rejects.toThrow(/Sign-in is not available/);
+
+    mockManager.signinRedirect.mockClear();
+    await (await freshAuth()).initAuth();
+    expect(mockManager.signinRedirect).toHaveBeenCalledWith(expect.objectContaining({ prompt: 'none' }));
+  });
+
   it('treats a silent check that found no session as signed out', async () => {
     window.history.replaceState({}, '', '/callback?error=login_required&state=s');
     mockManager.signinRedirectCallback.mockRejectedValue(new Error('login_required'));

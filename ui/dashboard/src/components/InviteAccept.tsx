@@ -19,6 +19,7 @@ const InviteAccept: React.FC<InviteAcceptProps> = ({ authenticated }) => {
   const [accepting, setAccepting] = useState(false);
   const [accepted, setAccepted] = useState(false);
   const [canRetry, setCanRetry] = useState(false);
+  const [loginFailed, setLoginFailed] = useState(false);
 
   const loadPreview = useCallback(async () => {
     if (!token) return;
@@ -67,8 +68,14 @@ const InviteAccept: React.FC<InviteAcceptProps> = ({ authenticated }) => {
     }
   };
 
-  const handleLogin = () => {
-    login(window.location.href);
+  const handleLogin = async () => {
+    setLoginFailed(false);
+    try {
+      await login(window.location.href);
+    } catch (err) {
+      console.error('Login failed:', err);
+      setLoginFailed(true);
+    }
   };
 
   const roleLabel = (role?: string) => (role === 'Member' ? 'User' : role || 'User');
@@ -98,6 +105,11 @@ const InviteAccept: React.FC<InviteAcceptProps> = ({ authenticated }) => {
         {preview.inviter_name} invited <strong>{preview.invited_email}</strong> to join as{' '}
         <strong>{roleLabel(preview.role)}</strong>.
       </p>
+      {loginFailed && (
+        <div className="alert alert-error" role="alert">
+          We can't sign you in right now. Please try again in a few minutes.
+        </div>
+      )}
       {authenticated ? (
         <button type="button" className="btn btn-primary" onClick={handleAccept} disabled={accepting}>
           {accepting ? 'Accepting...' : 'Accept invitation'}

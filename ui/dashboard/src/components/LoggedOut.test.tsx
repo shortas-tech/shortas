@@ -24,7 +24,7 @@ describe('LoggedOut', () => {
     );
   });
 
-  it('logs an error when sign-in fails to start', async () => {
+  it('says so when sign-in fails to start', async () => {
     const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     (login as Mock).mockRejectedValue(new Error('popup blocked'));
 
@@ -32,6 +32,7 @@ describe('LoggedOut', () => {
     fireEvent.click(screen.getByRole('button', { name: /sign in to dashboard/i }));
 
     await waitFor(() => expect(consoleSpy).toHaveBeenCalledWith('Login failed:', expect.any(Error)));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/can't sign you in right now/i);
     consoleSpy.mockRestore();
   });
 
