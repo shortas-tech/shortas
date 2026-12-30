@@ -121,7 +121,7 @@ Dedicated servers can't use Hetzner's volumes, so data is on their own disks, mi
 - **Redis and Elasticsearch have no lasting disk.** Data on a server's disk would tie them to that server, and they couldn't start elsewhere.
 - **RabbitMQ's queues** are declared as ordinary durable queues in the code. Making quorum queues the default for the virtual host avoids code changes. RabbitMQ's documentation doesn't say what then happens to the temporary queues of single consumers, which can't be quorum queues, so this is tested first.
 - **RabbitMQ 4 drops a message after 20 failed deliveries.** The Management API returns a message while its database is away, so a switch of PostgreSQL could lose the result of a check, such as an unsafe link. A policy turns that limit off. The API already discards messages it can't read, so none repeats for that reason.
-- **The search index is filled by the API.** Rebuilding it was possible per workspace once, but that was removed. The copy of the API that processes queued changes also looks every minute whether the index is there and complete. If not, it creates it and queues every link through the outbox. So changes made meanwhile keep their order, and nothing else needs to know.
+- **The search index is filled by the API.** Rebuilding it was possible per workspace once, but that was removed. The copy of the API that processes queued changes also looks every minute whether the index is there and complete. If not, it creates it and adds the links straight from PostgreSQL, 1,000 at a time, in turns with the queued changes. So a change made meanwhile is always applied after the older state. Queueing every link would take over 80 minutes for 100,000.
 - **Images** are in Hetzner's Object Storage, not in the cluster.
 - **Cert Bot's Let's Encrypt account key** is kept as a secret of the cluster, not on a disk.
 
@@ -194,7 +194,7 @@ Terraform's state must be readable when the location is gone. It is kept in Obje
 
 Backups go to a bucket in a second Hetzner location. It is in a Hetzner project of its own, so that no key of the environment's project can reach it, and it keeps deleted files for 7 days, in case somebody deletes the backups.
 
-**No longer than 14 days in all,** because the privacy policy and the data processing agreement promise that deleted data is gone from backups by then. So backups are kept for 7 days, and the 7 days of the bucket come on top. ClickHouse keeps one weekly chain instead of the four that its script keeps by default (`BACKUP_KEEP_CHAINS=1`); the one before stays in the bucket for its 7 days. In stage 1 they are the only protection against losing the server, so they are tested before anything else runs there.
+**No longer than 14 days in all,** because the privacy policy and the data processing agreement promise that deleted data is gone from backups by then. So backups are kept for 7 days, and the 7 days of the bucket come on top. ClickHouse keeps one weekly chain instead of the two that its script keeps by default (`BACKUP_KEEP_CHAINS=1`); the one before stays in the bucket for its 7 days. In stage 1 they are the only protection against losing the server, so they are tested before anything else runs there.
 
 A rebuild needs new servers. Dedicated ones can take long to arrive, so the runbook also covers cloud servers of any type that can be ordered.
 
