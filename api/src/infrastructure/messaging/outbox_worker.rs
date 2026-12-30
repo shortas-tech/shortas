@@ -6,7 +6,7 @@ use anyhow::Context;
 use async_trait::async_trait;
 use shortas_common::shutdown::CancellationToken;
 use sqlx::postgres::PgConnectOptions;
-use tokio::time::{interval, timeout};
+use tokio::time::{interval, timeout, Instant};
 use tracing::{error, info};
 
 use super::outbox_lock::{OutboxLock, RETRY};
@@ -15,6 +15,11 @@ use crate::domain::traits::OutboxRepository;
 
 const PROCESS_INTERVAL: Duration = Duration::from_secs(5);
 const HOUSEKEEPING_INTERVAL: Duration = Duration::from_secs(3600);
+/// How often the search index is checked, and filling it is tried again.
+const SEARCH_INTERVAL: Duration = Duration::from_secs(60);
+/// How long messages wait at most while the search index is being filled. A
+/// batch of them can take longer, so this can't be a single step.
+const SEARCH_TURN: Duration = Duration::from_secs(2);
 const BATCH: i32 = 100;
 /// Without a limit, a copy that is cut off could wait about 15 minutes for an
 /// answer, and couldn't take the lock again meanwhile.
@@ -25,6 +30,10 @@ const QUERY_TIMEOUT: Duration = Duration::from_secs(10);
 pub(super) trait OutboxWork: Send + Sync {
     /// May run twice for a message, if it was interrupted.
     async fn handle(&self, message: &OutboxMessage) -> anyhow::Result<()>;
+
+    /// Checks the search index, or fills a part of it. Returns whether there
+    /// is more to do now.
+    async fn fill_search_index(&self) -> bool;
 
     /// Runs every hour.
     async fn housekeeping(&self);
@@ -67,6 +76,7 @@ async fn process(
     }
 
     let mut messages = interval(PROCESS_INTERVAL);
+    let mut search = interval(SEARCH_INTERVAL);
     let mut housekeeping = interval(HOUSEKEEPING_INTERVAL);
     loop {
         tokio::select! {
@@ -74,6 +84,19 @@ async fn process(
             _ = messages.tick() => {
                 lock.check().await?;
                 process_pending(work, repo, lock, stop).await?;
+            }
+            // Never at the same time as a message, which could be a newer
+            // change of the same route.
+            _ = search.tick() => {
+                let turn = Instant::now();
+                lock.check().await?;
+                while work.fill_search_index().await {
+                    if turn.elapsed() > SEARCH_TURN || stop.is_cancelled() {
+                        search.reset_immediately();
+                        break;
+                    }
+                    lock.check().await?;
+                }
             }
             _ = housekeeping.tick() => {
                 lock.check().await?;
@@ -121,12 +144,16 @@ mod tests {
     use std::sync::{Arc, Mutex};
 
     use sqlx::{AssertSqlSafe, PgPool};
-    use tokio::{task::JoinHandle, time::Instant};
+    use tokio::task::JoinHandle;
     use uuid::Uuid;
 
     use super::super::outbox_lock::APPLICATION_NAME;
     use super::*;
-    use crate::infrastructure::repositories::PgOutboxRepository;
+    use crate::domain::entities::OutboxMessageType;
+    use crate::domain::traits::RouteRepository;
+    use crate::infrastructure::repositories::{PgOutboxRepository, PgRouteRepository};
+    use crate::infrastructure::search::elasticsearch_service::tests::{delete_index, refresh, service};
+    use crate::infrastructure::search::{ElasticsearchService, IndexRefill, IndexState};
 
     /// Which worker handled which message, in the order they began.
     type Log = Arc<Mutex<Vec<(&'static str, Uuid)>>>;
@@ -143,6 +170,10 @@ mod tests {
             self.log.lock().unwrap().push((self.name, message.id));
             tokio::time::sleep(self.delay).await;
             Ok(())
+        }
+
+        async fn fill_search_index(&self) -> bool {
+            false
         }
 
         async fn housekeeping(&self) {}
@@ -230,6 +261,103 @@ mod tests {
             .unwrap();
             assert_eq!(ended, [true]);
         }
+    }
+
+    /// Keeps a search index, as the API does.
+    struct Indexer {
+        name: &'static str,
+        search: Arc<ElasticsearchService>,
+        routes: Arc<PgRouteRepository>,
+        refill: IndexRefill,
+        /// Who filled a part of the index.
+        steps: Arc<Mutex<Vec<&'static str>>>,
+    }
+
+    #[async_trait]
+    impl OutboxWork for Indexer {
+        async fn handle(&self, message: &OutboxMessage) -> anyhow::Result<()> {
+            let id = Uuid::parse_str(message.payload["route_id"].as_str().unwrap())?;
+            if message.message_type == OutboxMessageType::DeleteRouteIndex {
+                return self.search.delete_route(id).await;
+            }
+            match self.routes.get_by_id(id).await? {
+                Some(route) => self.search.index_route(&route).await,
+                None => Ok(()),
+            }
+        }
+
+        async fn fill_search_index(&self) -> bool {
+            let more = self.refill.step().await.unwrap();
+            if more {
+                self.steps.lock().unwrap().push(self.name);
+            }
+            more
+        }
+
+        async fn housekeeping(&self) {}
+    }
+
+    /// Also needs `TEST_SEARCH_URL`.
+    #[tokio::test]
+    #[ignore = "needs PostgreSQL and Elasticsearch or OpenSearch"]
+    async fn a_lost_index_is_filled_by_one_copy_while_routes_change() {
+        let database = Database::new().await;
+        let (pool, workspace) = (&database.pool, Uuid::new_v4());
+        sqlx::query("INSERT INTO workspaces (id, name) VALUES ($1, 'w')").bind(workspace).execute(pool).await.unwrap();
+        sqlx::query("INSERT INTO routes (id, switch, link, dest) SELECT gen_random_uuid(), 'main', 'spring' || n, 'https://example.com/' || n FROM generate_series(1, 100000) n")
+            .execute(pool).await.unwrap();
+        sqlx::query("INSERT INTO route_properties (id, route_id, workspace_id) SELECT gen_random_uuid(), id, $1 FROM routes")
+            .bind(workspace).execute(pool).await.unwrap();
+
+        let (search, steps) = (Arc::new(service()), Arc::new(Mutex::new(Vec::new())));
+        let copies = ["a", "b"].map(|name| {
+            let routes = Arc::new(PgRouteRepository::new(pool.clone()));
+            let refill = IndexRefill::new(search.clone(), routes.clone());
+            let work = Indexer { name, search: search.clone(), routes, refill, steps: steps.clone() };
+            let (stop, pool) = (CancellationToken::new(), pool.clone());
+            let stopped = stop.clone();
+            let task = tokio::spawn(async move {
+                run(&work, &PgOutboxRepository::new(pool.clone()), &pool.connect_options(), &stopped).await;
+            });
+            (stop, task)
+        });
+
+        // Changes all over the table, as long as the index is being filled.
+        let started = Instant::now();
+        let queue = PgOutboxRepository::new(pool.clone());
+        let mut changed = 0;
+        while search.index_state().await.unwrap() != IndexState::Complete {
+            assert!(started.elapsed() < Duration::from_secs(600));
+            let ids: Vec<Uuid> = sqlx::query_scalar("SELECT id FROM routes WHERE link LIKE 'spring%' ORDER BY random() LIMIT 2")
+                .fetch_all(pool).await.unwrap();
+            sqlx::query("UPDATE routes SET link = 'renamed' WHERE id = $1").bind(ids[0]).execute(pool).await.unwrap();
+            queue.create(&OutboxMessage::index_route(ids[0])).await.unwrap();
+            sqlx::query("DELETE FROM routes WHERE id = $1").bind(ids[1]).execute(pool).await.unwrap();
+            queue.create(&OutboxMessage::delete_route_index(ids[1])).await.unwrap();
+            changed += 1;
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        println!("filled in {:?} during {changed} renames and deletions", started.elapsed());
+        database.wait_for_completed(2 * changed).await;
+        refresh(&search).await;
+
+        let indexed = async |id: Uuid| search.indexed_link(id).await;
+        let links: Vec<(Uuid, String)> = sqlx::query_as("SELECT id, link FROM routes").fetch_all(pool).await.unwrap();
+        assert_eq!(search.count().await, links.len() as i64, "no deleted route is left");
+        assert_eq!(links.len() as i64, 100_000 - changed);
+        for (id, _) in links.iter().filter(|(_, link)| link == "renamed") {
+            assert_eq!(indexed(*id).await.as_deref(), Some("renamed"));
+        }
+        assert_eq!(search.search("renamed", workspace, 1, 1).await.unwrap().total_count, changed);
+        let steps = steps.lock().unwrap().clone();
+        assert!(changed > 5 && steps.len() > 100 && steps.iter().all(|name| *name == steps[0]), "{changed} {steps:?}");
+
+        for (stop, task) in copies {
+            stop.cancel();
+            task.await.unwrap();
+        }
+        delete_index(&search).await;
+        database.drop().await;
     }
 
     fn ids(log: &[(&'static str, Uuid)]) -> Vec<Uuid> {

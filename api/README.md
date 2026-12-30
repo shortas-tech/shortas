@@ -39,11 +39,18 @@ Any number of copies can run. Only one of them processes the outbox: the one tha
 - **Connect directly to PostgreSQL.** The lock belongs to a connection, so a pooler that shares connections between clients, such as PgBouncer in transaction mode, breaks it.
 - **Count one connection more** per copy than `database.max_connections`. The lock's connection is called `shortas-outbox` in `pg_stat_activity`.
 
-Tests of the lock and the repositories need a PostgreSQL that they may change:
+Tests of the lock, the repositories and the search index need a PostgreSQL and an Elasticsearch or OpenSearch that they may change:
 
 ```bash
-TEST_DATABASE_URL=postgres://user:password@localhost:5432/test cargo test -p api -- --ignored repositories outbox_worker
+export TEST_DATABASE_URL=postgres://user:password@localhost:5432/test TEST_SEARCH_URL=http://localhost:9200
+cargo test -p api -- --ignored repositories outbox_worker infrastructure::search
 ```
+
+## Search index
+
+The search index needs no backup. The copy that processes the outbox checks it every minute, and fills it from PostgreSQL if it is missing or incomplete. That takes about a minute for 100,000 links. Until then, search finds only some of them, and everything else works.
+
+The index notes in its mapping (`_meta`) whether it is complete. **To rebuild it, delete the index.** An index from before this was added is filled once more after the update.
 
 ## Billing
 

@@ -5,13 +5,13 @@ use async_trait::async_trait;
 use std::sync::Arc;
 use shortas_common::shutdown::CancellationToken;
 use sqlx::postgres::PgConnectOptions;
-use tracing::{error, info};
+use tracing::{error, info, warn};
 
 use crate::application::services::{PlanEnforcementService, RouteService};
 use crate::domain::entities::{OutboxMessage, OutboxMessageType};
 use crate::domain::traits::{ConversionRepository, DomainRepository, InvitationRepository, OutboxRepository, RouteRepository};
 use crate::infrastructure::http_clients::{ClickRouterClient, DomainVerifierClient, RouteVerifierClient};
-use crate::infrastructure::search::ElasticsearchService;
+use crate::infrastructure::search::{ElasticsearchService, IndexRefill};
 
 use super::outbox_worker::{self, OutboxWork};
 use super::NotificationPublisher;
@@ -22,6 +22,7 @@ pub struct OutboxProcessor {
     database: PgConnectOptions,
     outbox_repo: Arc<dyn OutboxRepository>,
     search_service: Arc<ElasticsearchService>,
+    index_refill: IndexRefill,
     route_repo: Arc<dyn RouteRepository>,
     domain_repo: Arc<dyn DomainRepository>,
     invitation_repo: Arc<dyn InvitationRepository>,
@@ -54,6 +55,7 @@ impl OutboxProcessor {
         Self {
             database,
             outbox_repo,
+            index_refill: IndexRefill::new(search_service.clone(), route_repo.clone()),
             search_service,
             route_repo,
             domain_repo,
@@ -81,11 +83,11 @@ impl OutboxProcessor {
 
         let route_uuid = uuid::Uuid::parse_str(route_id)?;
 
-        let route = self
-            .route_repo
-            .get_by_id(route_uuid)
-            .await?
-            .ok_or_else(|| anyhow::anyhow!("Route not found: {}", route_id))?;
+        // Deleted since the message was queued. Retrying can't succeed, and the
+        // deletion has its own message.
+        let Some(route) = self.route_repo.get_by_id(route_uuid).await? else {
+            return Ok(());
+        };
 
         self.search_service.index_route(&route).await.with_context(|| format!("indexing route {route_id} failed"))?;
 
@@ -294,6 +296,13 @@ impl OutboxWork for OutboxProcessor {
                 self.process_reconcile_owner_block(&message.payload).await
             }
         }
+    }
+
+    async fn fill_search_index(&self) -> bool {
+        self.index_refill.step().await.unwrap_or_else(|error| {
+            warn!("Failed to check or fill the search index: {error:#}");
+            false
+        })
     }
 
     async fn housekeeping(&self) {
