@@ -2,7 +2,7 @@ import React from 'react';
 import './Pricing.css';
 import { ArrowRightIcon, CheckIcon, MinusIcon } from './Icons';
 import SectionHead from './SectionHead';
-import { getDashboardUrl, getSalesEmail } from '../config/runtimeEnv';
+import { getDashboardUrl, getSalesEmail, getSignUpUrl } from '../config/runtimeEnv';
 import { track } from '../consent/analytics';
 
 interface PlanItem {
@@ -112,7 +112,7 @@ const Pricing: React.FC = () => {
     switch (option.id) {
       case 'free':
         return (
-          <a href={dashboardUrl} className="btn btn-secondary" onClick={() => track('select_plan', { plan: 'free' })}>
+          <a href={getSignUpUrl()} className="btn btn-secondary" onClick={() => track('select_plan', { plan: 'free' })}>
             Get started
           </a>
         );

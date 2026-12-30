@@ -25,6 +25,9 @@ function getRuntimeEnv(key: keyof NonNullable<Window['__APP_ENV__']>): string {
 export const getDashboardUrl = (): string =>
   getRuntimeEnv('REACT_APP_DASHBOARD_URL') || 'http://localhost:3000';
 
+/** Opens the register form, or the dashboard for someone who is signed in. */
+export const getSignUpUrl = (): string => `${getDashboardUrl().replace(/\/+$/, '')}/signup`;
+
 /** The customer guide, without a slash at the end. Empty when this environment has none. */
 export const getDocsUrl = (): string => getRuntimeEnv('REACT_APP_DOCS_URL').replace(/\/+$/, '');
 

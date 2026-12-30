@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import './Hero.css';
 import { ArrowRightIcon, LinkIcon, QrCodeIcon, UsersIcon } from './Icons';
-import { getDashboardUrl } from '../config/runtimeEnv';
+import { getSignUpUrl } from '../config/runtimeEnv';
 import { track } from '../consent/analytics';
 
 interface ExampleLink {
@@ -89,7 +89,7 @@ const Hero: React.FC = () => {
               conversions and revenue behind each one.
             </p>
             <div className="hero-actions">
-              <a href={getDashboardUrl()} className="btn btn-brand btn-large" onClick={() => track('start_free', { place: 'hero' })}>
+              <a href={getSignUpUrl()} className="btn btn-brand btn-large" onClick={() => track('start_free', { place: 'hero' })}>
                 Start free
                 <ArrowRightIcon width={18} height={18} />
               </a>

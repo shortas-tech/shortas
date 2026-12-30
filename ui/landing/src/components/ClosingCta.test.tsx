@@ -12,7 +12,7 @@ describe('ClosingCta', () => {
       REACT_APP_SALES_EMAIL: 'hello@example.com',
     };
     render(<ClosingCta />);
-    expect(screen.getByRole('link', { name: 'Start free' })).toHaveAttribute('href', 'https://app.example.com');
+    expect(screen.getByRole('link', { name: 'Start free' })).toHaveAttribute('href', 'https://app.example.com/signup');
     expect(screen.getByRole('link', { name: 'Contact sales' })).toHaveAttribute('href', 'mailto:hello@example.com');
   });
 });

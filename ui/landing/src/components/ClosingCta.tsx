@@ -1,7 +1,7 @@
 import React from 'react';
 import './ClosingCta.css';
 import { ArrowRightIcon } from './Icons';
-import { getDashboardUrl, getSalesEmail } from '../config/runtimeEnv';
+import { getSignUpUrl, getSalesEmail } from '../config/runtimeEnv';
 import { track } from '../consent/analytics';
 
 const ClosingCta: React.FC = () => {
@@ -16,7 +16,7 @@ const ClosingCta: React.FC = () => {
             </p>
           </div>
           <div className="closing-actions">
-            <a href={getDashboardUrl()} className="btn btn-brand btn-large" onClick={() => track('start_free', { place: 'closing' })}>
+            <a href={getSignUpUrl()} className="btn btn-brand btn-large" onClick={() => track('start_free', { place: 'closing' })}>
               Start free
               <ArrowRightIcon width={18} height={18} />
             </a>

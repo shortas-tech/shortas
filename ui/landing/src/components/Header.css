@@ -68,6 +68,15 @@
   gap: 10px;
 }
 
+/* In the menu where there is one, beside "Start free" elsewhere. */
+.nav-login {
+  display: none;
+}
+
+.header-login {
+  white-space: nowrap;
+}
+
 .header-cta {
   padding: 8px 16px;
   font-size: 0.84375rem;
@@ -89,6 +98,14 @@
 @media (max-width: 900px) {
   .mobile-menu-toggle {
     display: inline-flex;
+  }
+
+  .nav-login {
+    display: block;
+  }
+
+  .header-login {
+    display: none;
   }
 
   .nav {

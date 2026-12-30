@@ -67,6 +67,18 @@ const createApiInstance = (baseURL: string): AxiosInstance => {
           return Promise.reject(new Error('Keycloak not initialized'));
         }
 
+        // Try to refresh the token, but fall back to the current token if refresh fails
+        try {
+          await updateToken(30);
+        } catch (error) {
+          // The provider refused: the session has ended.
+          if ((error as { error?: string } | undefined)?.error === 'invalid_grant') {
+            window.location.href = '/logged-out';
+            return Promise.reject(error);
+          }
+          // Otherwise (e.g. Keycloak unreachable) use the existing token
+        }
+
         if (!isAuthenticated()) {
           return Promise.reject(new Error('User not authenticated'));
         }
@@ -74,13 +86,6 @@ const createApiInstance = (baseURL: string): AxiosInstance => {
         const token = getToken();
         if (!token) {
           return Promise.reject(new Error('No authentication token available'));
-        }
-
-        // Try to refresh the token, but fall back to the current token if refresh fails
-        try {
-          await updateToken(30);
-        } catch {
-          // Token refresh failed (e.g. Keycloak unreachable) — use existing token
         }
         const currentToken = getToken();
         if (currentToken) {
