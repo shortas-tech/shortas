@@ -133,18 +133,21 @@ services:
       - shortas-net
 
   rabbitmq:
-    image: rabbitmq:3-management
+    # The minor version is pinned: they differ in which failed deliveries count
+    # towards the limit that definitions.json turns off.
+    image: rabbitmq:4.4-management
     container_name: shortas-rabbitmq
     hostname: shortas-rabbitmq
     restart: unless-stopped
     ports:
       - "5672:5672"
       - "15672:15672"
-    environment:
-      RABBITMQ_DEFAULT_USER: guest
-      RABBITMQ_DEFAULT_PASS: guest
     volumes:
-      - rabbitmq_data:/var/lib/rabbitmq
+      # Not the volume of version 3, which version 4.4 may not be able to read.
+      - rabbitmq4_data:/var/lib/rabbitmq
+      - ./rabbitmq/shortas.conf:/etc/rabbitmq/conf.d/20-shortas.conf:ro
+      # The user guest, and the policy
+      - ./rabbitmq/definitions.json:/etc/rabbitmq/definitions.json:ro
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 10s
@@ -245,7 +248,7 @@ services:
 volumes:
   minio_data:
     driver: local
-  rabbitmq_data:
+  rabbitmq4_data:
     driver: local
   safe_browsing_data:
     driver: local
