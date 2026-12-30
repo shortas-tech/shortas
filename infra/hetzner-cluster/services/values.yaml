@@ -1,0 +1,111 @@
+# One server. three-servers.yaml changes what differs with three.
+
+image:
+  registry: ghcr.io/shortas-tech/shortas
+  # The commit to run. Every image is published for every commit on main.
+  tag: ""
+
+# The landing page is at this name and www. The others are app., api., auth.,
+# docs., admin. and images. in front of it.
+domain: ""
+
+# Shared domains that every customer may use for short links.
+sharedDomains: []
+
+# Where customers' domains must point: the load balancer of the short links.
+shortLinks:
+  ipv4: []
+  ipv6: []
+  # The name customers point a CNAME at. Without one they see the addresses.
+  targetName: ""
+
+certificates:
+  # For our own names. selfSigned is for a development computer.
+  selfSigned: false
+  email: ""
+  directory: https://acme-v02.api.letsencrypt.org/directory
+  # For the domains of short links. Change it to the address above once Cert Bot
+  # gets certificates: browsers reject those of the staging service.
+  shortLinksDirectory: https://acme-staging-v02.api.letsencrypt.org/directory
+  # Secret with Cert Bot's Let's Encrypt account in the key account.key. Without
+  # it, Cert Bot registers a new account whenever it starts elsewhere.
+  accountSecret: ""
+
+objectStorage:
+  endpoint: https://fsn1.your-objectstorage.com
+  # Address of the same storage for browsers, if it is another one.
+  publicEndpoint: ""
+  region: fsn1
+  # Public bucket with link images and the templates of emails.
+  bucket: ""
+
+email:
+  host: ""
+  port: 587
+  from: ""
+  # false only for a mail server on a development computer.
+  login: true
+
+# Paid plans through Polar. Needs the secret "polar".
+billing:
+  enabled: false
+  url: https://api.polar.sh
+  pro: ""
+  agency: ""
+
+mcp: true
+
+# See "Terms and policies" in docs/operate/deployment.md.
+termsVersion: ""
+policiesPublished: false
+legalDrafts: false
+measurementId: ""
+salesEmail: sales@shortas.com
+
+# For each of the three streams. A full stream deletes its oldest records.
+streamGigabytes: 15
+
+# How long a copy still accepts requests after it was asked to stop. Load
+# balancers and Traefik send new ones elsewhere within a second or two.
+acceptSeconds: 10
+
+# Copies of ClickHouse, as in the chart of the databases.
+clickhouseCopies: 1
+
+# At most one copy of a service more on one server than on another. It needs
+# three servers.
+spread: false
+
+keycloak:
+  copies: 1
+  cpu: 250m
+  memory: 1536Mi
+
+# memory is reserved, memoryLimit (or memory) is the most a copy may use.
+# maxCopies: copies are added when they use more than 70% of their cpu.
+services:
+  click-router: { copies: 2, maxCopies: 4, cpu: 500m, memory: 1Gi }
+  pages: { copies: 2, cpu: 10m, memory: 64Mi }
+
+  api: { copies: 2, maxCopies: 4, cpu: 250m, memory: 1Gi }
+  click-router-api: { copies: 1, cpu: 50m, memory: 256Mi }
+  click-aggregator-api: { copies: 1, cpu: 50m, memory: 256Mi }
+  domain-verifier: { copies: 1, cpu: 25m, memory: 256Mi }
+  route-verifier: { copies: 1, cpu: 25m, memory: 256Mi }
+
+  click-tracker: { copies: 1, cpu: 500m, memory: 1536Mi, memoryLimit: 3Gi }
+  click-aggregator: { copies: 1, cpu: 500m, memory: 1Gi }
+  conversion-attributor: { copies: 1, cpu: 50m, memory: 256Mi }
+
+  notification-worker: { copies: 1, cpu: 25m, memory: 256Mi }
+  route-icon-worker: { copies: 1, cpu: 25m, memory: 256Mi }
+  cert-bot: { copies: 1, cpu: 25m, memory: 256Mi }
+  billing-sync: { copies: 1, cpu: 10m, memory: 128Mi }
+  # Measured in the local stack: 2.9 GB, and 6.9 GB at most, probably while it
+  # updates its lists.
+  safe-browsing: { copies: 1, cpu: 100m, memory: 3Gi, memoryLimit: 8Gi }
+
+  dashboard: { copies: 1, cpu: 10m, memory: 64Mi }
+  admin: { copies: 1, cpu: 10m, memory: 64Mi }
+  landing: { copies: 1, cpu: 10m, memory: 64Mi }
+  docs: { copies: 1, cpu: 10m, memory: 64Mi }

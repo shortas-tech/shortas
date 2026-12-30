@@ -18,7 +18,7 @@ rabbitmq:
 
 nats:
   storage: 2Gi
-  maxFileStore: 1GB
+  maxFileStore: 4GB
   memory: 256Mi
   goMemoryLimit: 200MiB
   cpu: 50m

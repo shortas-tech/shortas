@@ -1,0 +1,172 @@
+{{- $domain := .Values.domain }}
+{{- $names := dict
+  "dashboard" (list (printf "app.%s" $domain) "dashboard" 80)
+  "api" (list (printf "api.%s" $domain) "api" 8080)
+  "auth" (list (printf "auth.%s" $domain) "keycloak" 8080)
+  "docs" (list (printf "docs.%s" $domain) "docs" 80)
+  "admin" (list (printf "admin.%s" $domain) "admin" 80)
+  "landing" (list $domain "landing" 80) }}
+# Short links. The load balancer connects to these ports on every server and
+# puts a PROXY header with the visitor's address in front of each connection.
+# Click Router has the certificates of customers' domains.
+#
+# With the policy "Cluster" every server passes connections on to any ready copy.
+apiVersion: v1
+kind: Service
+metadata:
+  name: short-links
+spec:
+  type: NodePort
+  externalTrafficPolicy: Cluster
+  selector:
+    app: click-router
+  ports:
+    - { name: http, port: 80, targetPort: http, nodePort: 30080 }
+    - { name: https, port: 443, targetPort: https, nodePort: 30443 }
+---
+# Our own names, through Traefik. operators.sh sets it up.
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: names
+spec:
+  {{- if .Values.certificates.selfSigned }}
+  selfSigned: {}
+  {{- else }}
+  acme:
+    server: {{ .Values.certificates.directory }}
+    email: {{ .Values.certificates.email }}
+    privateKeySecretRef: { name: names-account }
+    solvers:
+      - http01: { ingress: { ingressClassName: traefik } }
+  {{- end }}
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: https
+spec:
+  redirectScheme: { scheme: https, permanent: true }
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: not-in-search
+spec:
+  headers:
+    customResponseHeaders: { X-Robots-Tag: "noindex, nofollow" }
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: without-www
+spec:
+  redirectRegex:
+    regex: ^https://www\.([^/]+)/(.*)
+    replacement: https://${1}/${2}
+    permanent: true
+{{- $hosts := list (printf "www.%s" $domain) (printf "images.%s" $domain) }}
+{{- range $names }}{{ $hosts = append $hosts (first .) }}{{ end }}
+{{- $rules := list }}
+{{- range sortAlpha $hosts }}{{ $rules = append $rules (printf "Host(`%s`)" .) }}{{ end }}
+---
+# Plain HTTP only leads to HTTPS. The checks of Let's Encrypt have a longer rule,
+# which goes first.
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: https
+spec:
+  entryPoints: [web]
+  routes:
+    - kind: Rule
+      match: {{ join " || " $rules }}
+      priority: 1
+      middlewares: [{ name: https }]
+      services: [{ kind: TraefikService, name: noop@internal }]
+{{- range $name, $target := $names }}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ $name }}
+spec:
+  secretName: certificate-{{ $name }}
+  dnsNames: [{{ first $target }}{{ if eq $name "landing" }}, www.{{ first $target }}{{ end }}]
+  issuerRef: { name: names }
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: {{ $name }}
+spec:
+  entryPoints: [websecure]
+  routes:
+    - kind: Rule
+      match: Host(`{{ first $target }}`)
+      {{- if eq $name "admin" }}
+      middlewares: [{ name: not-in-search }]
+      {{- end }}
+      services: [{ name: {{ index $target 1 }}, port: {{ index $target 2 }} }]
+    {{- if eq $name "landing" }}
+    - kind: Rule
+      match: Host(`www.{{ first $target }}`)
+      middlewares: [{ name: without-www }]
+      services: [{ kind: TraefikService, name: noop@internal }]
+    {{- end }}
+  tls: { secretName: certificate-{{ $name }} }
+{{- end }}
+---
+# Images of links. The dashboard asks for /route-images/<owner>/<link>/..., and
+# after an upload also with the bucket's name in front of the owner.
+{{- $storage := urlParse .Values.objectStorage.endpoint }}
+{{- $address := splitList ":" $storage.host }}
+{{- $port := ternary (last $address) (ternary "443" "80" (eq $storage.scheme "https")) (gt (len $address) 1) }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: images
+spec:
+  type: ExternalName
+  externalName: {{ first $address }}{{ if not (contains "." (first $address)) }}.{{ .Release.Namespace }}.svc.cluster.local{{ end }}
+  ports:
+    - { name: {{ $storage.scheme }}, port: {{ $port }} }
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: images-path
+spec:
+  replacePathRegex:
+    regex: ^/route-images/(?:{{ .Values.objectStorage.bucket | replace "." "\\." }}/)?(.*)
+    replacement: /{{ .Values.objectStorage.bucket }}/$1
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: images-host
+spec:
+  headers:
+    customRequestHeaders: { Host: {{ $storage.host | quote }}, Authorization: "", Cookie: "" }
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: images
+spec:
+  secretName: certificate-images
+  dnsNames: [images.{{ $domain }}]
+  issuerRef: { name: names }
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: images
+spec:
+  entryPoints: [websecure]
+  routes:
+    - kind: Rule
+      match: Host(`images.{{ $domain }}`) && PathPrefix(`/route-images/`) && (Method(`GET`) || Method(`HEAD`) || Method(`OPTIONS`))
+      middlewares: [{ name: images-path }, { name: images-host }]
+      services: [{ name: images, port: {{ $port }}, scheme: {{ $storage.scheme }} }]
+  tls: { secretName: certificate-images }
