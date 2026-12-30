@@ -1,0 +1,5 @@
+apiVersion: v2
+name: shortas-databases
+description: The databases, queues and streams of Shortas on Hetzner
+type: application
+version: 0.1.0

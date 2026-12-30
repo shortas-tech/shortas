@@ -1,0 +1,49 @@
+{{- with .Values.mongodb }}
+# MongoDB for Click Router, Click Router API and Cert Bot. Services connect
+# with mongodb://shortas:...@mongodb-rs0/?replicaSet=rs0 and find the copy that
+# accepts changes. A change is confirmed once most copies have it.
+apiVersion: psmdb.percona.com/v1
+kind: PerconaServerMongoDB
+metadata:
+  name: mongodb
+  finalizers:
+    - percona.com/delete-psmdb-pods-in-order
+spec:
+  crVersion: 1.24.0
+  image: {{ .image }}
+  unsafeFlags:
+    # The operator refuses a single copy otherwise.
+    replsetSize: {{ lt (int .copies) 3 }}
+  updateStrategy: SmartUpdate
+  upgradeOptions:
+    # Versions change only with this chart, and nothing is reported to Percona.
+    apply: disabled
+  secrets:
+    users: mongodb-system-users
+  users:
+    - name: shortas
+      db: admin
+      passwordSecretRef:
+        name: mongodb-shortas
+        key: password
+      roles:
+        - name: readWrite
+          db: shortas
+  replsets:
+    - name: rs0
+      size: {{ .copies }}
+      affinity:
+        antiAffinityTopologyKey: kubernetes.io/hostname
+      priorityClassName: shortas-database
+      podDisruptionBudget:
+        maxUnavailable: 1
+      resources:
+        {{- include "shortas.resources" . | nindent 8 }}
+      volumeSpec:
+        persistentVolumeClaim:
+          storageClassName: {{ $.Values.storageClass }}
+          accessModes: [ReadWriteOnce]
+          resources:
+            requests:
+              storage: {{ .storage }}
+{{- end }}

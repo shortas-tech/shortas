@@ -1,0 +1,26 @@
+# Three servers. Raise the copies of one database at a time, and turn on
+# confirmOnSecondCopy in a second step, once all copies are complete. Doing both
+# at once stops all writes until then.
+postgres:
+  copies: 3
+  confirmOnSecondCopy: true
+
+mongodb:
+  copies: 3
+
+# Turning this on doesn't move the members by itself. Delete the claim and the
+# pod of one member at a time, and wait until it is complete.
+rabbitmq:
+  spread: true
+
+nats:
+  spread: true
+
+clickhouse:
+  copies: 2
+
+keeper:
+  spread: true
+
+clickhouseProxy:
+  copies: 2

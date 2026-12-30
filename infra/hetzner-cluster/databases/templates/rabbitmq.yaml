@@ -1,0 +1,180 @@
+{{- with .Values.rabbitmq }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: rabbitmq
+data:
+  # As in infra/custom/rabbitmq, with three members.
+  shortas.conf: |
+    default_queue_type = quorum
+    load_definitions = /etc/rabbitmq/generated/definitions.json
+    cluster_formation.peer_discovery_backend = kubernetes
+    # A member that comes back empty gets its copies of the queues again.
+    quorum_queue.continuous_membership_reconciliation.enabled = true
+    quorum_queue.continuous_membership_reconciliation.auto_remove = true
+    quorum_queue.continuous_membership_reconciliation.interval = 60000
+    quorum_queue.continuous_membership_reconciliation.target_group_size = 3
+    disk_free_limit.absolute = {{ .diskFreeLimit }}
+  # PASSWORD is replaced when a member starts.
+  definitions.json: |
+    {
+      "vhosts": [{ "name": "/", "default_queue_type": "quorum" }],
+      "users": [{ "name": "shortas", "password": "PASSWORD", "tags": ["administrator"] }],
+      "permissions": [{ "user": "shortas", "vhost": "/", "configure": ".*", "write": ".*", "read": ".*" }],
+      "policies": [
+        {
+          "vhost": "/",
+          "name": "no-delivery-limit",
+          "pattern": ".*",
+          "apply-to": "quorum_queues",
+          "definition": { "delivery-limit": -1 },
+          "priority": 0
+        }
+      ]
+    }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rabbitmq
+spec:
+  selector:
+    app: rabbitmq
+  ports:
+    - name: amqp
+      port: 5672
+    - name: management
+      port: 15672
+---
+# Names for the members. They have to find each other before they are ready.
+apiVersion: v1
+kind: Service
+metadata:
+  name: rabbitmq-members
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector:
+    app: rabbitmq
+  ports:
+    - name: epmd
+      port: 4369
+    - name: members
+      port: 25672
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: rabbitmq
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: rabbitmq
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: rabbitmq
+spec:
+  serviceName: rabbitmq-members
+  replicas: 3
+  # After a loss of power, each member waits for the others.
+  podManagementPolicy: Parallel
+  selector:
+    matchLabels:
+      app: rabbitmq
+  template:
+    metadata:
+      labels:
+        app: rabbitmq
+      annotations:
+        prometheus.io/port: "15692"
+        checksum/config: {{ toJson . | sha256sum }}
+    spec:
+      priorityClassName: shortas-database
+      # Time to hand over the queues.
+      terminationGracePeriodSeconds: 120
+      automountServiceAccountToken: false
+      topologySpreadConstraints:
+        {{- include "shortas.spread" (dict "app" "rabbitmq" "spread" .spread) | nindent 8 }}
+      securityContext:
+        runAsUser: 100
+        runAsGroup: 101
+        fsGroup: 101
+      initContainers:
+        - name: settings
+          image: {{ .image }}
+          command:
+            - sh
+            - -ec
+            - |
+              umask 077
+              sed "s/PASSWORD/$PASSWORD/" /config/definitions.json > /generated/definitions.json
+              printf %s "$COOKIE" > /var/lib/rabbitmq/.erlang.cookie.new
+              mv -f /var/lib/rabbitmq/.erlang.cookie.new /var/lib/rabbitmq/.erlang.cookie
+          env:
+            - name: PASSWORD
+              valueFrom: { secretKeyRef: { name: rabbitmq, key: password } }
+            - name: COOKIE
+              valueFrom: { secretKeyRef: { name: rabbitmq, key: erlang-cookie } }
+          volumeMounts:
+            - { name: config, mountPath: /config }
+            - { name: generated, mountPath: /generated }
+            - { name: data, mountPath: /var/lib/rabbitmq }
+      containers:
+        - name: rabbitmq
+          image: {{ .image }}
+          env:
+            - name: POD_NAME
+              valueFrom: { fieldRef: { fieldPath: metadata.name } }
+            - name: RABBITMQ_USE_LONGNAME
+              value: "true"
+            - name: RABBITMQ_NODENAME
+              value: rabbit@$(POD_NAME).rabbitmq-members.{{ $.Release.Namespace }}.svc.cluster.local
+            - name: K8S_SERVICE_NAME
+              value: rabbitmq-members
+          ports:
+            - { name: amqp, containerPort: 5672 }
+            - { name: management, containerPort: 15672 }
+            - { name: metrics, containerPort: 15692 }
+          resources:
+            {{- include "shortas.resources" . | nindent 12 }}
+          startupProbe:
+            tcpSocket: { port: amqp }
+            periodSeconds: 5
+            failureThreshold: 120
+          readinessProbe:
+            tcpSocket: { port: amqp }
+            periodSeconds: 5
+          livenessProbe:
+            exec: { command: [rabbitmq-diagnostics, -q, ping] }
+            periodSeconds: 60
+            timeoutSeconds: 20
+          lifecycle:
+            preStop:
+              exec:
+                # Wait until the queues can do without this member.
+                command:
+                  - sh
+                  - -c
+                  - timeout 60 rabbitmq-upgrade await_online_quorum_plus_one -t 60; timeout 30 rabbitmq-upgrade drain
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/rabbitmq }
+            - { name: config, mountPath: /etc/rabbitmq/conf.d/20-shortas.conf, subPath: shortas.conf }
+            - { name: generated, mountPath: /etc/rabbitmq/generated }
+      volumes:
+        - name: config
+          configMap: { name: rabbitmq }
+        - name: generated
+          emptyDir: { medium: Memory }
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        storageClassName: {{ $.Values.storageClass }}
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: {{ .storage }}
+{{- end }}

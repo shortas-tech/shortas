@@ -1,0 +1,64 @@
+{{- with .Values.postgres }}
+# PostgreSQL for the Management API and Keycloak. Services connect to
+# postgres-rw, which is always the copy that accepts changes.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: postgres
+spec:
+  instances: {{ .copies }}
+  imageName: {{ .image }}
+  priorityClassName: shortas-database
+  resources:
+    {{- include "shortas.resources" . | nindent 4 }}
+  storage:
+    storageClass: {{ $.Values.storageClass }}
+    size: {{ .storage }}
+  affinity:
+    # Copies on one server would protect nothing.
+    podAntiAffinityType: required
+  bootstrap:
+    initdb:
+      database: shortas
+      owner: shortas
+      secret:
+        name: postgres-shortas
+      # The default sorts by bytes, and its search ignores letters outside ASCII.
+      encoding: UTF8
+      localeProvider: icu
+      icuLocale: en-US
+      localeCollate: C.UTF-8
+      localeCType: C.UTF-8
+      postInitApplicationSQL:
+        - CREATE EXTENSION IF NOT EXISTS "uuid-ossp"
+        - CREATE EXTENSION IF NOT EXISTS pg_trgm
+  managed:
+    roles:
+      - name: keycloak
+        login: true
+        passwordSecret:
+          name: postgres-keycloak
+  postgresql:
+    parameters:
+      shared_buffers: {{ .sharedBuffers }}
+      max_connections: {{ .maxConnections | quote }}
+    {{- if .confirmOnSecondCopy }}
+    synchronous:
+      method: any
+      number: 1
+      dataDurability: required
+      # Only a copy that has every confirmed change may take over.
+      failoverQuorum: true
+    {{- end }}
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: postgres-keycloak
+spec:
+  name: keycloak
+  owner: keycloak
+  databaseReclaimPolicy: retain
+  cluster:
+    name: postgres
+{{- end }}

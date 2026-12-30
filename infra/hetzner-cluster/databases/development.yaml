@@ -1,0 +1,45 @@
+# Little memory, for a cluster on a development computer.
+postgres:
+  storage: 1Gi
+  memory: 384Mi
+  cpu: 100m
+  sharedBuffers: 96MB
+
+mongodb:
+  storage: 1Gi
+  memory: 512Mi
+  cpu: 100m
+
+rabbitmq:
+  storage: 1Gi
+  memory: 384Mi
+  cpu: 50m
+  diskFreeLimit: 100MB
+
+nats:
+  storage: 2Gi
+  maxFileStore: 1GB
+  memory: 256Mi
+  goMemoryLimit: 200MiB
+  cpu: 50m
+
+clickhouse:
+  storage: 2Gi
+  memory: 1Gi
+  maxMemoryBytes: 805306368
+  cpu: 100m
+
+keeper:
+  storage: 1Gi
+  memory: 256Mi
+  cpu: 50m
+
+redis:
+  memory: 128Mi
+  maxMemory: 64mb
+  cpu: 50m
+
+elasticsearch:
+  memory: 1Gi
+  heap: 384m
+  cpu: 100m

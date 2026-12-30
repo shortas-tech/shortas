@@ -1,0 +1,60 @@
+{{- with .Values.redis }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+spec:
+  selector:
+    app: redis
+  ports:
+    - name: redis
+      port: 6379
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+spec:
+  replicas: 1
+  # Two at once would each hold a part of the sessions.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: redis
+  template:
+    metadata:
+      labels:
+        app: redis
+    spec:
+      priorityClassName: shortas-database
+      automountServiceAccountToken: false
+      securityContext:
+        runAsUser: 999
+        runAsGroup: 1000
+      containers:
+        - name: redis
+          image: {{ .image }}
+          command:
+            - sh
+            - -c
+            - |
+              umask 077
+              echo "requirepass $PASSWORD" > /tmp/redis.conf
+              exec redis-server /tmp/redis.conf --save "" --appendonly no \
+                --maxmemory {{ .maxMemory }} --maxmemory-policy volatile-ttl
+          env:
+            - name: PASSWORD
+              valueFrom: { secretKeyRef: { name: redis, key: password } }
+          ports:
+            - { name: redis, containerPort: 6379 }
+          resources:
+            {{- include "shortas.resources" . | nindent 12 }}
+          readinessProbe:
+            tcpSocket: { port: redis }
+            periodSeconds: 3
+          livenessProbe:
+            tcpSocket: { port: redis }
+            periodSeconds: 20
+            timeoutSeconds: 5
+{{- end }}

@@ -1,0 +1,7 @@
+# When a server runs short, Kubernetes stops services with a lower priority first.
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: shortas-database
+value: 1000000
+description: Databases, queues and streams

@@ -1,0 +1,129 @@
+{{- with .Values.clickhouseProxy }}
+# Services must read what they have just stored, so all of them use the same
+# copy of ClickHouse, and the other only while that one is down.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: clickhouse-proxy
+data:
+  haproxy.cfg: |
+    global
+      log stdout format raw local0 notice
+      maxconn 2000
+
+    defaults
+      mode http
+      log global
+      timeout connect 3s
+      timeout client 10m
+      timeout server 10m
+      timeout check 3s
+      retries 2
+      option redispatch
+
+    # Copies get new addresses when they start again.
+    resolvers cluster
+      parse-resolv-conf
+      hold valid 5s
+
+    {{- $domain := printf "clickhouse-copies.%s.svc.cluster.local:8123" $.Release.Namespace }}
+    {{- $options := "check inter 2s fall 2 rise 3 on-marked-down shutdown-sessions resolvers cluster init-addr last,libc,none" }}
+
+    frontend services
+      bind :8123
+      {{- if gt (int $.Values.clickhouse.copies) 1 }}
+      # The first copy, unless it is down or more than 5 seconds behind. Then
+      # the second. Without that one, a first copy that is behind is better
+      # than none.
+      use_backend first_complete if { nbsrv(first_complete) gt 0 }
+      use_backend second if { nbsrv(second) gt 0 }
+      {{- end }}
+      default_backend first
+
+    backend first
+      option httpchk GET /ping
+      server clickhouse-0 clickhouse-0.{{ $domain }} {{ $options }}
+    {{- if gt (int $.Values.clickhouse.copies) 1 }}
+
+    backend first_complete
+      option httpchk GET /replicas_status
+      server clickhouse-0 clickhouse-0.{{ $domain }} {{ $options }}
+
+    backend second
+      option httpchk GET /ping
+      server clickhouse-1 clickhouse-1.{{ $domain }} {{ $options }}
+    {{- end }}
+
+    frontend monitoring
+      bind :8404
+      http-request use-service prometheus-exporter if { path /metrics }
+      http-request return status 200 if { path /ready }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: clickhouse
+spec:
+  selector:
+    app: clickhouse-proxy
+  ports:
+    - name: http
+      port: 8123
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: clickhouse-proxy
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: clickhouse-proxy
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: clickhouse-proxy
+spec:
+  replicas: {{ .copies }}
+  strategy:
+    rollingUpdate:
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: clickhouse-proxy
+  template:
+    metadata:
+      labels:
+        app: clickhouse-proxy
+      annotations:
+        prometheus.io/port: "8404"
+        checksum/config: {{ list . (int $.Values.clickhouse.copies) | toJson | sha256sum }}
+    spec:
+      priorityClassName: shortas-database
+      # Running queries are finished first.
+      terminationGracePeriodSeconds: 60
+      automountServiceAccountToken: false
+      topologySpreadConstraints:
+        {{- include "shortas.spread" (dict "app" "clickhouse-proxy" "spread" false) | nindent 8 }}
+      containers:
+        - name: haproxy
+          image: {{ .image }}
+          ports:
+            - { name: http, containerPort: 8123 }
+            - { name: metrics, containerPort: 8404 }
+          resources:
+            {{- include "shortas.resources" . | nindent 12 }}
+          readinessProbe:
+            httpGet: { path: /ready, port: metrics }
+            periodSeconds: 3
+          lifecycle:
+            # New connections go elsewhere first.
+            preStop:
+              sleep: { seconds: 5 }
+          volumeMounts:
+            - { name: config, mountPath: /usr/local/etc/haproxy }
+      volumes:
+        - name: config
+          configMap: { name: clickhouse-proxy }
+{{- end }}
