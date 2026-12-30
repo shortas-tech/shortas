@@ -138,7 +138,8 @@ docker compose -f docker-compose.data.yml --env-file .env.data run --rm -e BACKU
 The `clickhouse-backup` service backs up the `shortas` database to its own Object Storage bucket every night at 02:30 UTC, using ClickHouse's own `BACKUP` (`redirect/click-aggregator-api/scripts/backup_clickhouse.sh`):
 
 - **Weekly chains.** Sunday's run makes a full backup under `clickhouse/<YYYYMMDD>/full`. Other nights add a small incremental (`incr-<time>`) on top of the newest backup in that chain.
-- **4 chains are kept.** Older chains are deleted whole, because an incremental is useless without the backups before it.
+- **2 chains are kept,** so you can go back one to two weeks, or a day less after a failed Sunday. Older chains are deleted whole, because an incremental is useless without the backups before it. Don't keep more: the privacy policy promises that deleted data is gone from backups after 14 days.
+- **Old chains are only deleted after a successful backup.** If backups keep failing, deleted data stays in them for longer, so look at the logs regularly.
 - **Moves pause during the backup.** Moving data to the cold volume could otherwise remove a part the backup is still reading. The script always starts moves again, even when the backup fails.
 - **Settings** (`CH_BACKUP_*` in the env file): `CH_BACKUP_ENDPOINT`, `CH_BACKUP_BUCKET`, `CH_BACKUP_ACCESS_KEY`, `CH_BACKUP_SECRET_KEY`. Use a private bucket with keys that reach only it. ClickHouse shows the secret key as `[HIDDEN]` in its logs, except in a query it can't parse, which `system.query_log` keeps for 7 days.
 - **Logs:** `docker compose -f docker-compose.data.yml --env-file .env.data logs clickhouse-backup`.

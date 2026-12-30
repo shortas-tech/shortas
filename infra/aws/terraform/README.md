@@ -339,7 +339,7 @@ aws ecs execute-command --cluster shortas-dev --task <task> --container api --in
 
   | Data | Backup | Kept |
   |---|---|---|
-  | ClickHouse | every night at 03:15 UTC to S3: a full one on Sundays, only the changes on other days | 4 weeks |
+  | ClickHouse | every night at 03:15 UTC to S3: a full one on Sundays, only the changes on other days | 1 to 2 weeks |
   | PostgreSQL | continuous | 14 days in `prod`, 3 in `dev` |
   | DynamoDB, except the readers' positions | continuous | 35 days |
   | Cert Bot's Let's Encrypt account key | every day, by AWS Backup | 35 days |
