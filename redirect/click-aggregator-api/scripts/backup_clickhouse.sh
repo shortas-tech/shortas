@@ -6,10 +6,13 @@
 #   s3://$CH_BACKUP_BUCKET/$CH_BACKUP_PREFIX/<YYYYMMDD of the full>/full
 #                                           .../incr-<YYYYMMDDTHHMMSS>
 # A new chain starts with a full backup on $BACKUP_FULL_WEEKDAY (7 = Sunday),
-# when no chain exists yet, or when BACKUP_FULL=1. Other runs make an
+# when the newest chain is 7 days old (Sunday's run failed), when no chain
+# exists yet, or when BACKUP_FULL=1. Other runs make an
 # incremental backup on top of the newest backup of the newest chain.
 # The newest $BACKUP_KEEP_CHAINS chains are kept; older ones are deleted whole,
 # since an incremental backup is useless without the ones before it.
+# Two weekly chains hold deleted data for at most 14 days, which the privacy
+# policy promises. Don't keep more.
 # A backup that was cut off is never built on.
 #
 # Part moves between volumes are paused while the backup runs: a move can
@@ -33,7 +36,7 @@ CH_BACKUP_ACCESS_KEY="${CH_BACKUP_ACCESS_KEY:-}"
 CH_BACKUP_SECRET_KEY="${CH_BACKUP_SECRET_KEY:-}"
 CH_BACKUP_PREFIX="${CH_BACKUP_PREFIX:-clickhouse}"
 CH_BACKUP_REGION="${CH_BACKUP_REGION:-us-east-1}"
-BACKUP_KEEP_CHAINS="${BACKUP_KEEP_CHAINS:-4}"
+BACKUP_KEEP_CHAINS="${BACKUP_KEEP_CHAINS:-2}"
 BACKUP_FULL_WEEKDAY="${BACKUP_FULL_WEEKDAY:-7}"
 BACKUP_FULL="${BACKUP_FULL:-0}"
 
@@ -105,7 +108,8 @@ done
 
 chain=$(list_dirs "" | tail -n 1)
 now=$(date -u +%Y%m%dT%H%M%S)
-if [ "$BACKUP_FULL" = "1" ] || [ -z "$chain" ] || [ "$(date -u +%u)" = "$BACKUP_FULL_WEEKDAY" ]; then
+week_ago=$(date -u -d "@$(( $(date +%s) - 7 * 86400 ))" +%Y%m%d)
+if [ "$BACKUP_FULL" = "1" ] || [ -z "$chain" ] || [[ ! "$chain" > "$week_ago" ]] || [ "$(date -u +%u)" = "$BACKUP_FULL_WEEKDAY" ]; then
     # If a chain was started today already, keep adding to it.
     chain=$(date -u +%Y%m%d)
 fi

@@ -147,7 +147,7 @@ services:
       - shortas-net
 
   # Nightly backup of the analytics database to its own Object Storage
-  # bucket: a weekly full on Sunday, incrementals on other nights, 4 weekly
+  # bucket: a weekly full on Sunday, incrementals on other nights, 2 weekly
   # chains kept (see the README's ClickHouse backups section). Run it once:
   #   docker compose -f docker-compose.data.yml --env-file .env.data run --rm clickhouse-backup bash /scripts/backup_clickhouse.sh
   clickhouse-backup:
