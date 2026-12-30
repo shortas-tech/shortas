@@ -59,22 +59,23 @@ Every click statistic SHALL be for one workspace, and SHALL be filterable by one
 - **THEN** each of R1 and R2 that has clicks in the period is returned with its own counts, and no other route is
 
 ### Requirement: Raw clicks are listed newest first
-The click list SHALL return a route's or workspace's individual clicks ordered from newest to oldest, page by page, with a total count matching the same filters.
+The click list SHALL return a route's or workspace's individual clicks ordered from newest to oldest, page by page. The time to list a workspace's newest clicks SHALL NOT grow in proportion to the number of clicks it has.
 
 #### Scenario: Paging through clicks
 - **WHEN** a workspace has 120 clicks and the list is requested 50 at a time
-- **THEN** the first page holds the 50 newest clicks, the third page the 20 oldest, and the total is 120
+- **THEN** the first page holds the 50 newest clicks and the third page the 20 oldest
 
-### Requirement: Raw click history is kept for 13 months
-Individual clicks SHALL be kept for at least 13 months after they were made, and MAY then be deleted. Aggregated statistics SHALL remain available after the raw clicks behind them are deleted.
+#### Scenario: Busy workspace
+- **WHEN** the newest 100 clicks of the last 24 hours are listed for a workspace with 10 million clicks spread over 30 days
+- **THEN** fewer than 1 million stored clicks are read to answer
 
-#### Scenario: Year-over-year comparison
-- **WHEN** a user lists a route's clicks from 12 months ago
-- **THEN** those clicks are returned
+#### Scenario: Busy workspace over 30 days
+- **WHEN** the newest 100 clicks of the last 30 days are listed for that workspace, and more than 100 of them were made in the last 24 hours
+- **THEN** fewer than 1 million stored clicks are read to answer
 
-#### Scenario: Old totals survive
-- **WHEN** a route's raw clicks from 14 months ago have been deleted
-- **THEN** its daily totals for that month are still reported
+#### Scenario: Few recent clicks
+- **WHEN** a workspace has 11 clicks in the last 30 days, 2 of them in the last 24 hours, and the last 30 days are listed
+- **THEN** all 11 clicks are returned, newest first
 
 ### Requirement: Clicks can be found by click ID
 Given the click ID that was added to a destination, the system SHALL find that click's workspace, route, time, dimensions, traffic source and variant for conversion attribution.
@@ -121,3 +122,18 @@ Statistics and the click list of a single route SHALL include its clicks from be
 - **GIVEN** the same route
 - **WHEN** members open the Dashboards of A and B for that period
 - **THEN** the route's clicks add 40 to the total of A and 2 to the total of B
+
+### Requirement: Raw click history is kept for 6 months
+Individual clicks SHALL be kept for 6 months after they were made, and SHALL be deleted within two weeks after that. Aggregated statistics SHALL remain available after the raw clicks behind them are deleted.
+
+#### Scenario: Clicks within the period
+- **WHEN** a user lists a route's clicks from 5 months ago
+- **THEN** those clicks are returned
+
+#### Scenario: Clicks after the period
+- **WHEN** a click was made 6 months and two weeks ago
+- **THEN** it is no longer stored
+
+#### Scenario: Old totals survive
+- **WHEN** a route's raw clicks from 7 months ago have been deleted
+- **THEN** its daily totals for that month are still reported
