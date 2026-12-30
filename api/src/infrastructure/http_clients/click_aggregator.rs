@@ -259,10 +259,8 @@ pub struct ClickStreamItem {
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct ClickStreamResponse {
     pub items: Vec<ClickStreamItem>,
-    pub total: i64,
     pub offset: u32,
     pub limit: u32,
-    pub has_more: bool,
 }
 
 /// Top routes by clicks.
@@ -808,6 +806,26 @@ mod tests {
             human_clicks: 9,
             unique_ips: 7,
         }]
+    }
+
+    #[tokio::test]
+    async fn clicks_are_read_without_a_total_count() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/v1/clickstream"))
+            .and(query_param("workspace_id", "ws-1"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "items": [{ "id": "c1", "created": "2026-12-30T10:00:00Z" }], "offset": 0, "limit": 100
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        let page = test_client(server.uri())
+            .get_clickstream(None, None, None, Some("ws-1"), None, None, None, None)
+            .await
+            .unwrap();
+        assert_eq!(page.items[0].id, "c1");
     }
 
     #[tokio::test]

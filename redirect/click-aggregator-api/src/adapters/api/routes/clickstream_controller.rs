@@ -9,7 +9,7 @@ use crate::core::clickstream_store::ClickStreamStore;
 #[endpoint(
     operation_id = "get_clickstream",
     summary = "Get click stream data",
-    description = "Retrieve click stream analytics data with optional filtering by owner_id, creator_id, route_id, workspace_id, and date range. Results are ordered by ID in descending order.",
+    description = "Retrieve click stream analytics data with optional filtering by owner_id, creator_id, route_id, workspace_id, and date range. Results are ordered from newest to oldest.",
     parameters(
         ("owner_id" = Option<String>, Query, description = "Filter by owner ID"),
         ("creator_id" = Option<String>, Query, description = "Filter by creator ID"),
@@ -74,10 +74,8 @@ pub async fn get_clickstream(
     // Convert to DTO
     let dto_response = ClickStreamResponseDto {
         items: response.items.into_iter().map(ClickStreamItemDto::from).collect(),
-        total: response.total,
         offset: response.offset,
         limit: response.limit,
-        has_more: response.has_more,
     };
 
     res.render(Json(dto_response));

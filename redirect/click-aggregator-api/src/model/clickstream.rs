@@ -228,14 +228,10 @@ impl ClickStreamQuery {
 pub struct ClickStreamResponse {
     /// List of click stream items
     pub items: Vec<ClickStreamItem>,
-    /// Total count of items (for pagination)
-    pub total: u64,
     /// Current page offset
     pub offset: u32,
     /// Current page limit
     pub limit: u32,
-    /// Whether there are more pages
-    pub has_more: bool,
 }
 
 #[cfg(test)]

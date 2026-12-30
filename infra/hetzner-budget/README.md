@@ -159,9 +159,20 @@ docker compose exec nats wget -qO- 'http://localhost:8222/jsz?streams=1'
 ## ClickHouse
 
 - **Version:** pinned to an LTS patch tag in `docker-compose.yml`.
-- **Storage** (`clickhouse/storage.xml`): data stays on this VM's disk. Raw clicks move to a second local directory after 30 days and are deleted after 13 months. The policy keeps the same `tiered` name and `cold` volume as the multi-node stack, so the same migrations run on both.
+- **Storage** (`clickhouse/storage.xml`): data stays on this VM's disk. Raw clicks move to a second local directory after 30 days and are deleted after 6 months, a week at a time. The policy keeps the same `tiered` name and `cold` volume as the multi-node stack, so the same migrations run on both.
 - **Memory:** ClickHouse is capped at 2 GiB (`CLICKHOUSE_MAX_MEMORY_BYTES`), with the container limited to 2.5 GiB, because everything else runs on this VM too. Caches and system-log settings are in `redirect/clickhouse/config.d/tuning.xml`.
 - **Network:** ClickHouse publishes no ports. Reach it from inside the Docker network, as in [Test data](#test-data).
+
+### Databases from before January 2027
+
+The tables changed, and an older `shortas` database can't be updated. The migrations stop and say that it has the old layout. Replace it with an empty one. **Every click, statistic and conversion in it is lost.** Accounts, links and domains aren't affected.
+
+```bash
+docker compose stop click-aggregator conversion-attributor
+docker compose exec clickhouse clickhouse-client --password "$CLICKHOUSE_PASSWORD" --query "DROP DATABASE shortas SYNC"
+docker compose up -d
+docker compose run --rm -e BACKUP_FULL=1 clickhouse-backup bash /scripts/backup_clickhouse.sh
+```
 
 ### ClickHouse backups
 
@@ -177,7 +188,7 @@ Run a backup now (`BACKUP_FULL=1` starts a new chain):
 
 ```bash
 docker compose run --rm clickhouse-backup bash /scripts/backup_clickhouse.sh
-docker compose run --rm clickhouse-backup -e BACKUP_FULL=1 bash /scripts/backup_clickhouse.sh
+docker compose run --rm -e BACKUP_FULL=1 clickhouse-backup bash /scripts/backup_clickhouse.sh
 ```
 
 **Restore check, after each Sunday full.** Restore the newest backup into `shortas_restore_check` next to the live database. The check then compares the row counts of every table, which match apart from clicks that arrived after the backup. Drop the copy afterwards, and leave room on the disk for it while it exists:
@@ -193,7 +204,7 @@ docker compose exec clickhouse clickhouse-client --password "$CLICKHOUSE_PASSWOR
 
 ```bash
 docker compose exec clickhouse clickhouse-client --password "$CLICKHOUSE_PASSWORD" --query "DROP DATABASE shortas SYNC"
-docker compose run --rm clickhouse-backup -e RESTORE_DATABASE=shortas bash /scripts/restore_clickhouse.sh
+docker compose run --rm -e RESTORE_DATABASE=shortas clickhouse-backup bash /scripts/restore_clickhouse.sh
 ```
 
 Every restored part lands on the local volume first; data older than 30 days moves back to the cold volume afterwards.

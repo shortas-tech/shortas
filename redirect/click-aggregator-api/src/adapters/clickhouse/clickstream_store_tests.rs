@@ -5,7 +5,7 @@
 //! Run with `cargo test -p click-aggregator-api -- --ignored`.
 //!
 //! Each test writes to a workspace of its own, so tests can share a database.
-//! Dates are relative to today, so the 13-month TTL never catches them.
+//! Dates are relative to today, so the 6-month TTL never catches them.
 
 use chrono::{Duration, NaiveDate, Utc};
 
@@ -236,7 +236,7 @@ async fn cities_of_a_country_are_counted_as_one_country() {
     for _ in 0..2 {
         let geo = db.store.get_geographic_stats(None, db.ws(), Some("r1"), None, None).await.unwrap();
         let rows: Vec<_> = geo.iter().map(|g| (g.country.as_str(), g.location.as_deref(), g.total_clicks)).collect();
-        assert_eq!(rows, [("DE", Some("_unknown"), 50), ("FR", Some("_unknown"), 40)]);
+        assert_eq!(rows, [("DE", None, 50), ("FR", None, 40)]);
         db.merge().await;
     }
     let raw = db.run("SELECT DISTINCT location FROM click_stream WHERE workspace_id = {ws:String} ORDER BY location", &[("ws", db.workspace.clone())]).await;
@@ -377,36 +377,64 @@ async fn raw_clicks_page_newest_first() {
         pages.push(db.store.query_clickstream(&query).await.unwrap());
     }
     assert_eq!(pages.iter().map(|p| p.items.len()).collect::<Vec<_>>(), vec![50, 50, 20]);
-    assert!(pages.iter().all(|p| p.total == 120));
     let times: Vec<_> = pages.iter().flat_map(|p| p.items.iter().map(|i| i.created)).collect();
     assert!(times.windows(2).all(|w| w[0] >= w[1]), "newest first");
     assert_eq!(times[0].date_naive(), day(1));
     assert_eq!(times[119].date_naive(), day(3));
 }
 
-/// Spec: Raw click history is kept for 13 months — 12 months ago is listed.
+/// Spec: Raw clicks are listed newest first — few recent clicks.
 #[tokio::test]
 #[ignore]
-async fn clicks_from_a_year_ago_are_listed() {
+async fn a_page_reaches_back_past_the_last_days() {
     let db = Db::new();
-    db.clicks(Clicks { n: 2, days_ago: 365, ..Default::default() }).await;
-    let mut query = ClickStreamQuery::default();
-    query.workspace_id = Some(db.workspace.clone());
-    assert_eq!(db.store.query_clickstream(&query).await.unwrap().total, 2);
+    // Some within a day, some within a week and some before that
+    for (n, days_ago) in [(3, 25), (4, 15), (5, 4), (2, 1)] {
+        db.clicks(Clicks { n, days_ago, ..Default::default() }).await;
+    }
+    let list = |limit, offset| {
+        let query = ClickStreamQuery {
+            workspace_id: Some(db.workspace.clone()),
+            created_from: Some(Utc::now() - Duration::days(20)),
+            limit: Some(limit),
+            offset: Some(offset),
+            ..Default::default()
+        };
+        let store = &db.store;
+        async move { store.query_clickstream(&query).await.unwrap().items.into_iter().map(|i| i.id).collect::<Vec<_>>() }
+    };
+    // The clicks from 25 days ago are outside the period
+    let all = list(100, 0).await;
+    assert_eq!(all.len(), 11);
+    for (limit, offset) in [(1, 0), (2, 0), (5, 0), (7, 0), (3, 1), (4, 6), (5, 9)] {
+        let end = all.len().min((offset + limit) as usize);
+        assert_eq!(list(limit, offset).await, all[offset as usize..end], "limit {limit}, offset {offset}");
+    }
 }
 
-/// Spec: Raw click history is kept for 13 months — old totals survive.
+/// Spec: Raw click history is kept for 6 months — clicks within the period.
+#[tokio::test]
+#[ignore]
+async fn clicks_from_five_months_ago_are_listed() {
+    let db = Db::new();
+    db.clicks(Clicks { n: 2, days_ago: 5 * 31 - 5, ..Default::default() }).await;
+    let mut query = ClickStreamQuery::default();
+    query.workspace_id = Some(db.workspace.clone());
+    assert_eq!(db.store.query_clickstream(&query).await.unwrap().items.len(), 2);
+}
+
+/// Spec: Raw click history is kept for 6 months — old totals survive.
 #[tokio::test]
 #[ignore]
 async fn daily_totals_survive_deleting_old_raw_clicks() {
     let db = Db::new();
-    let days_ago = 14 * 31;
+    let days_ago = 7 * 31;
     db.clicks(Clicks { n: 4, days_ago, ..Default::default() }).await;
     // Apply click_stream's TTL now instead of at the next merge.
     db.run("ALTER TABLE click_stream MATERIALIZE TTL SETTINGS mutations_sync = 1", &[]).await;
     let mut query = ClickStreamQuery::default();
     query.workspace_id = Some(db.workspace.clone());
-    assert_eq!(db.store.count_clickstream(&query).await.unwrap(), 0);
+    assert!(db.store.query_clickstream(&query).await.unwrap().items.is_empty());
     let date = day(days_ago).to_string();
     let daily = db.store.get_daily_stats(None, db.ws(), None, Some(&date), Some(&date)).await.unwrap();
     assert_eq!(daily.iter().map(|d| d.total_clicks).sum::<u64>(), 4);
