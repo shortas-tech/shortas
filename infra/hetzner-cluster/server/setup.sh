@@ -233,6 +233,15 @@ cluster-init: true"
 fi
 restart=
 put 600 /etc/rancher/k3s/config.yaml <<< "$config" && restart=yes
+# Our images are private. Every container on this server may use this login.
+registries=/etc/rancher/k3s/registries.yaml
+login=$(secret server registry)
+if [ "$(jq -r .token <<< "$login")" != "" ]; then
+  put 600 "$registries" < <(jq '{configs: {"ghcr.io": {auth: {username, password: .token}}}}' <<< "$login") && restart=yes
+else
+  echo "! The secrets have no login for the registry (server: registry), so private images can't be downloaded."
+  if [ -e "$registries" ]; then rm "$registries"; changed "$registries"; restart=yes; fi
+fi
 
 before=$changes
 download "$K3S" "$K3S_SUM" /usr/local/bin/k3s "https://github.com/k3s-io/k3s/releases/download/${K3S/+/%2B}/k3s" cat

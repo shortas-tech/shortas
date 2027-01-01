@@ -63,15 +63,23 @@ Only short links, the public names of Shortas, and administration by key SHALL b
 - **THEN** the click is recorded with their real address, or refused
 
 ### Requirement: Releases are started by a person
-A release SHALL be started by a person in GitHub, for a commit on `main` whose images are published. It SHALL show the changes and wait for an approval before changing anything. Nothing SHALL be deployed because of a merge. Without GitHub, a person SHALL still be able to go back to the previous version.
+A release SHALL be started by a person in GitHub, for a commit on `main` whose images are published. It SHALL show the changes, and change nothing until a person starts it again for exactly those changes. Nothing SHALL be deployed because of a merge. Without GitHub, a person SHALL still be able to go back to the previous version.
 
 #### Scenario: Merge
 - **WHEN** a pull request is merged
 - **THEN** the environment stays as it is
 
 #### Scenario: Not approved
-- **WHEN** the changes of a release are shown and nobody approves them
+- **WHEN** the changes of a release are shown and nobody starts it again for them
 - **THEN** the environment stays as it is
+
+#### Scenario: Something changed in between
+- **WHEN** a release is started for changes that aren't the ones shown any more
+- **THEN** the server refuses it, and the environment stays as it is
+
+#### Scenario: Private repository
+- **WHEN** the repository and its images are private
+- **THEN** servers still download both, with logins that can only read
 
 #### Scenario: Commit outside main
 - **WHEN** a release is started for a commit that isn't on `main`
@@ -82,7 +90,7 @@ A release SHALL be started by a person in GitHub, for a commit on `main` whose i
 - **THEN** the release names it and stops, and nothing has changed
 
 ### Requirement: GitHub can only release
-What GitHub holds SHALL allow showing changes and releasing, and nothing else. Permission to release SHALL only be available after an approval. Secrets and addresses of servers SHALL NOT appear in the output of a workflow, which is public.
+What GitHub holds SHALL allow showing changes and releasing, and nothing else. Releasing SHALL need the ID of changes that were shown before. Only workflows on `main` SHALL be able to use its keys. Secrets and addresses of servers SHALL NOT appear in the output of a workflow.
 
 #### Scenario: Key misused
 - **WHEN** somebody uses GitHub's key to open a shell, read a secret or reach a database

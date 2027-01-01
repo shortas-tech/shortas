@@ -169,12 +169,13 @@ In stage 2, copies of one service run on different servers, and maintenance may 
 
 Migrations are not undone, so each must work with the previous version of the services. This is already true for AWS.
 
-**A person starts it in GitHub** with "Run workflow", as for AWS. The first job shows the changes, the second waits for an approval and then releases exactly those. If the cluster has changed in between, it stops. No other event starts the workflow.
+**A person starts it in GitHub** with "Run workflow", as for AWS. The first start shows the changes and their ID. The second, with that ID, is the approval and releases exactly those. If the cluster has changed in between, it stops. GitHub's own approvals aren't used: the repository becomes private for production, and there they need the Enterprise plan. So nobody is forced to ask a second person. No other event starts the workflow.
 
-**GitHub gets as little access as possible,** because the repository and the logs of its workflows are public:
+**GitHub gets as little access as possible,** because everyone who can read the repository can read the logs of its workflows:
 
 - It connects through SSH, which is open for administration anyway. The cluster's API stays closed.
-- It has two keys: one can only show the changes, the other can only release. Neither opens a shell. The second is only available after the approval.
+- It has two keys: one can only show the changes, the other can only release. Neither opens a shell. The second is only available to the start that names the ID of shown changes.
+- **The servers read from GitHub with two logins that can't write:** a deploy key of each server for the commits, and a token for the images. Both are needed because the repository and the images are private. The token is one of the encrypted secrets.
 - The script runs on the server, with the files of the commit. It refuses commits that aren't on `main`, whatever GitHub asks for.
 - The key that decrypts the secrets is on the servers, never on GitHub. Whoever controls a server can read the secrets anyway.
 - The output never contains secrets or addresses of servers.
@@ -193,7 +194,7 @@ There are two Helm charts, each with a file of values per environment: one with 
 
 ### 7. Secrets
 
-Encrypted with SOPS in the repository, which is public, so only encrypted values are ever committed. The key is kept in two places outside the cluster, together with the cluster's token. Each environment has its own key, so a rehearsal can't read those of the real one. All of them are made up before the first start, also the two that MongoDB's operator would otherwise create: nothing exists only in the cluster. Losing the key would mean new secrets everywhere; the TXT secret for customers' domains can't be replaced without new DNS records.
+Encrypted with SOPS in the repository. Only encrypted values are ever committed. The key is kept in two places outside the cluster, together with the cluster's token. Each environment has its own key, so a rehearsal can't read those of the real one. All of them are made up before the first start, also the two that MongoDB's operator would otherwise create: nothing exists only in the cluster. Losing the key would mean new secrets everywhere; the TXT secret for customers' domains can't be replaced without new DNS records.
 
 Terraform's state must be readable when the location is gone. It is kept in Object Storage of the second location, in a private bucket.
 

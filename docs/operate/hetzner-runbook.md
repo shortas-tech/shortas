@@ -6,7 +6,7 @@ What to do when an alert arrives, and how to change, repair and rebuild the clus
 
 ## First look
 
-Sign in to a server with `ssh root@<address>`. `kubectl` and `helm` work there, in the folder `infra/hetzner-cluster` of the clone the server was set up from.
+Sign in to a server with `ssh root@<address>`. `kubectl` and `helm` work there, in the folder `infra/hetzner-cluster` under `/opt/shortas`.
 
 ```bash
 kubectl get nodes
@@ -61,7 +61,7 @@ No copy of a service has been running for 3 minutes. `kubectl -n shortas describ
 | It says | Then |
 |---|---|
 | `OOMKilled` | Raise its `memory` in `services.yaml` |
-| `ImagePullBackOff` | The registry is down, or the image isn't public. Running copies aren't affected |
+| `ImagePullBackOff` | The registry is down, or [the login for it](https://github.com/shortas-tech/shortas/blob/main/infra/hetzner-cluster/README.md#secrets) isn't valid any more. Running copies aren't affected |
 | `Insufficient memory` or `cpu` | The servers are full: see [MemoryFull](#memoryfull) |
 | `CrashLoopBackOff` | Its logs: `kubectl -n shortas logs deploy/<service> --previous` |
 

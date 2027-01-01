@@ -98,7 +98,7 @@ case "$command" in
         "safe-browsing": {"api-key": ""},
         polar: {"access-token": "", "webhook-secret": ""},
         monitoring: {"sign-of-life-url": "", "hcloud-token": ""}
-      }, server: {"cluster-token": $r[9]}}' < <(for _ in 1 2 3 4 5 6 7 8 9 10; do jq -n --arg r "$(random)" '$r'; done) \
+      }, server: {"cluster-token": $r[9], registry: {username: "", token: ""}}}' < <(for _ in 1 2 3 4 5 6 7 8 9 10; do jq -n --arg r "$(random)" '$r'; done) \
       | (cd "$folder" && sops encrypt --filename-override secrets.json --input-type json --output-type json /dev/stdin) > "$file.new"
     mv "$file.new" "$file"
     echo "✓ $file"

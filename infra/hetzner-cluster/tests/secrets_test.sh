@@ -91,6 +91,9 @@ ok "with the password for emails" [ "$(jq -r '.items[] | select(.metadata.name =
 run value test server cluster-token
 ok "a server can read the cluster's token" [ ${#out} -ge 40 ]
 ok "which isn't stored in the cluster" [ -z "$(grep -F "$(printf %s "$out" | base64 -w0)" "$T/present.json")" ]
+change '["server"]["registry"]["token"]' '"registry-token"'
+run value test server registry
+ok "and the login for the registry" [ "$(jq -r .token <<< "$out")" = registry-token ]
 rm "$T/applied.json"
 change '["secrets"]["domains"]["txt-secret"]' '"another"'
 run apply test

@@ -60,7 +60,9 @@ cat > "$T/bin/curl" <<'STUB'
 #!/usr/bin/env bash
 [ ! -e "$T/registry-down" ] || exit 7
 case "$*" in
-  *scope=*) echo '{"token": "t"}' ;;
+  *scope=*)
+    # Like GitHub's: without a login it gives no token for private images
+    if [ ! -e "$T/private" ] || [[ "$*" == *"--config $T/login"* ]]; then echo '{"token": "t"}'; else echo '{"errors": []}'; fi ;;
   *Authorization*) if grep -qF "/$(cat "$T/missing")/" <<< "$*"; then echo "HTTP/2 404"; else echo "HTTP/2 200"; fi ;;
   *) printf 'HTTP/2 401\r\nwww-authenticate: Bearer realm="https://registry/token",service="registry",scope="repository:x:pull"\r\n' ;;
 esac
@@ -131,8 +133,16 @@ ok "the same changes have the same ID" [ "$id" = "$before" ]
 plan "$elsewhere"
 ok "a commit that isn't on main is refused" has "is not on main"
 echo api > "$T/missing"; plan "$second"
-ok "a missing image is named" has "Not published for this commit, or not public: api."
-echo none > "$T/missing"; echo '{"items": []}' > "$T/secrets.json"; plan "$second"
+ok "a missing image is named" has "isn't valid any more: api."
+echo none > "$T/missing"; touch "$T/private"; plan "$second"
+ok "without a login, private images are refused" has "isn't valid any more: api."
+echo 'user = "u:secret-login"' > "$T/login"; echo "REGISTRY_LOGIN=$T/login" >> "$T/release.conf"; plan "$second"
+ok "with a login they are found" [ "$code" = 0 -a -n "$id" ]
+ok "which isn't shown" hasnt "secret-login"
+sed -i 's#https://registry/token#https://elsewhere/token#' "$T/bin/curl"; plan "$second"
+ok "and isn't sent to another server" has "isn't valid any more: api."
+sed -i 's#https://elsewhere/token#https://registry/token#' "$T/bin/curl"; rm "$T/private"
+echo '{"items": []}' > "$T/secrets.json"; plan "$second"
 ok "a missing secret is named" has "Missing in the cluster: redis: password."
 reset
 touch "$T/registry-down"; plan "$second"
@@ -231,6 +241,8 @@ ok "after a break only the rest is shown" [ "$(grep -cE '^(one|two|three)$' <<< 
 ok "the result is passed on" [ "$code" = 1 ]
 ok "with its reason" has "✗ It failed."
 ok "without addresses" hasnt "192.0.2"
+: > "$T/asked"; code=0; out=$(SERVERS='192.0.2.2 ssh-ed25519 A' SSH_KEY=k "$here/release/remote.sh" release "$second" "" 2>&1) || code=$?
+ok "without the ID of the changes, nothing is asked" [ "$code" = 2 -a ! -s "$T/asked" ]
 
 [ "$failures" = 0 ] || { echo "$failures failed"; exit 1; }
 echo "all passed"

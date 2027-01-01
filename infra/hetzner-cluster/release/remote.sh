@@ -8,11 +8,12 @@
 # Needs in its environment
 #   SERVERS   one line for each: its address and host key, as in known_hosts
 #   SSH_KEY   the private key
-# Never shows an address: the logs of this repository's workflows are public.
+# Never shows an address: whoever can read the repository can read the logs of its workflows.
 set -euo pipefail
 
 action="${1:-}" commit="${2:-}" id="${3:-}"
 [[ "$action" =~ ^(plan|release)$ && "$commit" =~ ^[0-9a-f]{40}$ ]] || { echo "✗ usage: remote.sh plan <commit> | release <commit> <id>" >&2; exit 2; }
+[ "$action" = plan ] || [[ "$id" =~ ^[0-9a-f]{64}$ ]] || { echo "✗ The ID of the changes has 64 characters. Copy it from the run that showed them." >&2; exit 2; }
 : "${SERVERS:?}" "${SSH_KEY:?}"
 
 work=$(mktemp -d)
@@ -54,7 +55,4 @@ while :; do
   sleep 3
 done
 grep '^✗' "$work/errors" >&2 || true
-if [ "$code" = 0 ] && [ "$action" = plan ] && [ -n "${GITHUB_OUTPUT:-}" ]; then
-  echo "id=$(sed -n 's/^ID of these changes: //p' "$work/output")" >> "$GITHUB_OUTPUT"
-fi
 exit "$code"
