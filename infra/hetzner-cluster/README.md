@@ -42,7 +42,7 @@ Terraform creates them, always started by a person: GitHub only validates it. Se
 |---|---|
 | `backups.tfvars` | `name`, `location` of the servers, and `backup_location`, which must be another one |
 | `platform.tfvars` | `name`, `location`, `domain`, `short_link_names`, and `dns_zone` if Hetzner serves the DNS |
-| `servers.tfvars.json` | `{"servers": {"one": "<public IPv4>"}}`. Git ignores it, because the repository is public |
+| `servers.tfvars.json` | `{"servers": {"one": "<public IPv4>"}}`. Git ignores it, because addresses of servers don't belong in the repository |
 
 Create a key for Object Storage in each of the two projects, and an API token in the first. Create the bucket for Terraform's own state once, in the project of the backups:
 
@@ -62,10 +62,17 @@ Terraform refuses to delete or replace a load balancer or a bucket, because cust
 
 ## A server
 
-`server/setup.sh` needs Debian 13 or Ubuntu 24.04 and two files that only root can read:
+`server/setup.sh` needs Debian 13 or Ubuntu 24.04. Send it the files of `main` from your computer, in the root of the repository. The server needs no access to GitHub for that:
 
 ```bash
-git clone https://github.com/shortas-tech/shortas.git && cd shortas/infra/hetzner-cluster
+git fetch && git archive origin/main infra/hetzner-cluster redirect \
+  | ssh root@<address> 'rm -rf /opt/shortas && mkdir -p /opt/shortas && tar -x -C /opt/shortas'
+```
+
+Then on the server, with two files that only root can read:
+
+```bash
+cd /opt/shortas/infra/hetzner-cluster
 install -d /etc/shortas
 # /etc/shortas/age.key       the key of the secrets
 # /etc/shortas/servers.json  {"servers": {"one": "<IPv4>"}, "loadBalancers": ["<IPv4>", "<IPv4>"], "mirrored": true}
@@ -73,7 +80,7 @@ server/setup.sh <environment> one           # the first server
 server/setup.sh <environment> two one       # a later one, which joins the first
 ```
 
-It installs updates, checks that the disks are mirrored, closes everything but SSH to the internet, encrypts the network between servers, and starts k3s, whose own database is saved to the backups twice a day. **Run it again whenever `servers.json` or this folder changes, on every server.** If nothing is different it changes nothing.
+It installs updates, checks that the disks are mirrored, closes everything but SSH to the internet, encrypts the network between servers, and starts k3s, whose own database is saved to the backups twice a day. **Run it again whenever `servers.json` or this folder changes, on every server,** after sending the files again. If nothing is different it changes nothing.
 
 - **The firewall** lets in SSH with a key, the other servers, and the load balancers on their ports. The cluster's API is only reachable from the servers: use `kubectl` there.
 - **`loadBalancers`** are the addresses from which they connect. Hetzner doesn't document them; they are probably the public ones.
@@ -164,15 +171,22 @@ They are in `environments/<environment>/secrets.json`, encrypted with [SOPS](htt
 
 `apply` names the services that still use a previous value, with the command to restart them. It refuses to replace the secret for domains and MongoDB's encryption key. A release never touches secrets, because going back to an old commit would then bring back old passwords. It stops before any change if one is missing.
 
-GitHub refuses a pull request with a value that isn't encrypted. The repository is public, so **a secret that was pushed once has to be replaced**, even if it was removed again.
+**The login for the images** is `registry` under `server`, because servers need it before there is a cluster. Our images are private and have to stay so: GitHub can't make a public package private again. Create a [classic token](https://github.com/settings/tokens) with only the permission `read:packages`, the only kind that GitHub's registry accepts here. It can read every package its account can, so use an account of its own that may only read this repository. After a change, commit it, and run `server/setup.sh` on one server after the other.
+
+**Without a valid token, servers can't download any image from `ghcr.io`,** also not public ones of others. Running copies go on, but nothing starts on a server that doesn't have the image yet. So give the token no end date, or replace it well before.
+
+GitHub refuses a pull request with a value that isn't encrypted. **A secret that was pushed once has to be replaced**, even if it was removed again.
 
 ## Releases
 
-In GitHub under *Actions*, choose *Release to Hetzner*, then *Run workflow*. It shows the changes, waits for your approval, and releases exactly those. An empty commit means the newest on `main`. An earlier one goes back to it; changes of the databases stay.
+In GitHub under *Actions*, choose *Release to Hetzner*, then *Run workflow*. A release takes two starts:
+
+1. **Show the changes:** leave *ID of the changes* empty. An empty commit means the newest on `main`. An earlier one goes back to it; changes of the databases stay. Nothing is changed yet. The summary of the run shows the commit and an ID.
+2. **Release them:** run the workflow again with that commit and ID. The server releases exactly what was shown. If anything has changed in between, it refuses, and you start again.
 
 A release prepares the databases, then replaces the services one copy at a time. If a migration fails, no service changes. If a service isn't healthy within 10 minutes, all of them go back. Until then the previous copies keep working.
 
-It runs on the server and goes on if GitHub loses its connection. Its output is kept in the cluster and shown by every server. GitHub shows the output to everyone, so it names no servers and no secrets; the logs of failed containers are only in `/var/log/shortas-release` on the server.
+It runs on the server and goes on if GitHub loses its connection. Its output is kept in the cluster and shown by every server. Everyone who can read the repository can read the output, so it names no servers and no secrets; the logs of failed containers are only in `/var/log/shortas-release` on the server.
 
 **Without GitHub,** on any server as root:
 
@@ -189,19 +203,18 @@ If the registry doesn't answer either, only commits that ran before can be relea
 ### Setting it up
 
 1. Make two keys: `ssh-keygen -t ed25519 -N '' -C '' -f github-plan`, and the same with `github-release`. Commit the two `.pub` files to `environments/<environment>/`.
-2. On every server, as root: `release/install.sh <environment>`. It creates the user `shortas-release`, which has no password and no access to the secrets' key. In the cluster it can only change what the chart of the services contains. Run it again after a change in `release/`.
-3. In GitHub, create two environments:
+2. On every server, as root: `release/install.sh <environment>`. It creates the user `shortas-release`, which has no password and no access to the secrets' key. In the cluster it can only change what the chart of the services contains. Run it again after a change in `release/`. `server/setup.sh` does all of this, too.
+   It also makes a key with which this server reads the repository, and shows it until GitHub accepts it. Allow it in the repository under *Settings*, *Deploy keys*, **without write access**. An organization may have to allow deploy keys first.
+3. In GitHub, create two environments. Under *Deployment branches and tags* choose *Selected branches and tags* and add `main`, or the workflow refuses to run. In a private repository, environments need GitHub's Team plan:
 
 | Environment | Protection | Secrets |
 |---|---|---|
 | `hetzner-plan` | Only the branch `main` | `HETZNER_SERVERS`, `HETZNER_PLAN_KEY` |
-| `hetzner` | Only the branch `main`, **required reviewers** | `HETZNER_SERVERS`, `HETZNER_RELEASE_KEY` |
+| `hetzner` | Only the branch `main` | `HETZNER_SERVERS`, `HETZNER_RELEASE_KEY` |
 
 `HETZNER_SERVERS` has a line for each server: its address and host key, as `ssh-keyscan -t ed25519 <address>` prints them. Compare the key with `/etc/ssh/ssh_host_ed25519_key.pub` on the server. The other two are the private files. Delete them from your computer afterwards.
 
-4. Make the images public, in the settings of each package on GitHub. The servers download them without signing in. Packages are private by default, even in a public repository.
-
-A server only accepts the exact command of each key: one shows changes, the other releases what was approved. **Whoever can change `main` and approve a release controls the services**, and through their containers can read their secrets. So protect both.
+A server only accepts the exact command of each key: one shows changes, the other releases changes whose ID it is given. **Whoever can change `main` and start workflows controls the services**, and through their containers can read their secrets. GitHub doesn't ask a second person, because private repositories only have that with its Enterprise plan. So give write access to few people, and protect `main`.
 
 ## Monitoring
 

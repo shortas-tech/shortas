@@ -39,7 +39,7 @@ settings() {
   # shellcheck disable=SC1090
   . "$file"
   set +a
-  for key in BACKUPS_ACCESS_KEY BACKUPS_SECRET_KEY STORAGE_ACCESS_KEY STORAGE_SECRET_KEY HCLOUD_TOKEN; do
+  for key in BACKUPS_ACCESS_KEY BACKUPS_SECRET_KEY STORAGE_ACCESS_KEY STORAGE_SECRET_KEY HCLOUD_TOKEN REGISTRY_USERNAME REGISTRY_TOKEN; do
     [ -n "${!key:-}" ] || fail "$key is missing in $file."
   done
 }
@@ -164,16 +164,16 @@ case "$1" in
     step "Images"
     git fetch --quiet origin main
     git rev-parse origin/main > "$work/commit"
-    private_images=() missing=()
+    refused=() missing=()
     for image in $(sed -n 's/^  \([a-z-]*\): { copies.*/\1/p' services/values.yaml) keycloak cluster-setup; do
       [ "$image" != safe-browsing ] || continue # not ours, and not part of the rehearsal
-      token=$(curl -s "https://ghcr.io/token?scope=repository:shortas-tech/shortas/$image:pull" | jq -r '.token // empty')
+      token=$(curl -s --config <(jq -nr '"user = \("\(env.REGISTRY_USERNAME):\(env.REGISTRY_TOKEN)" | tojson)"') "https://ghcr.io/token?scope=repository:shortas-tech/shortas/$image:pull" | jq -r '.token // empty')
       code=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $token" \
         -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json' \
         "https://ghcr.io/v2/shortas-tech/shortas/$image/manifests/$(commit)")
-      case "$code" in 200) ;; 404) missing+=("$image") ;; *) private_images+=("$image") ;; esac
+      case "$code" in 200) ;; 404) missing+=("$image") ;; *) refused+=("$image") ;; esac
     done
-    [ ${#private_images[@]} = 0 ] || fail "The servers can't download these, because they aren't public: ${private_images[*]}"
+    [ ${#refused[@]} = 0 ] || fail "REGISTRY_TOKEN isn't allowed to download these: ${refused[*]}"
     [ ${#missing[@]} = 0 ] || fail "Not published yet for $(commit): ${missing[*]}. Wait for the workflow on main."
     echo "✓ All images of $(commit) can be downloaded"
 
@@ -197,6 +197,8 @@ case "$1" in
     fill '["secrets"]["backups"]["AWS_ACCESS_KEY_ID"]' <<< "$BACKUPS_ACCESS_KEY"
     fill '["secrets"]["backups"]["AWS_SECRET_ACCESS_KEY"]' <<< "$BACKUPS_SECRET_KEY"
     fill '["secrets"]["monitoring"]["hcloud-token"]' <<< "$HCLOUD_TOKEN"
+    fill '["server"]["registry"]["username"]' <<< "$REGISTRY_USERNAME"
+    fill '["server"]["registry"]["token"]' <<< "$REGISTRY_TOKEN"
     ./secrets.sh check
 
     step "Servers that can be rented in $location now, net per hour"

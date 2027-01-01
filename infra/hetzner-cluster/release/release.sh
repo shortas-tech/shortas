@@ -127,7 +127,10 @@ published() {
   if [ "$code" = 401 ]; then
     challenge=$(grep -i '^www-authenticate: bearer' <<< "$answer") || return 2
     part() { sed -n "s/.*[ ,]$1=\"\([^\"]*\)\".*/\1/p" <<< "$challenge"; }
-    token=$(curl -sS -m 20 --retry 2 -G "$(part realm)" --data-urlencode "service=$(part service)" --data-urlencode "scope=$(part scope)") || return 2
+    # The login only goes to the registry itself.
+    local login=()
+    if [ -s "${REGISTRY_LOGIN:-}" ] && [[ "$(part realm)" == "$scheme://$host/"* ]]; then login=(--config "$REGISTRY_LOGIN"); fi
+    token=$(curl "${login[@]}" -sS -m 20 --retry 2 -G "$(part realm)" --data-urlencode "service=$(part service)" --data-urlencode "scope=$(part scope)") || return 2
     token=$(jq -r '.token // .access_token // ""' <<< "$token") || return 2
     [ -n "$token" ] || return 1
     answer=$("${get[@]}" -H "Authorization: Bearer $token" | tr -d '\r') || return 2
@@ -145,7 +148,7 @@ check_images() {
     wait "${jobs[$i]}" || code=$?
     case "$code" in 0) ;; 1) image="${images[$i]##*/}"; missing+=("${image%:*}") ;; *) silent=1 ;; esac
   done
-  [ ${#missing[@]} = 0 ] || fail "Not published for this commit, or not public: ${missing[*]}. Nothing was changed. See \"Build and publish images\" on GitHub."
+  [ ${#missing[@]} = 0 ] || fail "Not published for this commit, or the login for the registry isn't valid any more: ${missing[*]}. Nothing was changed. See \"Build and publish images\" on GitHub."
   if [ "$silent" = 1 ]; then
     local ran=0 number
     for number in $(h history services --output json | jq -r '.[] | select(.status | IN("deployed", "superseded")) | .revision'); do
@@ -193,7 +196,7 @@ changes() {
 # Everything that is needed to release $1, and its ID.
 prepare() {
   local base stage values
-  git -C "$REPOSITORY" fetch --quiet origin '+refs/heads/main:refs/heads/main' || echo "GitHub doesn't answer. Only commits that are known here can be released."
+  git -C "$REPOSITORY" fetch --quiet origin '+refs/heads/main:refs/heads/main' || echo "GitHub doesn't answer, or doesn't allow this server's key. Only commits that are known here can be released."
   commit=$(git -C "$REPOSITORY" rev-parse --verify --quiet --end-of-options "$1^{commit}") || fail "There is no commit $1 on main."
   git -C "$REPOSITORY" merge-base --is-ancestor "$commit" refs/heads/main || fail "$commit is not on main. Nothing was changed."
 

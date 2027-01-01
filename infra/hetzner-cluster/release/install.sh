@@ -6,6 +6,9 @@
 #
 # The public halves of the keys are environments/<environment>/github-plan.pub
 # and github-release.pub. Without them, releases only work on the server itself.
+#
+# The server reads the repository with a key of its own, which has to be allowed
+# on GitHub once. Until then everything but releases works.
 # Needs git, jq, curl, helm, kubectl and sshd.
 set -euo pipefail
 
@@ -14,7 +17,7 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 folder="$here/../environments/$environment"
 [ -d "$folder" ] || { echo "✗ There is no environment $environment." >&2; exit 1; }
 export KUBECONFIG="${KUBECONFIG:-/etc/rancher/k3s/k3s.yaml}"
-origin="${ORIGIN:-https://github.com/shortas-tech/shortas.git}"
+origin="${ORIGIN:-git@github.com:shortas-tech/shortas.git}"
 user=shortas-release home=/var/lib/shortas-release code=/usr/local/lib/shortas-release logs=/var/log/shortas-release
 
 id "$user" > /dev/null 2>&1 || useradd --system --create-home --home-dir "$home" --shell /bin/bash "$user"
@@ -25,8 +28,13 @@ install -d -m 700 -o "$user" -g "$user" "$logs"
 install -m 755 "$here/release.sh" "$here/ssh.sh" "$code/"
 as_user() { setpriv --reuid "$user" --regid "$user" --init-groups env HOME="$home" "$@"; }
 
-[ -d "$home/repository.git" ] || as_user git clone --quiet --bare --single-branch --branch main "$origin" "$home/repository.git"
-as_user git -C "$home/repository.git" remote set-url origin "$origin"
+[ -e "$home/github" ] || as_user ssh-keygen -q -t ed25519 -N '' -C '' -f "$home/github"
+# From https://api.github.com/meta
+install -m 644 /dev/stdin "$home/known_hosts" <<< 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl'
+repository() { as_user git -C "$home/repository.git" "$@"; }
+[ -d "$home/repository.git" ] || as_user git init --quiet --bare --initial-branch main "$home/repository.git"
+repository config remote.origin.url "$origin"
+repository config core.sshCommand "ssh -F none -i $home/github -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=10 -o UserKnownHostsFile=$home/known_hosts -o GlobalKnownHostsFile=none -o StrictHostKeyChecking=yes"
 
 kubectl --namespace shortas apply --filename "$here/access.yaml" > /dev/null
 for _ in $(seq 30); do
@@ -40,11 +48,19 @@ kubectl config view --minify --raw --output json | TOKEN="$token" jq '{apiVersio
   contexts: [{name: "release", context: {cluster: "cluster", user: "release", namespace: "shortas"}}]}' \
   | install -m 600 -o "$user" -g "$user" /dev/stdin "$home/kubeconfig"
 
+# A release asks the registry whether all images exist, with the login that k3s
+# uses. setup.sh has written it.
+registries=/etc/rancher/k3s/registries.yaml
+if [ -s "$registries" ]; then
+  jq -r '.configs["ghcr.io"].auth | "user = \("\(.username):\(.password)" | tojson)"' "$registries" | install -m 600 -o "$user" -g "$user" /dev/stdin "$home/registry"
+else rm -f "$home/registry"; fi
+
 cat > /etc/shortas/release.conf << CONF
 ENVIRONMENT=$environment
 REPOSITORY=$home/repository.git
 KUBECONFIG=$home/kubeconfig
 LOGS=$logs
+REGISTRY_LOGIN=$home/registry
 CONF
 # Settings that only tests need
 if [ -n "${REGISTRY_SCHEME:-}" ]; then echo "REGISTRY_SCHEME=$REGISTRY_SCHEME" >> /etc/shortas/release.conf; fi
@@ -71,4 +87,9 @@ cat > /usr/local/bin/shortas-release << CONF
 exec setpriv --reuid $user --regid $user --init-groups $code/release.sh "\$@"
 CONF
 chmod 755 /usr/local/bin/shortas-release
+if ! repository fetch --quiet origin '+refs/heads/main:refs/heads/main' 2> /dev/null; then
+  echo "! This server can't read the repository yet, so it can't release. Allow its key on
+  GitHub, under Settings, Deploy keys, without write access. Nothing else is needed then:
+  $(cat "$home/github.pub")" >&2
+fi
 echo "✓ This server releases $environment: shortas-release <commit>"

@@ -34,6 +34,7 @@ Groups 1 to 5 need no server. Each task is done once its check has passed.
 - [x] 4.4 Checks of charts, scripts and Terraform on GitHub, without access to any environment
 - [x] 4.5 Release workflow, started only by hand: show the changes, wait for the approval, release them. It refuses to run if the approval isn't set up
 - [x] 4.6 Two SSH keys that can only show changes, or only release. Test that they open no shell, forward no port and run nothing else, that a release survives a lost connection, and that no secret or address is in the output
+- [ ] 4.7 Work with a private repository and private images: a token for the images, a read-only key of each server for the code, and a second start instead of GitHub's approval. *Made and tested without GitHub's side; try it in 5.6 (images) and 6.6 (releases)*
 
 ## 5. Servers, network and monitoring
 
@@ -46,7 +47,7 @@ Groups 1 to 5 need no server. Each task is done once its check has passed.
 
 ## 6. Stage 1: the first server
 
-The maintainer orders the server in Hetzner's Robot, not in the Console, which only sells cloud servers. They also create the Hetzner projects and keys, the two environments on GitHub with an approval, and make the images on GitHub public, because the servers download them without signing in.
+The maintainer orders the server in Hetzner's Robot, not in the Console, which only sells cloud servers. They also create the Hetzner projects and keys, the two environments on GitHub limited to `main`, the token for the images, and allow the key of each server to read the repository. Before the repository becomes private, GitHub's Team plan is needed for the environments.
 
 - [ ] 6.1 Set up the server after the trial of `replicated-click-stream`. Measure from which address the load balancers connect, and scan all ports from outside
 - [ ] 6.2 Release to it, without public DNS. Check a link, a custom domain with a certificate of Let's Encrypt's staging service, a conversion, sign-in, an email, and that the visitor's address is right

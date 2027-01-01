@@ -1,4 +1,4 @@
-# Addresses of servers stay out of the public repository.
+# Addresses of servers stay out of the repository.
 servers.tfvars.json
 # A rehearsal makes up its own, and is deleted afterwards.
 rehearsal/secrets.json

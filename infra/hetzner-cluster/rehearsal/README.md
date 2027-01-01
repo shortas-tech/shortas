@@ -28,7 +28,7 @@ CX types are cheaper and work too, but have been sold out for months. CAX types 
 
 ## Before you start
 
-1. **Images:** make those of our services public on GitHub. `prepare` names the ones that aren't.
+1. **Images:** create a [classic token](https://github.com/settings/tokens) on GitHub with only the permission `read:packages`. Our images are private and stay so.
 2. **Projects:** create two in [Hetzner's Console](https://console.hetzner.com/), such as `rehearsal` and `rehearsal-backups`. **Never use those of the real environment:** `destroy` deletes what it finds of the rehearsal, and a key opens its whole project.
 3. **Limit:** the account must allow three servers with 24 processors in all, and two load balancers. See Limits in the Console. Hetzner may raise them only for customers of more than a month.
 4. **Keys:** in both projects, create a key for Object Storage (Security, S3 credentials), and in the first an API token that may read and write. Write them to `~/.config/shortas/rehearsal.env`, which only you can read:
@@ -39,6 +39,8 @@ CX types are cheaper and work too, but have been sold out for months. CAX types 
    HCLOUD_TOKEN=...
    BACKUPS_ACCESS_KEY=...   # project rehearsal-backups
    BACKUPS_SECRET_KEY=...
+   REGISTRY_USERNAME=...    # account of the token on GitHub
+   REGISTRY_TOKEN=...
    ```
 
 ## Steps
@@ -62,6 +64,8 @@ Each step can be repeated after a failure. Only `grow` needs `AGAIN=1` then.
 **Another location:** change `hel1`, and `fsn1` if the servers go there, at the top of `rehearse.sh` and in `environments/rehearsal/`. The two must differ.
 
 **To look around:** `ssh -i ~/.config/shortas/rehearsal/ssh root@<address>`, with the address from `environments/rehearsal/servers.tfvars.json`. The names `*.rehearsal.test` exist nowhere, and emails go to a stand-in, so nobody outside gets any.
+
+`install` also shows a key with which the server could read the repository. Ignore it: only releases need that.
 
 ## What has to come out
 
