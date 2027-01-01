@@ -179,7 +179,11 @@ Migrations are not undone, so each must work with the previous version of the se
 - The key that decrypts the secrets is on the servers, never on GitHub. Whoever controls a server can read the secrets anyway.
 - The output never contains secrets or addresses of servers.
 
-**A release goes on if the connection breaks,** and the workflow connects again to follow it. It tries the next server if one is down. The cluster allows one release at a time.
+**A release goes on if the connection breaks,** and the workflow connects again to follow it. It tries the next server if one is down. The output and result of the last release are kept in the cluster, so any server can show them. That record also allows only one release at a time. The server that works on it updates it every 5 seconds. If that stops for 30 seconds, the server is taken as lost, and the next release first goes back to the last version that worked.
+
+**A user of its own releases,** not root. It can't read the key of the secrets, and in the cluster it may only change what the chart of the services contains. This isn't a wall: whoever can start any container in the namespace can also read its secrets. The wall is that a server only takes commits from `main`.
+
+**Releases don't touch secrets,** because going back would bring back old passwords. A person applies them on a server. A release stops before any change if a secret is missing.
 
 **If GitHub is down,** the maintainer runs the same script on a server. The images must be on the servers already or be available from the registry, which is GitHub's too, so then only going back to the previous version is certain to work.
 
@@ -189,7 +193,7 @@ There are two Helm charts, each with a file of values per environment: one with 
 
 ### 7. Secrets
 
-Encrypted with SOPS in the repository, which is public, so only encrypted values are ever committed. The key is kept in two places outside the cluster, together with the cluster's token. Losing it would mean new secrets everywhere; the TXT secret for customers' domains can't be replaced without new DNS records.
+Encrypted with SOPS in the repository, which is public, so only encrypted values are ever committed. The key is kept in two places outside the cluster, together with the cluster's token. Each environment has its own key, so a rehearsal can't read those of the real one. All of them are made up before the first start, also the two that MongoDB's operator would otherwise create: nothing exists only in the cluster. Losing the key would mean new secrets everywhere; the TXT secret for customers' domains can't be replaced without new DNS records.
 
 Terraform's state must be readable when the location is gone. It is kept in Object Storage of the second location, in a private bucket.
 

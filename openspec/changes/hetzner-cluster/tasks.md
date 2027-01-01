@@ -28,17 +28,17 @@ Groups 1 to 5 need no server. Each task is done once its check has passed.
 
 ## 4. Release, secrets and checks
 
-- [ ] 4.1 Secrets encrypted with SOPS, and a check on GitHub that refuses unencrypted ones. The key is on the servers and in two places outside, not on GitHub. Describe where it and the cluster's token are kept
-- [ ] 4.2 `release.sh <commit>`: check that the commit is on `main` and its images exist, show the changes, ask, migrate, replace, wait, go back. Tests like those of the AWS script
-- [ ] 4.3 Try it in the local cluster under load: a release, a missing image, a broken migration, a service that doesn't start, and going back to an earlier commit. No redirect fails and no click is lost
-- [ ] 4.4 Checks of charts, scripts and Terraform on GitHub, without access to any environment
-- [ ] 4.5 Release workflow, started only by hand: show the changes, wait for the approval, release them. It refuses to run if the approval isn't set up
-- [ ] 4.6 Two SSH keys that can only show changes, or only release. Test that they open no shell, forward no port and run nothing else, that a release survives a lost connection, and that no secret or address is in the output
+- [x] 4.1 Secrets encrypted with SOPS, and a check on GitHub that refuses unencrypted ones. The key is on the servers and in two places outside, not on GitHub. Describe where it and the cluster's token are kept
+- [x] 4.2 `release.sh <commit>`: check that the commit is on `main` and its images exist, show the changes, ask, migrate, replace, wait, go back. Tests like those of the AWS script
+- [x] 4.3 Try it in the local cluster under load: a release, a missing image, a broken migration, a service that doesn't start, and going back to an earlier commit. No redirect fails and no click is lost
+- [x] 4.4 Checks of charts, scripts and Terraform on GitHub, without access to any environment
+- [x] 4.5 Release workflow, started only by hand: show the changes, wait for the approval, release them. It refuses to run if the approval isn't set up
+- [x] 4.6 Two SSH keys that can only show changes, or only release. Test that they open no shell, forward no port and run nothing else, that a release survives a lost connection, and that no secret or address is in the output
 
 ## 5. Servers, network and monitoring
 
 - [ ] 5.1 Terraform for load balancers (their checks ask port 10256 of the servers), buckets with their rules for browsers, the separate project for backups, and DNS, with protection against deletion. It is applied by hand
-- [ ] 5.2 A script that prepares a server and joins it to the cluster: updates, mirrored disks checked, firewall, encryption between servers, k3s without its own load balancer and with port 10256 open for ours, etcd snapshots. A lost server is given up after 1 minute, and the cluster's DNS runs on every server. A second run changes nothing
+- [ ] 5.2 A script that prepares a server and joins it to the cluster: updates, mirrored disks checked, firewall, encryption between servers, k3s without its own load balancer and with port 10256 open for ours, etcd snapshots, `release/install.sh`, and the key of the secrets in `/etc/shortas/age.key`. A lost server is given up after 1 minute, and the cluster's DNS runs on every server. A second run changes nothing
 - [ ] 5.3 Backups of PostgreSQL, MongoDB, ClickHouse, images and etcd, and the commands to restore each. ClickHouse's restore script fails with replicated tables: it has to create the replicated database first, restore with `allow_different_database_def`, and count `ReplicatedMergeTree` without `FINAL`. Check that nothing in the bucket, deleted files included, gets older than 14 days
 - [ ] 5.4 Prometheus, Alertmanager, Grafana and Loki with the alerts of the design. Trigger each alert once
 - [ ] 5.5 Runbook: every alert, growing, replacing a server, restoring, rebuilding, upgrading, and the sessions, streams and queues that are not backed up
@@ -46,7 +46,7 @@ Groups 1 to 5 need no server. Each task is done once its check has passed.
 
 ## 6. Stage 1: the first server
 
-The maintainer orders the server in Hetzner's Robot, not in the Console, which only sells cloud servers. They also create the Hetzner projects and keys, and the environments on GitHub with an approval.
+The maintainer orders the server in Hetzner's Robot, not in the Console, which only sells cloud servers. They also create the Hetzner projects and keys, the two environments on GitHub with an approval, and make the images on GitHub public, because the servers download them without signing in.
 
 - [ ] 6.1 Set up the server after the trial of `replicated-click-stream`. Measure from which address the load balancers connect, and scan all ports from outside
 - [ ] 6.2 Release to it, without public DNS. Check a link, a custom domain with a certificate of Let's Encrypt's staging service, a conversion, sign-in, an email, and that the visitor's address is right

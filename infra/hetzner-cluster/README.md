@@ -1,26 +1,30 @@
 # Hetzner cluster
 
-The production environment on Hetzner, a small Kubernetes cluster (k3s) on one server and later three. The plan is in `openspec/changes/hetzner-cluster`. **It is being built:** the two charts are here, and can be tried on a development computer. Releases, encrypted secrets, the servers, backups and monitoring are still missing.
+The production environment on Hetzner, a small Kubernetes cluster (k3s) on one server and later three. The plan is in `openspec/changes/hetzner-cluster`. **It is being built:** the two charts, encrypted secrets and releases are here, and can be tried on a development computer. The servers, backups and monitoring are still missing.
 
 | File | Purpose |
 |---|---|
 | `operators.sh` | Installs the operators for PostgreSQL and MongoDB and cert-manager, with pinned versions, and sets up Traefik |
 | `databases/` | Helm chart with all databases, queues and streams |
 | `services/` | Helm chart with everything else. A release changes only this |
+| `environments/` | One folder for each environment: its values, its encrypted secrets, and GitHub's public keys |
+| `secrets.sh` | Creates, edits and applies the secrets |
+| `release/` | Releases a commit, on a server or from GitHub |
+| `tests/` | What GitHub checks, without access to any environment |
 | `keycloak/`, `setup/` | Images for sign-in, and for what a release prepares |
 | `development/` | Creates all of it on a development computer |
 | `move-member.sh` | Moves one member of RabbitMQ, NATS or ClickHouse's Keeper to another server |
 
 ## Databases
 
-`databases/values.yaml` is for one server, `three-servers.yaml` adds what differs with three, and `development.yaml` needs little memory.
+`databases/values.yaml` is for one server, and `three-servers.yaml` adds what differs with three. What belongs to one environment is in `environments/<environment>/databases.yaml`.
 
 ```bash
 ./operators.sh
-helm upgrade --install databases databases --namespace shortas
+helm upgrade --install databases databases --namespace shortas --values environments/<environment>/databases.yaml
 ```
 
-These secrets have to exist in the namespace `shortas` first. Use letters and digits only.
+These secrets have to exist in the namespace `shortas` first. [`secrets.sh`](#secrets) makes them up. Passwords of your own may only contain letters and digits.
 
 | Secret | Keys |
 |---|---|
@@ -30,7 +34,7 @@ These secrets have to exist in the namespace `shortas` first. Use letters and di
 | `clickhouse` | `password`, and with Object Storage `cold-storage-access-key`, `cold-storage-secret-key` |
 | `redis` | `password` |
 
-MongoDB's operator creates `mongodb-system-users` and `mongodb-mongodb-encryption-key` itself. **MongoDB's files can't be read without that encryption key.**
+`secrets.sh` also makes up `mongodb-system-users` and `mongodb-mongodb-encryption-key`. MongoDB's operator would create them itself otherwise, and then they would exist only in the cluster. **MongoDB's files can't be read without that encryption key.**
 
 The tables of ClickHouse are created by the chart of the services.
 
@@ -45,14 +49,9 @@ The tables of ClickHouse are created by the chart of the services.
 
 ## Services
 
-`services/values.yaml` is for one server and explains each setting. `three-servers.yaml` and `development.yaml` work as for the databases. `domain`, `image.tag`, `shortLinks.ipv4`, `objectStorage.bucket`, `email` and `certificates.email` have to be set.
+`services/values.yaml` is for one server and explains each setting. `three-servers.yaml` and `environments/<environment>/services.yaml` work as for the databases. `domain`, `image.tag`, `shortLinks.ipv4`, `objectStorage.bucket`, `email` and `certificates.email` have to be set.
 
-```bash
-helm upgrade --install services services --namespace shortas --values <environment>.yaml \
-  --set image.tag=<commit> --wait --timeout 10m
-```
-
-Before the services change, two jobs create the tables of ClickHouse and copy the templates of emails. If one fails, nothing else changes. A third sets up Keycloak afterwards. Their logs stay until the next release: `kubectl -n shortas logs job/setup-clickhouse`, `-templates`, `-keycloak`.
+A [release](#releases) installs this chart. Before the services change, two jobs create the tables of ClickHouse and copy the templates of emails. If one fails, nothing else changes. A third sets up Keycloak afterwards. Their logs stay until the next release: `kubectl -n shortas logs job/setup-clickhouse`, `-templates`, `-keycloak`.
 
 These secrets are needed besides those of the databases:
 
@@ -72,11 +71,64 @@ These secrets are needed besides those of the databases:
 **Cert Bot's account at Let's Encrypt** is created at its first start and lost when it starts elsewhere. Keep it as a secret, then set `certificates.accountSecret: cert-bot-account`:
 
 ```bash
-kubectl -n shortas exec deploy/cert-bot -- cat /etc/cert-bot/account.key |
-  kubectl -n shortas create secret generic cert-bot-account --from-file=account.key=/dev/stdin
+kubectl -n shortas exec deploy/cert-bot -- cat /etc/cert-bot/account.key
+infra/hetzner-cluster/secrets.sh edit <environment>   # add "cert-bot-account": {"account.key": "..."}, with \" for each "
 ```
 
 Do this again after changing `certificates.shortLinksDirectory`, because an account belongs to one directory.
+
+## Secrets
+
+They are in `environments/<environment>/secrets.json`, encrypted with [SOPS](https://github.com/getsops/sops). The names can be read there, the values can't. You need `sops`, `age` and `jq`.
+
+```bash
+./secrets.sh create <environment>   # makes up all passwords, and the key
+./secrets.sh edit <environment>     # fill in what comes from others, such as the mail server's password
+./secrets.sh apply <environment>    # on a server, as root: stores them in the cluster
+```
+
+**The key** decrypts everything. `create` writes it to `~/.config/shortas/<environment>.key`. Keep copies in two places that don't depend on the cluster, for example a password manager and an offline disk, **together with the cluster's token** from `/var/lib/rancher/k3s/server/token` on the first server. Without the key all secrets are lost, and without the token no snapshot of the cluster can be restored. On the servers the key is `/etc/shortas/age.key`, readable only by root. It is never on GitHub.
+
+`apply` names the services that still use a previous value, with the command to restart them. It refuses to replace the secret for domains and MongoDB's encryption key. A release never touches secrets, because going back to an old commit would then bring back old passwords. It stops before any change if one is missing.
+
+GitHub refuses a pull request with a value that isn't encrypted. The repository is public, so **a secret that was pushed once has to be replaced**, even if it was removed again.
+
+## Releases
+
+In GitHub under *Actions*, choose *Release to Hetzner*, then *Run workflow*. It shows the changes, waits for your approval, and releases exactly those. An empty commit means the newest on `main`. An earlier one goes back to it; changes of the databases stay.
+
+A release prepares the databases, then replaces the services one copy at a time. If a migration fails, no service changes. If a service isn't healthy within 10 minutes, all of them go back. Until then the previous copies keep working.
+
+It runs on the server and goes on if GitHub loses its connection. Its output is kept in the cluster and shown by every server. GitHub shows the output to everyone, so it names no servers and no secrets; the logs of failed containers are only in `/var/log/shortas-release` on the server.
+
+**Without GitHub,** on any server as root:
+
+```bash
+shortas-release <commit>          # shows the changes and asks
+shortas-release <commit> --plan   # only shows them
+shortas-release --status          # the last release, or the running one
+```
+
+If the registry doesn't answer either, only commits that ran before can be released.
+
+**If a server is lost during its release,** start one again. It notices within 30 seconds, and first goes back to the last version that worked.
+
+### Setting it up
+
+1. Make two keys: `ssh-keygen -t ed25519 -N '' -C '' -f github-plan`, and the same with `github-release`. Commit the two `.pub` files to `environments/<environment>/`.
+2. On every server, as root: `release/install.sh <environment>`. It creates the user `shortas-release`, which has no password and no access to the secrets' key. In the cluster it can only change what the chart of the services contains. Run it again after a change in `release/`.
+3. In GitHub, create two environments:
+
+| Environment | Protection | Secrets |
+|---|---|---|
+| `hetzner-plan` | Only the branch `main` | `HETZNER_SERVERS`, `HETZNER_PLAN_KEY` |
+| `hetzner` | Only the branch `main`, **required reviewers** | `HETZNER_SERVERS`, `HETZNER_RELEASE_KEY` |
+
+`HETZNER_SERVERS` has a line for each server: its address and host key, as `ssh-keyscan -t ed25519 <address>` prints them. Compare the key with `/etc/ssh/ssh_host_ed25519_key.pub` on the server. The other two are the private files. Delete them from your computer afterwards.
+
+4. Make the images public, in the settings of each package on GitHub. The servers download them without signing in. Packages are private by default, even in a public repository.
+
+A server only accepts the exact command of each key: one shows changes, the other releases what was approved. **Whoever can change `main` and approve a release controls the services**, and through their containers can read their secrets. So protect both.
 
 ## On a development computer
 
