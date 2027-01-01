@@ -43,3 +43,10 @@ elasticsearch:
   memory: 1Gi
   heap: 384m
   cpu: 100m
+
+# image comes from create.sh.
+backups:
+  endpoint: http://object-storage:9000
+  region: us-east-1
+  bucket: shortas-backups
+  images: { endpoint: http://object-storage:9000, region: us-east-1, bucket: shortas-images }

@@ -11,6 +11,7 @@ For people who develop or operate Shortas. Read it here on GitHub or in your che
 | Choose where to run it, and go live | [Deployment](operate/deployment.md) |
 | Give administrators access, and use their panel | [Admin panel](operate/admin-panel.md) |
 | Look up a service's settings on AWS | [AWS settings](operate/aws-settings.md) |
+| Handle an alert on Hetzner, restore or rebuild | [Hetzner runbook](operate/hetzner-runbook.md) |
 | Handle an alarm on AWS | [AWS runbook](operate/aws-runbook.md) |
 
 Steps for one deployment target are next to its files: [Hetzner on one server](../infra/hetzner-budget/README.md), [Hetzner on four servers](../infra/hetzner/README.md) and [AWS](../infra/aws/terraform/README.md).

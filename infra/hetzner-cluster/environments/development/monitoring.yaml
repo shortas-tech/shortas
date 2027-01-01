@@ -1,0 +1,9 @@
+# Little memory, for a cluster on a development computer. It has no real disks
+# and no load balancers of Hetzner.
+prometheus: { storage: 1Gi, keep: 1d, memory: 384Mi, cpu: 50m }
+email: { host: "mail.shortas", port: 1025, from: alerts@shortas.test, to: maintainer@shortas.test, login: false }
+loki:
+  memory: 256Mi
+  storage: { endpoint: "http://object-storage.shortas:9000", region: us-east-1, bucket: shortas-logs }
+disks: { enabled: false }
+loadBalancers: { enabled: false }

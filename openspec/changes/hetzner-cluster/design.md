@@ -95,7 +95,7 @@ The first server is set up as a cluster of one:
 - **WireGuard** for traffic between services on different servers, over their normal connection. Hetzner's link between dedicated servers and cloud networks (vSwitch) isn't used: it had an open fault on 2026-12-29.
 - A firewall that allows only the load balancers, the other servers, and administration by key. Kubernetes redirects packets before the usual filter sees them, so the rules must come before that, and only a scan from outside proves them. The cluster's API is reached through SSH.
 - **Snapshots of etcd** go to the backups twice a day. They can only be restored with the cluster's token, which is kept like the key of the secrets (decision 7).
-- **A lost server is given up after 1 minute** instead of Kubernetes' 5, so that single copies start elsewhere sooner.
+- **A lost server gets no more connections after 30 to 40 seconds,** instead of Kubernetes' 50 to 70, and its containers start elsewhere a minute later instead of five. In a test the defaults took 68 seconds, and redirects have to be back within 60.
 
 Terraform creates the load balancers, buckets and DNS records. A person orders the dedicated servers, and a script that can be repeated prepares them and joins them to the cluster. The `kube-hetzner` Terraform module from the first plan is made for cloud servers and isn't used.
 
@@ -209,9 +209,9 @@ Terraform's state must be readable when the location is gone. It is kept in Obje
 | Elasticsearch | None, the API fills it | Nothing |
 | etcd | Twice a day | Nothing: the charts create everything again |
 
-Backups go to a bucket in a second Hetzner location. It is in a Hetzner project of its own, so that no key of the environment's project can reach it, and it keeps deleted files for 7 days, in case somebody deletes the backups.
+Backups go to a bucket in a second Hetzner location. It is in a Hetzner project of its own, so that no key of the environment's project can reach it, and it keeps deleted files for 4 days. **Nothing can be deleted for good in its first 7 days,** not even with the key that the servers hold: the bucket is locked (object lock in compliance mode).
 
-**No longer than 14 days in all,** because the privacy policy and the data processing agreement promise that deleted data is gone from backups by then. So backups are kept for 7 days, and the 7 days of the bucket come on top. ClickHouse keeps one weekly chain instead of the two that its script keeps by default (`BACKUP_KEEP_CHAINS=1`); the one before stays in the bucket for its 7 days. In stage 1 they are the only protection against losing the server, so they are tested before anything else runs there.
+**No longer than 14 days in all,** because the privacy policy and the data processing agreement promise that deleted data is gone from backups by then. To restore any moment of the last 7 days, a full copy is needed for up to 8. Two clean-ups, one of the databases' and one of the bucket, may each take a day, and the bucket keeps deleted files for 4: 14 together. ClickHouse keeps one weekly chain instead of the two that its script keeps by default (`BACKUP_KEEP_CHAINS=1`). A program in the cluster looks at the age of every file and raises an alert at 14 days. In stage 1 they are the only protection against losing the server, so they are tested before anything else runs there.
 
 A rebuild needs new servers. Dedicated ones can take long to arrive, so the runbook also covers cloud servers of any type that can be ordered.
 
@@ -220,7 +220,7 @@ A rebuild needs new servers. Dedicated ones can take long to arrive, so the runb
 
 ### 9. Monitoring
 
-Prometheus, Alertmanager, Grafana and Loki run in the cluster and are reached through SSH. A service outside Hetzner opens a short link and the API every minute, because monitoring inside can't report that the cluster is gone. Prometheus also sends it a regular sign of life.
+Prometheus, Alertmanager, Grafana and Loki run in the cluster and are reached through SSH. A service outside Hetzner opens a short link and the API every minute, because monitoring inside can't report that the cluster is gone. Prometheus also sends it a regular sign of life. The cluster's own database offers its metrics only without encryption, so its speed is measured at the cluster's API instead.
 
 Alerts at the start: a dropped click, clicks deleted from a stream before they were read, clicks without a session because Redis is away, a reader falling behind, a database with a missing copy, an overdue backup, a certificate that can't be renewed, a failing disk, memory or disk above 75%, load balancer connections above 60%, and lasting high processor load.
 

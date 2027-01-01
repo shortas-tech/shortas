@@ -22,7 +22,7 @@
     "from" (list "click-aggregator" "click-aggregator-api" "conversion-attributor"))
   "clickhouse" (dict
     "port" 8123
-    "from" (list "clickhouse-proxy" "setup-clickhouse"))
+    "from" (list "clickhouse-proxy" "setup-clickhouse" "backup-clickhouse"))
   "keeper" (dict
     "port" 9181
     "from" (list "clickhouse"))

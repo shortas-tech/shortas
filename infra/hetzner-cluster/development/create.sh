@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Creates everything in a cluster on this computer, with made-up secrets.
-# Usage: create.sh <commit whose images to use>
+# Usage: create.sh <commit whose images to use> [monitoring]
 #
 # Needs Docker, kubectl, helm, k3d, jq and about 8 GB of free memory. Images that
 # aren't on this computer are downloaded.
@@ -11,7 +11,7 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-commit="${1:?usage: create.sh <commit>}"
+commit="${1:?usage: create.sh <commit> [monitoring]}"
 registry=ghcr.io/shortas-tech/shortas
 
 k3d cluster create shortas --image rancher/k3s:v1.37.4-k3s1 --servers 1 --no-lb --wait \
@@ -47,11 +47,15 @@ secret rabbitmq "password=$(random)" "erlang-cookie=$(random)"
 secret clickhouse "password=$(random)"
 secret redis "password=$(random)"
 secret keycloak-admin username=admin "password=$(random)" administrators=
-secret object-storage "access-key=$(random)" "secret-key=$(random)"
+storage_user=$(random) storage_password=$(random)
+secret object-storage "access-key=$storage_user" "secret-key=$storage_password"
+# In production this is another storage, with a key of its own.
+secret backups "AWS_ACCESS_KEY_ID=$storage_user" "AWS_SECRET_ACCESS_KEY=$storage_password"
 secret domains "txt-secret=$(random)"
 
 sed "s|SETUP_IMAGE|$registry/cluster-setup:$commit|" development/stand-ins.yaml | kubectl --namespace shortas apply --filename -
-helm install databases databases --namespace shortas --values environments/development/databases.yaml --wait --timeout 10m
+helm install databases databases --namespace shortas --values environments/development/databases.yaml \
+  --set "backups.image=$registry/cluster-setup:$commit" --wait --timeout 10m
 # Their operators create these two after Helm is done.
 kubectl --namespace shortas wait cluster.postgresql.cnpg.io/postgres --for condition=Ready --timeout 5m
 kubectl --namespace shortas wait perconaservermongodb/mongodb --for 'jsonpath={.status.state}=ready' --timeout 5m
@@ -65,3 +69,12 @@ docker run --detach --name shortas-load-balancers --network k3d-shortas --restar
   --publish 127.0.0.1:18080:8080 --publish 127.0.0.1:18443:8443 \
   --publish 127.0.0.1:19080:9080 --publish 127.0.0.1:19443:9443 \
   --volume "$PWD/development/load-balancers.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro" haproxy:3.2.31-alpine
+
+if [ "${2:-}" = monitoring ]; then
+  kubectl create namespace monitoring
+  # Nobody listens for the sign of life here.
+  kubectl --namespace monitoring create secret generic monitoring --from-literal=email-password=none \
+    --from-literal=hcloud-token=none --from-literal=sign-of-life-url=http://localhost:9/ \
+    --from-literal="storage-access-key=$storage_user" --from-literal="storage-secret-key=$storage_password"
+  helm install monitoring monitoring --namespace monitoring --values environments/development/monitoring.yaml --wait --timeout 5m
+fi

@@ -17,6 +17,35 @@ spec:
   affinity:
     # Copies on one server would protect nothing.
     podAntiAffinityType: required
+  {{- if $.Values.backups.bucket }}
+  plugins:
+    - name: barman-cloud.cloudnative-pg.io
+      isWALArchiver: true
+      parameters:
+        barmanObjectName: backups
+        serverName: {{ .archive }}
+  {{- end }}
+  {{- if .restore.from }}
+  {{- if eq .restore.from .archive }}{{ fail "postgres.archive must be a new name when restoring" }}{{ end }}
+  # Used only when the cluster is created.
+  bootstrap:
+    recovery:
+      source: backup
+      database: shortas
+      owner: shortas
+      secret:
+        name: postgres-shortas
+      {{- with .restore.until }}
+      recoveryTarget: { targetTime: {{ . | quote }} }
+      {{- end }}
+  externalClusters:
+    - name: backup
+      plugin:
+        name: barman-cloud.cloudnative-pg.io
+        parameters:
+          barmanObjectName: backups
+          serverName: {{ .restore.from }}
+  {{- else }}
   bootstrap:
     initdb:
       database: shortas
@@ -32,6 +61,7 @@ spec:
       postInitApplicationSQL:
         - CREATE EXTENSION IF NOT EXISTS "uuid-ossp"
         - CREATE EXTENSION IF NOT EXISTS pg_trgm
+  {{- end }}
   managed:
     roles:
       - name: keycloak
@@ -40,6 +70,8 @@ spec:
           name: postgres-keycloak
   postgresql:
     parameters:
+      # Changes go to the backups at least this often.
+      archive_timeout: 5min
       shared_buffers: {{ .sharedBuffers }}
       max_connections: {{ .maxConnections | quote }}
     {{- if .confirmOnSecondCopy }}

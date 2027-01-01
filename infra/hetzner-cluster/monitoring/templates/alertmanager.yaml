@@ -1,0 +1,110 @@
+{{- define "monitoring.alertmanagerConfig" -}}
+global:
+  smtp_smarthost: {{ printf "%s:%v" .Values.email.host .Values.email.port | quote }}
+  smtp_from: {{ .Values.email.from | quote }}
+  smtp_require_tls: {{ .Values.email.login }}
+  {{- if .Values.email.login }}
+  smtp_auth_username: {{ .Values.email.username | quote }}
+  smtp_auth_password_file: /etc/secrets/email-password
+  {{- end }}
+route:
+  receiver: email
+  group_by: [alertname]
+  group_wait: 20s
+  group_interval: 1m
+  repeat_interval: 1d
+  routes:
+    - matchers: [alertname = SignOfLife]
+      receiver: {{ ternary "outside" "nobody" .Values.signOfLife }}
+      group_wait: 0s
+      group_interval: 1m
+      repeat_interval: 1m
+    - matchers: [severity = critical]
+      receiver: email
+      repeat_interval: 1h
+inhibit_rules:
+  # A lost server explains the missing copies.
+  - source_matchers: [alertname = ServerDown]
+    target_matchers: ['alertname =~ "CopiesMissing|MetricsMissing"']
+receivers:
+  - name: nobody
+  {{- if .Values.signOfLife }}
+  - name: outside
+    webhook_configs: [{ url_file: /etc/secrets/sign-of-life-url, send_resolved: false }]
+  {{- end }}
+  - name: email
+    email_configs:
+      - to: {{ .Values.email.to | quote }}
+        send_resolved: true
+        headers: { Subject: '{{ "{{" }} if eq .Status "firing" {{ "}}" }}Problem{{ "{{" }} else {{ "}}" }}Over{{ "{{" }} end {{ "}}" }}: {{ "{{" }} .CommonLabels.alertname {{ "}}" }}' }
+        html: ""
+        text: |
+          {{ "{{" }} range .Alerts {{ "}}" }}{{ "{{" }} if eq .Status "resolved" {{ "}}" }}Over: {{ "{{" }} end {{ "}}" }}{{ "{{" }} .Annotations.summary {{ "}}" }}
+          {{ "{{" }} end {{ "}}" }}
+          What to do: https://github.com/shortas-tech/shortas/blob/main/docs/operate/hetzner-runbook.md#{{ "{{" }} .CommonLabels.alertname | toLower {{ "}}" }}
+{{- end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: alertmanager
+data:
+  alertmanager.yml: |
+    {{- include "monitoring.alertmanagerConfig" . | nindent 4 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: alertmanager
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector: { app: alertmanager }
+  ports: [{ port: 9093 }]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: alertmanager
+spec:
+  serviceName: alertmanager
+  replicas: {{ .Values.copies }}
+  podManagementPolicy: Parallel
+  selector:
+    matchLabels: { app: alertmanager }
+  template:
+    metadata:
+      labels: { app: alertmanager }
+      annotations:
+        prometheus.io/port: "9093"
+        checksum/config: {{ include "monitoring.alertmanagerConfig" . | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      affinity: {{- include "monitoring.apart" "alertmanager" | nindent 8 }}
+      securityContext: { runAsUser: 65534, runAsGroup: 65534, fsGroup: 65534 }
+      containers:
+        - name: alertmanager
+          image: {{ .Values.alertmanager.image }}
+          args:
+            - --config.file=/etc/alertmanager/alertmanager.yml
+            - --storage.path=/data
+            {{- if gt (int .Values.copies) 1 }}
+            {{- range $n := until (int .Values.copies) }}
+            - --cluster.peer=alertmanager-{{ $n }}.alertmanager:9094
+            {{- end }}
+            {{- else }}
+            - --cluster.listen-address=
+            {{- end }}
+          ports: [{ name: http, containerPort: 9093 }]
+          resources: {{- include "monitoring.resources" .Values.alertmanager | nindent 12 }}
+          securityContext: {{- include "monitoring.harmless" . | nindent 12 }}
+          readinessProbe: { httpGet: { path: /-/ready, port: http } }
+          livenessProbe: { httpGet: { path: /-/healthy, port: http }, periodSeconds: 30 }
+          volumeMounts:
+            - { name: data, mountPath: /data }
+            - { name: config, mountPath: /etc/alertmanager }
+            - { name: secrets, mountPath: /etc/secrets, readOnly: true }
+      volumes:
+        - { name: data, emptyDir: {} }
+        - { name: config, configMap: { name: alertmanager } }
+        - { name: secrets, secret: { secretName: monitoring } }

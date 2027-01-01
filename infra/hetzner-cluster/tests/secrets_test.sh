@@ -49,7 +49,7 @@ ok "nor the key" [ "$(cat "$SOPS_AGE_KEY_FILE")" = "$key" ]
 jq -r '.secrets | to_entries[] | .key as $n | .value | keys[] | "\($n) \(.)"' "$file" | sort > "$T/created"
 {
   helm template s services --set 'image.tag=0,domain=d,shortLinks.ipv4={1},certificates.email=e,objectStorage.bucket=b,email.host=h,email.from=f,billing.enabled=true,billing.pro=p,billing.agency=a'
-  helm template d databases --set clickhouse.coldStorageUrl=https://example.com/b
+  helm template d databases --set clickhouse.coldStorageUrl=https://example.com/b,backups.bucket=b
 } 2> /dev/null | sed -nE 's/.*secretKeyRef: \{ name: ([^,]+), key: ([^ }]+) .*/\1 \2/p' | sort -u > "$T/read"
 code=0 out=$(comm -13 "$T/created" "$T/read")
 ok "the charts read $(wc -l < "$T/read") values, all of them known" [ -z "$out" ]
@@ -83,6 +83,14 @@ run apply test
 ok "only a changed one is stored again" [ "$(jq -r '[.items[].metadata.name] | join(" ")' "$T/applied.json")" = redis ]
 ok "and its readers are named" has "rollout restart deployment/tracker"
 ok "but no others" hasnt "landing"
+change '["secrets"]["monitoring"]["hcloud-token"]' '"token"'
+change '["secrets"]["email"]["password"]' '"mail"'
+run apply test
+ok "the monitoring's is in its own namespace" [ "$(jq -r '.items[] | "\(.metadata.namespace)/\(.metadata.name)"' "$T/applied.json" | sort | xargs)" = "monitoring/monitoring shortas/email" ]
+ok "with the password for emails" [ "$(jq -r '.items[] | select(.metadata.name == "monitoring").data["email-password"] | @base64d' "$T/applied.json")" = mail ]
+run value test server cluster-token
+ok "a server can read the cluster's token" [ ${#out} -ge 40 ]
+ok "which isn't stored in the cluster" [ -z "$(grep -F "$(printf %s "$out" | base64 -w0)" "$T/present.json")" ]
 rm "$T/applied.json"
 change '["secrets"]["domains"]["txt-secret"]' '"another"'
 run apply test

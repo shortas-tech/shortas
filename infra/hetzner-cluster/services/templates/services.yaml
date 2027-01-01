@@ -27,9 +27,9 @@ spec:
     metadata:
       labels:
         app: {{ $name }}
-      {{- with $service.ports }}
+      {{- with ($service.ports | default dict).metrics }}
       annotations:
-        prometheus.io/port: {{ .metrics | default .http | quote }}
+        prometheus.io/port: {{ . | quote }}
       {{- end }}
     spec:
       priorityClassName: {{ $service.priority | default "shortas-service" }}

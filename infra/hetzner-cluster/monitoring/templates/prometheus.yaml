@@ -1,0 +1,125 @@
+{{- define "monitoring.prometheusConfig" -}}
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+rule_files: [/etc/prometheus/alerts.yml]
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets:
+            {{- range $n := until (int .Values.copies) }}
+            - alertmanager-{{ $n }}.alertmanager:9093
+            {{- end }}
+scrape_configs:
+  # Every container that says on which port its metrics are.
+  - job_name: pods
+    fallback_scrape_protocol: PrometheusText0.0.4
+    kubernetes_sd_configs: [{ role: pod }]
+    relabel_configs:
+      - { source_labels: [__meta_kubernetes_pod_phase], regex: Succeeded|Failed, action: drop }
+      # PostgreSQL's operator doesn't say it.
+      - source_labels: [__meta_kubernetes_pod_label_cnpg_io_podRole]
+        regex: instance
+        replacement: "9187"
+        target_label: __meta_kubernetes_pod_annotation_prometheus_io_port
+      - { source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_port], regex: "[0-9]+", action: keep }
+      - { source_labels: [__meta_kubernetes_pod_container_init], regex: "true", action: drop }
+      - source_labels: [__meta_kubernetes_pod_ip, __meta_kubernetes_pod_annotation_prometheus_io_port]
+        separator: ":"
+        target_label: __address__
+      - { source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_path], regex: (.+), target_label: __metrics_path__ }
+      - { source_labels: [__meta_kubernetes_namespace], target_label: namespace }
+      - { source_labels: [__meta_kubernetes_pod_name], target_label: pod }
+      - { source_labels: [__meta_kubernetes_pod_node_name], target_label: node }
+      - { source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_name], target_label: app }
+      - { source_labels: [__meta_kubernetes_pod_label_app], regex: (.+), target_label: app }
+  # Memory and processor time of each container
+  - job_name: containers
+    scheme: https
+    authorization: { credentials_file: /var/run/secrets/kubernetes.io/serviceaccount/token }
+    tls_config: { ca_file: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt, insecure_skip_verify: true }
+    metrics_path: /metrics/cadvisor
+    kubernetes_sd_configs: [{ role: node }]
+    relabel_configs:
+      - { source_labels: [__meta_kubernetes_node_name], target_label: node }
+    metric_relabel_configs:
+      - source_labels: [__name__, container]
+        regex: container_(cpu_usage_seconds_total|memory_working_set_bytes|oom_events_total);.+
+        action: keep
+  # The cluster's API, which measures how fast the cluster's own database answers.
+  # The database's own metrics could only be read without encryption.
+  - job_name: cluster
+    scheme: https
+    authorization: { credentials_file: /var/run/secrets/kubernetes.io/serviceaccount/token }
+    tls_config: { insecure_skip_verify: true }
+    kubernetes_sd_configs: [{ role: node }]
+    relabel_configs:
+      - { source_labels: [__meta_kubernetes_node_address_InternalIP], replacement: "$1:6443", target_label: __address__ }
+      - { source_labels: [__meta_kubernetes_node_name], target_label: node }
+    metric_relabel_configs:
+      - { source_labels: [__name__], regex: etcd_request_duration_seconds_bucket, action: keep }
+{{- end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus
+data:
+  prometheus.yml: |
+    {{- include "monitoring.prometheusConfig" . | nindent 4 }}
+  alerts.yml: |
+    {{- .Files.Get "files/alerts.yml" | nindent 4 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: prometheus
+spec:
+  selector: { app: prometheus }
+  ports: [{ port: 9090 }]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: prometheus
+spec:
+  serviceName: prometheus
+  replicas: {{ .Values.copies }}
+  podManagementPolicy: Parallel
+  selector:
+    matchLabels: { app: prometheus }
+  template:
+    metadata:
+      labels: { app: prometheus }
+      annotations:
+        prometheus.io/port: "9090"
+        checksum/config: {{ list (include "monitoring.prometheusConfig" .) (.Files.Get "files/alerts.yml") | toJson | sha256sum }}
+    spec:
+      serviceAccountName: prometheus
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 120
+      affinity: {{- include "monitoring.apart" "prometheus" | nindent 8 }}
+      securityContext: { runAsUser: 65534, runAsGroup: 65534, fsGroup: 65534 }
+      containers:
+        - name: prometheus
+          image: {{ .Values.prometheus.image }}
+          args:
+            - --config.file=/etc/prometheus/prometheus.yml
+            - --storage.tsdb.path=/prometheus
+            - --storage.tsdb.retention.time={{ .Values.prometheus.keep }}
+          ports: [{ name: http, containerPort: 9090 }]
+          resources: {{- include "monitoring.resources" .Values.prometheus | nindent 12 }}
+          securityContext: {{- include "monitoring.harmless" . | nindent 12 }}
+          startupProbe: { httpGet: { path: /-/ready, port: http }, periodSeconds: 5, failureThreshold: 120 }
+          readinessProbe: { httpGet: { path: /-/ready, port: http } }
+          livenessProbe: { httpGet: { path: /-/healthy, port: http }, periodSeconds: 30, timeoutSeconds: 10 }
+          volumeMounts:
+            - { name: data, mountPath: /prometheus }
+            - { name: config, mountPath: /etc/prometheus }
+      volumes:
+        - { name: config, configMap: { name: prometheus } }
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        storageClassName: {{ .Values.storageClass }}
+        accessModes: [ReadWriteOnce]
+        resources: { requests: { storage: {{ .Values.prometheus.storage }} } }
