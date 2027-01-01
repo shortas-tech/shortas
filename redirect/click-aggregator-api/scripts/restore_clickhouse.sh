@@ -16,6 +16,9 @@
 # that has rows live is empty in the backup, or (with RESTORE_EXPECT_EQUAL=1)
 # when any count differs.
 #
+# With CLICKHOUSE_REPLICATED=1 the restored tables are replicated, as
+# apply_migrations.sh makes them. Other copies then get them from this one.
+#
 # To replace a lost database instead, set RESTORE_DATABASE=shortas on an
 # empty server. Restored parts all land on the local hot volume first; TTL
 # moves send old data back to the cold volume afterwards.
@@ -29,6 +32,7 @@ CLICKHOUSE_PASSWORD="${CLICKHOUSE_PASSWORD:-}"
 CLICKHOUSE_DATABASE="${CLICKHOUSE_DATABASE:-shortas}"
 RESTORE_DATABASE="${RESTORE_DATABASE:-${CLICKHOUSE_DATABASE}_restore_check}"
 RESTORE_EXPECT_EQUAL="${RESTORE_EXPECT_EQUAL:-0}"
+CLICKHOUSE_REPLICATED="${CLICKHOUSE_REPLICATED:-0}"
 
 : "${CH_BACKUP_ENDPOINT:?}"
 : "${CH_BACKUP_BUCKET:?}"
@@ -111,7 +115,14 @@ fi
 
 source="S3('${CH_BACKUP_ENDPOINT%/}/${CH_BACKUP_BUCKET}/${CH_BACKUP_PREFIX}/${backup}'${credentials})"
 log "Restoring ${CH_BACKUP_PREFIX}/${backup} into ${RESTORE_DATABASE}"
-id=$(query "RESTORE DATABASE ${CLICKHOUSE_DATABASE} AS ${RESTORE_DATABASE} FROM ${source} ASYNC FORMAT TSVRaw" | cut -f1)
+settings=""
+if [ "$CLICKHOUSE_REPLICATED" = "1" ]; then
+    # RESTORE would give the new database the place of the live one in the Keeper,
+    # which is taken. So it is created here, with a place of its own.
+    query "CREATE DATABASE ${RESTORE_DATABASE} ENGINE = Replicated('/clickhouse/databases/${RESTORE_DATABASE}', '{shard}', '{replica}')" >/dev/null
+    settings=" SETTINGS allow_different_database_def = 1"
+fi
+id=$(query "RESTORE DATABASE ${CLICKHOUSE_DATABASE} AS ${RESTORE_DATABASE} FROM ${source}${settings} ASYNC FORMAT TSVRaw" | cut -f1)
 while true; do
     status=$(query "SELECT status FROM system.backups WHERE id = '${id}' FORMAT TSVRaw")
     case "$status" in
@@ -132,7 +143,7 @@ log "Restored"
 # between the live and the restored copy of the same data.
 count_rows() {
     local final=""
-    [ "$2" = "MergeTree" ] || final=" FINAL"
+    [[ "$2" =~ ^(Replicated)?MergeTree$ ]] || final=" FINAL"
     query "SELECT count() FROM $1${final} FORMAT TSVRaw"
 }
 

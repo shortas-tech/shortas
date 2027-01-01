@@ -1,0 +1,4 @@
+apiVersion: v2
+name: monitoring
+description: Prometheus, Alertmanager, Grafana and Loki for the Hetzner cluster
+version: 0.1.0

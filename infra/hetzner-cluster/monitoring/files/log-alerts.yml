@@ -1,0 +1,9 @@
+# What only the logs tell. The same rules as in alerts.yml apply.
+groups:
+  - name: logs
+    rules:
+      # Cert Bot looks once a day, and renews 30 days before the end.
+      - alert: CustomerCertificateNotRenewed
+        expr: sum(count_over_time({app="cert-bot"} |= "Certificate expires soon" [25h])) > 0
+        labels: { severity: critical }
+        annotations: { summary: "{{ $value }} certificates of customers' domains end within 14 days and aren't renewed" }

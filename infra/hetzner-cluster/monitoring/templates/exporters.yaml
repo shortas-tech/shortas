@@ -1,0 +1,146 @@
+# What each server says about itself: processor, memory, and disks.
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: servers
+spec:
+  selector:
+    matchLabels: { app: servers }
+  template:
+    metadata:
+      labels: { app: servers }
+      annotations: { prometheus.io/port: "9100" }
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      hostPID: true
+      securityContext: { runAsUser: 65534, runAsNonRoot: true }
+      containers:
+        - name: node-exporter
+          image: {{ .Values.servers.image }}
+          args:
+            - --path.rootfs=/host
+            - --path.procfs=/host/proc
+            - --path.sysfs=/host/sys
+            - --collector.disable-defaults
+            - --collector.cpu
+            - --collector.diskstats
+            - --collector.filesystem
+            - --collector.filesystem.mount-points-exclude=^/(dev|proc|run|sys|var/lib/(kubelet|rancher))($|/)
+            - --collector.loadavg
+            - --collector.mdadm
+            - --collector.meminfo
+            - --collector.netdev
+          ports: [{ name: http, containerPort: 9100 }]
+          resources: {{- include "monitoring.resources" .Values.servers | nindent 12 }}
+          securityContext: {{- include "monitoring.harmless" . | nindent 12 }}
+          volumeMounts: [{ name: host, mountPath: /host, readOnly: true, mountPropagation: HostToContainer }]
+      volumes: [{ name: host, hostPath: { path: / } }]
+{{- if .Values.disks.enabled }}
+---
+# Asks the disks about their health, for which it needs all rights.
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: disks
+spec:
+  selector:
+    matchLabels: { app: disks }
+  template:
+    metadata:
+      labels: { app: disks }
+      annotations: { prometheus.io/port: "9633" }
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      containers:
+        - name: smartctl
+          image: {{ .Values.disks.image }}
+          args: [--smartctl.interval=300s]
+          ports: [{ name: http, containerPort: 9633 }]
+          resources: {{- include "monitoring.resources" .Values.disks | nindent 12 }}
+          securityContext: { privileged: true, runAsUser: 0 }
+          volumeMounts: [{ name: dev, mountPath: /dev }]
+      volumes: [{ name: dev, hostPath: { path: /dev } }]
+{{- end }}
+---
+# What should run in the cluster, and what does
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: objects
+data:
+  more.yaml: |
+    kind: CustomResourceStateMetrics
+    spec:
+      resources:
+        - groupVersionKind: { group: postgresql.cnpg.io, version: v1, kind: Cluster }
+          metricNamePrefix: postgres
+          labelsFromPath: { cluster: [metadata, name] }
+          metrics:
+            - name: copies
+              help: Copies of PostgreSQL there should be
+              each: { type: Gauge, gauge: { path: [spec, instances] } }
+            - name: copies_ready
+              help: Copies of PostgreSQL that are complete
+              each: { type: Gauge, gauge: { path: [status, readyInstances], nilIsZero: true } }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: objects
+spec:
+  selector:
+    matchLabels: { app: objects }
+  template:
+    metadata:
+      labels: { app: objects }
+      annotations: { prometheus.io/port: "8080" }
+    spec:
+      serviceAccountName: objects
+      enableServiceLinks: false
+      securityContext: { runAsUser: 65534, runAsNonRoot: true }
+      containers:
+        - name: kube-state-metrics
+          image: {{ .Values.objects.image }}
+          args:
+            - --resources=nodes,pods,deployments,statefulsets,daemonsets,jobs,cronjobs
+            - --custom-resource-state-config-file=/etc/objects/more.yaml
+          ports: [{ name: http, containerPort: 8080 }]
+          resources: {{- include "monitoring.resources" .Values.objects | nindent 12 }}
+          securityContext: {{- include "monitoring.harmless" . | nindent 12 }}
+          volumeMounts: [{ name: config, mountPath: /etc/objects }]
+      volumes: [{ name: config, configMap: { name: objects } }]
+{{- if .Values.loadBalancers.enabled }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: load-balancers
+spec:
+  selector:
+    matchLabels: { app: load-balancers }
+  template:
+    metadata:
+      labels: { app: load-balancers }
+      annotations: { prometheus.io/port: "9501" }
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext: { runAsUser: 65534, runAsNonRoot: true }
+      containers:
+        - name: hcloud-exporter
+          image: {{ .Values.loadBalancers.image }}
+          env:
+            - { name: HCLOUD_EXPORTER_TOKEN, value: file:///etc/secrets/hcloud-token }
+            {{- range list "FLOATING_IPS" "IMAGES" "PRICING" "SERVERS" "SSH_KEYS" }}
+            - { name: HCLOUD_EXPORTER_COLLECTOR_{{ . }}, value: "false" }
+            {{- end }}
+          ports: [{ name: http, containerPort: 9501 }]
+          resources: {{- include "monitoring.resources" .Values.loadBalancers | nindent 12 }}
+          securityContext: {{- include "monitoring.harmless" . | nindent 12 }}
+          volumeMounts: [{ name: secrets, mountPath: /etc/secrets, readOnly: true }]
+      volumes:
+        - name: secrets
+          secret: { secretName: monitoring, items: [{ key: hcloud-token, path: hcloud-token }] }
+{{- end }}

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Installs or updates what the two charts need: the operators of PostgreSQL and
-# MongoDB, cert-manager for the certificates of our own names, and the settings
+# MongoDB, PostgreSQL's backups, cert-manager for the certificates of our own names, and the settings
 # of Traefik, which is part of k3s.
 # Usage: operators.sh [copies of each]
 #
@@ -53,6 +53,25 @@ resources: &resources
   limits: { memory: 256Mi }
 webhook: { resources: *resources }
 cainjector: { resources: *resources }
+EOF
+
+# PostgreSQL's backups. PostgreSQL's operator does nothing for a database while
+# this is away, so it must survive a lost server too. Needs cert-manager.
+helm upgrade --install barman plugin-barman-cloud \
+  --repo https://cloudnative-pg.github.io/charts --version 0.9.0 \
+  --namespace cnpg-system --wait --timeout 5m \
+  --set replicaCount="$copies" --values - <<'EOF'
+priorityClassName: system-cluster-critical
+resources:
+  requests: { cpu: 10m, memory: 64Mi }
+  limits: { memory: 256Mi }
+affinity:
+  podAntiAffinity:
+    requiredDuringSchedulingIgnoredDuringExecution:
+      - topologyKey: kubernetes.io/hostname
+        labelSelector:
+          matchLabels: { app.kubernetes.io/name: plugin-barman-cloud }
+        matchLabelKeys: [pod-template-hash]
 EOF
 
 # Traefik gets connections from a load balancer through the servers, with a

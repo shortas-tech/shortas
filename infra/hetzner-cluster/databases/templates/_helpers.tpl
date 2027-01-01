@@ -17,3 +17,14 @@ limits:
     matchLabels:
       app: {{ .app }}
 {{- end }}
+
+{{/* How the jobs reach the bucket of the backups. */}}
+{{- define "shortas.backupStorage" -}}
+- { name: BACKUPS_ENDPOINT, value: {{ .endpoint | quote }} }
+- { name: BACKUPS_REGION, value: {{ .region | quote }} }
+- { name: BACKUPS_BUCKET, value: {{ .bucket | quote }} }
+- name: AWS_ACCESS_KEY_ID
+  valueFrom: { secretKeyRef: { name: backups, key: AWS_ACCESS_KEY_ID } }
+- name: AWS_SECRET_ACCESS_KEY
+  valueFrom: { secretKeyRef: { name: backups, key: AWS_SECRET_ACCESS_KEY } }
+{{- end }}

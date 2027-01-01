@@ -37,11 +37,11 @@ Groups 1 to 5 need no server. Each task is done once its check has passed.
 
 ## 5. Servers, network and monitoring
 
-- [ ] 5.1 Terraform for load balancers (their checks ask port 10256 of the servers), buckets with their rules for browsers, the separate project for backups, and DNS, with protection against deletion. It is applied by hand
-- [ ] 5.2 A script that prepares a server and joins it to the cluster: updates, mirrored disks checked, firewall, encryption between servers, k3s without its own load balancer and with port 10256 open for ours, etcd snapshots, `release/install.sh`, and the key of the secrets in `/etc/shortas/age.key`. A lost server is given up after 1 minute, and the cluster's DNS runs on every server. A second run changes nothing
-- [ ] 5.3 Backups of PostgreSQL, MongoDB, ClickHouse, images and etcd, and the commands to restore each. ClickHouse's restore script fails with replicated tables: it has to create the replicated database first, restore with `allow_different_database_def`, and count `ReplicatedMergeTree` without `FINAL`. Check that nothing in the bucket, deleted files included, gets older than 14 days
-- [ ] 5.4 Prometheus, Alertmanager, Grafana and Loki with the alerts of the design. Trigger each alert once
-- [ ] 5.5 Runbook: every alert, growing, replacing a server, restoring, rebuilding, upgrading, and the sessions, streams and queues that are not backed up
+- [x] 5.1 Terraform for load balancers (their checks ask port 10256 of the servers), buckets with their rules for browsers, the separate project for backups, and DNS, with protection against deletion. It is applied by hand
+- [x] 5.2 A script that prepares a server and joins it to the cluster: updates, mirrored disks checked, firewall, encryption between servers, k3s without its own load balancer and with port 10256 open for ours, etcd snapshots, `release/install.sh`, and the key of the secrets in `/etc/shortas/age.key`. A lost server gets no more connections after 40 seconds and is given up a minute later, and the cluster's DNS runs on every server. A second run changes nothing
+- [x] 5.3 Backups of PostgreSQL, MongoDB, ClickHouse, images and etcd, and the commands to restore each. ClickHouse's restore script fails with replicated tables: it has to create the replicated database first, restore with `allow_different_database_def`, and count `ReplicatedMergeTree` without `FINAL`. Check that nothing in the bucket, deleted files included, gets older than 14 days
+- [ ] 5.4 Prometheus, Alertmanager, Grafana and Loki with the alerts of the design. Trigger each alert once. *Done except for the load balancers and the disks (`LoadBalancerFull`, `LoadBalancerMissesServer`, `DiskFailing`), which only exist at Hetzner. Their rules are tested with made-up numbers; trigger them in 5.6 or 6.1*
+- [x] 5.5 Runbook: every alert, growing, replacing a server, restoring, rebuilding, upgrading, and the sessions, streams and queues that are not backed up
 - [ ] 5.6 Rehearse on cloud servers paid by the hour, if any can be ordered: one server, two more under load, then switch one off. This costs a little, so ask the maintainer first
 
 ## 6. Stage 1: the first server

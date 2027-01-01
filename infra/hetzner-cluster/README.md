@@ -1,19 +1,82 @@
 # Hetzner cluster
 
-The production environment on Hetzner, a small Kubernetes cluster (k3s) on one server and later three. The plan is in `openspec/changes/hetzner-cluster`. **It is being built:** the two charts, encrypted secrets and releases are here, and can be tried on a development computer. The servers, backups and monitoring are still missing.
+The production environment on Hetzner, a small Kubernetes cluster (k3s) on one server and later three. The plan is in `openspec/changes/hetzner-cluster`. **Nothing runs in production yet:** all parts are here and were tried on a development computer, but not on servers of Hetzner. What to do about alerts, and how to repair, restore and rebuild, is in the [runbook](../../docs/operate/hetzner-runbook.md).
 
 | File | Purpose |
 |---|---|
+| `terraform/`, `terraform.sh` | Load balancers, buckets and DNS |
+| `server/setup.sh` | Prepares a server and joins it to the cluster |
 | `operators.sh` | Installs the operators for PostgreSQL and MongoDB and cert-manager, with pinned versions, and sets up Traefik |
 | `databases/` | Helm chart with all databases, queues and streams |
 | `services/` | Helm chart with everything else. A release changes only this |
+| `monitoring/` | Helm chart with Prometheus, Alertmanager, Grafana and Loki |
+| `restore.sh` | Restores backups |
 | `environments/` | One folder for each environment: its values, its encrypted secrets, and GitHub's public keys |
 | `secrets.sh` | Creates, edits and applies the secrets |
 | `release/` | Releases a commit, on a server or from GitHub |
 | `tests/` | What GitHub checks, without access to any environment |
-| `keycloak/`, `setup/` | Images for sign-in, and for what a release prepares |
+| `keycloak/`, `setup/` | Images for sign-in, and for what a release prepares and for backups |
 | `development/` | Creates all of it on a development computer |
 | `move-member.sh` | Moves one member of RabbitMQ, NATS or ClickHouse's Keeper to another server |
+
+## A new environment
+
+In this order. Each step is explained below.
+
+1. In Hetzner's Console, create two projects: one for the environment, and one for its backups. Order the server in Robot, in the same location as the load balancers. Install Debian 13 with the two disks mirrored (`SWRAIDLEVEL 1`) and your SSH key.
+2. Create the [secrets](#secrets) and the values in `environments/<environment>/`. `environments/development` has an example of each file.
+3. Apply the [Terraform](#load-balancers-buckets-and-dns).
+4. Set up the [server](#a-server).
+5. On the server: `./operators.sh`, `./secrets.sh apply <environment>`, then the [databases](#databases) and the [monitoring](#monitoring).
+6. [Release](#releases) a commit.
+7. Check that [every backup has arrived](#backups), and [restore each](../../docs/operate/hetzner-runbook.md#restoring) before anything else runs there.
+
+A rehearsal is an environment of its own, with its own two projects, key and domain. It can't reach the real one's.
+
+## Load balancers, buckets and DNS
+
+Terraform creates them, always started by a person: GitHub only validates it. Servers aren't part of it, because dedicated ones are ordered by hand.
+
+| File in `environments/<environment>/` | Contains |
+|---|---|
+| `backups.tfvars` | `name`, `location` of the servers, and `backup_location`, which must be another one |
+| `platform.tfvars` | `name`, `location`, `domain`, `short_link_names`, and `dns_zone` if Hetzner serves the DNS |
+| `servers.tfvars.json` | `{"servers": {"one": "<public IPv4>"}}`. Git ignores it, because the repository is public |
+
+Create a key for Object Storage in each of the two projects, and an API token in the first. Create the bucket for Terraform's own state once, in the project of the backups:
+
+```bash
+export BACKUPS_ACCESS_KEY=... BACKUPS_SECRET_KEY=... STORAGE_ACCESS_KEY=... STORAGE_SECRET_KEY=... HCLOUD_TOKEN=...
+aws() { AWS_ACCESS_KEY_ID=$BACKUPS_ACCESS_KEY AWS_SECRET_ACCESS_KEY=$BACKUPS_SECRET_KEY AWS_DEFAULT_REGION=nbg1 command aws --endpoint-url https://nbg1.your-objectstorage.com "$@"; }
+aws s3 mb s3://<name>-state
+aws s3api put-bucket-versioning --bucket <name>-state --versioning-configuration Status=Enabled
+
+./terraform.sh <environment> backups apply
+./terraform.sh <environment> platform apply
+```
+
+Only one person may apply at a time: Hetzner's storage can't lock the state. The outputs show the addresses of the load balancers, which the servers and `services.yaml` need, and the DNS records.
+
+Terraform refuses to delete or replace a load balancer or a bucket, because customers' domains point at the first. For an environment that will be deleted, set `protected = false` in both files **before creating it**.
+
+## A server
+
+`server/setup.sh` needs Debian 13 or Ubuntu 24.04 and two files that only root can read:
+
+```bash
+git clone https://github.com/shortas-tech/shortas.git && cd shortas/infra/hetzner-cluster
+install -d /etc/shortas
+# /etc/shortas/age.key       the key of the secrets
+# /etc/shortas/servers.json  {"servers": {"one": "<IPv4>"}, "loadBalancers": ["<IPv4>", "<IPv4>"], "mirrored": true}
+server/setup.sh <environment> one           # the first server
+server/setup.sh <environment> two one       # a later one, which joins the first
+```
+
+It installs updates, checks that the disks are mirrored, closes everything but SSH to the internet, encrypts the network between servers, and starts k3s, whose own database is saved to the backups twice a day. **Run it again whenever `servers.json` or this folder changes, on every server.** If nothing is different it changes nothing.
+
+- **The firewall** lets in SSH with a key, the other servers, and the load balancers on their ports. The cluster's API is only reachable from the servers: use `kubectl` there.
+- **`loadBalancers`** are the addresses from which they connect. Hetzner doesn't document them; they are probably the public ones.
+- **Updates** come every night. Restarting a server for a new kernel is [up to you](../../docs/operate/hetzner-runbook.md#restarting-a-server).
 
 ## Databases
 
@@ -33,6 +96,7 @@ These secrets have to exist in the namespace `shortas` first. [`secrets.sh`](#se
 | `rabbitmq` | `password`, `erlang-cookie` |
 | `clickhouse` | `password`, and with Object Storage `cold-storage-access-key`, `cold-storage-secret-key` |
 | `redis` | `password` |
+| `backups` | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`: the key of the backups' project |
 
 `secrets.sh` also makes up `mongodb-system-users` and `mongodb-mongodb-encryption-key`. MongoDB's operator would create them itself otherwise, and then they would exist only in the cluster. **MongoDB's files can't be read without that encryption key.**
 
@@ -46,6 +110,14 @@ The tables of ClickHouse are created by the chart of the services.
 | NATS | `nats:4222` |
 | ClickHouse | `clickhouse:8123`, a proxy that chooses the copy |
 | Redis, Elasticsearch | `redis:6379`, `elasticsearch:9200` |
+
+### Backups
+
+Set `backups` in `databases.yaml`: the bucket in the other location, the bucket with the images, and as `image` the `cluster-setup` of any released commit. It only has to change when `setup/backups/` does. What is saved when, and how to restore it, is in the [runbook](../../docs/operate/hetzner-runbook.md#backups).
+
+```bash
+kubectl -n shortas exec deploy/backups-watch -- cat /tmp/www/metrics   # when each newest and oldest file was written
+```
 
 ## Services
 
@@ -87,7 +159,7 @@ They are in `environments/<environment>/secrets.json`, encrypted with [SOPS](htt
 ./secrets.sh apply <environment>    # on a server, as root: stores them in the cluster
 ```
 
-**The key** decrypts everything. `create` writes it to `~/.config/shortas/<environment>.key`. Keep copies in two places that don't depend on the cluster, for example a password manager and an offline disk, **together with the cluster's token** from `/var/lib/rancher/k3s/server/token` on the first server. Without the key all secrets are lost, and without the token no snapshot of the cluster can be restored. On the servers the key is `/etc/shortas/age.key`, readable only by root. It is never on GitHub.
+**The key** decrypts everything. `create` writes it to `~/.config/shortas/<environment>.key`. Keep copies in two places that don't depend on the cluster, for example a password manager and an offline disk. Without it all secrets are lost, and with them the cluster's token, which is one of them and is needed to restore a snapshot of the cluster. On the servers the key is `/etc/shortas/age.key`, readable only by root. It is never on GitHub.
 
 `apply` names the services that still use a previous value, with the command to restart them. It refuses to replace the secret for domains and MongoDB's encryption key. A release never touches secrets, because going back to an old commit would then bring back old passwords. It stops before any change if one is missing.
 
@@ -130,6 +202,23 @@ If the registry doesn't answer either, only commits that ran before can be relea
 
 A server only accepts the exact command of each key: one shows changes, the other releases what was approved. **Whoever can change `main` and approve a release controls the services**, and through their containers can read their secrets. So protect both.
 
+## Monitoring
+
+```bash
+helm upgrade --install monitoring monitoring --namespace monitoring --values environments/<environment>/monitoring.yaml
+```
+
+With three servers, add `--values monitoring/three-servers.yaml` before the others. `email` in the values says where alerts go. They are sent with the services' mail password, and logs are stored with the services' key for Object Storage: `secrets.sh` copies both. Two secrets are added by hand, under `monitoring`:
+
+| Key | Purpose |
+|---|---|
+| `hcloud-token` | Reads how full the load balancers are. Create it in the Console with the permission to read only |
+| `sign-of-life-url` | Address of a check at a service outside Hetzner, which raises an alarm when it isn't called every minute |
+
+**The service outside** must also open a short link and `https://api.<domain>/health/live` every minute. Nothing inside can report that the whole cluster is gone.
+
+How to open Grafana is in the [runbook](../../docs/operate/hetzner-runbook.md#first-look). Alerts are in `monitoring/files/`. Each needs an entry in the runbook and a test in `tests/alerts_test.yml`, which GitHub checks.
+
 ## On a development computer
 
 ```bash
@@ -139,19 +228,20 @@ curl -k --connect-to ::127.0.0.1:19443 https://app.shortas.test
 
 It takes about 5 minutes and 6 GB of memory. The images `keycloak` and `cluster-setup` of a commit that isn't on `main` have to be built first, from the root of the repository: `docker build -f infra/hetzner-cluster/keycloak/Dockerfile -t ghcr.io/shortas-tech/shortas/keycloak:<commit> .`, and the same for `setup`.
 
-Emails go to a stand-in: `kubectl --context k3d-shortas -n shortas port-forward svc/mail 8025`. Safe Browsing and Cert Bot don't run.
+Emails go to a stand-in: `kubectl --context k3d-shortas -n shortas port-forward svc/mail 8025`. Safe Browsing and Cert Bot don't run. `development/create.sh <commit> monitoring` also installs the monitoring, which needs 1 GB more.
 
 ## From one server to three
 
 After the two new servers have joined, one step at a time. Wait until each is complete.
 
-1. Cluster DNS on every server: `kubectl -n kube-system scale deployment coredns --replicas=3`
+1. Cluster DNS on every server: `server/setup.sh` has done this
 2. Two copies of the operators: `./operators.sh 2`
 3. `postgres.copies: 3`. When all three are ready, `postgres.confirmOnSecondCopy: true`. **Not both at once:** writes would stop until the first new copy is complete.
 4. `mongodb.copies: 3`
 5. For each of `rabbitmq`, `nats` and `keeper`: `./move-member.sh <name> 2`, then `1`. Then set its `spread: true`, which restarts its members one by one.
 6. `clickhouse.copies: 2` and `clickhouseProxy.copies: 2`
 7. The services with `three-servers.yaml`. This also creates the tables on the second copy of ClickHouse
+8. The monitoring with `monitoring/three-servers.yaml`
 
 At the end the values are those of `three-servers.yaml`.
 
@@ -161,11 +251,13 @@ Measured on a development computer with three small servers, while writing const
 
 | Database | Writes again after |
 |---|---|
-| PostgreSQL | 80 s |
+| PostgreSQL | 65 s, also when its operator and its backups were on the same server |
 | MongoDB | 21 s |
 | RabbitMQ, NATS | at most 10 s |
 | ClickHouse | 22 s |
 
 The volumes of databases are kept when a claim is deleted (`Retain`). Delete them by hand once they aren't needed.
+
+A server that is switched off gets no more connections after 40 seconds, and its containers start elsewhere a minute later.
 
 Services were tested with three small servers under constant requests. Emptying a server for maintenance failed no request and lost no click. When one was switched off, single requests failed for about 45 seconds, and the clicks that its copies of Click Router still held were lost: 5 of 11,180.

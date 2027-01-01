@@ -52,7 +52,7 @@ spec:
           resources: { requests: { memory: 32Mi }, limits: { memory: 128Mi } }
           readinessProbe: { tcpSocket: { port: 1025 }, periodSeconds: 2 }
 ---
-# The bucket's rules, which Terraform sets in production.
+# The buckets and their rules, which Terraform sets in production.
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -73,8 +73,14 @@ spec:
               aws s3api head-bucket --bucket "$BUCKET" 2>/dev/null || aws s3 mb "s3://$BUCKET"
               aws s3api put-bucket-policy --bucket "$BUCKET" --policy '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":"*","Action":"s3:GetObject","Resource":"arn:aws:s3:::'"$BUCKET"'/*"}]}'
               aws s3api put-bucket-cors --bucket "$BUCKET" --cors-configuration '{"CORSRules":[{"AllowedHeaders":["*"],"AllowedMethods":["GET","PUT"],"AllowedOrigins":["https://app.shortas.test"]}]}'
+              aws s3api head-bucket --bucket "$LOGS" 2>/dev/null || aws s3 mb "s3://$LOGS"
+              aws s3api head-bucket --bucket "$BACKUPS" 2>/dev/null || aws s3api create-bucket --bucket "$BACKUPS" --object-lock-enabled-for-bucket
+              aws s3api put-object-lock-configuration --bucket "$BACKUPS" --object-lock-configuration '{"ObjectLockEnabled":"Enabled","Rule":{"DefaultRetention":{"Mode":"COMPLIANCE","Days":7}}}'
+              aws s3api put-bucket-lifecycle-configuration --bucket "$BACKUPS" --lifecycle-configuration '{"Rules":[{"ID":"deleted-files","Status":"Enabled","Filter":{"Prefix":""},"Expiration":{"ExpiredObjectDeleteMarker":true},"NoncurrentVersionExpiration":{"NoncurrentDays":4}}]}'
           env:
             - { name: BUCKET, value: shortas-images }
+            - { name: LOGS, value: shortas-logs }
+            - { name: BACKUPS, value: shortas-backups }
             - { name: AWS_ENDPOINT_URL, value: "http://object-storage:9000" }
             - { name: AWS_DEFAULT_REGION, value: us-east-1 }
             - name: AWS_ACCESS_KEY_ID

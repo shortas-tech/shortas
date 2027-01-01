@@ -29,6 +29,37 @@ spec:
       roles:
         - name: readWrite
           db: shortas
+  {{- with $.Values.backups }}
+  {{- if .bucket }}
+  backup:
+    enabled: true
+    image: percona/percona-backup-mongodb:2.17.1
+    resources:
+      requests: { cpu: 50m, memory: 128Mi }
+      limits: { memory: 1Gi }
+    storages:
+      backups:
+        main: true
+        type: minio
+        minio:
+          endpointUrl: {{ regexReplaceAll "^https?://" .endpoint "" }}
+          secure: {{ hasPrefix "https://" .endpoint }}
+          region: {{ .region }}
+          bucket: {{ .bucket }}
+          prefix: mongodb
+          credentialsSecret: backups
+    # Every change, in files of 5 minutes.
+    pitr: { enabled: true, oplogSpanMin: 5 }
+    tasks:
+      # Any moment of the last 7 days needs a full copy from before it.
+      - name: daily
+        enabled: true
+        schedule: "30 1 * * *"
+        storageName: backups
+        type: logical
+        retention: { type: count, count: 8, deleteFromStorage: true }
+  {{- end }}
+  {{- end }}
   replsets:
     - name: rs0
       size: {{ .copies }}

@@ -5,6 +5,11 @@ storageClass: shortas-data
 
 postgres:
   copies: 1
+  # Folder of its backups. Once it was used, a new cluster needs another name.
+  archive: postgres
+  # Only for a rebuild: the folder to restore from, and the moment, such as
+  # "2027-01-31 12:00:00+00". Without a moment it restores everything.
+  restore: { from: "", until: "" }
   # Every change is confirmed once a second copy has it. Turn this on only when
   # all three copies are complete: writes wait while there is no second copy.
   confirmOnSecondCopy: false
@@ -85,3 +90,15 @@ elasticsearch:
   memory: 2Gi
   heap: 1g
   cpu: 500m
+
+# Backups go to another location, with a key of their own in the secret "backups".
+# Without a bucket there are none.
+backups:
+  endpoint: ""
+  region: ""
+  bucket: ""
+  # cluster-setup of any commit that was released. It copies ClickHouse's data and
+  # the images, and watches how old the backups are.
+  image: ""
+  # The bucket with the images of links, and the storage it is in.
+  images: { endpoint: "", region: "", bucket: "" }

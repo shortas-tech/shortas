@@ -1,0 +1,150 @@
+# Every alert needs an entry with its name in docs/operate/hetzner-runbook.md,
+# and a test in tests/alerts_test.yml. "critical" is sent again every hour,
+# the others once a day.
+groups:
+  - name: clicks
+    rules:
+      - alert: ClicksDropped
+        expr: sum by (pod) (increase(clicks_dropped_total[10m])) > 0
+        labels: { severity: critical }
+        annotations: { summary: "{{ $labels.pod }} dropped {{ $value | printf \"%.0f\" }} clicks in 10 minutes: the stream didn't take them" }
+      - alert: ClicksDeletedUnread
+        expr: sum by (app) (increase({__name__=~".+_stream_deleted_total"}[10m])) > 0
+        labels: { severity: critical }
+        annotations: { summary: "The full stream deleted {{ $value | printf \"%.0f\" }} records before {{ $labels.app }} read them" }
+      - alert: ReaderBehind
+        expr: max by (app) ({__name__=~".+_stream_lag_seconds"}) > 300
+        labels: { severity: critical }
+        annotations: { summary: "{{ $labels.app }} is {{ $value | humanizeDuration }} behind" }
+      - alert: SessionsUnavailable
+        expr: max(tracker_session_store_paused) == 1
+        for: 1m
+        labels: { severity: warning }
+        annotations: { summary: "Clicks are stored without a session, because Redis is away" }
+
+  - name: services
+    rules:
+      # A reader that is down reports no lag, so this also covers "ReaderBehind".
+      - alert: ServiceDown
+        expr: kube_deployment_status_replicas_available == 0 and kube_deployment_spec_replicas > 0
+        for: 3m
+        labels: { severity: critical }
+        annotations: { summary: "No copy of {{ $labels.deployment }} is running" }
+      - alert: CopiesMissing
+        expr: kube_deployment_status_replicas_available < kube_deployment_spec_replicas and kube_deployment_status_replicas_available > 0
+        for: 15m
+        labels: { severity: warning }
+        annotations: { summary: "{{ $labels.deployment }} has only {{ $value }} running copies" }
+      - alert: RedirectErrors
+        expr: sum(rate(flow_router_requests_error_total[5m])) / sum(rate(flow_router_requests_total[5m])) > 0.05 and sum(rate(flow_router_requests_total[5m])) > 0.2
+        for: 5m
+        labels: { severity: critical }
+        annotations: { summary: "{{ $value | humanizePercentage }} of short links fail" }
+      - alert: MetricsMissing
+        expr: up == 0
+        for: 10m
+        labels: { severity: warning }
+        annotations: { summary: "{{ if $labels.pod }}{{ $labels.pod }}{{ else }}{{ $labels.job }} on {{ $labels.node }}{{ end }} doesn't answer Prometheus, so its alerts can't work" }
+
+  - name: databases
+    rules:
+      - alert: DatabaseCopyMissing
+        expr: |
+          label_replace(kube_statefulset_status_replicas_ready < kube_statefulset_replicas, "database", "$1", "statefulset", "(.+)")
+          or label_replace(postgres_copies_ready < postgres_copies, "database", "postgres", "", "")
+          or label_replace(kube_deployment_status_replicas_available{deployment=~"redis|elasticsearch"} < on (namespace, deployment) kube_deployment_spec_replicas, "database", "$1", "deployment", "(.+)")
+          or label_replace(ClickHouseAsyncMetrics_ReplicasMaxAbsoluteDelay > 300, "database", "$1", "pod", "(.+)")
+          or label_replace(ClickHouseMetrics_ReadonlyReplica > 0, "database", "$1", "pod", "(.+)")
+        for: 5m
+        labels: { severity: critical }
+        annotations: { summary: "{{ $labels.database }} has a missing or incomplete copy" }
+
+  - name: backups
+    rules:
+      - alert: BackupOverdue
+        expr: |
+          time() - shortas_backup_newest_timestamp_seconds{backup=~"postgres|mongodb|clickhouse|images"} > 26 * 3600
+          or time() - shortas_backup_newest_timestamp_seconds{backup="cluster"} > 14 * 3600
+          or time() - shortas_backup_newest_timestamp_seconds{backup="mongodb-changes"} > 1800
+          or label_replace(max(cnpg_pg_stat_archiver_last_failed_time > cnpg_pg_stat_archiver_last_archived_time), "backup", "postgres-changes", "", "")
+        for: 10m
+        labels: { severity: critical }
+        annotations: { summary: "The backup of {{ $labels.backup }} is overdue or fails" }
+      - alert: BackupsUnchecked
+        expr: absent(shortas_backup_checked_timestamp_seconds) or time() - shortas_backup_checked_timestamp_seconds > 3600
+        for: 10m
+        labels: { severity: critical }
+        annotations: { summary: "Nobody knows whether there are backups: the bucket can't be read" }
+      - alert: BackupTooOld
+        expr: time() - shortas_backup_oldest_timestamp_seconds{backup!="images"} > 14 * 86400 or time() - shortas_backup_oldest_timestamp_seconds{backup="images"} > 6 * 86400
+        labels: { severity: warning }
+        annotations: { summary: "The backups of {{ $labels.backup }} contain files older than the privacy policy allows" }
+
+  - name: certificates
+    rules:
+      # cert-manager renews 30 days before the end.
+      - alert: CertificateNotRenewed
+        expr: certmanager_certificate_expiration_timestamp_seconds - time() < 20 * 86400
+        for: 1h
+        labels: { severity: critical }
+        annotations: { summary: "The certificate {{ $labels.name }} ends in {{ $value | humanizeDuration }} and isn't renewed" }
+
+  - name: servers
+    rules:
+      - alert: ServerDown
+        expr: kube_node_status_condition{condition="Ready",status="true"} == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations: { summary: "The server {{ $labels.node }} is gone" }
+      - alert: DiskFull
+        expr: max by (node, device) (1 - node_filesystem_avail_bytes{fstype=~"ext4|xfs|btrfs"} / node_filesystem_size_bytes) > 0.75
+        for: 5m
+        labels: { severity: critical }
+        annotations: { summary: "{{ $labels.device }} of {{ $labels.node }} is {{ $value | humanizePercentage }} full" }
+      - alert: DiskFailing
+        expr: |
+          node_md_disks_required > ignoring (state) node_md_disks{state="active"}
+          or smartctl_device_smart_status == 0
+          or smartctl_device_critical_warning > 0
+          or increase(smartctl_device_media_errors[1d]) > 0
+          or smartctl_device_percentage_used > 90
+        for: 5m
+        labels: { severity: critical }
+        annotations: { summary: "A disk of {{ $labels.node }} is failing or not mirrored: {{ $labels.device }}" }
+      - alert: MemoryFull
+        expr: 1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes > 0.75
+        for: 15m
+        labels: { severity: warning }
+        annotations: { summary: "{{ $value | humanizePercentage }} of the memory of {{ $labels.node }} is used" }
+      - alert: ProcessorBusy
+        expr: 1 - avg by (node) (rate(node_cpu_seconds_total{mode="idle"}[10m])) > 0.75
+        for: 30m
+        labels: { severity: warning }
+        annotations: { summary: "The processor of {{ $labels.node }} has been {{ $value | humanizePercentage }} busy for half an hour" }
+      # The cluster's own database stops the cluster when its disk is slow.
+      - alert: ClusterDatabaseSlow
+        expr: histogram_quantile(0.99, sum by (node, le) (rate(etcd_request_duration_seconds_bucket{operation=~"create|update|delete"}[10m]))) > 0.2
+        for: 15m
+        labels: { severity: warning }
+        annotations: { summary: "Writes of the cluster's database on {{ $labels.node }} take {{ $value | humanizeDuration }}" }
+
+  - name: load-balancers
+    rules:
+      - alert: LoadBalancerFull
+        expr: hcloud_loadbalancer_open_connections / hcloud_loadbalancer_max_open_connections > 0.6
+        for: 2m
+        labels: { severity: critical }
+        annotations: { summary: "{{ $labels.name }} has used {{ $value | humanizePercentage }} of its connections" }
+      - alert: LoadBalancerMissesServer
+        expr: hcloud_loadbalancer_targets_unhealthy > 0
+        for: 5m
+        labels: { severity: critical }
+        annotations: { summary: "{{ $labels.name }} doesn't reach {{ $value }} of the servers" }
+
+  - name: monitoring
+    rules:
+      # Always on. The service outside reports when it stops.
+      - alert: SignOfLife
+        expr: vector(1)
+        labels: { severity: none }
+        annotations: { summary: "The monitoring works" }

@@ -4,11 +4,15 @@
 #   secrets.sh create <environment>   makes up new ones, and the key that decrypts them
 #   secrets.sh edit <environment>     opens them in an editor, and encrypts them again
 #   secrets.sh apply <environment>    stores them in the cluster
+#   secrets.sh value <environment> <path...>   prints one of them, for server/setup.sh
 #   secrets.sh check                  refuses files that aren't encrypted. Needs no key
 #
 # The key is $SOPS_AGE_KEY_FILE. Without that it is /etc/shortas/age.key on a
 # server, and ~/.config/shortas/<environment>.key elsewhere.
 # Needs sops and jq, and kubectl for apply.
+#
+# The secret "monitoring" goes to the namespace of that name, all others to
+# "shortas". "server" holds what servers need before there is a cluster.
 set -euo pipefail
 
 usage() { sed -n '2,/^set -euo/{/^set/d;s/^# \{0,1\}//p}' "$0" >&2; exit 2; }
@@ -89,10 +93,12 @@ case "$command" in
         domains: {"txt-secret": $r[7]},
         "keycloak-admin": {username: "admin", password: $r[8], administrators: ""},
         "object-storage": {"access-key": "", "secret-key": ""},
+        backups: {AWS_ACCESS_KEY_ID: "", AWS_SECRET_ACCESS_KEY: ""},
         email: {username: "", password: ""},
         "safe-browsing": {"api-key": ""},
-        polar: {"access-token": "", "webhook-secret": ""}
-      }}' < <(for _ in 1 2 3 4 5 6 7 8 9; do jq -n --arg r "$(random)" '$r'; done) \
+        polar: {"access-token": "", "webhook-secret": ""},
+        monitoring: {"sign-of-life-url": "", "hcloud-token": ""}
+      }, server: {"cluster-token": $r[9]}}' < <(for _ in 1 2 3 4 5 6 7 8 9 10; do jq -n --arg r "$(random)" '$r'; done) \
       | (cd "$folder" && sops encrypt --filename-override secrets.json --input-type json --output-type json /dev/stdin) > "$file.new"
     mv "$file.new" "$file"
     echo "✓ $file"
@@ -114,10 +120,13 @@ case "$command" in
     [ -e "$file" ] || fail "There is no $file."
     # Never on disk, and never in the arguments of a program.
     wanted=$(cd "$folder" && sops decrypt secrets.json | jq -c '.secrets
+      # The monitoring sends emails and stores logs with the same keys as the services.
+      | if .monitoring then .monitoring += {"email-password": (.email.password // ""), "storage-access-key": (.["object-storage"]["access-key"] // ""), "storage-secret-key": (.["object-storage"]["secret-key"] // "")} else . end
       | del(.clickhouse["cold-storage-access-key", "cold-storage-secret-key"] | select(. == ""))
       | map_values(map_values(@base64))')
     empty=$(jq -r 'to_entries[] | .key as $name | .value | to_entries[] | select(.value == "" and .key != "administrators") | "  \($name): \(.key)"' <<< "$wanted")
-    present=$(kubectl --namespace "$namespace" get secrets --output json | jq -c '[.items[] | {key: .metadata.name, value: (.data // {})}] | from_entries')
+    present=$(kubectl get secrets --all-namespaces --output json | jq -c --arg namespace "$namespace" '[.items[]
+      | select(.metadata.namespace == (if .metadata.name == "monitoring" then "monitoring" else $namespace end)) | {key: .metadata.name, value: (.data // {})}] | from_entries')
 
     # These two can't be replaced: data and customers' DNS records depend on them.
     for name in mongodb-mongodb-encryption-key domains; do
@@ -128,10 +137,10 @@ case "$command" in
     changed=$(printf '%s\n%s' "$wanted" "$present" | jq -s -r '.[1] as $present | .[0] | to_entries[] | select(.value != $present[.key]) | select([.value[] | select(. != "")] | length > 0) | .key')
     [ -z "$empty" ] || printf 'Still empty, fill them in if they are needed:\n%s\n' "$empty"
     [ -n "$changed" ] || { echo "The cluster has these secrets already."; exit 0; }
-    jq -c --arg changed "$changed" '($changed | split("\n")) as $names | {apiVersion: "v1", kind: "List", items: [to_entries[] | select(.key | IN($names[])) | {
-        apiVersion: "v1", kind: "Secret", metadata: {name: .key},
+    jq -c --arg changed "$changed" --arg namespace "$namespace" '($changed | split("\n")) as $names | {apiVersion: "v1", kind: "List", items: [to_entries[] | select(.key | IN($names[])) | {
+        apiVersion: "v1", kind: "Secret", metadata: {name: .key, namespace: (if .key == "monitoring" then "monitoring" else $namespace end)},
         type: (if .key | startswith("postgres-") then "kubernetes.io/basic-auth" else "Opaque" end), data: .value}]}' <<< "$wanted" \
-      | kubectl --namespace "$namespace" apply --server-side --force-conflicts --field-manager secrets --filename - > /dev/null
+      | kubectl apply --server-side --force-conflicts --field-manager secrets --filename - > /dev/null
     echo "Changed:"
     # shellcheck disable=SC2001
     sed 's/^/  /' <<< "$changed"
@@ -143,6 +152,11 @@ case "$command" in
       | "\(.kind | ascii_downcase)/\(.metadata.name)"')
     [ -z "$readers" ] || echo "These still use the previous values:
   kubectl -n $namespace rollout restart ${readers//$'\n'/ }"
+    ;;
+
+  value)
+    shift 2
+    (cd "$folder" && sops decrypt --extract "$(printf '["%s"]' "$@")" secrets.json)
     ;;
 
   *) usage ;;

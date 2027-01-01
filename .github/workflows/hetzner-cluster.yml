@@ -3,7 +3,7 @@ name: Hetzner cluster
 on:
   push:
     branches: ["main"]
-    paths: ["infra/hetzner-cluster/**", ".github/workflows/hetzner-cluster.yml", ".github/workflows/release-hetzner.yml"]
+    paths: ["infra/hetzner-cluster/**", "docs/operate/hetzner-runbook.md", ".github/workflows/hetzner-cluster.yml", ".github/workflows/release-hetzner.yml"]
   # Always, because a secret could be added anywhere.
   pull_request:
 
@@ -37,7 +37,13 @@ jobs:
           tar -xzf kubeconform.tar.gz -C bin kubeconform
           tar -xzf helm.tar.gz -C bin --strip-components 1 linux-amd64/helm
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
-      - name: Scripts and charts
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.14.9
+          terraform_wrapper: false
+      - name: Terraform
+        run: infra/hetzner-cluster/terraform/check.sh
+      - name: Scripts, charts and alerts
         run: infra/hetzner-cluster/tests/check.sh
       - name: Secrets script
         run: infra/hetzner-cluster/tests/secrets_test.sh
