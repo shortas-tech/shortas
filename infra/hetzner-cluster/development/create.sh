@@ -54,6 +54,7 @@ secret backups "AWS_ACCESS_KEY_ID=$storage_user" "AWS_SECRET_ACCESS_KEY=$storage
 secret domains "txt-secret=$(random)"
 
 sed "s|SETUP_IMAGE|$registry/cluster-setup:$commit|" development/stand-ins.yaml | kubectl --namespace shortas apply --filename -
+kubectl --namespace shortas apply --filename development/mail.yaml
 helm install databases databases --namespace shortas --values environments/development/databases.yaml \
   --set "backups.image=$registry/cluster-setup:$commit" --wait --timeout 10m
 # Their operators create these two after Helm is done.

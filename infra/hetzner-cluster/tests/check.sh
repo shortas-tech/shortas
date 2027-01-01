@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-shellcheck -S warning ./*.sh development/*.sh release/*.sh server/*.sh terraform/*.sh setup/*.sh setup/backups/*.sh tests/*.sh
+shellcheck -S warning ./*.sh development/*.sh release/*.sh server/*.sh terraform/*.sh rehearsal/*.sh setup/*.sh setup/backups/*.sh tests/*.sh
 echo "✓ scripts"
 
 # Kinds that aren't part of Kubernetes have no schema here.

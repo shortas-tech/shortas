@@ -21,7 +21,8 @@ services:
   click-aggregator-api: { cpu: 10m, memory: 64Mi }
   domain-verifier: { cpu: 10m, memory: 64Mi }
   route-verifier: { cpu: 10m, memory: 64Mi }
-  click-tracker: { cpu: 50m, memory: 256Mi, memoryLimit: 768Mi }
+  # Catching up takes 200 MB and about 50 MB more for each processor.
+  click-tracker: { cpu: 50m, memory: 256Mi, memoryLimit: 2Gi }
   click-aggregator: { cpu: 50m, memory: 128Mi }
   conversion-attributor: { cpu: 10m, memory: 64Mi }
   notification-worker: { cpu: 10m, memory: 64Mi }
