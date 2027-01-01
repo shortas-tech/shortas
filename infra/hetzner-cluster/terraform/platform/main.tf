@@ -69,6 +69,8 @@ resource "minio_s3_bucket" "this" {
   for_each = toset(["images", "clicks", "logs"])
   bucket   = "${var.name}-${each.key}"
   acl      = "private"
+  # Otherwise only empty buckets can be deleted.
+  force_destroy = !var.protected
 }
 
 # Browsers show images straight from the bucket, but can't list it.

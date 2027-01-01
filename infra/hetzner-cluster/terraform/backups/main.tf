@@ -61,6 +61,8 @@ resource "minio_s3_bucket" "backups" {
   bucket         = "${var.name}-backups"
   acl            = "private"
   object_locking = var.protected
+  # Otherwise only an empty bucket can be deleted.
+  force_destroy = !var.protected
 }
 
 resource "minio_s3_bucket_versioning" "backups" {

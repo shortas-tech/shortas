@@ -1,20 +1,21 @@
 #!/usr/bin/env bash
 # Runs Terraform for one environment, always with its own state and values.
-# Usage: terraform.sh <environment> platform|backups <command of Terraform>
+# Usage: terraform.sh <environment> platform|backups|servers <command of Terraform>
 #   such as: terraform.sh production platform plan
 #
 # Needs in the environment, all from Hetzner's Console:
 #   BACKUPS_ACCESS_KEY, BACKUPS_SECRET_KEY   Object Storage, project of the backups
 #   STORAGE_ACCESS_KEY, STORAGE_SECRET_KEY   Object Storage, project of the environment
 #   HCLOUD_TOKEN                             API token of the project of the environment
-# "backups" needs only the first two.
+# "backups" needs only the first two, and "servers" those and the token. "servers"
+# are cloud servers paid by the hour, for rehearsals: see rehearsal/.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
 environment="${1:-}" part="${2:-}" command="${3:-}"
 folder="environments/$environment"
-if [[ ! "$environment" =~ ^[a-z0-9-]+$ || ! "$part" =~ ^(platform|backups)$ || -z "$command" ]]; then
-  echo "usage: $0 <environment> platform|backups <command>" >&2
+if [[ ! "$environment" =~ ^[a-z0-9-]+$ || ! "$part" =~ ^(platform|backups|servers)$ || -z "$command" ]]; then
+  echo "usage: $0 <environment> platform|backups|servers <command>" >&2
   exit 2
 fi
 shift 3
@@ -34,6 +35,8 @@ if [ "$part" = platform ]; then
   servers="$folder/servers.tfvars.json"
   [ -f "$servers" ] || { echo "$servers is missing: {\"servers\": {\"<name>\": \"<public IPv4 address>\"}}" >&2; exit 2; }
   files+=(-var-file="$PWD/$servers")
+elif [ "$part" = servers ]; then
+  need HCLOUD_TOKEN
 else
   export MINIO_USER="$BACKUPS_ACCESS_KEY" MINIO_PASSWORD="$BACKUPS_SECRET_KEY"
 fi

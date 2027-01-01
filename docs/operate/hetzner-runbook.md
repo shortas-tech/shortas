@@ -272,7 +272,7 @@ Other servers then have to join again with an empty `/var/lib/rancher/k3s/server
 
 ## Rebuilding
 
-When all servers are gone. You need the repository, the key of the secrets, and Hetzner's two projects. Everything else comes from the backups. If dedicated servers take too long, take any cloud server with 8 processors and 32 GB, and set `mirrored` to `false`.
+When all servers are gone. You need the repository, the key of the secrets, and Hetzner's two projects. Everything else comes from the backups. If dedicated servers take too long, take any cloud server with 8 processors and 32 GB, and set `mirrored` to `false`. `./terraform.sh <environment> servers apply` orders them, with the values in `servers.tfvars`: see `terraform/servers/main.tf`.
 
 1. If the location still exists, the load balancers and their addresses stay. If not, change `location` and remove the old load balancers from Terraform's state with `terraform state rm`, then apply it. New addresses follow: change DNS, and tell customers whose domains use an A record.
 2. [Set up one server.](../../infra/hetzner-cluster/README.md#a-server) Install the operators and apply the secrets.

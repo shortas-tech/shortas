@@ -5,6 +5,7 @@ The production environment on Hetzner, a small Kubernetes cluster (k3s) on one s
 | File | Purpose |
 |---|---|
 | `terraform/`, `terraform.sh` | Load balancers, buckets and DNS |
+| `rehearsal/` | Rehearses everything on servers rented by the hour |
 | `server/setup.sh` | Prepares a server and joins it to the cluster |
 | `operators.sh` | Installs the operators for PostgreSQL and MongoDB and cert-manager, with pinned versions, and sets up Traefik |
 | `databases/` | Helm chart with all databases, queues and streams |
@@ -31,7 +32,7 @@ In this order. Each step is explained below.
 6. [Release](#releases) a commit.
 7. Check that [every backup has arrived](#backups), and [restore each](../../docs/operate/hetzner-runbook.md#restoring) before anything else runs there.
 
-A rehearsal is an environment of its own, with its own two projects, key and domain. It can't reach the real one's.
+Before the first one, [rehearse it](rehearsal/README.md) on servers rented by the hour. That is an environment of its own, with its own two projects, key and domain, and can't reach the real one's.
 
 ## Load balancers, buckets and DNS
 

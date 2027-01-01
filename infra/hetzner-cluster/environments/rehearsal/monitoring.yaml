@@ -1,0 +1,9 @@
+# Small, for cloud servers with 16 GB: see rehearsal/. Their disks are virtual,
+# so nothing can be read about their health.
+prometheus: { storage: 5Gi, keep: 2d, memory: 512Mi, cpu: 50m }
+email: { host: "mail.shortas", port: 1025, from: alerts@rehearsal.test, to: maintainer@rehearsal.test, login: false }
+signOfLife: false
+loki:
+  memory: 256Mi
+  storage: { endpoint: "https://hel1.your-objectstorage.com", region: hel1, bucket: shortas-rehearsal-logs }
+disks: { enabled: false }
