@@ -51,13 +51,13 @@ secret object-storage "access-key=$(random)" "secret-key=$(random)"
 secret domains "txt-secret=$(random)"
 
 sed "s|SETUP_IMAGE|$registry/cluster-setup:$commit|" development/stand-ins.yaml | kubectl --namespace shortas apply --filename -
-helm install databases databases --namespace shortas --values databases/development.yaml --wait --timeout 10m
+helm install databases databases --namespace shortas --values environments/development/databases.yaml --wait --timeout 10m
 # Their operators create these two after Helm is done.
 kubectl --namespace shortas wait cluster.postgresql.cnpg.io/postgres --for condition=Ready --timeout 5m
 kubectl --namespace shortas wait perconaservermongodb/mongodb --for 'jsonpath={.status.state}=ready' --timeout 5m
 kubectl --namespace shortas wait job/bucket --for condition=Complete --timeout 5m
 
-helm install services services --namespace shortas --values services/development.yaml \
+helm install services services --namespace shortas --values environments/development/services.yaml \
   --set image.tag="$commit" --wait --timeout 10m
 
 # Stands in for the two load balancers, with the PROXY header they add.

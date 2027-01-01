@@ -18,6 +18,10 @@ use crate::settings::Settings;
 /// before the attempts are used up.
 const RETRY_AFTER: chrono::Duration = chrono::Duration::minutes(5);
 
+/// The first wait for an account, which doubles after each attempt.
+const ACCOUNT_RETRY_AFTER: Duration = Duration::from_secs(15);
+const ACCOUNT_RETRY_AT_MOST: Duration = Duration::from_secs(300);
+
 #[derive(serde::Serialize, serde::Deserialize)]
 struct StoredAccount {
     directory_url: String,
@@ -176,10 +180,19 @@ impl CertificateWorker {
 
     /// Works on orders until `stop` is cancelled, and finishes the current one.
     pub async fn run(mut self, stop: CancellationToken) -> Result<()> {
-        // Initialize ACME account
-        match stop.run_until_cancelled(self.init_account()).await {
-            Some(result) => result?,
-            None => return Ok(()),
+        // The certificate authority may be away for a while. Stopping would also
+        // stop the other workers, and make a release look broken.
+        let mut wait = ACCOUNT_RETRY_AFTER;
+        loop {
+            match stop.run_until_cancelled(self.init_account()).await {
+                Some(Ok(())) => break,
+                Some(Err(e)) => error!("No ACME account yet, trying again in {}s: {:?}", wait.as_secs(), e),
+                None => return Ok(()),
+            }
+            if stop.run_until_cancelled(tokio::time::sleep(wait)).await.is_none() {
+                return Ok(());
+            }
+            wait = (wait * 2).min(ACCOUNT_RETRY_AT_MOST);
         }
 
         info!(
@@ -538,6 +551,24 @@ mod tests {
         }
         let order = store.get_order(&order.order_id).await.unwrap().unwrap();
         (order, reports.taken())
+    }
+
+    #[tokio::test]
+    async fn an_unreachable_authority_does_not_stop_the_worker() {
+        shortas_common::install_crypto_provider();
+        let config = concat!(env!("CARGO_MANIFEST_DIR"), "/config");
+        let mut settings = Settings::new(Some("test"), Some(config)).unwrap();
+        settings.acme.directory_url = "http://127.0.0.1:9/directory".into();
+        settings.acme.account_key_path = "/nonexistent/account.key".into();
+        let store = OrderStoreType::Test(Arc::new(MemoryOrderStore::default()));
+        let worker = CertificateWorker::new(settings, store, Arc::new(Reports::default())).await.unwrap();
+
+        let stop = CancellationToken::new();
+        let running = tokio::spawn(worker.run(stop.clone()));
+        tokio::time::sleep(Duration::from_secs(2)).await;
+        assert!(!running.is_finished());
+        stop.cancel();
+        tokio::time::timeout(Duration::from_secs(1), running).await.unwrap().unwrap().unwrap();
     }
 
     fn failed() -> Vec<CertificateReport> {
