@@ -51,8 +51,7 @@ Pictures of the dashboard are screenshots with example data. To take them again:
    UPDATE route_domains SET verification_status = 'Verified' WHERE name = 'go.example.com';
    ```
 
-5. Start the domain verifier with `APP__DNS__TARGET_NAME=domains.example.net`, and the API with a Polar product for each paid plan. Without these, `domain-records` shows no CNAME and `plan` has no upgrade button.
-6. Run it again, for all pictures or only those you name. Look at each before you commit it: no real address, email or key may be in it.
+5. Run it again, for all pictures or only those you name. Look at each before you commit it: no real address, email or key may be in it.
 
 ```bash
 GUIDE_USER=alex@example.com GUIDE_PASSWORD=… node screenshots/take.mjs [name …]

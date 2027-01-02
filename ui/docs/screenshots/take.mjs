@@ -72,13 +72,13 @@ const click = async (text, scope) => { await wait(find(text, scope)); await js(`
 const type = async (field, text) => { await js(`(()=>{const e=${field};e.focus();e.select?.()})()`); await send('Input.insertText', { text }); await sleep(100); };
 
 /** Saves the area from the first element to the last one, given as expressions. */
-async function shot(name, first, last = first, pad = 16, below = pad) {
+async function shot(name, first, last = first, pad = 16) {
   // The form's Save bar floats over the page; put it back in its place.
   await js(`document.activeElement?.blur();document.querySelectorAll('.form-actions').forEach(e=>{e.style.position='static'})`);
   const box = await js(`(()=>{const r=[${first},${last}].map(e=>e.getBoundingClientRect());
     const x=Math.min(...r.map(r=>r.left)),y=Math.min(...r.map(r=>r.top));
     return {x:x+scrollX,y:y+scrollY,width:Math.max(...r.map(r=>r.right))-x,height:Math.max(...r.map(r=>r.bottom))-y}})()`);
-  const clip = { x: Math.max(0, box.x - pad), y: Math.max(0, box.y - pad), width: box.width + 2 * pad, height: box.height + pad + below, scale: 1 };
+  const clip = { x: Math.max(0, box.x - pad), y: Math.max(0, box.y - pad), width: box.width + 2 * pad, height: box.height + 2 * pad, scale: 1 };
   const { data } = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, clip });
   writeFileSync(`${OUT}${name}.png`, Buffer.from(data, 'base64'));
   console.log(`${name}.png ${Math.round(clip.width)}x${Math.round(clip.height)}`);
@@ -190,7 +190,7 @@ const PICTURES = {
     await openSection('Conditional Routes');
     await js(`document.querySelectorAll('.ce-block button[aria-label="Expand"]').forEach(e=>e.click())`);
     await sleep(500);
-    await shot('conditions', '[...document.querySelectorAll(".ce-block")][0]', '[...document.querySelectorAll(".ce-block")].at(-1)', 3);
+    await shot('conditions', '[...document.querySelectorAll(".ce-block")][0]', '[...document.querySelectorAll(".ce-block")].at(-1)', 6);
   },
   async preview({ links }) {
     await go(`/routes/${links.spring}/edit`);
@@ -212,7 +212,7 @@ const PICTURES = {
   },
   async statistics({ links }) {
     await go(`/routes/${links.spring}`);
-    await shot('statistics', q('main h1'), '[...document.querySelectorAll("main .figure")].at(-1)', 12, 4);
+    await shot('statistics', q('main h1'), '[...document.querySelectorAll("main .figure")].at(-1)', 12);
   },
   async plan() {
     await go('/settings');
@@ -224,6 +224,7 @@ try {
   await connect();
   await width(1000);
   await send('Page.navigate', { url: DASHBOARD });
+  await wait(find('Sign In to Dashboard')); await click('Sign In to Dashboard');
   await wait('document.querySelector("#username")');
   await js(`document.querySelector('#username').value=${JSON.stringify(GUIDE_USER)};document.querySelector('#password').value=${JSON.stringify(GUIDE_PASSWORD)};document.querySelector('[type=submit]').click()`);
   await wait(`location.origin==='${DASHBOARD}'&&document.querySelector('main h1')`);

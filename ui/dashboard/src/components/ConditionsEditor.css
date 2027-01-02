@@ -6,7 +6,7 @@
   border-radius: var(--radius-xs);
 }
 
-.ce-block--drag-over { background: var(--accent-soft); }
+.ce-block--drag-over { background: var(--color-primary-alpha); }
 .ce-block--error { border-color: var(--ink-error); }
 
 .ce-block-head {

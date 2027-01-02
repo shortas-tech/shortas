@@ -1,23 +1,23 @@
 /* The policy pages and 404.html. Values and look follow the landing page:
    src/index.css and "Landing rules" in ui/DESIGN.md. */
-@import '@fontsource-variable/dm-sans';
-@import '@fontsource-variable/bricolage-grotesque';
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/plus-jakarta-sans';
 
 :root {
-  --ink: #0e1f24;
-  --text: #2b424a;
-  --muted: #455b62;
-  --border: #d4dfdc;
-  --border-strong: #aabcb8;
-  --link: #0e5a6d;
-  --font-display: 'Bricolage Grotesque Variable', 'DM Sans Variable', -apple-system, 'Segoe UI', sans-serif;
+  --ink: #0f172a;
+  --text: #334155;
+  --muted: #475569;
+  --border: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --primary: #1d4ed8;
+  --font-display: 'Plus Jakarta Sans Variable', 'Inter Variable', -apple-system, 'Segoe UI', sans-serif;
 }
 
 * { box-sizing: border-box; }
 
 body {
   margin: 0;
-  font: 1rem/1.65 'DM Sans Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font: 1rem/1.65 'Inter Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   color: var(--text);
   overflow-wrap: break-word;
 }
@@ -50,12 +50,12 @@ ul, ol { padding-left: 22px; }
 li { margin-bottom: 6px; }
 strong { color: var(--ink); }
 
-a { color: var(--link); text-underline-offset: 3px; }
-:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+a { color: var(--primary); text-underline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 
 .version { color: var(--muted); font-size: 0.875rem; }
-.note { margin-bottom: 28px; padding: 12px 16px; border-left: 3px solid var(--ink); background: #f5f7f6; }
-mark { padding: 0 3px; background: #e3eef0; color: var(--ink); }
+.note { margin-bottom: 28px; padding: 12px 16px; border-left: 3px solid #b45309; background: #f8fafc; }
+mark { padding: 0 3px; background: #fef3c7; color: var(--ink); }
 
 .table { margin-bottom: 18px; overflow-x: auto; }
 table { width: 100%; min-width: 540px; border-collapse: collapse; font-size: 0.90625rem; overflow-wrap: normal; }

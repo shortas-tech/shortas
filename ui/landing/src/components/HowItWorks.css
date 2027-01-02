@@ -30,7 +30,7 @@
 .step-preview {
   font-family: var(--font-mono);
   font-size: 0.75rem;
-  color: var(--color-text-secondary);
+  color: var(--color-primary);
 }
 
 .step h3 {

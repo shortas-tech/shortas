@@ -25,7 +25,7 @@
 
 .agencies-current svg,
 .agencies-point-icon {
-  color: var(--color-text);
+  color: var(--color-primary);
 }
 
 .agencies-hint {
@@ -77,8 +77,8 @@
 }
 
 .agencies-ws.is-active {
-  border-left-color: var(--color-link);
-  background: var(--color-link-soft);
+  border-left-color: var(--color-primary);
+  background: var(--color-primary-soft);
 }
 
 .agencies-ws-top {
@@ -183,10 +183,15 @@
   font-weight: 600;
 }
 
+.agencies-role.is-admin {
+  background: var(--color-primary-soft);
+  color: var(--color-primary-dark);
+}
+
 .agencies-role.is-user {
   background: transparent;
-  border-color: var(--color-border-strong);
-  color: var(--color-text);
+  border-color: var(--color-amber);
+  color: var(--color-amber-dark);
 }
 
 .agencies-role.is-pending {

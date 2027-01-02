@@ -83,15 +83,13 @@ interface FigureProps {
   testId?: string;
   /** Shares its line with another figure beside the chart. */
   half?: boolean;
-  /** Gives the value the colour of clicks or revenue. */
-  kind?: 'clicks' | 'revenue';
 }
 
 /** A key figure that only shows a value. */
-export const Figure: React.FC<FigureProps> = ({ label, value, children, title, testId, half, kind }) => (
+export const Figure: React.FC<FigureProps> = ({ label, value, children, title, testId, half }) => (
   <div className={`figure${half ? ' half' : ''}`} title={title}>
     <span className="figure-label">{label}</span>
-    <span className={`figure-value${kind ? ` ${kind}` : ''}`} data-testid={testId}>{value}</span>
+    <span className="figure-value" data-testid={testId}>{value}</span>
     {children}
   </div>
 );
@@ -144,7 +142,7 @@ const FiguresChart: React.FC<FiguresChartProps> = ({
     return (
       <button key={m} type="button" className="figure" title={hint} aria-pressed={m === metric} onClick={() => onMetricChange(m)}>
         <span className="figure-label">{label}</span>
-        <span className="figure-value clicks" data-testid={testId}>{value}</span>
+        <span className="figure-value" data-testid={testId}>{value}</span>
         {children}
       </button>
     );
@@ -154,9 +152,9 @@ const FiguresChart: React.FC<FiguresChartProps> = ({
     <CartesianGrid key="grid" stroke="var(--border-primary)" vertical={false} />,
     <XAxis height={20} key="x" dataKey="date" {...axis} interval="preserveStartEnd" minTickGap={16} />,
     <YAxis key="y" {...axis} width={45} allowDecimals={false} tickFormatter={formatAxisNumber} />,
-    <Tooltip key="tooltip" content={<ChartTooltip />} cursor={mode === 'bar' ? { fill: 'var(--accent-soft)' } : undefined} />,
+    <Tooltip key="tooltip" content={<ChartTooltip />} cursor={mode === 'bar' ? { fill: 'var(--color-primary-alpha)' } : undefined} />,
   ];
-  const activeDot = { r: 5, fill: 'var(--figure-clicks)', stroke: 'var(--bg-elevated)', strokeWidth: 2 };
+  const activeDot = { r: 5, fill: 'var(--bar-fill)', stroke: 'var(--bg-elevated)', strokeWidth: 2 };
 
   return (
     <section className={`figures-chart${side ? ' with-side' : ''}`} aria-label="Key figures">
@@ -200,7 +198,7 @@ const FiguresChart: React.FC<FiguresChartProps> = ({
             {mode === 'bar' ? (
               <BarChart data={daily} margin={margin}>
                 {common}
-                <Bar dataKey={metric} name={series} fill="var(--figure-clicks)" radius={[2, 2, 0, 0]} maxBarSize={42} animationDuration={300} />
+                <Bar dataKey={metric} name={series} fill="var(--bar-fill)" radius={[2, 2, 0, 0]} maxBarSize={42} animationDuration={300} />
               </BarChart>
             ) : mode === 'line' ? (
               <LineChart data={daily} margin={margin}>
@@ -209,9 +207,9 @@ const FiguresChart: React.FC<FiguresChartProps> = ({
                   type="monotone"
                   dataKey={metric}
                   name={series}
-                  stroke="var(--figure-clicks)"
+                  stroke="var(--bar-fill)"
                   strokeWidth={2}
-                  dot={{ r: 3, fill: 'var(--bg-elevated)', stroke: 'var(--figure-clicks)', strokeWidth: 2 }}
+                  dot={{ r: 3, fill: 'var(--bg-elevated)', stroke: 'var(--bar-fill)', strokeWidth: 2 }}
                   activeDot={activeDot}
                   animationDuration={300}
                 />
@@ -223,9 +221,9 @@ const FiguresChart: React.FC<FiguresChartProps> = ({
                   type="monotone"
                   dataKey={metric}
                   name={series}
-                  stroke="var(--figure-clicks)"
+                  stroke="var(--bar-fill)"
                   strokeWidth={2}
-                  fill="var(--figure-clicks)"
+                  fill="var(--bar-fill)"
                   fillOpacity={0.1}
                   dot={false}
                   activeDot={activeDot}

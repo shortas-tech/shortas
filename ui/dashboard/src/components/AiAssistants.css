@@ -32,4 +32,4 @@
 li + li > .ai-example { border-top: 1px solid var(--border-primary); }
 .ai-example:hover { background: var(--bg-tertiary); }
 .ai-example svg { flex-shrink: 0; color: var(--text-muted); }
-.ai-example.copied svg { color: var(--text-primary); }
+.ai-example.copied svg { color: var(--ink-success); }

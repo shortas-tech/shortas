@@ -28,7 +28,7 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--color-text);
+  background: var(--color-amber);
 }
 
 .hero-title {
@@ -40,7 +40,7 @@
 
 .hero-title-accent {
   display: block;
-  color: var(--figure-revenue-text);
+  color: var(--color-primary);
 }
 
 .hero-lead {
@@ -95,7 +95,7 @@
   font-family: var(--font-mono);
   font-size: 0.8125rem;
   font-weight: 600;
-  color: var(--figure-revenue-text);
+  color: var(--color-emerald-text);
 }
 
 .ledger-columns,
@@ -133,7 +133,7 @@
 }
 
 .ledger-row.is-selected {
-  background: var(--color-link-soft);
+  background: var(--color-primary-soft);
 }
 
 .ledger-rank {
@@ -163,7 +163,7 @@
 }
 
 .ledger-link:focus-visible::after {
-  outline: 2px solid var(--color-link);
+  outline: 2px solid var(--color-primary);
   outline-offset: -2px;
 }
 
@@ -171,7 +171,7 @@
   margin-right: 6px;
   font-size: 0.90625rem;
   font-weight: 600;
-  color: var(--color-link);
+  color: var(--color-primary-dark);
 }
 
 .ledger-domain {
@@ -210,15 +210,11 @@
   line-height: 1.15;
 }
 
-.ledger-figures .ledger-clicks {
-  color: var(--figure-clicks);
-}
-
 .ledger-figures .ledger-revenue {
   font-size: 1.45rem;
   font-weight: 800;
   letter-spacing: -0.02em;
-  color: var(--figure-revenue-text);
+  color: var(--color-emerald-text);
 }
 
 .ledger-track {
@@ -236,11 +232,11 @@
 }
 
 .ledger-fill.is-clicks {
-  background: var(--figure-clicks);
+  background: var(--color-primary);
 }
 
 .ledger-fill.is-revenue {
-  background: var(--figure-revenue);
+  background: var(--color-emerald);
 }
 
 .ledger-foot {
@@ -292,7 +288,7 @@
 }
 
 .hero-highlights svg {
-  color: var(--color-text);
+  color: var(--color-primary);
 }
 
 @media (max-width: 960px) {
@@ -388,11 +384,7 @@
     font-size: 1rem;
   }
 
-  .ledger-figures .ledger-clicks {
-  color: var(--figure-clicks);
-}
-
-.ledger-figures .ledger-revenue {
+  .ledger-figures .ledger-revenue {
     font-size: 1.09375rem;
     line-height: 1.05;
   }

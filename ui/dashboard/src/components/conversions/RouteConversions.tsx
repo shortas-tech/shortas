@@ -41,7 +41,7 @@ const RouteConversions: React.FC<{ conversions: Loaded<ConversionSummaryItem[]>;
                   <Change {...change} />
                   <span>{formatRate(current.rate)} rate</span>
                   {revenue.map((c) => (
-                    <span key={c.currency} className="revenue">{formatMoney(c.net_revenue, c.currency)} net</span>
+                    <span key={c.currency}>{formatMoney(c.net_revenue, c.currency)} net</span>
                   ))}
                 </div>
               </li>

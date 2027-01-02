@@ -83,11 +83,11 @@ const WorldMap: React.FC<WorldMapProps> = ({
     const maxClicks = Math.max(...data.map(d => d.clicks));
     const intensity = match.clicks / maxClicks;
 
-    if (intensity > 0.8) return 'var(--map-5)';
-    if (intensity > 0.6) return 'var(--map-4)';
-    if (intensity > 0.4) return 'var(--map-3)';
-    if (intensity > 0.2) return 'var(--map-2)';
-    return 'var(--map-1)';
+    if (intensity > 0.8) return '#1e3a8a';
+    if (intensity > 0.6) return '#2563eb';
+    if (intensity > 0.4) return '#3b82f6';
+    if (intensity > 0.2) return '#60a5fa';
+    return '#93c5fd';
   }, [countryDataMap, data]);
 
   return (
@@ -193,7 +193,7 @@ const WorldMap: React.FC<WorldMapProps> = ({
               <span style={{ color: 'var(--text-muted)' }}>Percentage:</span>
               <span style={{
                 fontWeight: '600',
-                color: 'var(--map-4)'
+                color: 'var(--primary-500)'
               }}>
                 {countryDataMap.get(getCountryTopologyKey(hoveredCountry))?.percentage || 0}%
               </span>

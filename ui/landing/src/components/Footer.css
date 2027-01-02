@@ -73,7 +73,7 @@
 
 .footer-section a:hover,
 .footer-section button:hover {
-  color: var(--color-link);
+  color: var(--color-primary);
 }
 
 .footer-bottom {
