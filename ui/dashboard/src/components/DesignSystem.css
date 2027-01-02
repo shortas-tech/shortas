@@ -5,144 +5,96 @@
 /* Layout wrapper for footer positioning */
 
 /* ===== CSS VARIABLES ===== */
+/* The colours of ui/DESIGN.md. Petrol is clicks, lime is revenue, and every
+   other figure has the text colour. DesignSystem.test.ts checks the contrast. */
 :root {
-  /* Light Theme (Default) - Crisp Cool Slate/Zinc */
-  --theme-bg-primary: #f5f7fa;
+  --theme-bg-primary: #f5f7f6;
   --theme-bg-secondary: #ffffff;
-  --theme-bg-tertiary: #f1f4f8;
+  --theme-bg-tertiary: #ebf0ee;
   --theme-bg-elevated: #ffffff;
-  --theme-bg-overlay: rgba(15, 23, 42, 0.45);
-  --theme-bg-glass: rgba(255, 255, 255, 0.82);
+  --theme-bg-overlay: rgba(14, 31, 36, 0.45);
 
-  --theme-text-primary: #0f172a;
-  --theme-text-secondary: #334155;
-  --theme-text-tertiary: #475569;
-  --theme-text-muted: #56657b;
-  --theme-text-inverse: #ffffff;
-  --theme-text-accent: var(--primary-600);
+  --theme-text-primary: #0e1f24;
+  --theme-text-secondary: #2b424a;
+  --theme-text-tertiary: #455b62;
+  --theme-text-muted: #455b62;
 
-  --theme-border-primary: #e2e8f0;
-  --theme-border-secondary: #cbd5e1;
-  --theme-border-focus: var(--primary-500);
-  --theme-border-subtle: #eef2f6;
+  --theme-border-primary: #d4dfdc;
+  --theme-border-secondary: #aabcb8;
 
-  --theme-shadow-sm: 0 1px 2px 0 rgba(15, 23, 42, 0.04), 0 1px 1px 0 rgba(15, 23, 42, 0.02);
-  --theme-shadow-md: 0 4px 12px -2px rgba(15, 23, 42, 0.06), 0 2px 4px -2px rgba(15, 23, 42, 0.03);
-  --theme-shadow-lg: 0 10px 24px -4px rgba(15, 23, 42, 0.08), 0 4px 8px -4px rgba(15, 23, 42, 0.04);
-  --theme-shadow-xl: 0 18px 36px -6px rgba(15, 23, 42, 0.12), 0 6px 12px -6px rgba(15, 23, 42, 0.05);
-  --theme-shadow-2xl: 0 24px 48px -12px rgba(15, 23, 42, 0.18);
-  --theme-shadow-inner: inset 0 1px 2px 0 rgba(15, 23, 42, 0.04);
+  --theme-shadow-sm: 0 1px 2px 0 rgba(14, 31, 36, 0.04), 0 1px 1px 0 rgba(14, 31, 36, 0.02);
+  --theme-shadow-md: 0 4px 12px -2px rgba(14, 31, 36, 0.06), 0 2px 4px -2px rgba(14, 31, 36, 0.03);
+  --theme-shadow-lg: 0 10px 24px -4px rgba(14, 31, 36, 0.08), 0 4px 8px -4px rgba(14, 31, 36, 0.04);
+  --theme-shadow-xl: 0 18px 36px -6px rgba(14, 31, 36, 0.12), 0 6px 12px -6px rgba(14, 31, 36, 0.05);
+  --theme-shadow-2xl: 0 24px 48px -12px rgba(14, 31, 36, 0.18);
+
+  /* What a figure shows. Lime is too light on white for a line or for text, so
+     each has its own shade. */
+  --figure-clicks: #0e5a6d;
+  --figure-revenue: #82be14;
+  --figure-revenue-line: #6a9a10;
+  --figure-revenue-text: #436b05;
+  --figure-count: #0e1f24;
+  --figure-count-2: #94a5a9;
+
+  /* Countries on the map, from few to many clicks or conversions. */
+  --clicks-1: #a9cbd3;
+  --clicks-2: #6fa6b3;
+  --clicks-3: #3c8296;
+  --clicks-4: #0e5a6d;
+  --clicks-5: #083a47;
+  --count-1: #c4cfd1;
+  --count-2: #94a5a9;
+  --count-3: #647a80;
+  --count-4: #37505a;
+  --count-5: #0e1f24;
 
   /* Sidebar layout */
   --sidebar-width: 232px;
   --topbar-height: 56px;
 }
 
-/* Dark Theme - Rich Obsidian Slate */
 [data-theme="dark"] {
-  --theme-bg-primary: #0b0e14;
-  --theme-bg-secondary: #11151f;
-  --theme-bg-tertiary: #1c2232;
-  --theme-bg-elevated: #141926;
-  --theme-bg-overlay: rgba(2, 6, 23, 0.72);
-  --theme-bg-glass: rgba(17, 21, 31, 0.8);
+  --theme-bg-primary: #0e1f24;
+  --theme-bg-secondary: #14282e;
+  --theme-bg-tertiary: #1a323a;
+  --theme-bg-elevated: #183038;
+  --theme-bg-overlay: rgba(6, 15, 18, 0.72);
 
-  --theme-text-primary: #f1f5f9;
-  --theme-text-secondary: #cbd5e1;
-  --theme-text-tertiary: #94a3b8;
-  --theme-text-muted: #94a3b8;
-  --theme-text-inverse: #ffffff;
-  --theme-text-accent: var(--primary-400);
+  --theme-text-primary: #f5f7f6;
+  --theme-text-secondary: #d3dedd;
+  --theme-text-tertiary: #a9c1c8;
+  --theme-text-muted: #a9c1c8;
 
-  --theme-border-primary: #21293a;
-  --theme-border-secondary: #313c52;
-  --theme-border-focus: var(--primary-400);
-  --theme-border-subtle: #181e2c;
+  --theme-border-primary: #253f48;
+  --theme-border-secondary: #3a5964;
 
   --theme-shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.3), 0 1px 1px 0 rgba(0, 0, 0, 0.2);
   --theme-shadow-md: 0 4px 12px -2px rgba(0, 0, 0, 0.35), 0 2px 4px -2px rgba(0, 0, 0, 0.2);
   --theme-shadow-lg: 0 10px 24px -4px rgba(0, 0, 0, 0.42), 0 4px 8px -4px rgba(0, 0, 0, 0.25);
   --theme-shadow-xl: 0 18px 36px -6px rgba(0, 0, 0, 0.5), 0 6px 12px -6px rgba(0, 0, 0, 0.3);
   --theme-shadow-2xl: 0 24px 48px -12px rgba(0, 0, 0, 0.6);
-  --theme-shadow-inner: inset 0 1px 2px 0 rgba(0, 0, 0, 0.25);
+
+  --figure-clicks: #5fd0de;
+  --figure-revenue: #9ce024;
+  --figure-revenue-line: #9ce024;
+  --figure-revenue-text: #9ce024;
+  --figure-count: #f5f7f6;
+  --figure-count-2: #5c7c87;
+
+  --clicks-1: #1f4b57;
+  --clicks-2: #2b6e7d;
+  --clicks-3: #3b93a3;
+  --clicks-4: #5fd0de;
+  --clicks-5: #b4edf4;
+  --count-1: #3a5964;
+  --count-2: #5c7c87;
+  --count-3: #86a3ac;
+  --count-4: #bacdd3;
+  --count-5: #f5f7f6;
 }
 
 :root {
-  /* Colors */
-  --primary-50: #eff6ff;
-  --primary-100: #dbeafe;
-  --primary-200: #bfdbfe;
-  --primary-300: #93c5fd;
-  --primary-400: #60a5fa;
-  --primary-500: #3b82f6;
-  --primary-600: #2563eb;
-  --primary-700: #1d4ed8;
-  --primary-800: #1e40af;
-  --primary-900: #1e3a8a;
-
-  --success-50: #f0fdf4;
-  --success-100: #dcfce7;
-  --success-200: #bbf7d0;
-  --success-300: #86efac;
-  --success-400: #4ade80;
-  --success-500: #22c55e;
-  --success-600: #16a34a;
-  --success-700: #15803d;
-  --success-800: #166534;
-  --success-900: #14532d;
-
-  --warning-50: #fffbeb;
-  --warning-100: #fef3c7;
-  --warning-200: #fde68a;
-  --warning-300: #fcd34d;
-  --warning-400: #fbbf24;
-  --warning-500: #f59e0b;
-  --warning-600: #d97706;
-  --warning-700: #b45309;
-  --warning-800: #92400e;
-  --warning-900: #78350f;
-
-  --error-50: #fef2f2;
-  --error-100: #fee2e2;
-  --error-200: #fecaca;
-  --error-300: #fca5a5;
-  --error-400: #f87171;
-  --error-500: #ef4444;
-  --error-600: #dc2626;
-  --error-700: #b91c1c;
-  --error-800: #991b1b;
-  --error-900: #7f1d1d;
-
-  --gray-50: #f9fafb;
-  --gray-100: #f3f4f6;
-  --gray-200: #e5e7eb;
-  --gray-300: #d1d5db;
-  --gray-400: #9ca3af;
-  --gray-500: #6b7280;
-  --gray-600: #4b5563;
-  --gray-700: #374151;
-  --gray-800: #1f2937;
-  --gray-900: #111827;
-
-  /* Semantic Colors */
-  --color-primary: var(--primary-600);
-  --color-primary-hover: var(--primary-700);
-  --color-primary-light: var(--primary-100);
-  --color-primary-light-hover: var(--primary-200);
-  --color-primary-alpha: rgba(59, 130, 246, 0.1);
-  --color-success: var(--success-700);
-  --color-success-hover: var(--success-900);
-  --color-success-light: var(--success-100);
-  --color-warning: var(--warning-800);
-  --color-warning-hover: var(--warning-900);
-  --color-warning-light: var(--warning-100);
-  --color-error: var(--error-700);
-  --color-error-hover: var(--error-900);
-  --color-error-light: var(--error-100);
-  --color-info: var(--primary-700);
-  --color-info-hover: var(--primary-800);
-  --color-info-light: var(--primary-100);
-
   /* Background Colors */
   --bg-primary: var(--theme-bg-primary);
   --bg-secondary: var(--theme-bg-secondary);
@@ -155,12 +107,11 @@
   --text-secondary: var(--theme-text-secondary);
   --text-tertiary: var(--theme-text-tertiary);
   --text-muted: var(--theme-text-muted);
-  --text-inverse: var(--theme-text-inverse);
 
   /* Border Colors */
   --border-primary: var(--theme-border-primary);
   --border-secondary: var(--theme-border-secondary);
-  --border-focus: var(--theme-border-focus);
+  --border-focus: var(--figure-clicks);
 
   /* Shadows */
   --shadow-sm: var(--theme-shadow-sm);
@@ -187,9 +138,9 @@
   --row-detail: 52px;
 
   /* Typography - Enhanced */
-  --font-family-sans: 'Inter Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', sans-serif;
+  --font-family-sans: 'DM Sans Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
   --font-family-mono: 'JetBrains Mono Variable', 'Fira Code', 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
-  --font-family-display: 'Inter Variable', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-family-display: 'Bricolage Grotesque Variable', 'DM Sans Variable', -apple-system, BlinkMacSystemFont, sans-serif;
 
   --font-size-xs: 0.75rem;     /* 12px */
   --font-size-sm: 0.875rem;    /* 14px */
@@ -243,12 +194,6 @@
   --backdrop-blur-sm: blur(4px);
   --backdrop-blur-lg: blur(16px);
   
-  /* Flat colors (gradients removed) */
-  --gradient-primary: var(--primary-500);
-  --gradient-success: var(--success-500);
-  --gradient-warning: var(--warning-500);
-  --gradient-error: var(--error-500);
-
   /* Z-Index */
   --z-dropdown: 1000;
   --z-sticky: 1020;
@@ -257,28 +202,6 @@
   --z-modal: 1050;
   --z-popover: 1060;
   --z-tooltip: 1070;
-}
-
-/* Dark Mode Variables */
-/* The semantic "-light" tints above (--color-primary-light etc.) are the
-   fixed pastel-100 swatches, which read as blinding against the dark
-   surfaces below — override them here with low-alpha tints of the base
-   color so selected/hover/badge backgrounds stay subtle on dark. Must come
-   after the :root block above: both selectors have equal specificity, so
-   source order decides the winner. */
-[data-theme="dark"] {
-  --color-primary: var(--primary-400);
-  --color-primary-hover: var(--primary-300);
-  --color-success: var(--success-400);
-  --color-warning: var(--warning-400);
-  --color-error: var(--error-300);
-  --color-info: var(--primary-300);
-  --color-primary-light: rgba(59, 130, 246, 0.16);
-  --color-primary-light-hover: rgba(59, 130, 246, 0.26);
-  --color-success-light: rgba(34, 197, 94, 0.16);
-  --color-warning-light: rgba(245, 158, 11, 0.16);
-  --color-error-light: rgba(239, 68, 68, 0.16);
-  --color-info-light: rgba(59, 130, 246, 0.16);
 }
 
 /* ===== BASE STYLES ===== */
@@ -302,6 +225,13 @@ body {
 /* Theme-specific body styles */
 /* Force theme variables to be applied */
 /* ===== TYPOGRAPHY ===== */
+h1, h2, h3, h4,
+.sidebar-logo-text,
+.figure-value { font-family: var(--font-family-display); }
+
+.revenue { color: var(--figure-revenue-text); }
+.clicks { color: var(--figure-clicks); }
+
 .text-sm { font-size: var(--font-size-sm); }
 
 .text-primary { color: var(--text-primary); }
@@ -433,13 +363,20 @@ body {
 .btn-primary {
   background: var(--fill-primary);
   border-color: var(--fill-primary);
-  color: #ffffff;
+  color: var(--on-primary);
+}
+
+/* Bootstrap has a blue of its own for this. */
+.btn-primary:disabled {
+  background: var(--fill-primary);
+  border-color: var(--fill-primary);
+  color: var(--on-primary);
 }
 
 .btn-primary:hover:not(:disabled) {
   background: var(--fill-primary-hover);
   border-color: var(--fill-primary-hover);
-  color: #ffffff;
+  color: var(--on-primary);
 }
 
 .btn-danger {
@@ -680,7 +617,7 @@ body {
   border-color: var(--bar-fill);
   background: var(--bg-secondary);
   color: var(--text-primary);
-  box-shadow: 0 0 0 2px var(--color-primary-alpha);
+  box-shadow: 0 0 0 2px var(--accent-soft);
 }
 
 .form-control::placeholder {
@@ -768,7 +705,7 @@ input.form-control:not(.form-control-sm),
 }
 
 .badge-success {
-  color: var(--ink-success);
+  color: var(--text-primary);
 }
 
 .badge-error {
@@ -876,22 +813,21 @@ input.form-control:not(.form-control-sm),
 }
 
 .alert-info {
-  background: var(--color-info-light);
-  border-left-color: var(--ink-accent);
+  background: var(--bg-tertiary);
 }
 
 .alert-success {
-  background: var(--color-success-light);
-  border-left-color: var(--ink-success);
+  background: var(--bg-tertiary);
+  border-left-color: var(--text-primary);
 }
 
 .alert-warning {
-  background: var(--color-warning-light);
-  border-left-color: var(--ink-warning);
+  background: var(--bg-tertiary);
+  border-left-color: var(--text-primary);
 }
 
 .alert-error {
-  background: var(--color-error-light);
+  background: var(--error-soft);
   border-left-color: var(--ink-error);
 }
 
@@ -917,8 +853,8 @@ input.form-control:not(.form-control-sm),
   width: 28px;
   height: 28px;
   border: 2.5px solid var(--border-primary);
-  border-top-color: var(--color-primary);
-  border-right-color: var(--color-primary-light);
+  border-top-color: var(--ink-accent);
+  border-right-color: var(--accent-soft);
   border-radius: 50%;
   animation: spin 0.75s linear infinite;
 }
@@ -1025,8 +961,8 @@ input.form-control:not(.form-control-sm),
 
 .search-box input:focus {
   outline: none;
-  border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px var(--color-primary-light);
+  border-color: var(--ink-accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 .sidebar-footer {
@@ -1121,7 +1057,7 @@ input.form-control:not(.form-control-sm),
 .check:hover:not(:disabled),
 .radio:hover:not(:disabled),
 .switch:hover:not(:disabled) {
-  border-color: var(--color-primary);
+  border-color: var(--ink-accent);
 }
 
 .check:checked {
@@ -1134,7 +1070,11 @@ input.form-control:not(.form-control-sm),
 .radio:checked {
   border-color: var(--fill-primary);
   border-width: 5px;
-  background-color: var(--text-inverse);
+  background-color: var(--on-primary);
+}
+
+[data-theme="dark"] .check:checked {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2l2.4 2.4 4.6-5' fill='none' stroke='%230e1f24' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
 .switch {
@@ -1152,6 +1092,11 @@ input.form-control:not(.form-control-sm),
   background-color: var(--fill-primary);
   border-color: var(--fill-primary);
   background-position: right 1px center;
+}
+
+/* The dark theme's tracks are light, so the knob is dark. */
+[data-theme="dark"] .switch {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%230e1f24'/%3E%3C/svg%3E");
 }
 
 .check:focus-visible,
@@ -1300,7 +1245,7 @@ input.form-control:not(.form-control-sm),
 
 .sidebar-close:focus-visible,
 .topbar-menu-btn:focus-visible {
-  outline: 2px solid var(--color-primary-light);
+  outline: 2px solid var(--accent-soft);
   outline-offset: 2px;
 }
 
@@ -1414,7 +1359,7 @@ input.form-control:not(.form-control-sm),
   width: 22px;
   height: 22px;
   border-radius: var(--radius-xs);
-  background: var(--color-primary-light);
+  background: var(--accent-soft);
   color: var(--ink-accent);
   display: inline-flex;
   align-items: center;
@@ -1466,11 +1411,11 @@ input.form-control:not(.form-control-sm),
 }
 
 .app-user-menu-item.danger {
-  color: var(--color-error);
+  color: var(--ink-error);
 }
 
 .app-user-menu-item.danger:hover {
-  background-color: var(--color-error-light);
+  background-color: var(--error-soft);
 }
 
 .app-page-transition {
@@ -1651,29 +1596,34 @@ body.nav-drawer-open {
    The look every page shares: a heavy rule opens a section, light rules divide
    it, and nothing sits in a card. See "Dashboard rules" in ui/DESIGN.md. */
 :root {
-  --rule-ink: #0f172a;
-  --ink-accent: var(--primary-700);
-  --ink-success: var(--success-800);
-  --ink-warning: var(--warning-800);
-  --ink-error: var(--error-700);
-  --bar-fill: var(--primary-600);
-  --fill-primary: var(--primary-600);
-  --fill-primary-hover: var(--primary-700);
-  --fill-error: var(--error-700);
-  --fill-error-hover: var(--error-800);
-  --bar-track: #e2e8f0;
+  --rule-ink: #0e1f24;
+  /* Links in text, the selected choice and the focus outline */
+  --ink-accent: #0e5a6d;
+  --accent-soft: #e6f2f4;
+  --ink-error: #c42b3b;
+  --error-soft: #fceeef;
+  --bar-fill: #0e5a6d;
+  --bar-track: #dce5e3;
+  --fill-primary: #0e1f24;
+  --fill-primary-hover: #1e363e;
+  --on-primary: #ffffff;
+  --fill-error: #c42b3b;
+  --fill-error-hover: #a32230;
   --radius-xs: 3px;
   --control-height: 34px;
 }
 
 [data-theme="dark"] {
-  --rule-ink: #cbd5e1;
-  --ink-accent: var(--primary-300);
-  --ink-success: var(--success-400);
-  --ink-warning: var(--warning-400);
-  --ink-error: var(--error-300);
-  --bar-fill: var(--primary-400);
-  --bar-track: #1c2232;
+  --rule-ink: #d3dedd;
+  --ink-accent: #5fd0de;
+  --accent-soft: #15353e;
+  --ink-error: #ff7a88;
+  --error-soft: #31171d;
+  --bar-fill: #5fd0de;
+  --bar-track: #253f48;
+  --fill-primary: #f5f7f6;
+  --fill-primary-hover: #dce5e3;
+  --on-primary: #0e1f24;
 }
 
 /* Fingers need a larger control than a mouse does. */
@@ -1852,7 +1802,7 @@ button.figure:hover {
 }
 
 button.figure[aria-pressed="true"] {
-  background: var(--color-primary-alpha);
+  background: var(--accent-soft);
   box-shadow: inset 0 -3px 0 var(--bar-fill);
 }
 
@@ -1871,7 +1821,7 @@ button.figure[aria-pressed="true"] .figure-label {
   color: var(--text-muted);
 }
 
-.change.up { color: var(--ink-success); }
+.change.up { color: var(--text-primary); }
 .change.down { color: var(--ink-error); }
 
 /* Tables. With .stacks, rows become stacked lines on phones: cells take their
@@ -2039,10 +1989,9 @@ a.ledger-name:hover { text-decoration: underline; }
   color: var(--text-muted);
 }
 
-.status-label.good { color: var(--ink-success); }
-.status-label.wait { color: var(--ink-warning); }
+.status-label.good { color: var(--text-primary); }
+.status-label.wait { border-style: dashed; color: var(--text-primary); }
 .status-label.bad { color: var(--ink-error); }
-.status-label.info { color: var(--ink-accent); }
 
 /* Tabs that switch the view under a page title. */
 .ledger-tabs {
@@ -2126,7 +2075,7 @@ a.ledger-name:hover { text-decoration: underline; }
   color: var(--text-primary);
 }
 
-.row-btn.copied { color: var(--ink-success); }
+.row-btn.copied { color: var(--text-primary); }
 
 @media (pointer: coarse) {
   .row-btn {

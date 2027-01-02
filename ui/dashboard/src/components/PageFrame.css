@@ -79,5 +79,5 @@ body:has(.frame) { background-color: var(--bg-secondary) !important; }
 
 .terms-choice .check { margin-top: 0.125rem; }
 .terms-choice label { cursor: pointer; }
-.frame-body form a:not(.btn) { color: var(--color-primary); text-decoration: underline; text-underline-offset: 3px; }
+.frame-body form a:not(.btn) { color: var(--ink-accent); text-decoration: underline; text-underline-offset: 3px; }
 .frame-body form .field-error { font-size: 0.875rem; color: var(--ink-error); }

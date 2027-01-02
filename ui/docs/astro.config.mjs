@@ -16,7 +16,8 @@ export default defineConfig({
       logo: { src: './src/assets/shortas-icon.svg', alt: '' },
       favicon: '/favicon.svg',
       customCss: [
-        '@fontsource-variable/inter',
+        '@fontsource-variable/dm-sans',
+        '@fontsource-variable/bricolage-grotesque',
         '@fontsource-variable/jetbrains-mono',
         './src/styles/theme.css',
       ],

@@ -137,7 +137,7 @@
 
   .cv-log tbody tr {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(9.5rem, 1fr) minmax(0, auto);
     gap: 0.25rem 0.75rem;
     padding: var(--space-ms) 0;
   }
@@ -160,13 +160,14 @@
 /* ---- Conversion analytics ---------------------------------------------- */
 
 .cva {
-  /* Second categorical series: validated with the primary blue in both
-     themes. Below 3:1 on white, so it always has a text label beside it. */
-  --cva-series-2: #f47230;
+  /* This page's map counts conversions. */
+  --map-1: var(--count-1);
+  --map-2: var(--count-2);
+  --map-3: var(--count-3);
+  --map-4: var(--count-4);
+  --map-5: var(--count-5);
   min-width: 0;
 }
-
-[data-theme="dark"] .cva { --cva-series-2: #e76624; }
 
 .cva-toolbar {
   position: relative;
@@ -317,8 +318,11 @@
   display: block;
   height: 100%;
   min-width: 2px;
-  background: var(--bar-fill);
+  background: var(--figure-count);
 }
+
+/* The first stage counts clicks. */
+.cva-funnel-bar.of-clicks { background: var(--figure-clicks); }
 
 .cva-funnel-value {
   grid-area: value;
@@ -403,7 +407,7 @@
   height: 6px;
   margin-right: 0.5rem;
   vertical-align: middle;
-  background: var(--bar-fill);
+  background: var(--figure-count);
 }
 
 .cva-sort { display: none; }
@@ -454,7 +458,7 @@
   /* As in .db-attention, the icon lines up with the figures; text clears it. */
   padding: var(--space-ms) 0.75rem var(--space-ms) calc(0.75rem + 17px);
   border-left: 3px solid var(--bar-fill);
-  background: var(--color-primary-alpha);
+  background: var(--accent-soft);
   font-size: 0.8125rem;
   color: var(--text-secondary);
 }

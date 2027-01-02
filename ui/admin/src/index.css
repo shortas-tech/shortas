@@ -2,29 +2,31 @@
    Names and values follow ui/dashboard/src/components/DesignSystem.css.
    See "Admin rules" in ui/DESIGN.md. */
 :root {
-  --bg-primary: #f5f7fa;
+  --bg-primary: #f5f7f6;
   --bg-secondary: #ffffff;
-  --bg-tertiary: #f1f4f8;
-  --bg-overlay: rgba(15, 23, 42, 0.45);
+  --bg-tertiary: #ebf0ee;
+  --bg-overlay: rgba(14, 31, 36, 0.45);
 
-  --text-primary: #0f172a;
-  --text-secondary: #334155;
-  --text-muted: #56657b;
+  --text-primary: #0e1f24;
+  --text-secondary: #2b424a;
+  --text-muted: #455b62;
 
-  --border-primary: #e2e8f0;
-  --border-secondary: #cbd5e1;
+  --border-primary: #d4dfdc;
+  --border-secondary: #aabcb8;
 
-  --rule-ink: #0f172a;
-  --ink-accent: #1d4ed8;
-  --ink-success: #166534;
-  --ink-warning: #92400e;
-  --ink-error: #b91c1c;
-  --bar-fill: #2563eb;
-  --bar-track: #e2e8f0;
-  --fill-primary: #2563eb;
-  --fill-primary-hover: #1d4ed8;
-  --fill-error: #b91c1c;
-  --fill-error-hover: #991b1b;
+  --rule-ink: #0e1f24;
+  --ink-accent: #0e5a6d;
+  --ink-error: #c42b3b;
+  --bar-fill: #0e5a6d;
+  /* Counts of anything but clicks and revenue */
+  --figure-count: #0e1f24;
+  --bar-track: #dce5e3;
+  --fill-primary: #0e1f24;
+  --fill-primary-hover: #1e363e;
+  --error-soft: #fceeef;
+  --fill-error: #c42b3b;
+  --fill-error-hover: #a32230;
+  /* The logo only */
   --brand-amber: #f59e0b;
 
   /* Vertical gaps use only these steps. */
@@ -45,14 +47,15 @@
 
   --radius-xs: 3px;
   --radius-md: 4px;
-  --shadow-dialog: 0 18px 36px -6px rgba(15, 23, 42, 0.12), 0 6px 12px -6px rgba(15, 23, 42, 0.05);
+  --shadow-dialog: 0 18px 36px -6px rgba(14, 31, 36, 0.12), 0 6px 12px -6px rgba(14, 31, 36, 0.05);
 
   --control-height: 34px;
   --sidebar-width: 232px;
   --topbar-height: 56px;
   --admin-bar: 4px;
 
-  --font-family-sans: 'Inter Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-family-display: 'Bricolage Grotesque Variable', 'DM Sans Variable', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-family-sans: 'DM Sans Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-family-mono: 'JetBrains Mono Variable', ui-monospace, Menlo, Consolas, monospace;
 }
 
@@ -76,6 +79,8 @@ body {
 }
 
 h1, h2, p { margin: 0; }
+
+h1, h2, h3, .logo-text { font-family: var(--font-family-display); }
 
 a { color: var(--ink-accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
@@ -638,11 +643,10 @@ input[type='date']:focus-within {
 .bar-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; font-size: 0.8125rem; }
 .bar-count { font-weight: 600; font-variant-numeric: tabular-nums; }
 .bar-track { height: 6px; margin-top: var(--space-xs); background: var(--bar-track); }
-.bar-fill { height: 100%; background: var(--bar-fill); }
+.bar-fill { height: 100%; background: var(--figure-count); }
 /* Few of many is still not none. */
 .bar-fill.some { min-width: 4px; }
-.bar-fill.good { background: var(--ink-success); }
-.bar-fill.wait { background: var(--ink-warning); }
+.bar-fill.wait { background: var(--text-muted); }
 .bar-fill.bad { background: var(--ink-error); }
 
 /* Status: always a word, never colour alone. */
@@ -657,10 +661,9 @@ input[type='date']:focus-within {
   color: var(--text-muted);
 }
 
-.status-label.good { color: var(--ink-success); }
-.status-label.wait { color: var(--ink-warning); }
+.status-label.good { color: var(--text-primary); }
+.status-label.wait { border-style: dashed; color: var(--text-primary); }
 .status-label.bad { color: var(--ink-error); }
-.status-label.info { color: var(--ink-accent); }
 
 /* A kind or key beside a name: no status. */
 .tag {
@@ -689,14 +692,14 @@ input[type='date']:focus-within {
   gap: var(--space-sm) 1rem;
   margin-bottom: var(--space-md);
   padding: var(--space-ms) 0.875rem;
-  border-left: 3px solid var(--ink-accent);
+  border-left: 3px solid var(--text-muted);
   background: var(--bg-primary);
   color: var(--text-primary);
 }
 
-.notice.good { border-left-color: var(--ink-success); }
-.notice.wait { border-left-color: var(--brand-amber); }
-.notice.bad { border-left-color: var(--ink-error); background: #fef2f2; }
+.notice.good,
+.notice.wait { border-left-color: var(--text-primary); }
+.notice.bad { border-left-color: var(--ink-error); background: var(--error-soft); }
 .notice-text { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
 .notice.bad .notice-text > strong { color: var(--ink-error); }
 .notice ul { margin: var(--space-xs) 0; padding-left: 1.125rem; }
@@ -715,10 +718,10 @@ input[type='date']:focus-within {
   border-top: 2px solid var(--rule-ink);
 }
 
-.review-row.waits { padding: var(--space-ms) 0.875rem; box-shadow: inset 3px 0 0 var(--brand-amber); background: var(--bg-primary); }
+.review-row.waits { padding: var(--space-ms) 0.875rem; box-shadow: inset 3px 0 0 var(--text-primary); background: var(--bg-primary); }
 .review-row-text { display: flex; align-items: center; gap: 0.5rem; font-size: 0.9375rem; font-weight: 600; }
 .review-row:not(.waits) .review-row-text { font-size: 0.875rem; font-weight: 400; color: var(--text-muted); }
-.review-row.waits svg { color: var(--ink-warning); }
+.review-row.waits svg { color: var(--text-primary); }
 
 /* The review queue */
 .docket-entry {
@@ -742,7 +745,7 @@ input[type='date']:focus-within {
 }
 
 .evidence { padding: var(--space-ms) 0.875rem; border-left: 3px solid var(--ink-error); background: var(--bg-primary); }
-.evidence.cleared { border-left-color: var(--ink-success); }
+.evidence.cleared { border-left-color: var(--text-primary); }
 .evidence-head { margin-bottom: var(--space-xs); font-size: 0.8125rem; color: var(--text-muted); }
 
 .findings { margin: 0; padding: 0; list-style: none; }

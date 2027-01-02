@@ -1,8 +1,8 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import '@fontsource-variable/inter';
+import '@fontsource-variable/dm-sans';
 import '@fontsource-variable/jetbrains-mono';
-import '@fontsource-variable/plus-jakarta-sans';
+import '@fontsource-variable/bricolage-grotesque';
 import './index.css';
 import App from './App';
 import { initConsent } from './consent/consent';

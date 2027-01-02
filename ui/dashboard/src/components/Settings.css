@@ -23,9 +23,9 @@
 /* A small page in each theme's own colours, whichever theme is on. */
 .theme-preview {
   --paper: #ffffff;
-  --side: #f5f7fa;
-  --line: #e2e8f0;
-  --ink: #0f172a;
+  --side: #f5f7f6;
+  --line: #d4dfdc;
+  --ink: #0e1f24;
   display: block;
   width: 72px;
   height: 44px;
@@ -38,10 +38,10 @@
 }
 
 .theme-preview.dark {
-  --paper: #11151f;
-  --side: #0b0e14;
-  --line: #2f394d;
-  --ink: #cbd5e1;
+  --paper: #14282e;
+  --side: #0e1f24;
+  --line: #3a5964;
+  --ink: #f5f7f6;
 }
 
 .account-link { text-decoration: none; color: var(--text-primary); }

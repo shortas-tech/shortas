@@ -86,7 +86,7 @@
 .rp-route-card:hover { background: var(--bg-secondary); }
 
 .rp-route-card.selected {
-  background: var(--color-primary-alpha);
+  background: var(--accent-soft);
   box-shadow: inset 3px 0 0 var(--bar-fill);
 }
 
@@ -202,7 +202,6 @@
   font-size: 0.9375rem;
   font-weight: 700;
   line-height: 1.3;
-  color: var(--text-primary);
 }
 
 .rp-route-card-clicks-label {
@@ -216,7 +215,7 @@
   margin-top: 0.25rem;
   padding: var(--space-xs) 0.625rem;
   border-left: 2px solid var(--ink-error);
-  background: var(--color-error-light);
+  background: var(--error-soft);
   font-size: 0.75rem;
   line-height: 1.4;
   color: var(--ink-error);
@@ -444,7 +443,7 @@
 }
 
 .rp-rail-item.current {
-  background: var(--color-primary-alpha);
+  background: var(--accent-soft);
   box-shadow: inset 3px 0 0 var(--bar-fill);
 }
 

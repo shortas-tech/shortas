@@ -11,9 +11,9 @@ Shortas makes short links on a customer's own domain and shows the clicks,
 conversions and revenue behind each one. It is for marketing teams and small
 agencies, not developers.
 
-The character is crisp, calm and businesslike: light surfaces, navy ink, one
-cobalt accent, real-looking data as the main visual. Amber is the brand's
-signature dot, so use it sparingly.
+The character is crisp, calm and businesslike: light surfaces, dark ink,
+real-looking data as the main visual. Two colours carry the product's meaning:
+petrol for clicks and lime for the revenue they bring. Everything else is ink.
 
 ## Surfaces
 
@@ -35,27 +35,45 @@ both together.
 
 ## Shared colours
 
-| Role | Value |
-|---|---|
-| Ink, main text | `#0f172a` |
-| Muted text | `#64748b` |
-| Borders | `#e2e8f0`, stronger `#cbd5e1` |
-| Primary (cobalt) | `#2563eb`, dark `#1d4ed8` |
-| Brand amber | `#f59e0b`; for amber text on white use `#b45309` |
+| Role | Light | Dark |
+|---|---|---|
+| Ink: text, heavy rules, main button | `#0e1f24` | `#f5f7f6` |
+| Text on the main button | `#ffffff` | `#0e1f24` |
+| Page, or tinted panel | `#f5f7f6` | `#0e1f24` |
+| Surface | `#ffffff` | `#14282e` |
+| Tinted surface | `#ebf0ee` | `#1a323a` |
+| Quiet text | `#455b62` | `#a9c1c8` |
+| Lines, normal and strong | `#d4dfdc`, `#aabcb8` | `#253f48`, `#3a5964` |
+| Clicks, and links in text | `#0e5a6d` | `#5fd0de` |
+| Revenue: bars | `#82be14` | `#9ce024` |
+| Revenue: lines in charts | `#6a9a10` | `#9ce024` |
+| Revenue: text | `#436b05` | `#9ce024` |
+| Errors | `#c42b3b` | `#ff7a88` |
 
-On landing, emerald `#059669` means revenue and indigo `#4f46e5` marks the paid plans.
-Emerald `#059669` (`--color-emerald`) is only 3.8:1 on white: use it for bars,
-and `#047857` (`--color-emerald-text`) for text. Muted text drops below 4.5:1 on tinted
-backgrounds: use `#475569` there.
-Never use colour as the only signal.
+- Petrol means clicks and what is counted from them: sessions, visitors, people
+  and bots. It also marks links in text, focus and what is selected.
+- Lime means revenue and nothing else. Its bar shade is only 2.3:1 on white, so
+  it always has its amount beside it, and text uses the darker shade.
+- Conversions and any other count are drawn in ink.
+- Red is for falls, bad statuses, errors and destructive actions, always with a
+  word or sign. Rises and good statuses have the normal text colour. A status
+  that waits has a dashed outline.
+- Main buttons are ink. Amber `#f59e0b` is only in the logo.
+- The colours a customer can choose for a QR code are theirs, not the brand's.
+- Every text colour reaches 4.5:1 on every surface it is used on. Never use
+  colour as the only signal.
 
 ## Type
 
-- Inter for text on every surface.
-- Plus Jakarta Sans for headings, on landing only.
+- DM Sans for text on every surface, and for figures in columns
+  (`font-variant-numeric: tabular-nums`).
+- Bricolage Grotesque for headings, the wordmark and large single figures. Its
+  digits differ in width, so never use it in a column.
 - JetBrains Mono for links and code on landing, and for addresses and keys in the
   dashboard and admin.
-- Tabular figures for metrics (`font-variant-numeric: tabular-nums`).
+- Each surface serves its own fonts. Nothing may load from a font service.
+- DM Sans and Bricolage Grotesque have no Cyrillic or Greek: such names appear in
+  a system font.
 
 ## Logo
 
@@ -94,6 +112,9 @@ The look is a ledger: rules and rows instead of cards.
   left, a one- or two-line summary on the right.
 - Shared classes for examples: `.option` for choices, `.view-switch` for what a
   panel shows, `.example-label`, `.pro-label` and `.small-label`.
+- Clicks and revenue in examples use `--figure-clicks`, `--figure-revenue` and
+  `--figure-revenue-text`, other counts `--figure-count`. Paid plans are marked
+  by an ink outline and words, not by a colour.
 - Sections alternate between white and `--color-bg-secondary`. AI assistants is
   the only dark one (`--color-dark-*`).
 - Phones start at 767px. Keep the page under 10,000px tall at 360px wide: let
@@ -144,7 +165,7 @@ Shared classes, all in `DesignSystem.css`:
   removes them for screen readers.
 - `.ledger-rows` and `.ledger-row`: lists whose rows hold a name, details and
   actions. Add `.compact` when each row is one line.
-- `.status-label` with `good`, `wait`, `bad` or `info`: a status, always a word.
+- `.status-label` with `good`, `wait` or `bad`: a status, always a word.
 - `.ledger-tabs`, `.option-btn` and `.range-group`: views, choices and periods.
 - `.field`, `.field-label`, `.field-hint` and `.field-error`: form fields.
   `.form-actions` keeps Save and Cancel in view.
@@ -156,13 +177,18 @@ beside the row's main action.
 
 Colour:
 
-- Coloured text uses `--ink-accent`, `--ink-success`, `--ink-warning` and
-  `--ink-error`. They reach 4.5:1 in both themes, which the `--color-*` values
-  do not.
-- White text sits on `--fill-primary` or `--fill-error`. Bars and charts use
-  `--bar-fill` on `--bar-track`.
-- Green and red mean a change against an earlier period, a status, an error or a
-  destructive action, always with a word or sign. Revenue is not green.
+- Figures, bars and charts use only the `--figure-*` names: `--figure-clicks`,
+  `--figure-revenue`, `--figure-revenue-line`, `--figure-revenue-text`,
+  `--figure-count` and, for a second series of counts, `--figure-count-2`.
+  Classes `.clicks` and `.revenue` colour text. Bars lie on `--bar-track`.
+- Key figures are coloured, and so are columns where clicks and revenue stand
+  side by side. In bar lists the bar has the colour and the number stays ink.
+- Maps and the heatmap use five steps: `--clicks-1` to `--clicks-5` for clicks
+  and `--count-1` to `--count-5` for conversions. More is darker in the light
+  theme and lighter in the dark one.
+- Links and selected items use `--ink-accent`, errors `--ink-error`.
+- Text on `--fill-primary` and `--fill-error` is `--on-primary`, which is dark in
+  the dark theme. Never write white there.
 
 Phones start at 767px. Controls take their height from `--control-height`, which
 is larger on touch screens. Check both themes.
@@ -201,14 +227,14 @@ so it keeps Starlight's layout and components, and takes the brand through CSS
 variables in `src/styles/theme.css`.
 
 - Light and dark. Dark uses the dashboard's values.
-- Inter for text and headings, JetBrains Mono for code and addresses, both served
-  with the site.
+- The shared typefaces, served with the site. Diagrams are pictures, which can't
+  load them, so their text falls back to a system font.
 - A 2px rule opens each section. Corners are nearly square.
 - Diagrams are drawn on white, 400 wide and in one column, so they can be read on
   a phone. Pictures of the dashboard are screenshots with example data.
 - Do not replace Starlight's components. New styles go in `theme.css`.
 - An example of the API has a panel attached below it: method, path, body, the
-  blue Run button and the answer. The field for the key stands between two thin
+  ink Run button and the answer. The field for the key stands between two thin
   lines before the first section. Red is only for the button that confirms a
   deletion.
 
