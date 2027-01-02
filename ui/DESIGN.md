@@ -52,13 +52,15 @@ both together.
 
 - Petrol means clicks and what is counted from them: sessions, visitors, people
   and bots. It also marks links in text, focus and what is selected.
-- Lime means revenue and nothing else. Its bar shade is only 2.3:1 on white, so
+- Lime means revenue and nothing else. The landing page is the exception: it may
+  also use petrol and lime as accents, see "Landing rules". Its bar shade is only 2.3:1 on white, so
   it always has its amount beside it, and text uses the darker shade.
-- Conversions and any other count are drawn in ink.
+- Conversions and any other count are drawn in ink. Only the landing page's
+  example funnel colours its later steps.
 - Red is for falls, bad statuses, errors and destructive actions, always with a
   word or sign. Rises and good statuses have the normal text colour. A status
   that waits has a dashed outline.
-- Main buttons are ink. Amber `#f59e0b` is only in the logo.
+- Main buttons are ink, except two on landing. Amber `#f59e0b` is only in the logo.
 - The colours a customer can choose for a QR code are theirs, not the brand's.
 - Every text colour reaches 4.5:1 on every surface it is used on. Never use
   colour as the only signal.
@@ -101,22 +103,37 @@ wordmark "shortas" ending in an amber dot. Copy the geometry from
 Layout: content is at most 1180px wide, sections have 104px vertical padding
 (36px on phones).
 
-The look is a ledger: rules and rows instead of cards.
+The look is a ledger: rules, rows and framed examples instead of cards.
 
-- A 2px ink rule (`--color-rule`) opens a table, list or statement, and 1px
-  rules (`--color-border-strong`, `--color-border`) divide it. Only the pricing
-  options are cards.
-- Corners are nearly square: 3 to 4px on labels and option buttons,
-  `--radius-xs` on main buttons, `--radius-md` on the pricing cards.
 - A section opens with `SectionHead`: a small mono label and the heading on the
-  left, a one- or two-line summary on the right.
+  left, a one- or two-line summary on the right, and a 2px ink rule
+  (`--color-rule`) below. 1px rules (`--color-border-strong`, `--color-border`)
+  divide what follows.
+- An example stands in a `.frame` with a `.frame-head`. The frame opens with the
+  ink rule. The petrol and lime line (`--accent-line`) is only on the hero's
+  example and the Pro plan: on every frame it would lose its effect.
+- The pricing options are joined columns of one table, with their buttons on one
+  line.
+- Corners are nearly square: 2 to 4px on frames, labels and option buttons,
+  `--radius-xs` on main buttons.
 - Shared classes for examples: `.option` for choices, `.view-switch` for what a
   panel shows, `.example-label`, `.pro-label` and `.small-label`.
 - Clicks and revenue in examples use `--figure-clicks`, `--figure-revenue` and
-  `--figure-revenue-text`, other counts `--figure-count`. Paid plans are marked
-  by an ink outline and words, not by a colour.
-- Sections alternate between white and `--color-bg-secondary`. AI assistants is
-  the only dark one (`--color-dark-*`).
+  `--figure-revenue-text`, other counts the text colour. The example funnel runs
+  from petrol through `--accent-funnel-middle` to lime.
+- Accents: petrol for icons, numbers and the hero's "bring in sales", which has a
+  lime underline; lime for `.pro-label`, "Most popular" and the check marks in
+  pricing; `.duet-mark`, two small bars, in the hero. Role labels are ink for
+  Owner, petrol for Admin and lime for User. An accent is decoration: words say
+  the same, and marks are hidden from screen readers.
+- "Start free" is ink in the header and hero, like the button on the sign-up form.
+  One button is petrol (`.btn-clicks`, Get Pro) and one lime (`.btn-revenue`, the
+  closing "Start free").
+- Lime text is `--figure-revenue-text` on light and `--color-dark-revenue` on dark
+  backgrounds. Text on a lime button is ink. `src/colours.test.ts` checks the
+  contrast of each pair.
+- Sections alternate between white and `--color-bg-secondary`. AI assistants and
+  the closing section are dark (`--color-dark-*`).
 - Phones start at 767px. Keep the page under 10,000px tall at 360px wide: let
   descriptions open and close there instead of stacking everything.
 - Wrap example addresses in `Address`, so they never break inside a word.

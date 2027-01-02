@@ -8,6 +8,8 @@
 .faq-intro {
   position: sticky;
   top: 88px;
+  padding-bottom: 24px;
+  border-bottom: 2px solid var(--color-rule);
 }
 
 .faq-intro .section-title {
@@ -15,7 +17,7 @@
 }
 
 .faq-list {
-  border-top: 2px solid var(--color-rule);
+  border-top: 1px solid var(--color-border-strong);
 }
 
 .faq-item {
@@ -48,13 +50,12 @@
 
 .faq-chevron {
   flex-shrink: 0;
-  color: var(--color-text-muted);
+  color: var(--color-link);
   transition: transform 0.18s ease;
 }
 
 .faq-item[open] .faq-chevron {
   transform: rotate(180deg);
-  color: var(--color-link);
 }
 
 .faq-item p {
@@ -73,11 +74,20 @@
   .faq-intro {
     position: static;
   }
+
+  /* The heading's line is right above */
+  .faq-list {
+    border-top: none;
+  }
 }
 
 @media (max-width: 767px) {
   .faq-layout {
-    gap: 16px;
+    gap: 4px;
+  }
+
+  .faq-intro {
+    padding-bottom: 16px;
   }
 
   .faq-intro .section-title {

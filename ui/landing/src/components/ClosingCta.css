@@ -1,5 +1,22 @@
 .closing {
-  padding-top: 0;
+  padding: 84px 0;
+  background: var(--color-dark-bg);
+  color: var(--color-dark-text);
+}
+
+.closing :focus-visible {
+  outline-color: var(--color-dark-revenue);
+}
+
+.closing .btn-secondary {
+  border-color: var(--color-dark-border);
+  background: transparent;
+  color: var(--color-dark-text);
+}
+
+.closing .btn-secondary:hover {
+  border-color: var(--color-dark-text);
+  background: var(--color-dark-surface);
 }
 
 .closing-inner {
@@ -7,21 +24,19 @@
   grid-template-columns: minmax(0, 1.2fr) auto;
   gap: 24px 48px;
   align-items: center;
-  padding-top: 36px;
-  border-top: 2px solid var(--color-rule);
 }
 
 .closing-title {
   margin-bottom: 10px;
   font-size: clamp(1.7rem, 1.25rem + 1.5vw, 2.35rem);
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.03em;
   line-height: 1.14;
 }
 
 .closing-subtitle {
   max-width: 52ch;
-  color: var(--color-text-secondary);
+  color: var(--color-dark-text-secondary);
 }
 
 .closing-actions {
@@ -37,9 +52,12 @@
 }
 
 @media (max-width: 767px) {
+  .closing {
+    padding: 36px 0;
+  }
+
   .closing-inner {
     gap: 16px;
-    padding-top: 22px;
   }
 
   .closing-title {

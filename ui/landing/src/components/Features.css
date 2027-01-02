@@ -1,6 +1,10 @@
 .features-list {
   list-style: none;
-  border-top: 2px solid var(--color-rule);
+}
+
+/* The line under the section's heading opens the list */
+.feature:first-child {
+  padding-top: 0;
 }
 
 .feature {
@@ -28,7 +32,7 @@
   font-size: 0.78125rem;
   font-weight: 600;
   letter-spacing: 0;
-  color: var(--color-text-muted);
+  color: var(--color-link);
 }
 
 .feature-text {
@@ -47,8 +51,10 @@
 /* Examples */
 .feature-example {
   margin-top: 14px;
-  padding-top: 12px;
-  border-top: 1px dashed var(--color-border-strong);
+  padding: 14px 16px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 3px;
+  background: var(--color-bg);
 }
 
 .feature-example-head {
@@ -66,7 +72,7 @@
   gap: 2px 10px;
   padding: 9px 12px;
   border: 1px solid var(--color-border);
-  background: var(--color-bg);
+  background: var(--color-bg-secondary);
   font-family: var(--font-mono);
   font-size: 0.78125rem;
   color: var(--color-text-secondary);
