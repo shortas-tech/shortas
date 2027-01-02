@@ -42,3 +42,18 @@ The gap between sections, the gap between a page's header or toolbar and its fir
 #### Scenario: Table rows
 - **WHEN** a member compares the Dashboard's Top Destinations with a route's Top Destinations on a 1440px-wide viewport
 - **THEN** their rows have the same height
+
+### Requirement: Green and red carry a meaning
+Dashboard pages SHALL use green and red only for a change against an earlier period, a status, an error or a destructive action, and SHALL always pair them with a word or sign. In addition, bars and chart lines of net revenue SHALL be green where clicks are shown beside or above them in blue, and SHALL be named in words with their amounts available as text. A figure SHALL NOT be green or red merely because of what it measures.
+
+#### Scenario: Net revenue
+- **WHEN** the Dashboard shows net revenue
+- **THEN** the amount uses the normal text colour
+
+#### Scenario: Revenue beside clicks
+- **WHEN** a member looks at a route's row in the link ranking
+- **THEN** its clicks bar is blue, its net revenue bar is green, and both have their amount beside them
+
+#### Scenario: Falling clicks
+- **WHEN** clicks fell by 12% against the preceding period
+- **THEN** the change is red and shows a downward sign with "12%"
