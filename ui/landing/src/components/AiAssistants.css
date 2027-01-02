@@ -1,4 +1,4 @@
-/* The page's one dark section */
+/* One of the page's two dark sections, with the closing one */
 .ai {
   background: var(--color-dark-bg);
   color: var(--color-dark-text);
@@ -14,6 +14,8 @@
 
 .ai .section-subtitle {
   margin: 14px 0 24px;
+  padding-bottom: 24px;
+  border-bottom: 2px solid var(--color-dark-text);
   color: var(--color-dark-text-secondary);
 }
 
@@ -29,7 +31,11 @@
 }
 
 .ai .pro-label {
-  color: var(--color-dark-text);
+  color: var(--color-dark-revenue);
+}
+
+.ai .pro-label::before {
+  background: var(--color-dark-revenue);
 }
 
 .ai .option {
@@ -93,7 +99,9 @@
 
 .ai-chat {
   padding: 18px 22px 20px;
+  border: 1px solid var(--color-dark-border);
   border-top: 2px solid var(--color-dark-text);
+  border-radius: 3px;
   background: var(--color-dark-surface);
 }
 
@@ -181,6 +189,7 @@
 
   .ai .section-subtitle {
     margin: 8px 0 14px;
+    padding-bottom: 14px;
   }
 
   .ai-actions {

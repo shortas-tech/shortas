@@ -49,7 +49,8 @@ Lime text on a light background is always `#436B05`. The bright lime is never a 
 - **The mark:** two short bars, petrol above lime. It replaces the black dot in the hero and in the example's bottom bar.
 - **The frame:** a 1px strong border, 3px corners, a header on the tinted background and rows with 20px at the sides. Used by the examples in the hero, conversion tracking and agencies.
 - **Section headings:** the 2px ink line goes under the heading instead of above the first table.
-- **Icons and step numbers:** petrol.
+- **Icons and step numbers:** petrol. The check marks in pricing are dark lime, as in the mockup.
+- **Heading weight:** 700 instead of 800 for the hero, sections and closing section, as in the mockup.
 
 All of them are classes in `App.css`, so each section uses the same ones.
 

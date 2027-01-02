@@ -23,24 +23,19 @@
   color: var(--color-text-secondary);
 }
 
-.hero-dot {
-  flex-shrink: 0;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--color-text);
-}
-
 .hero-title {
   font-size: clamp(2.4rem, 1.65rem + 3vw, 4.1rem);
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.03;
   letter-spacing: -0.04em;
 }
 
+/* The underline is a background, so each line of a wrapped phrase gets its own */
 .hero-title-accent {
-  display: block;
-  color: var(--figure-revenue-text);
+  color: var(--figure-clicks);
+  background: linear-gradient(transparent 80%, rgba(130, 190, 20, 0.42) 80%);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
 
 .hero-lead {
@@ -69,18 +64,6 @@
 /* The ranked links. The head row and every link row share these columns. */
 .ledger {
   --ledger-columns: 44px minmax(0, 1fr) 160px 120px 160px;
-
-  border-top: 2px solid var(--color-rule);
-  border-bottom: 2px solid var(--color-rule);
-}
-
-.ledger-head {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px 14px;
-  padding: 14px 4px;
-  border-bottom: 1px solid var(--color-border-strong);
 }
 
 .ledger-title {
@@ -91,11 +74,43 @@
 }
 
 .ledger-total {
+  padding: 2px 10px;
+  border: 1px solid var(--accent-revenue-edge);
+  border-radius: 3px;
+  background: var(--accent-revenue-soft);
+  font-family: var(--font-display);
+  font-size: 1.0625rem;
+  font-weight: 700;
+  color: var(--figure-revenue-text);
+}
+
+.ledger-legend {
+  display: flex;
+  gap: 14px;
   margin-left: auto;
-  font-family: var(--font-mono);
   font-size: 0.8125rem;
   font-weight: 600;
-  color: var(--figure-revenue-text);
+  color: var(--color-text-secondary);
+}
+
+.ledger-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ledger-key {
+  width: 12px;
+  height: 6px;
+  border-radius: 1px;
+}
+
+.ledger-key.is-clicks {
+  background: var(--figure-clicks);
+}
+
+.ledger-key.is-revenue {
+  background: var(--figure-revenue);
 }
 
 .ledger-columns,
@@ -103,7 +118,7 @@
   display: grid;
   grid-template-columns: var(--ledger-columns);
   gap: 24px;
-  padding: 0 4px;
+  padding: 0 20px;
 }
 
 .ledger-columns {
@@ -134,6 +149,7 @@
 
 .ledger-row.is-selected {
   background: var(--color-link-soft);
+  box-shadow: inset 3px 0 0 var(--color-link);
 }
 
 .ledger-rank {
@@ -180,10 +196,18 @@
 }
 
 .ledger-channel {
+  padding: 2px 7px;
+  border-radius: 2px;
+  background: var(--color-bg-subtle);
   font-size: 0.71875rem;
+  font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--color-text-secondary);
+  color: var(--color-text);
+}
+
+.is-selected .ledger-channel {
+  background: var(--color-bg);
 }
 
 .ledger-figures {
@@ -223,11 +247,15 @@
 
 .ledger-track {
   display: block;
-  height: 5px;
+  height: 7px;
   margin-top: 6px;
   border-radius: 2px;
-  background: var(--color-border);
+  background: var(--color-bg-subtle);
   overflow: hidden;
+}
+
+.is-selected .ledger-track {
+  background: var(--accent-clicks-edge);
 }
 
 .ledger-fill {
@@ -248,9 +276,8 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 6px 24px;
-  padding: 13px 4px;
-  border-top: 1px solid var(--color-border-strong);
-  background: var(--color-bg-secondary);
+  padding: 13px 20px;
+  background: var(--color-dark-bg);
   font-size: 0.84375rem;
 }
 
@@ -258,13 +285,17 @@
   display: flex;
   flex-wrap: wrap;
   gap: 4px 14px;
-  color: var(--color-text-secondary);
+  color: var(--color-dark-text-secondary);
 }
 
 .ledger-detail code,
 .ledger-detail strong {
   font-weight: 600;
-  color: var(--color-text);
+  color: var(--color-dark-text);
+}
+
+.ledger-detail code {
+  color: var(--color-dark-link);
 }
 
 .ledger-insight {
@@ -272,6 +303,15 @@
   align-items: center;
   gap: 8px;
   font-weight: 600;
+  color: var(--color-dark-revenue);
+}
+
+.ledger-insight .duet-mark::before {
+  background: var(--color-dark-link);
+}
+
+.ledger-insight .duet-mark::after {
+  background: var(--color-dark-revenue);
 }
 
 .hero-highlights {
@@ -292,7 +332,7 @@
 }
 
 .hero-highlights svg {
-  color: var(--color-text);
+  color: var(--color-link);
 }
 
 @media (max-width: 960px) {
@@ -314,6 +354,13 @@
   .ledger-figures {
     grid-template-columns: 110px 100px 110px;
     gap: 16px;
+  }
+
+  /* Falls below the address here */
+  .ledger-channel {
+    display: inline-block;
+    margin-top: 4px;
+    line-height: 1.3;
   }
 }
 
@@ -344,8 +391,10 @@
     line-height: 1.5;
   }
 
-  .ledger-head {
-    padding: 10px 4px;
+  /* A line of its own, above the sort buttons */
+  .ledger-legend {
+    flex-basis: 100%;
+    margin-left: 0;
   }
 
   .ledger-columns {
@@ -355,8 +404,7 @@
   .ledger-row {
     grid-template-columns: auto minmax(0, 1fr);
     gap: 6px 8px;
-    padding-top: 10px;
-    padding-bottom: 10px;
+    padding: 10px 14px;
   }
 
   .ledger-rank {
@@ -402,7 +450,7 @@
   }
 
   .ledger-foot {
-    padding: 10px 4px;
+    padding: 10px 14px;
     font-size: 0.8125rem;
   }
 

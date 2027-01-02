@@ -16,7 +16,7 @@ const ClosingCta: React.FC = () => {
             </p>
           </div>
           <div className="closing-actions">
-            <a href={getSignUpUrl()} className="btn btn-brand btn-large" onClick={() => track('start_free', { place: 'closing' })}>
+            <a href={getSignUpUrl()} className="btn btn-brand btn-revenue btn-large" onClick={() => track('start_free', { place: 'closing' })}>
               Start free
               <ArrowRightIcon width={18} height={18} />
             </a>

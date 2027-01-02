@@ -127,8 +127,8 @@ const Conversions: React.FC = () => {
             </div>
           </div>
 
-          <figure className="funnel" aria-label="Example funnel from click to purchase">
-            <figcaption className="funnel-header">
+          <figure className="funnel frame" aria-label="Example funnel from click to purchase">
+            <figcaption className="funnel-header frame-head">
               <div>
                 <span className="funnel-title">
                   <Address>go.yourbrand.com/newsletter</Address>
