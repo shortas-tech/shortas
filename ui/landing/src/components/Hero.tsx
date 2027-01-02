@@ -76,7 +76,7 @@ const Hero: React.FC = () => {
         <div className="hero-intro">
           <div>
             <p className="hero-audience">
-              <span className="duet-mark" aria-hidden="true" />
+              <span className="hero-dot" aria-hidden="true" />
               For marketing teams and agencies
             </p>
             <h1 className="hero-title">
@@ -103,15 +103,11 @@ const Hero: React.FC = () => {
           </div>
         </div>
 
-        <figure className="ledger frame frame-duet" aria-label="Example report of three links">
-          <figcaption className="frame-head">
+        <figure className="ledger" aria-label="Example report of three links">
+          <figcaption className="ledger-head">
             <span className="ledger-title">Spring sale</span>
             <span className="example-label">Example</span>
             <span className="ledger-total tabular">€4,998 attributed</span>
-            <p className="ledger-legend">
-              <span><span className="ledger-key is-clicks" aria-hidden="true" />Clicks</span>
-              <span><span className="ledger-key is-revenue" aria-hidden="true" />Revenue</span>
-            </p>
             <div className="options" role="group" aria-label="Sort example links">
               {(['revenue', 'clicks'] as SortMode[]).map((mode) => (
                 <button
@@ -187,7 +183,7 @@ const Hero: React.FC = () => {
               <span>Rev / click <strong>{activeRow.revenuePerClick}</strong></span>
             </p>
             <p className="ledger-insight">
-              <span className="duet-mark" aria-hidden="true" />
+              <span className="hero-dot" aria-hidden="true" />
               The most clicked link earned the least.
             </p>
           </div>

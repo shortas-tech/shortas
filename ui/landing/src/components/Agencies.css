@@ -1,13 +1,17 @@
 .agencies-preview {
   margin-bottom: 44px;
+  border-top: 2px solid var(--color-rule);
+  border-bottom: 1px solid var(--color-border-strong);
 }
 
-.agencies-preview .example-label {
-  margin-left: auto;
-}
-
-.agencies-preview > .view-switch {
-  padding: 0 12px;
+.agencies-preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--color-border);
 }
 
 .agencies-current {
@@ -21,10 +25,11 @@
 
 .agencies-current svg,
 .agencies-point-icon {
-  color: var(--color-link);
+  color: var(--color-text);
 }
 
 .agencies-hint {
+  margin-right: auto;
   font-size: 0.8125rem;
   color: var(--color-text-muted);
 }
@@ -36,29 +41,27 @@
 }
 
 .agencies-workspaces {
-  padding: 18px 20px;
+  padding: 18px 28px 18px 0;
   border-right: 1px solid var(--color-border);
-  background: var(--color-bg-secondary);
 }
 
 .agencies-members {
-  padding: 18px 20px;
+  padding: 18px 0 18px 28px;
 }
 
 .agencies-ws-list {
-  display: grid;
-  gap: 8px;
-  margin-top: 12px;
+  margin-top: 10px;
+  border-top: 1px solid var(--color-border);
 }
 
 .agencies-ws {
   display: block;
   width: 100%;
   padding: 12px 12px 12px 14px;
-  border: 1px solid var(--color-border);
-  border-left-width: 3px;
-  border-radius: 3px;
-  background: var(--color-bg);
+  border: none;
+  border-bottom: 1px solid var(--color-border);
+  border-left: 3px solid transparent;
+  background: transparent;
   font-family: inherit;
   text-align: left;
   cursor: pointer;
@@ -66,7 +69,7 @@
 }
 
 .agencies-ws:hover {
-  border-color: var(--color-border-strong);
+  background: var(--color-bg-secondary);
 }
 
 .agencies-ws:focus-visible {
@@ -74,7 +77,6 @@
 }
 
 .agencies-ws.is-active {
-  border-color: var(--accent-clicks-edge);
   border-left-color: var(--color-link);
   background: var(--color-link-soft);
 }
@@ -181,21 +183,10 @@
   font-weight: 600;
 }
 
-.agencies-role.is-owner {
-  background: var(--color-text);
-  color: #ffffff;
-}
-
-.agencies-role.is-admin {
-  border-color: var(--accent-clicks-edge);
-  background: var(--color-link-soft);
-  color: var(--color-link);
-}
-
 .agencies-role.is-user {
-  border-color: var(--accent-revenue-edge);
-  background: var(--accent-revenue-soft);
-  color: var(--figure-revenue-text);
+  background: transparent;
+  border-color: var(--color-border-strong);
+  color: var(--color-text);
 }
 
 .agencies-role.is-pending {
@@ -249,11 +240,23 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 22px;
   }
+
+  .agencies-workspaces {
+    padding-right: 20px;
+  }
+
+  .agencies-members {
+    padding-left: 20px;
+  }
 }
 
 @media (max-width: 767px) {
   .agencies-preview {
     margin-bottom: 22px;
+  }
+
+  .agencies-preview-head {
+    padding: 10px 0;
   }
 
   .agencies-preview-body {
@@ -262,7 +265,7 @@
 
   .agencies-workspaces,
   .agencies-members {
-    padding: 12px 14px;
+    padding: 12px 0;
     border: none;
   }
 

@@ -68,19 +68,4 @@ describe('Hero', () => {
     expect(mostClicked).toHaveTextContent('4,910');
     expect(mostClicked).toHaveTextContent('€441');
   });
-
-  it('names the colour of clicks and of revenue', () => {
-    const { container } = render(<Hero />);
-    const keys = [...container.querySelectorAll('.ledger-legend > span')];
-    expect(keys.map((key) => key.textContent)).toEqual(['Clicks', 'Revenue']);
-    expect(keys[0].querySelector('.ledger-key')).toHaveClass('is-clicks');
-    expect(keys[1].querySelector('.ledger-key')).toHaveClass('is-revenue');
-  });
-
-  it('hides decorative marks from screen readers', () => {
-    const { container } = render(<Hero />);
-    const marks = container.querySelectorAll('.duet-mark, .ledger-key');
-    expect(marks).toHaveLength(4);
-    marks.forEach((mark) => expect(mark).toHaveAttribute('aria-hidden', 'true'));
-  });
 });
