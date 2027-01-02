@@ -1,52 +1,52 @@
 :root {
-  /* In the examples petrol means clicks and lime means revenue. This page may also
-     use both as accents, which the dashboard may not: see ui/DESIGN.md. */
+  /* Crisp light business palette with deep navy ink, cobalt primary,
+     emerald revenue accents, and the brand amber dot (#f59e0b). */
   --color-bg: #ffffff;
-  --color-bg-secondary: #f5f7f6;
-  --color-bg-subtle: #ebf0ee;
+  --color-bg-secondary: #f8fafc;
+  --color-bg-subtle: #f1f5f9;
+  --color-bg-elevated: #ffffff;
+  --color-bg-elevated-hover: #f8fafc;
 
-  --color-border: #d4dfdc;
-  --color-border-strong: #aabcb8;
+  --color-border: #e2e8f0;
+  --color-border-strong: #cbd5e1;
 
   /* The heavy line that opens a table, list or statement */
-  --color-rule: #0e1f24;
+  --color-rule: #0f172a;
 
-  --color-text: #0e1f24;
-  --color-text-hover: #1e363e;
-  --color-text-secondary: #455b62;
-  --color-text-muted: #455b62;
+  --color-text: #0f172a;
+  --color-text-secondary: #475569;
+  --color-text-muted: #64748b;
 
-  /* Links in text, focus and what is selected */
-  --color-link: #0e5a6d;
-  --color-link-soft: #e6f2f4;
+  --color-primary: #2563eb;
+  --color-primary-light: #3b82f6;
+  --color-primary-dark: #1d4ed8;
+  --color-primary-soft: rgba(37, 99, 235, 0.08);
+  --color-primary-ring: rgba(37, 99, 235, 0.22);
 
-  --figure-clicks: #0e5a6d;
-  /* Bars only: too light for text on white. Text uses the one below. */
-  --figure-revenue: #82be14;
-  --figure-revenue-text: #436b05;
-
-  /* Accents. The plain petrol and lime are the two figure colours above. */
-  --accent-clicks-edge: #b4d7df;
-  --accent-clicks-hover: #0a4655;
-  --accent-revenue-soft: #eff7de;
-  --accent-revenue-edge: #c5df8d;
-  --accent-revenue-hover: #92d11c;
-  --accent-plan: #f9fcf4;
-  --accent-funnel-middle: #2d8a76;
-  /* Petrol left, lime right */
-  --accent-line: linear-gradient(90deg, var(--figure-clicks) 50%, var(--figure-revenue) 50%);
-
-  /* The logo only */
   --color-amber: #f59e0b;
+  --color-amber-dark: #b45309;
+  --color-amber-soft: rgba(245, 158, 11, 0.12);
 
-  /* The dark sections (AI assistants, closing): the dashboard's dark theme */
-  --color-dark-bg: #0e1f24;
-  --color-dark-surface: #14282e;
-  --color-dark-border: #3a5964;
-  --color-dark-text: #f5f7f6;
-  --color-dark-text-secondary: #a9c1c8;
-  --color-dark-link: #5fd0de;
-  --color-dark-revenue: #9ce024;
+  /* Bars only: too light for small text on white. Text uses the one below. */
+  --color-emerald: #059669;
+  --color-emerald-text: #047857;
+  --color-emerald-light: #10b981;
+  --color-emerald-soft: rgba(16, 185, 129, 0.1);
+
+  --color-accent: #4f46e5;
+  --color-accent-soft: rgba(79, 70, 229, 0.09);
+
+  /* The one dark section (AI assistants) */
+  --color-dark-bg: #0f172a;
+  --color-dark-surface: #1e293b;
+  --color-dark-border: #475569;
+  --color-dark-text: #f8fafc;
+  --color-dark-text-secondary: #cbd5e1;
+  --color-dark-accent: #93c5fd;
+  --color-dark-emerald: #6ee7b7;
+
+  --gradient-brand: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+  --gradient-text: linear-gradient(125deg, #1d4ed8 0%, #2563eb 55%, #4f46e5 100%);
 
   --radius-xs: 6px;
   --radius-sm: 10px;
@@ -54,13 +54,14 @@
   --radius-lg: 20px;
   --radius-xl: 24px;
 
-  --shadow-xs: 0 1px 2px rgba(14, 31, 36, 0.04);
-  --shadow-sm: 0 2px 8px -2px rgba(14, 31, 36, 0.06), 0 1px 2px rgba(14, 31, 36, 0.04);
-  --shadow-md: 0 12px 30px -10px rgba(14, 31, 36, 0.1), 0 4px 10px -4px rgba(14, 31, 36, 0.05);
-  --shadow-lg: 0 24px 60px -18px rgba(14, 31, 36, 0.14), 0 8px 20px -8px rgba(14, 31, 36, 0.06);
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-sm: 0 2px 8px -2px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-md: 0 12px 30px -10px rgba(15, 23, 42, 0.1), 0 4px 10px -4px rgba(15, 23, 42, 0.05);
+  --shadow-lg: 0 24px 60px -18px rgba(15, 23, 42, 0.14), 0 8px 20px -8px rgba(15, 23, 42, 0.06);
+  --shadow-glow: 0 12px 32px -8px rgba(37, 99, 235, 0.32), 0 2px 6px rgba(37, 99, 235, 0.18);
 
-  --font-display: 'Bricolage Grotesque Variable', 'DM Sans Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-sans: 'DM Sans Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+  --font-display: 'Plus Jakarta Sans Variable', 'Inter Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-sans: 'Inter Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
   --font-mono: 'JetBrains Mono Variable', 'SF Mono', 'Fira Code', Menlo, Monaco, Consolas, monospace;
 }
 
@@ -80,6 +81,7 @@ body {
   -moz-osx-font-smoothing: grayscale;
   background: var(--color-bg);
   color: var(--color-text);
+  font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
 }
 
 h1, h2, h3, h4 {
@@ -92,7 +94,7 @@ code {
 }
 
 ::selection {
-  background: var(--color-link-soft);
+  background: rgba(37, 99, 235, 0.16);
   color: var(--color-text);
 }
 

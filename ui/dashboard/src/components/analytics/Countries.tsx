@@ -62,7 +62,7 @@ export const GeographicDistribution: React.FC<CountriesProps> = ({ countries, to
     controls={
       <div className="ci-map-legend" aria-hidden="true">
         <span>Low</span>
-        {['var(--map-1)', 'var(--map-2)', 'var(--map-3)', 'var(--map-4)', 'var(--map-5)'].map((color) => (
+        {['#93c5fd', '#60a5fa', '#3b82f6', '#2563eb', '#1e3a8a'].map((color) => (
           <span key={color} className="ci-map-swatch" style={{ background: color }} />
         ))}
         <span>High</span>

@@ -102,8 +102,8 @@ const Agencies: React.FC = () => {
           <a href="#pricing" className="text-link">See pricing</a>
         </SectionHead>
 
-        <figure className="agencies-preview frame" aria-label="Example client workspaces">
-          <figcaption className="frame-head">
+        <figure className="agencies-preview" aria-label="Example client workspaces">
+          <figcaption className="agencies-preview-head">
             <span className="agencies-current">
               <FolderIcon width={16} height={16} aria-hidden="true" />
               {activeWorkspace.name}

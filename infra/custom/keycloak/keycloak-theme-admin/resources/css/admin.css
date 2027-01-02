@@ -10,36 +10,30 @@
 @import url('fonts.css');
 
 :root {
-  --shortas-primary: #0e5a6d;
-  --shortas-primary-hover: #0a4352;
-  --shortas-primary-light: rgba(14, 90, 109, 0.12);
-  --shortas-action: #0e1f24;
-  --shortas-action-hover: #1e363e;
-  --shortas-error: #c42b3b;
-  --shortas-error-hover: #a32230;
-  --shortas-text: #0e1f24;
-  --shortas-text-secondary: #2b424a;
-  --shortas-text-muted: #455b62;
+  --shortas-primary: #3b82f6;
+  --shortas-primary-hover: #2563eb;
+  --shortas-primary-light: rgba(59, 130, 246, 0.12);
+  --shortas-text: #09090b;
+  --shortas-text-secondary: #3f3f46;
+  --shortas-text-muted: #71717a;
   --shortas-bg: #ffffff;
-  --shortas-bg-secondary: #f5f7f6;
-  --shortas-bg-tertiary: #ebf0ee;
-  --shortas-border: #d4dfdc;
-  --shortas-border-strong: #aabcb8;
+  --shortas-bg-secondary: #fafafa;
+  --shortas-bg-tertiary: #f4f4f5;
+  --shortas-border: #e4e4e7;
+  --shortas-border-strong: #d4d4d8;
   --shortas-radius: 0.375rem;
-  --shortas-font-display: 'Bricolage Grotesque', 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-  --shortas-font: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --shortas-font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 
   --pf-v5-global--FontFamily--text: var(--shortas-font);
-  --pf-v5-global--FontFamily--heading: var(--shortas-font-display);
+  --pf-v5-global--FontFamily--heading: var(--shortas-font);
   --pf-v5-global--FontFamily--sans-serif: var(--shortas-font);
   --pf-v5-global--FontFamily--redhat-updated--sans-serif: var(--shortas-font);
-  --pf-v5-global--FontFamily--redhat-updated--heading--sans-serif: var(--shortas-font-display);
+  --pf-v5-global--FontFamily--redhat-updated--heading--sans-serif: var(--shortas-font);
   --pf-v5-global--primary-color--100: var(--shortas-primary);
   --pf-v5-global--primary-color--200: var(--shortas-primary-hover);
   --pf-v5-global--link--Color: var(--shortas-primary);
   --pf-v5-global--link--Color--hover: var(--shortas-primary-hover);
   --pf-v5-global--active-color--100: var(--shortas-primary);
-  --pf-v5-global--active-color--400: var(--shortas-primary);
   --pf-v5-global--Color--100: var(--shortas-text);
   --pf-v5-global--Color--200: var(--shortas-text-muted);
   --pf-v5-global--BorderRadius--sm: var(--shortas-radius);
@@ -193,7 +187,7 @@ body {
   --pf-v5-c-title--m-xl--FontWeight: 600;
   --pf-v5-c-title--m-lg--FontWeight: 600;
   --pf-v5-c-title--m-md--FontWeight: 600;
-  font-family: var(--shortas-font-display);
+  font-family: var(--shortas-font);
   letter-spacing: -0.01em;
   color: var(--shortas-text);
 }
@@ -234,7 +228,7 @@ body {
 }
 
 .pf-v5-c-form__label-required {
-  color: var(--shortas-error);
+  color: #ef4444;
 }
 
 .pf-v5-c-form-control {
@@ -266,7 +260,7 @@ body {
 }
 
 .pf-v5-c-form-control:hover::before {
-  border-color: var(--shortas-text-muted);
+  border-color: #a1a1aa;
 }
 
 .pf-v5-c-form-control:focus-within {
@@ -292,18 +286,18 @@ body {
 }
 
 .pf-v5-c-button.pf-m-primary {
-  --pf-v5-c-button--m-primary--BackgroundColor: var(--shortas-action);
-  --pf-v5-c-button--m-primary--hover--BackgroundColor: var(--shortas-action-hover);
-  --pf-v5-c-button--m-primary--focus--BackgroundColor: var(--shortas-action-hover);
-  --pf-v5-c-button--m-primary--active--BackgroundColor: var(--shortas-action-hover);
-  background-color: var(--shortas-action) !important;
+  --pf-v5-c-button--m-primary--BackgroundColor: var(--shortas-primary);
+  --pf-v5-c-button--m-primary--hover--BackgroundColor: var(--shortas-primary-hover);
+  --pf-v5-c-button--m-primary--focus--BackgroundColor: var(--shortas-primary-hover);
+  --pf-v5-c-button--m-primary--active--BackgroundColor: var(--shortas-primary-hover);
+  background-color: var(--shortas-primary) !important;
   color: #ffffff !important;
 }
 
 .pf-v5-c-button.pf-m-primary:hover,
 .pf-v5-c-button.pf-m-primary:focus,
 .pf-v5-c-button.pf-m-primary:active {
-  background-color: var(--shortas-action-hover) !important;
+  background-color: var(--shortas-primary-hover) !important;
 }
 
 .pf-v5-c-button.pf-m-secondary {
@@ -316,10 +310,10 @@ body {
 }
 
 .pf-v5-c-button.pf-m-danger {
-  --pf-v5-c-button--m-danger--BackgroundColor: var(--shortas-error);
-  --pf-v5-c-button--m-danger--hover--BackgroundColor: var(--shortas-error-hover);
-  --pf-v5-c-button--m-danger--focus--BackgroundColor: var(--shortas-error-hover);
-  --pf-v5-c-button--m-danger--active--BackgroundColor: var(--shortas-error-hover);
+  --pf-v5-c-button--m-danger--BackgroundColor: #ef4444;
+  --pf-v5-c-button--m-danger--hover--BackgroundColor: #dc2626;
+  --pf-v5-c-button--m-danger--focus--BackgroundColor: #dc2626;
+  --pf-v5-c-button--m-danger--active--BackgroundColor: #dc2626;
 }
 
 .pf-v5-c-button.pf-m-link {

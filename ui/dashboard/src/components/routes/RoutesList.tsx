@@ -354,7 +354,7 @@ const RoutesList: React.FC<RoutesListProps> = ({
                 </div>
                 {clicksShown && (
                   <div className="rp-route-card-clicks">
-                    <span className="rp-route-card-clicks-value clicks"><ClicksCell clicks={clicks} routeId={route.id} /></span>
+                    <span className="rp-route-card-clicks-value"><ClicksCell clicks={clicks} routeId={route.id} /></span>
                     <span className="rp-route-card-clicks-label">clicks</span>
                   </div>
                 )}

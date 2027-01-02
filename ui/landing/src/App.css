@@ -33,12 +33,10 @@ body {
 /* Heading on the left, summary on the right */
 .section-head {
   display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
-  gap: 20px 40px;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: 20px 56px;
   align-items: end;
   margin-bottom: 44px;
-  padding-bottom: 32px;
-  border-bottom: 2px solid var(--color-rule);
 }
 
 .section-eyebrow-row {
@@ -55,12 +53,12 @@ body {
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--color-text-secondary);
+  color: var(--color-primary);
 }
 
 .section-title {
   font-size: clamp(1.75rem, 1.25rem + 1.8vw, 2.55rem);
-  font-weight: 700;
+  font-weight: 800;
   letter-spacing: -0.03em;
   line-height: 1.12;
 }
@@ -91,37 +89,26 @@ body {
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-link);
+  outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
 
-.btn-primary,
-.btn-brand {
+.btn-primary {
   background: var(--color-text);
   color: #ffffff;
 }
 
-.btn-primary:hover,
+.btn-primary:hover {
+  background: #1e293b;
+}
+
+.btn-brand {
+  background: var(--color-primary);
+  color: #ffffff;
+}
+
 .btn-brand:hover {
-  background: var(--color-text-hover);
-}
-
-/* One of each on the page: the Pro plan and the closing section */
-.btn-clicks {
-  background: var(--figure-clicks);
-}
-
-.btn-clicks:hover {
-  background: var(--accent-clicks-hover);
-}
-
-.btn-revenue {
-  background: var(--figure-revenue);
-  color: var(--color-text);
-}
-
-.btn-revenue:hover {
-  background: var(--accent-revenue-hover);
+  background: var(--color-primary-dark);
 }
 
 .btn-secondary {
@@ -141,14 +128,14 @@ body {
 }
 
 .text-link {
-  color: var(--color-link);
+  color: var(--color-primary);
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
 .text-link:hover {
-  color: var(--color-text);
+  color: var(--color-primary-dark);
 }
 
 /* Labels */
@@ -173,74 +160,12 @@ body {
 }
 
 .pro-label {
-  gap: 6px;
   padding: 3px 9px;
-  border: 1px solid var(--accent-revenue-edge);
-  background: var(--accent-revenue-soft);
-  color: var(--figure-revenue-text);
+  border: 1px solid rgba(79, 70, 229, 0.2);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
   font-size: 0.71875rem;
   letter-spacing: 0.02em;
-}
-
-.pro-label::before {
-  content: '';
-  width: 6px;
-  height: 6px;
-  border-radius: 1px;
-  background: var(--figure-revenue);
-}
-
-/* Two short bars, clicks above revenue */
-.duet-mark {
-  flex-shrink: 0;
-  display: inline-flex;
-  flex-direction: column;
-  gap: 3px;
-  width: 16px;
-}
-
-.duet-mark::before,
-.duet-mark::after {
-  content: '';
-  height: 3px;
-  border-radius: 1px;
-  background: var(--figure-clicks);
-}
-
-.duet-mark::after {
-  width: 11px;
-  margin-left: 5px;
-  background: var(--figure-revenue);
-}
-
-/* Around an example. It opens with the heavy line, or with the petrol and lime one. */
-.frame {
-  border: 1px solid var(--color-border-strong);
-  border-top: 2px solid var(--color-rule);
-  border-radius: 3px;
-  background: var(--color-bg);
-  overflow: hidden;
-}
-
-.frame-duet {
-  border-top: none;
-}
-
-.frame-duet::before {
-  content: '';
-  display: block;
-  height: 4px;
-  background: var(--accent-line);
-}
-
-.frame-head {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px 14px;
-  padding: 14px 20px;
-  border-bottom: 1px solid var(--color-border);
-  background: var(--color-bg-secondary);
 }
 
 /* Small capitals that name a column, list or figure */
@@ -315,7 +240,7 @@ body {
 
 .view-option.is-active {
   color: var(--color-text);
-  border-bottom-color: var(--color-link);
+  border-bottom-color: var(--color-primary);
 }
 
 /* Tabular figures for metrics */
@@ -344,7 +269,6 @@ body {
   .section-head {
     gap: 8px;
     margin-bottom: 20px;
-    padding-bottom: 16px;
   }
 
   .section-eyebrow-row {
@@ -359,9 +283,5 @@ body {
   .section-subtitle {
     font-size: 0.9375rem;
     line-height: 1.5;
-  }
-
-  .frame-head {
-    padding: 10px 14px;
   }
 }

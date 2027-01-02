@@ -7,7 +7,7 @@
 
 .step {
   padding-top: 20px;
-  border-top: 1px solid var(--color-border-strong);
+  border-top: 2px solid var(--color-rule);
 }
 
 .step-head {
@@ -25,13 +25,12 @@
   font-weight: 800;
   letter-spacing: -0.04em;
   line-height: 1;
-  color: var(--color-link);
 }
 
 .step-preview {
   font-family: var(--font-mono);
   font-size: 0.75rem;
-  color: var(--color-text-secondary);
+  color: var(--color-primary);
 }
 
 .step h3 {

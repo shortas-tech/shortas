@@ -118,7 +118,7 @@ const Pricing: React.FC = () => {
         );
       case 'pro':
         return (
-          <a href={buyUrl('pro')} className="btn btn-brand btn-clicks" onClick={() => track('select_plan', { plan: 'pro' })}>
+          <a href={buyUrl('pro')} className="btn btn-brand" onClick={() => track('select_plan', { plan: 'pro' })}>
             Get Pro
             <ArrowRightIcon width={16} height={16} />
           </a>

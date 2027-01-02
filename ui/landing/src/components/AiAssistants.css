@@ -1,21 +1,19 @@
-/* One of the page's two dark sections, with the closing one */
+/* The page's one dark section */
 .ai {
   background: var(--color-dark-bg);
   color: var(--color-dark-text);
 }
 
 .ai :focus-visible {
-  outline-color: var(--color-dark-link);
+  outline-color: var(--color-dark-accent);
 }
 
 .ai .section-eyebrow {
-  color: var(--color-dark-text-secondary);
+  color: var(--color-dark-accent);
 }
 
 .ai .section-subtitle {
   margin: 14px 0 24px;
-  padding-bottom: 24px;
-  border-bottom: 2px solid var(--color-dark-text);
   color: var(--color-dark-text-secondary);
 }
 
@@ -31,11 +29,7 @@
 }
 
 .ai .pro-label {
-  color: var(--color-dark-revenue);
-}
-
-.ai .pro-label::before {
-  background: var(--color-dark-revenue);
+  color: #c7d2fe;
 }
 
 .ai .option {
@@ -99,9 +93,7 @@
 
 .ai-chat {
   padding: 18px 22px 20px;
-  border: 1px solid var(--color-dark-border);
-  border-top: 2px solid var(--color-dark-text);
-  border-radius: 3px;
+  border-top: 2px solid var(--color-dark-accent);
   background: var(--color-dark-surface);
 }
 
@@ -137,7 +129,7 @@
 
 .ai-chat-prompt {
   padding-left: 12px;
-  border-left: 2px solid var(--color-dark-text);
+  border-left: 2px solid var(--color-dark-accent);
   font-weight: 600;
 }
 
@@ -158,12 +150,12 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--color-dark-text);
+  background: var(--color-amber);
 }
 
 .ai-chat-tool-status {
   font-weight: 700;
-  color: var(--color-dark-text);
+  color: var(--color-dark-emerald);
 }
 
 .ai-chat-reply {
@@ -173,7 +165,7 @@
 .ai-chat-reply code {
   font-size: 0.8125rem;
   font-weight: 600;
-  color: var(--color-dark-link);
+  color: var(--color-dark-accent);
 }
 
 @media (max-width: 960px) {
@@ -189,7 +181,6 @@
 
   .ai .section-subtitle {
     margin: 8px 0 14px;
-    padding-bottom: 14px;
   }
 
   .ai-actions {
@@ -226,14 +217,4 @@
     padding: 10px 14px;
     font-size: 0.875rem;
   }
-}
-
-/* The main button of a dark section is light. */
-.ai .btn-brand {
-  background: var(--color-dark-text);
-  color: var(--color-dark-bg);
-}
-
-.ai .btn-brand:hover {
-  background: #ffffff;
 }

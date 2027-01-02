@@ -390,7 +390,7 @@ const Clickstream: React.FC = () => {
             {figures.map(([label, value]) => (
               <div key={label} className="figure">
                 <span className="figure-label">{label}</span>
-                <span className="figure-value clicks">{value.toLocaleString()}</span>
+                <span className="figure-value">{value.toLocaleString()}</span>
               </div>
             ))}
           </div>

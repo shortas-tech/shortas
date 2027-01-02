@@ -30,7 +30,6 @@ export const WorkspaceConversionStats: React.FC<{
           value={formatMoney(value, currency)}
           label={`Net revenue (${currency})`}
           testId={`dashboard-revenue-${currency}`}
-          kind="revenue"
         />
       ))}
       <Figure

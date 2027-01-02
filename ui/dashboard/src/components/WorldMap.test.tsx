@@ -30,13 +30,13 @@ describe('WorldMap', () => {
   it('colors the country with the most clicks the darkest shade', () => {
     render(<WorldMap data={[{ name: 'us', clicks: 100, percentage: 50 }, { name: 'fr', clicks: 20, percentage: 10 }]} />);
 
-    expect(screen.getByTestId('geo-united states of america')).toHaveAttribute('data-fill', 'var(--map-5)');
+    expect(screen.getByTestId('geo-united states of america')).toHaveAttribute('data-fill', '#1e3a8a');
   });
 
   it('colors a country with exactly 20% intensity using the lightest shade (threshold is exclusive)', () => {
     render(<WorldMap data={[{ name: 'us', clicks: 100, percentage: 50 }, { name: 'fr', clicks: 20, percentage: 10 }]} />);
 
-    expect(screen.getByTestId('geo-france')).toHaveAttribute('data-fill', 'var(--map-1)');
+    expect(screen.getByTestId('geo-france')).toHaveAttribute('data-fill', '#93c5fd');
   });
 
   it('colors a country with no matching data with the theme neutral', () => {

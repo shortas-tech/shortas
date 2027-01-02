@@ -5,32 +5,28 @@
 
 /* ── Variables (mirroring DesignSystem.css) ─────────────────────── */
 :root {
-  /* Main button */
-  --color-action: #0e1f24;
-  --color-action-hover: #1e363e;
-
-  /* Links, focus and what is selected */
-  --color-primary: #0e5a6d;
-  --color-primary-hover: #0a4352;
-  --color-primary-light: rgba(14, 90, 109, 0.15);
+  /* Primary (Blue) */
+  --color-primary: #3b82f6;
+  --color-primary-hover: #2563eb;
+  --color-primary-light: rgba(59, 130, 246, 0.15);
 
   /* Accent (flat) */
-  --gradient-brand: #0e1f24;
+  --gradient-brand: #18181b;
 
-  /* Text */
-  --text-primary: #0e1f24;
-  --text-secondary: #2b424a;
-  --text-tertiary: #455b62;
-  --text-muted: #455b62;
+  /* Text — Zinc */
+  --text-primary: #09090b;
+  --text-secondary: #3f3f46;
+  --text-tertiary: #52525b;
+  --text-muted: #71717a;
 
-  /* Backgrounds */
+  /* Backgrounds — Zinc */
   --bg-primary: #ffffff;
-  --bg-secondary: #f5f7f6;
-  --bg-tertiary: #ebf0ee;
+  --bg-secondary: #fafafa;
+  --bg-tertiary: #f4f4f5;
 
-  /* Borders */
-  --border-primary: #d4dfdc;
-  --border-secondary: #aabcb8;
+  /* Borders — Zinc */
+  --border-primary: #e4e4e7;
+  --border-secondary: #d4d4d8;
 
   /* Radius */
   --radius-sm: 0.125rem;
@@ -50,16 +46,15 @@
   --transition-normal: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 
   /* Status */
-  --color-success: #0e1f24;
-  --color-success-hover: #0e1f24;
-  --color-error: #c42b3b;
-  --color-error-hover: #a32230;
-  --color-warning: #0e1f24;
-  --color-info: #0e1f24;
+  --color-success: #22c55e;
+  --color-success-hover: #16a34a;
+  --color-error: #ef4444;
+  --color-error-hover: #dc2626;
+  --color-warning: #f59e0b;
+  --color-info: #3b82f6;
 
   /* Font */
-  --font-family-display: 'Bricolage Grotesque', 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+  --font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
 }
 
 /* ── Base ───────────────────────────────────────────────────────── */
@@ -118,7 +113,6 @@ body {
 .shortas-login-logo { margin-bottom: 0.75rem; }
 
 .shortas-login-title {
-  font-family: var(--font-family-display);
   font-size: 3rem;
   font-weight: 800;
   letter-spacing: -0.02em;
@@ -216,7 +210,6 @@ body {
 }
 
 .shortas-login-form-title {
-  font-family: var(--font-family-display);
   font-size: 1.5rem;
   font-weight: 700;
   color: var(--text-primary);
@@ -254,26 +247,26 @@ body {
 }
 
 .shortas-alert-error {
-  background: #fceeef;
-  border-color: #c42b3b;
+  background: #fef2f2;
+  border-color: #fecaca;
   color: var(--color-error);
 }
 
 .shortas-alert-warning {
-  background: #ebf0ee;
-  border-color: #aabcb8;
-  color: var(--text-primary);
+  background: #fffbeb;
+  border-color: #fed7aa;
+  color: #b45309; /* amber-700: readable on the amber-50 background */
 }
 
 .shortas-alert-info {
-  background: #ebf0ee;
-  border-color: #aabcb8;
+  background: #eff6ff;
+  border-color: #bfdbfe;
   color: var(--color-info);
 }
 
 .shortas-alert-success {
-  background: #ebf0ee;
-  border-color: #aabcb8;
+  background: #f0fdf4;
+  border-color: #bbf7d0;
   color: var(--color-success);
 }
 
@@ -319,7 +312,7 @@ body {
 }
 
 .shortas-form-input.is-invalid:focus {
-  box-shadow: 0 0 0 3px rgba(196, 43, 59, 0.15);
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.15);
 }
 
 /* Checkbox */
@@ -387,13 +380,13 @@ body {
 }
 
 .shortas-btn-primary {
-  background: var(--color-action);
+  background: var(--color-primary);
   color: #ffffff;
   box-shadow: var(--shadow-sm);
 }
 
 .shortas-btn-primary:hover {
-  background: var(--color-action-hover);
+  background: var(--color-primary-hover);
   box-shadow: var(--shadow-lg);
 }
 
@@ -452,13 +445,13 @@ body {
 }
 
 .shortas-badge-success {
-  background: var(--bg-tertiary);
+  background: rgba(34, 197, 94, 0.1);
   color: var(--color-success-hover);
 }
 
 .shortas-badge-info {
-  background: var(--bg-tertiary);
-  color: var(--text-primary);
+  background: var(--color-primary-light);
+  color: var(--color-primary-hover);
 }
 
 /* ── Responsive ─────────────────────────────────────────────────── */
@@ -643,14 +636,14 @@ input.pf-c-button.shortas-btn-loading {
 }
 
 .pf-c-button.pf-m-primary {
-  background: var(--color-action);
-  border-color: var(--color-action);
+  background: var(--color-primary);
+  border-color: var(--color-primary);
   color: #ffffff;
   box-shadow: var(--shadow-sm);
 }
 
 .pf-c-button.pf-m-primary:hover {
-  background: var(--color-action-hover);
+  background: var(--color-primary-hover);
   box-shadow: var(--shadow-lg);
 }
 
@@ -754,27 +747,27 @@ input.pf-c-button.shortas-btn-loading {
 }
 
 .alert-success.pf-c-alert {
-  background: #ebf0ee;
-  border-color: #aabcb8;
+  background: #f0fdf4;
+  border-color: #bbf7d0;
   color: var(--color-success);
 }
 
 .alert-warning.pf-c-alert {
-  background: #ebf0ee;
-  border-color: #aabcb8;
-  color: var(--text-primary);
+  background: #fffbeb;
+  border-color: #fed7aa;
+  color: #b45309; /* amber-700: readable on the amber-50 background */
 }
 
 .alert-error.pf-c-alert,
 .alert-danger.pf-c-alert {
-  background: #fceeef;
-  border-color: #c42b3b;
+  background: #fef2f2;
+  border-color: #fecaca;
   color: var(--color-error);
 }
 
 .alert-info.pf-c-alert {
-  background: #ebf0ee;
-  border-color: #aabcb8;
+  background: #eff6ff;
+  border-color: #bfdbfe;
   color: var(--color-info);
 }
 
@@ -987,7 +980,7 @@ form + .shortas-login-form-desc {
 
 .pf-c-tile__input:checked + .pf-c-tile {
   border-color: var(--color-primary);
-  background: rgba(14, 90, 109, 0.06);
+  background: rgba(59, 130, 246, 0.06);
   box-shadow: 0 0 0 1px var(--color-primary);
 }
 
