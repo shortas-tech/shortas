@@ -17,7 +17,7 @@ The landing page, the policy pages, the dashboard, the admin panel and the Short
 - **THEN** its fonts load from Keycloak's own address
 
 ### Requirement: Pages keep their look
-Text SHALL appear in the same typefaces and weights as before, and SHALL stay readable while a font loads.
+Headings and large figures SHALL appear in Bricolage Grotesque, other text in DM Sans, and addresses and code in JetBrains Mono. Text SHALL stay readable while a font loads, and in scripts a typeface does not have.
 
 #### Scenario: Slow connection
 - **WHEN** a visitor opens a page and its font has not loaded yet
@@ -25,4 +25,4 @@ Text SHALL appear in the same typefaces and weights as before, and SHALL stay re
 
 #### Scenario: Name in another script
 - **WHEN** a user's name contains Cyrillic, Greek or Vietnamese letters
-- **THEN** those letters appear in the same typeface as the rest, where the typeface has them
+- **THEN** those letters appear in the same typeface as the rest, where the typeface has them, and in a system font otherwise

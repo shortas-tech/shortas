@@ -65,15 +65,23 @@ The gap between sections, the gap between a page's header or toolbar and its fir
 - **THEN** their rows have the same height
 
 ### Requirement: Green and red carry a meaning
-Dashboard pages SHALL use green and red only for a change against an earlier period, a status, an error or a destructive action, and SHALL always pair them with a word or sign. A figure SHALL NOT be green or red merely because of what it measures.
+Dashboard pages SHALL use red only for a fall against an earlier period, a bad status, an error or a destructive action, and SHALL always pair it with a word or sign. They SHALL use green only for revenue. A rise and a good status SHALL have the normal text colour, with their sign or word.
 
 #### Scenario: Net revenue
 - **WHEN** the Dashboard shows net revenue
-- **THEN** the amount uses the normal text colour
+- **THEN** the amount is lime, the colour of revenue on every page
 
 #### Scenario: Falling clicks
 - **WHEN** clicks fell by 12% against the preceding period
 - **THEN** the change is red and shows a downward sign with "12%"
+
+#### Scenario: Rising clicks
+- **WHEN** clicks rose by 12% against the preceding period
+- **THEN** the change has the normal text colour and shows an upward sign with "12%"
+
+#### Scenario: Good status
+- **WHEN** a route is shown as Active
+- **THEN** the word "Active" has the normal text colour
 
 ### Requirement: Readable contrast in both themes
 Text on dashboard pages SHALL have a contrast of at least 4.5:1 against its background, or 3:1 for large text, in the light and the dark theme.
