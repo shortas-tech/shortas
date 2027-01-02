@@ -5,11 +5,11 @@
 }
 
 .ai :focus-visible {
-  outline-color: var(--color-dark-accent);
+  outline-color: var(--color-dark-link);
 }
 
 .ai .section-eyebrow {
-  color: var(--color-dark-accent);
+  color: var(--color-dark-text-secondary);
 }
 
 .ai .section-subtitle {
@@ -29,7 +29,7 @@
 }
 
 .ai .pro-label {
-  color: #c7d2fe;
+  color: var(--color-dark-text);
 }
 
 .ai .option {
@@ -93,7 +93,7 @@
 
 .ai-chat {
   padding: 18px 22px 20px;
-  border-top: 2px solid var(--color-dark-accent);
+  border-top: 2px solid var(--color-dark-text);
   background: var(--color-dark-surface);
 }
 
@@ -129,7 +129,7 @@
 
 .ai-chat-prompt {
   padding-left: 12px;
-  border-left: 2px solid var(--color-dark-accent);
+  border-left: 2px solid var(--color-dark-text);
   font-weight: 600;
 }
 
@@ -150,12 +150,12 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--color-amber);
+  background: var(--color-dark-text);
 }
 
 .ai-chat-tool-status {
   font-weight: 700;
-  color: var(--color-dark-emerald);
+  color: var(--color-dark-text);
 }
 
 .ai-chat-reply {
@@ -165,7 +165,7 @@
 .ai-chat-reply code {
   font-size: 0.8125rem;
   font-weight: 600;
-  color: var(--color-dark-accent);
+  color: var(--color-dark-link);
 }
 
 @media (max-width: 960px) {
@@ -217,4 +217,14 @@
     padding: 10px 14px;
     font-size: 0.875rem;
   }
+}
+
+/* The main button of a dark section is light. */
+.ai .btn-brand {
+  background: var(--color-dark-text);
+  color: var(--color-dark-bg);
+}
+
+.ai .btn-brand:hover {
+  background: #ffffff;
 }

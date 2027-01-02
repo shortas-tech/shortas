@@ -16,7 +16,7 @@
 }
 
 .pricing-card-popular {
-  border: 2px solid var(--color-primary);
+  border: 2px solid var(--color-text);
   box-shadow: var(--shadow-md);
 }
 
@@ -26,7 +26,7 @@
   left: 24px;
   padding: 3px 10px;
   border-radius: 4px;
-  background: var(--color-primary);
+  background: var(--color-text);
   font-family: var(--font-mono);
   font-size: 0.6875rem;
   font-weight: 700;
@@ -97,11 +97,7 @@
 }
 
 .pricing-check-yes {
-  color: var(--color-primary);
-}
-
-.pricing-card-popular .pricing-check-yes {
-  color: var(--color-emerald);
+  color: var(--color-text);
 }
 
 .pricing-cta {

@@ -31,7 +31,7 @@
 .tr-bar span {
   display: block;
   height: 100%;
-  background: var(--bar-fill);
+  background: var(--figure-clicks);
 }
 
 .tr-sort {

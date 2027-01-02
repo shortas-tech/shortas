@@ -53,7 +53,7 @@ body {
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--color-primary);
+  color: var(--color-text-secondary);
 }
 
 .section-title {
@@ -89,26 +89,19 @@ body {
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-primary);
+  outline: 2px solid var(--color-link);
   outline-offset: 2px;
 }
 
-.btn-primary {
+.btn-primary,
+.btn-brand {
   background: var(--color-text);
   color: #ffffff;
 }
 
-.btn-primary:hover {
-  background: #1e293b;
-}
-
-.btn-brand {
-  background: var(--color-primary);
-  color: #ffffff;
-}
-
+.btn-primary:hover,
 .btn-brand:hover {
-  background: var(--color-primary-dark);
+  background: var(--color-text-hover);
 }
 
 .btn-secondary {
@@ -128,14 +121,14 @@ body {
 }
 
 .text-link {
-  color: var(--color-primary);
+  color: var(--color-link);
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
 .text-link:hover {
-  color: var(--color-primary-dark);
+  color: var(--color-text);
 }
 
 /* Labels */
@@ -161,9 +154,9 @@ body {
 
 .pro-label {
   padding: 3px 9px;
-  border: 1px solid rgba(79, 70, 229, 0.2);
-  background: var(--color-accent-soft);
-  color: var(--color-accent);
+  border: 1px solid var(--color-text);
+  background: var(--color-bg);
+  color: var(--color-text);
   font-size: 0.71875rem;
   letter-spacing: 0.02em;
 }
@@ -240,7 +233,7 @@ body {
 
 .view-option.is-active {
   color: var(--color-text);
-  border-bottom-color: var(--color-primary);
+  border-bottom-color: var(--color-link);
 }
 
 /* Tabular figures for metrics */

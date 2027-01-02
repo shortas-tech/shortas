@@ -39,7 +39,7 @@
 }
 
 .faq-item summary:hover {
-  color: var(--color-primary);
+  color: var(--color-link);
 }
 
 .faq-item summary:focus-visible {
@@ -54,7 +54,7 @@
 
 .faq-item[open] .faq-chevron {
   transform: rotate(180deg);
-  color: var(--color-primary);
+  color: var(--color-link);
 }
 
 .faq-item p {

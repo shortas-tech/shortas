@@ -63,11 +63,11 @@
 
 .cs-types { display: flex; flex-wrap: wrap; gap: 0.25rem; }
 
-.cs-bot td { background: var(--color-warning-light); }
+.cs-bot td { background: var(--bg-tertiary); }
 
 /* The tint reaches past the text, which stays in its column. */
-.cs-bot td:first-child { box-shadow: calc(-1 * var(--space-ms)) 0 0 var(--color-warning-light); }
-.cs-bot td:last-child { box-shadow: var(--space-ms) 0 0 var(--color-warning-light); }
+.cs-bot td:first-child { box-shadow: calc(-1 * var(--space-ms)) 0 0 var(--bg-tertiary); }
+.cs-bot td:last-child { box-shadow: var(--space-ms) 0 0 var(--bg-tertiary); }
 
 /* Only here: these widths would outrank the phone layout's. */
 @media (min-width: 768px) {
@@ -109,10 +109,10 @@
   .cs-table td.cs-type { grid-area: 3 / 2; }
   .cs-route > :first-child { padding-right: 5rem; }
   .cs-table tr.cs-bot {
-    background: var(--color-warning-light);
+    background: var(--bg-tertiary);
     box-shadow:
-      calc(-1 * var(--space-ms)) 0 0 var(--color-warning-light),
-      var(--space-ms) 0 0 var(--color-warning-light);
+      calc(-1 * var(--space-ms)) 0 0 var(--bg-tertiary),
+      var(--space-ms) 0 0 var(--bg-tertiary);
   }
   .cs-table .cs-bot td { background: none; box-shadow: none; }
 

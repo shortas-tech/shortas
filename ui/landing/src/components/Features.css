@@ -74,12 +74,12 @@
 
 .routing-code {
   font-weight: 700;
-  color: var(--color-emerald-text);
+  color: var(--color-text);
 }
 
 .routing-destination {
   font-weight: 600;
-  color: var(--color-primary);
+  color: var(--color-link);
 }
 
 .qr {
@@ -181,7 +181,7 @@
 
   .feature-toggle[aria-expanded='true'] .feature-chevron {
     transform: rotate(180deg);
-    color: var(--color-primary);
+    color: var(--color-link);
   }
 
   .feature-body {

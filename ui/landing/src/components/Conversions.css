@@ -69,13 +69,13 @@
 
 .funnel-title {
   font-size: 0.875rem;
-  color: var(--color-primary);
+  color: var(--color-link);
 }
 
 .funnel-delta {
   margin-top: 2px;
   font-size: 0.78125rem;
-  color: var(--color-emerald-text);
+  color: var(--color-text);
 }
 
 .funnel-steps {
@@ -138,15 +138,12 @@
 }
 
 .funnel-bar-step-0 {
-  background: var(--color-primary);
+  background: var(--figure-clicks);
 }
 
-.funnel-bar-step-1 {
-  background: var(--color-accent);
-}
-
+.funnel-bar-step-1,
 .funnel-bar-step-2 {
-  background: var(--color-emerald);
+  background: var(--figure-count);
 }
 
 .funnel-totals {
@@ -166,8 +163,8 @@
   line-height: 1.2;
 }
 
-.funnel-total-revenue dd {
-  color: var(--color-emerald-text);
+.funnel-totals dd:not(.funnel-total-sub) {
+  color: var(--figure-revenue-text);
 }
 
 .funnel-totals .funnel-total-sub {

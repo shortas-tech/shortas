@@ -154,7 +154,7 @@ const Hero: React.FC = () => {
                   <dl className="ledger-figures tabular">
                     <div>
                       <dt className="small-label">Clicks</dt>
-                      <dd>
+                      <dd className="ledger-clicks">
                         {number(row.clicks)}
                         <Bar kind="clicks" share={row.clicks / MOST_CLICKS} />
                       </dd>

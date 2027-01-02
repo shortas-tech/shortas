@@ -68,7 +68,7 @@ interface Data {
 type Segment = Pick<ConversionStatsParams, 'route_id' | 'country' | 'device' | 'browser'>;
 type Options = Record<keyof Segment, string[]>;
 
-const SERIES = 'var(--bar-fill)';
+const SERIES = 'var(--figure-count)';
 const AXIS = { stroke: 'var(--text-muted)', fontSize: 11, tickLine: false, axisLine: false } as const;
 
 const Empty: React.FC<{ children?: React.ReactNode }> = ({ children }) => (
@@ -98,13 +98,14 @@ const ChartTooltip = ({ active, payload, label, format }: any) => {
 
 // ---------------------------------------------------------------------------
 
-const Tile: React.FC<{ label: string; value: string; change?: { text: string; mod: ChangeModifier }; note?: string }> = ({
+const Tile: React.FC<{ label: string; value: string; change?: { text: string; mod: ChangeModifier }; note?: string; revenue?: boolean }> = ({
   label,
   value,
   change,
   note,
+  revenue,
 }) => (
-  <Figure label={label} value={value}>
+  <Figure label={label} value={value} kind={revenue ? 'revenue' : undefined}>
     {change && <Change {...change} />}
     {note && <span className="figure-note">{note}</span>}
   </Figure>
@@ -122,7 +123,7 @@ const KeyFigures: React.FC<{ summary: ConversionSummary; currency: string; days:
     <div className="figures">
       <div className="figures-lead">
         <Tile label="Conversions" value={current.conversions.toLocaleString()} change={change(current.conversions, previous.conversions)} />
-        <Tile label={`Net revenue (${currency})`} value={formatMoney(cur?.net_revenue ?? '0', currency)} change={change(num(cur?.net_revenue ?? '0'), num(prev?.net_revenue ?? '0'))} />
+        <Tile revenue label={`Net revenue (${currency})`} value={formatMoney(cur?.net_revenue ?? '0', currency)} change={change(num(cur?.net_revenue ?? '0'), num(prev?.net_revenue ?? '0'))} />
       </div>
       <div className="figures-row">
         <Tile
@@ -131,8 +132,8 @@ const KeyFigures: React.FC<{ summary: ConversionSummary; currency: string; days:
           change={change(current.rate, previous.rate)}
           note={current.rate == null ? 'No trackable clicks in this period' : `${current.converting_clicks.toLocaleString()} of ${current.clicks.toLocaleString()} clicks`}
         />
-        <Tile label="Average value" value={formatMoney(cur?.average_value, currency)} change={change(num(cur?.average_value), num(prev?.average_value))} />
-        <Tile label="Revenue per click" value={formatMoney(cur?.revenue_per_click, currency)} change={change(num(cur?.revenue_per_click), num(prev?.revenue_per_click))} />
+        <Tile revenue label="Average value" value={formatMoney(cur?.average_value, currency)} change={change(num(cur?.average_value), num(prev?.average_value))} />
+        <Tile revenue label="Revenue per click" value={formatMoney(cur?.revenue_per_click, currency)} change={change(num(cur?.revenue_per_click), num(prev?.revenue_per_click))} />
       </div>
     </div>
   );
@@ -225,7 +226,7 @@ const Trends: React.FC<{ series: ConversionTimeseries; currency: string }> = ({ 
               {xAxis}
               <YAxis {...AXIS} width={56} />
               <Tooltip content={<ChartTooltip format={(v: number) => formatMoney(String(v), currency)} />} />
-              <Area type="monotone" dataKey="revenue" name="Net revenue" stroke={SERIES} fill={SERIES} fillOpacity={0.12} strokeWidth={2} dot={false} isAnimationActive={false} />
+              <Area type="monotone" dataKey="revenue" name="Net revenue" stroke="var(--figure-revenue-line)" fill="var(--figure-revenue)" fillOpacity={0.18} strokeWidth={2} dot={false} isAnimationActive={false} />
             </AreaChart>
           </ResponsiveContainer>
         </div>
@@ -253,7 +254,7 @@ export const Funnel: React.FC<{ funnel: ConversionFunnel; stepNames: Record<stri
           <li key={s.step || 'clicks'} className="cva-funnel-row" title={detail} tabIndex={0} aria-label={`${name}: ${detail}`}>
             <span className="cva-funnel-name">{name}</span>
             <span className="cva-funnel-track">
-              <span className="cva-funnel-bar" style={{ width: `${(s.clicks / top) * 100}%` }} />
+              <span className={`cva-funnel-bar${i === 0 ? ' of-clicks' : ''}`} style={{ width: `${(s.clicks / top) * 100}%` }} />
             </span>
             <span className="cva-funnel-value">
               {s.clicks.toLocaleString()}
@@ -307,7 +308,7 @@ export const RankedBars: React.FC<{ rows: BreakdownRow[]; label?: (key: string) 
   );
 };
 
-const SOURCE_COLORS: Record<string, string> = { browser: 'var(--bar-fill)', server: 'var(--cva-series-2)' };
+const SOURCE_COLORS: Record<string, string> = { browser: 'var(--figure-count)', server: 'var(--figure-count-2)' };
 
 export const Sources: React.FC<{ rows: BreakdownRow[] }> = ({ rows }) => {
   const total = rows.reduce((n, r) => n + r.conversions, 0);
@@ -398,13 +399,13 @@ export const RoutesTable: React.FC<{ rows: BreakdownRow[]; currency: string; rou
           {sorted.map((r) => (
             <tr key={r.key} role="row">
               <td role="cell" className="cva-route-name">{r.key}</td>
-              <td role="cell" className="num cva-more" data-label="clicks">{(r.clicks ?? 0).toLocaleString()}</td>
+              <td role="cell" className="num cva-more clicks" data-label="clicks">{(r.clicks ?? 0).toLocaleString()}</td>
               <td role="cell" className="num cva-main">
                 <span className="cva-inline-bar" style={{ width: `${(r.conversions / max) * 3}rem` }} aria-hidden />
                 {r.conversions.toLocaleString()}
               </td>
               <td role="cell" className="num cva-more" data-label="rate">{formatRate(r.rate)}</td>
-              <td role="cell" className="num cva-more">{r.revenue[currency] != null ? formatMoney(r.revenue[currency], currency) : '–'}</td>
+              <td role="cell" className={`num cva-more${r.revenue[currency] != null ? ' revenue' : ''}`}>{r.revenue[currency] != null ? formatMoney(r.revenue[currency], currency) : '–'}</td>
             </tr>
           ))}
         </tbody>

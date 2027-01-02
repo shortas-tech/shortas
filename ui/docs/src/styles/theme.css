@@ -1,39 +1,53 @@
 /* Brand values from ui/DESIGN.md, given to Starlight through its variables.
    Dark values are those of the dashboard (DesignSystem.css). */
 :root {
-  --sl-font: 'Inter Variable';
+  --sl-font: 'DM Sans Variable';
   --sl-font-mono: 'JetBrains Mono Variable';
+  --font-display: 'Bricolage Grotesque Variable', 'DM Sans Variable', system-ui, sans-serif;
   --brand-amber: #f59e0b;
-  --rule-ink: #cbd5e1;
+  --rule-ink: #f5f7f6;
+  --fill-primary: #f5f7f6;
+  --on-primary: #0e1f24;
+  --ink-error: #ff7a88;
 
-  --sl-color-white: #f1f5f9;
-  --sl-color-gray-1: #e2e8f0;
-  --sl-color-gray-2: #cbd5e1;
-  --sl-color-gray-3: #94a3b8;
-  --sl-color-gray-4: #64748b;
-  --sl-color-gray-5: #313c52;
-  --sl-color-gray-6: #141926;
-  --sl-color-black: #0b0e14;
-  --sl-color-accent-low: #172554;
-  --sl-color-accent: #2563eb;
-  --sl-color-accent-high: #93c5fd;
+  --sl-color-white: #f5f7f6;
+  --sl-color-gray-1: #f5f7f6;
+  --sl-color-gray-2: #cfdde1;
+  --sl-color-gray-3: #a9c1c8;
+  --sl-color-gray-4: #6f909a;
+  --sl-color-gray-5: #253f48;
+  --sl-color-gray-6: #14282e;
+  --sl-color-black: #0e1f24;
+  --sl-color-accent-low: #1a323a;
+  --sl-color-accent: #5fd0de;
+  --sl-color-accent-high: #5fd0de;
+  --sl-color-text-invert: #0e1f24;
 }
 
 :root[data-theme='light'] {
-  --rule-ink: #0f172a;
+  --rule-ink: #0e1f24;
+  --fill-primary: #0e1f24;
+  --on-primary: #ffffff;
+  --ink-error: #c42b3b;
 
-  --sl-color-white: #0f172a;
-  --sl-color-gray-1: #0f172a;
-  --sl-color-gray-2: #334155;
-  --sl-color-gray-3: #475569;
-  --sl-color-gray-4: #64748b;
-  --sl-color-gray-5: #cbd5e1;
-  --sl-color-gray-6: #e2e8f0;
-  --sl-color-gray-7: #f8fafc;
+  --sl-color-white: #0e1f24;
+  --sl-color-gray-1: #0e1f24;
+  --sl-color-gray-2: #2b424a;
+  --sl-color-gray-3: #455b62;
+  --sl-color-gray-4: #6b8087;
+  --sl-color-gray-5: #aabcb8;
+  --sl-color-gray-6: #d4dfdc;
+  --sl-color-gray-7: #f5f7f6;
   --sl-color-black: #ffffff;
-  --sl-color-accent-low: #dbeafe;
-  --sl-color-accent: #1d4ed8;
-  --sl-color-accent-high: #1e3a8a;
+  --sl-color-accent-low: #e3eef0;
+  --sl-color-accent: #0e5a6d;
+  --sl-color-accent-high: #0a4352;
+  --sl-color-text-invert: #ffffff;
+}
+
+h1, h2, h3, h4,
+.site-title {
+  font-family: var(--font-display);
 }
 
 /* The wordmark: lowercase, ending in an amber dot. */
@@ -71,6 +85,15 @@
 }
 .sl-markdown-content :is(td, th) {
   vertical-align: top;
+}
+/* Four columns have to fit a phone. */
+@media (max-width: 30rem) {
+  .sl-markdown-content :is(td, th) {
+    padding-inline: 0.5rem;
+  }
+  .sl-markdown-content :is(td, th):first-child {
+    padding-inline-start: 0;
+  }
 }
 /* Pictures are drawn on white; the edge keeps them apart from the page. */
 .sl-markdown-content img {
@@ -164,14 +187,14 @@
   cursor: pointer;
 }
 .run-example .run-send {
-  border-color: #1d4ed8;
-  background: #1d4ed8;
-  color: #fff;
+  border-color: var(--fill-primary);
+  background: var(--fill-primary);
+  color: var(--on-primary);
 }
 .run-example .run-delete {
-  border-color: #b91c1c;
-  background: #b91c1c;
-  color: #fff;
+  border-color: var(--ink-error);
+  background: var(--ink-error);
+  color: var(--sl-color-black);
 }
 :is(.run-key, .run-example) button:is(:disabled, [aria-disabled='true']) {
   border-color: var(--sl-color-gray-5);
@@ -195,8 +218,8 @@
   background: var(--sl-color-gray-3);
 }
 .run-ok::before {
-  background: #16a34a;
+  background: var(--sl-color-white);
 }
 .run-failed::before {
-  background: #dc2626;
+  background: var(--ink-error);
 }

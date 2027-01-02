@@ -2,8 +2,8 @@
 .db-attention {
   /* The text lines up with the figures above: the edge is part of the inset. */
   padding: var(--space-ms) 0.75rem var(--space-ms) calc(0.75rem - 3px);
-  border-left: 3px solid var(--warning-500);
-  background: var(--color-warning-light);
+  border-left: 3px solid var(--text-primary);
+  background: var(--bg-tertiary);
   font-size: 0.8125rem;
 }
 
@@ -14,7 +14,7 @@
   margin: 0 0 var(--space-xs);
   font-size: 0.8125rem;
   font-weight: 700;
-  color: var(--ink-warning);
+  color: var(--text-primary);
 }
 
 .db-attention ul {

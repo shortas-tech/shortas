@@ -1,7 +1,7 @@
 /* Development Banner Styles */
 .development-banner {
-  background: var(--warning-800);
-  color: white;
+  background: var(--fill-primary);
+  color: var(--on-primary);
   padding: 0.5rem 1rem;
   position: fixed;
   top: 0;

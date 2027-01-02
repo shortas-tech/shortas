@@ -1,3 +1,12 @@
+/* The map counts clicks, unless a page sets other steps. */
+:root {
+  --map-1: var(--clicks-1);
+  --map-2: var(--clicks-2);
+  --map-3: var(--clicks-3);
+  --map-4: var(--clicks-4);
+  --map-5: var(--clicks-5);
+}
+
 .world-map-country {
   fill: var(--country-fill);
   stroke: var(--border-primary);
@@ -7,13 +16,13 @@
 }
 
 .world-map-country.highlighted {
-  stroke: #f59e0b;
+  stroke: var(--text-primary);
   stroke-width: 1.8;
   filter: brightness(1.12);
 }
 
 .world-map-country:hover {
-  stroke: #1e40af;
+  stroke: var(--text-primary);
   stroke-width: 1.5;
   cursor: pointer;
   filter: brightness(1.1);
