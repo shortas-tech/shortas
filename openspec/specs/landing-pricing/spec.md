@@ -7,7 +7,7 @@ Defines how the public landing page presents the hosted Shortas options (Free, P
 ## Requirements
 
 ### Requirement: Pricing section
-The landing page SHALL have a pricing section reachable at the `#pricing` anchor. It SHALL show four hosted options in this order: Free, Pro, Agency and Dedicated. Each option SHALL show its name, its price and the main things it includes. Pro SHALL be marked as the most popular option.
+The landing page SHALL have a pricing section reachable at the `#pricing` anchor. It SHALL show four hosted options in this order: Free, Pro, Agency and Dedicated. Each option SHALL show its name, its price and the main things it includes. Pro SHALL be marked as the most popular option, in words as well as by its look.
 
 #### Scenario: Options shown in order
 - **WHEN** a visitor scrolls to the pricing section
@@ -19,7 +19,7 @@ The landing page SHALL have a pricing section reachable at the `#pricing` anchor
 
 #### Scenario: Pro highlighted
 - **WHEN** a visitor views the pricing section
-- **THEN** Pro is marked as the most popular option and no other option is
+- **THEN** Pro is marked as the most popular option in words and no other option is
 
 ### Requirement: Hosted plan limits match the seeded plans
 The Free, Pro and Agency options SHALL show the limits of the plans the hosted service seeds: links (routes), monthly clicks, custom domains, workspaces and workspace members, plus whether conversions, the MCP server and API access are included. Free SHALL show a price of 0 EUR, Pro SHALL show 9 EUR per month and Agency SHALL show 49 EUR per month.
@@ -89,7 +89,11 @@ The header navigation SHALL include a "Pricing" link to `#pricing`, on desktop a
 - **THEN** the menu closes and the page scrolls to the pricing section
 
 ### Requirement: Responsive layout
-The pricing options SHALL be shown side by side on wide screens and stacked on narrow screens.
+The pricing options SHALL be joined columns of one table on wide screens, with their buttons on one line. On medium screens they SHALL stand two by two, and on narrow screens they SHALL be stacked.
+
+#### Scenario: Wide screen
+- **WHEN** a visitor views the pricing section on a 1440px wide screen
+- **THEN** the four options stand side by side in one frame, and their buttons are at the same height
 
 #### Scenario: Narrow screen
 - **WHEN** a visitor views the pricing section on a phone-width screen
