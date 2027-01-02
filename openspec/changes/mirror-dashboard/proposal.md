@@ -7,6 +7,7 @@ A link can have half of all clicks and hardly any sales, and today nobody sees t
 ## What Changes
 
 - **The link ranking.** The Dashboard's main picture becomes a mirrored ranking: each route's clicks grow to the left, its net revenue to the right, each as a share of its own total. It replaces Top Performing Routes.
+- **Clicks are blue and net revenue is green** in the ranking and the charts, as on the landing page. Amounts keep the normal text colour.
 - **Net revenue per day** is drawn under clicks per day, over the same dates, for the workspace and for a single route.
 - **Without conversions** the ranking shows clicks alone, and one short invitation says what conversion tracking would add: an upgrade on a plan without it, or the first steps on a plan that has it.
 - **Top bar instead of sidebar.** Dashboard, Routes, Domains, Clickstream and Conversions are in the top bar. Workspaces moves to the workspace menu; AI assistants, API keys, Settings, shortcuts and the theme move to the account menu.
@@ -38,7 +39,7 @@ Not part of this change:
 - `dashboard-page-layout`: pages line up with the top bar instead of the sidebar; where each page is found.
 - `dashboard-mobile-layout`: navigation and account menu on narrow screens.
 - `brand-logo`: the logo is in the top bar.
-- `dashboard-page-style`: examples that name the sidebar or Top Performing Routes.
+- `dashboard-page-style`: green also marks net revenue in bars and charts; examples that name the sidebar or Top Performing Routes.
 
 ## Impact
 
@@ -46,4 +47,4 @@ Not part of this change:
 - `api`: two requests in the conversion statistics, and their documentation.
 - `redirect/click-aggregator-api`: one more kind of conversion statistics. No new tables and no migration.
 - `docs/develop/management-api.md`, `docs/develop/click-journey.html`, the guide's pages and screenshots that show the dashboard.
-- Depends on `duet-look` for the colours and typefaces.
+- `ui/DESIGN.md`: the dashboard rules. The look stays the Shortas ledger, with its typefaces; one colour is added, for revenue bars.

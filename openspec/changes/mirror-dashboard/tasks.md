@@ -25,12 +25,13 @@
 
 ## 4. Dashboard
 
-- [ ] 4.1 Build the ranking with its orders, the line for sales without a click and the phone layout; verify tests cover the scenarios of `link-ranking`, and the keyboard by hand
-- [ ] 4.2 Add the currency choice for all revenue on the page; verify with a workspace that has EUR and USD
-- [ ] 4.3 Put the key figures and Needs Attention above the ranking and remove Top Performing Routes; verify the order of sections, and six rows visible at 1440 by 900px
-- [ ] 4.4 Draw net revenue per day below the clicks; verify pointing, tapping and arrow keys show both amounts
-- [ ] 4.5 Show clicks alone without conversions, with the two invitations and Hide; verify as Owner and as Member on Free and Pro, and that no €0 appears
-- [ ] 4.6 Handle loading, failure and paused analytics; verify the rest of the page works when only the ranking fails
+- [ ] 4.1 Add `--bar-revenue` for both themes to `DesignSystem.css` and the rule for it to `ui/DESIGN.md`; verify with a test that it has a contrast of at least 3:1 on the page, tinted panels and dialogs in both themes
+- [ ] 4.2 Build the ranking with its orders, the line for sales without a click and the phone layout; verify tests cover the scenarios of `link-ranking`, and the keyboard by hand
+- [ ] 4.3 Add the currency choice for all revenue on the page; verify with a workspace that has EUR and USD
+- [ ] 4.4 Put the key figures and Needs Attention above the ranking and remove Top Performing Routes; verify the order of sections, and six rows visible at 1440 by 900px
+- [ ] 4.5 Draw net revenue per day in green below the clicks; verify pointing, tapping and arrow keys show both amounts
+- [ ] 4.6 Show clicks alone without conversions, with the two invitations and Hide; verify as Owner and as Member on Free and Pro, and that no €0 appears
+- [ ] 4.7 Handle loading, failure and paused analytics; verify the rest of the page works when only the ranking fails
 
 ## 5. Routes
 
